@@ -1,0 +1,156 @@
+from Prim.Native.Nat use min, suc, zero, ℕ, ◌+◌, ◌<◌, ◌≤◌
+from Rattle.motion.specs use vertical
+from Rattle.motion.specs.Ascent use
+    Lower, Move, State, Wins, adjust, finish, goal, one, position, resolve, spawn, three, tick, two
+from RattleIeee.Bits use of_bits
+from RattleIeee.Compare use eq, lt, ne
+from RattleIeee.Float use Float, binary64, fin
+from RattleIntegers.Integer use eqb_ℤ, negsuc, pos
+from native.Bool use all_below, eqb, ltb, ltb-eq-true_iff, of_all_below
+from native.List use length
+from std.Bool use Bool, beq, cond, false, false≢true, not, true, ◌&&◌, ◌||◌
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Path use ap, refl, subst, sym, ◌≡◌
+
+-- Check a finite set of possible displacements for each launch decision.
+-- Candidate 0 is free motion, 1..3 are single clips, 4 is a step.
+abbrev delta : State → Float → ℕ → Float
+delta p v zero = v
+delta p v (suc i) = adjust p v v (cond (eqb i 3) 4 i)
+
+abbrev active : State → Float → ℕ → Bool
+active p v i = eqb i 0 || (ne v (delta p v i) && (not (eqb i 4) || lt (of_bits binary64 0) v))
+
+-- Check structural equality, including the sign of zero.
+abbrev pub same : Float → Float → Bool
+same (fin s m e) (fin t n f) = beq s t && eqb m n && eqb_ℤ e f
+same _ _ = false
+
+pub equal : (x y : Float) → same x y ≡ true → x ≡ y
+equal (fin s m (pos i)) (fin t n (pos j)) h = grind_qf
+equal (fin s m (negsuc i)) (fin t n (negsuc j)) h = grind_qf
+equal (fin s m (pos i)) (fin t n (negsuc j)) h = absurd (grind_qf only (h))
+equal (fin s m (negsuc i)) (fin t n (pos j)) h = absurd (grind_qf only (h))
+equal _ _ h = absurd (false≢true h)
+
+-- Reuse the current index whenever the operation leaves it unchanged.
+abbrev index : State → Float → ℕ → ℕ → ℕ
+index p v i op =
+    let d = delta p v i in
+    cond (same d (adjust p v d op)) i
+        (cond (eqb op 4) (cond (lt (of_bits binary64 0) v) 4
+            (cond (eq p.y one) 1 (cond (eq p.y two) 2 3))) (op + 1))
+
+abbrev closed : State → Float → ℕ → ℕ → Bool
+closed p v i op =
+    let j = index p v i op in
+    ltb j 5 && active p v j && same (adjust p v (delta p v i) op) (delta p v j)
+
+-- No nonzero displacement can be suppressed by the squared-length
+-- threshold, even if every horizontal component is lost to a wall.
+abbrev regular : State → Float → ℕ → Bool
+regular p v i =
+    let d = delta p v i in
+    let q = finish p v d false in
+    same (position p d true) q.y
+        && (not q.ground || eq q.y one || eq q.y two || eq q.y three)
+
+abbrev branch : (State → Bool) → State → Float → ℕ → Bool
+branch ok p v i = not (active p v i) ||
+    (all_below 5 (closed p v i) && regular p v i && ok (finish p v (delta p v i) false))
+
+abbrev flight : (State → Bool) → State → Bool → Bool
+flight ok p jump = all_below 5 (branch ok p (vertical p.vy jump))
+
+abbrev safe : Float → ℕ → State → Bool
+safe target zero p = not (goal target p)
+safe target (suc n) p = not (goal target p) && flight (safe target n) p false
+    && (not p.ground || flight (safe target n) p true)
+
+one_level : safe two 8 spawn ≡ true
+one_level = refl
+
+two_levels : safe three 17 spawn ≡ true
+two_levels = refl
+
+parts : (a b c d : Bool) → not a || (b && c && d) ≡ true → a ≡ true → (b ≡ true) × (c ≡ true) × (d ≡ true)
+parts a b c d h on = grind_qf
+
+split : (a b c : Bool) → a && b && c ≡ true → (a ≡ true) × (b ≡ true) × (c ≡ true)
+split a b c h = grind_qf
+
+stable : (p : State) (v : Float) (i : ℕ) (s : Bool) → regular p v i ≡ true
+    → finish p v (delta p v i) false ≡ finish p v (delta p v i) s
+stable p v i false h = refl
+stable p v i true h =
+    let d = delta p v i in
+    let q = finish p v d false in
+    let e : same (position p d true) q.y ≡ true = grind_qf only (h) in
+    ap (λ y. record { y = y; vy = q.vy; ground = q.ground }) (sym (equal (position p d true) q.y e))
+
+-- Induct over arbitrarily long sequences of collision operations.
+preserve : (ok : State → Bool) (p : State) (v : Float) (s : Bool) (ops : List ℕ)
+    → all_below 5 (branch ok p v) ≡ true → (i : ℕ) → i < 5 → active p v i ≡ true
+    → ok (finish p v (resolve p v (delta p v i) ops) s) ≡ true
+preserve ok p v s [] table i small on =
+    let checked = parts (active p v i) (all_below 5 (closed p v i)) (regular p v i)
+        (ok (finish p v (delta p v i) false)) (of_all_below 5 (branch ok p v) table i small) on in
+    subst (λ q. ok q ≡ true) (stable p v i s checked.1) checked.2
+preserve ok p v s (op ∷ rest) table i small on =
+    let checked = parts (active p v i) (all_below 5 (closed p v i)) (regular p v i)
+        (ok (finish p v (delta p v i) false)) (of_all_below 5 (branch ok p v) table i small) on in
+    let k = min op 4 in
+    let j = index p v i k in
+    let d = adjust p v (delta p v i) k in
+    let h = split (ltb j 5) (active p v j) (same d (delta p v j))
+        (of_all_below 5 (closed p v i) checked.0 k omega) in
+    let tail = preserve ok p v s rest table j ((ltb-eq-true_iff j 5).0 h.0) h.1 in
+    subst (λ x. ok (finish p v (resolve p v x rest) s) ≡ true) (sym (equal d (delta p v j) h.2)) tail
+
+select : (hit ground jump air launch : Bool)
+    → not hit && air && (not ground || launch) ≡ true
+    → cond (ground && jump) launch air ≡ true
+select hit ground jump air launch h = grind_qf
+
+choose : (ok : State → Bool) (p : State) (jump : Bool) (hit : Bool)
+    → not hit && flight ok p false && (not p.ground || flight ok p true) ≡ true
+    → flight ok p (p.ground && jump) ≡ true
+choose ok p jump hit h =
+    let f = flight ok p in
+    let selected = select hit p.ground jump (f false) (f true) h in
+    decide f (p.ground && jump) selected
+    where
+        decide : (f : Bool → Bool) (b : Bool) → cond b (f true) (f false) ≡ true → f b ≡ true
+        decide f true e = e
+        decide f false e = e
+
+miss : (hit a b : Bool) → not hit && a && b ≡ true → hit ≡ true → ⊥
+miss hit a b h g = grind_qf
+
+exclude : (target : Float) (n : ℕ) (p : State) (word : List Move)
+    → safe target n p ≡ true → Wins target p word → n < length word
+exclude t zero p [] h win = absurd (grind_qf only (h, win))
+exclude t zero p (m ∷ rest) h win = omega
+exclude t (suc n) p [] h win = absurd (miss (goal t p) _ _ h win)
+exclude t (suc n) p (m ∷ rest) h win =
+    let v = vertical p.vy (p.ground && m.jump) in
+    let table = choose (safe t n) p m.jump (goal t p) h in
+    let ok = preserve (safe t n) p v m.suppress m.ops table 0 omega refl in
+    omega (exclude t n (tick p m) rest ok win)
+
+pub ledge : Lower two 9
+ledge word win = omega (exclude two 8 spawn word one_level win)
+
+pub stairs : Lower three 18
+stairs word win = omega (exclude three 17 spawn word two_levels win)
+
+-- Tightness in the relaxation. Real courses still need a route.
+abbrev rise : ℕ → List Move
+rise b =
+    let launch : Move = record { jump = true; ops = []; suppress = false } in
+    let air : Move = record { jump = false; ops = []; suppress = false } in
+    let land : Move = record { jump = false; ops = [ b ]; suppress = false } in
+    [ launch, air, air, air, air, air, air, air, land ]
+
+pub attainable : Wins two spawn (rise 1) × Wins three spawn (rise 1 ++ rise 2)
+attainable = (refl, refl)

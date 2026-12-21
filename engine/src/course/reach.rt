@@ -1,0 +1,129 @@
+#![dialect(Rust)]
+
+//! Optimistic horizontal travel by ticks remaining and incoming speed.
+//! No assumption about which stones can support the next move.
+use super::{Course, Player};
+
+#[total]
+fn edge(v: u16, ground: bool, jump: bool) -> (u32, u16)
+    requires { v ≤ 400 }
+    ensures { (result.0, result.1) ≡ specs.edge v ground jump }
+    ensures closed { result.1 ≤ 400 }
+{
+    let thrust = if ground {
+        if jump { 331 } else { 131 }
+    } else {
+        27
+    };
+    let drag = if ground { 547 } else { 911 };
+    let u = v as u32 + thrust;
+    (u + 1, ((u * drag + 999) / 1000) as u16)
+}
+
+#[total]
+fn choices(air: u64, run: u64, jump: u64, last: bool) -> (u64, u64)
+    ensures { (result.0, result.1) ≡ specs.choices air run jump last }
+{
+    (air.max(run.max(if last { 0 } else { jump })), air)
+}
+
+ghost { from native.List use get_or };
+
+#[total]
+fn cell(prev: &[(u32, u32); 401], v: u16, last: bool) -> (u64, u64)
+    requires { v ≤ 400 }
+    ensures {
+        (result.0,result.1) ≡ specs.cell
+            (λ i. let entry = get_or prev.now i (0,0) in (entry.0,entry.1)) v last
+    }
+{
+    let (a, i) = edge(v, false, false);
+    let (r, j) = edge(v, true, false);
+    let (b, k) = edge(v, true, true);
+    choices(
+        a as u64 + prev[i as usize].0 as u64,
+        r as u64 + prev[j as usize].0 as u64,
+        b as u64 + prev[k as usize].1 as u64,
+        last,
+    )
+}
+
+#[total]
+fn permits(free: u32, air: u32, forced: bool, need: u64) -> bool
+    ensures reject { result ≡ false → cond forced air free < need }
+    ensures keep { result ≡ true → need ≤ cond forced air free }
+{
+    need <= (if forced { air } else { free }) as u64
+}
+
+pub(super) struct Reach {
+    rows: Vec<[(u32, u32); 401]>,
+}
+
+impl Reach {
+    pub(super) fn new(horizon: usize) -> Self {
+        let mut rows = vec![[(0,0);401]];
+        for t in 1..=horizon {
+            let prev = &rows[t - 1];
+            let mut row = [(0, 0); 401];
+            let mut v = 0u16;
+            while v <= 400 {
+                let (free, air) = cell(prev, v, t == 1);
+                // Even 512 copies of the largest move (732) fit.
+                row[v as usize] = (u32::try_from(free).unwrap(), u32::try_from(air).unwrap());
+                v += 1;
+            }
+            rows.push(row);
+        }
+        Self { rows }
+    }
+
+    // The .800001 includes half a block, half the player and rounding
+    // slack. Round the required distance down and incoming speed up.
+    pub(super) fn possible(&self, course: &Course, player: Player, ticks: usize) -> bool {
+        let p = player.motion;
+        let speed = (p.vx.abs().max(p.vz.abs()) * 1000.0).ceil() as usize;
+        if speed > 400 {
+            return true;
+        }
+        let dx = (course.goal.0 as f64 + 0.5 - p.x).abs();
+        let dz = (course.goal.2 as f64 + 0.5 - p.z).abs();
+        let need = ((dx.max(dz) - 0.800001).max(0.0) * 1000.0) as u64;
+        let (free, air) = self.rows[ticks][speed];
+        permits(free, air, !p.grounded, need)
+    }
+}
+
+#[test]
+fn every_mode_fits_the_integer_envelope() {
+    // Check the bridge from actual binary64 ticks to the abstract edges
+    // independently of which inputs the planner would select.
+    use super::{Input,SPAWN};
+    let c = Course::parse("start 0 0 0\nstone 0 3 0\ngoal 0 1 1").unwrap();
+    let mut v = 0u16;
+    while v <= 400 {
+        for ground in [false, true] {
+            for wall in [false, true] {
+                for code in 0..32 {
+                    let input = Input::from_code(code).unwrap();
+                    if !ground && input.jump {
+                        continue;
+                    }
+                    let (distance, speed) = edge(v, ground, input.jump);
+                    let mut p = SPAWN;
+                    p.hard_wall = wall;
+                    p.motion.grounded = ground;
+                    p.motion.vx = v as f64 / 1000.0;
+                    p.motion.vz = -p.motion.vx;
+                    p.motion.vy = super::gravity(0.0);
+                    let q = c.tick(p, input).unwrap().motion;
+                    assert!((q.x-p.motion.x).abs()*1000.0 <= distance as f64);
+                    assert!((q.z-p.motion.z).abs()*1000.0 <= distance as f64);
+                    assert!(q.vx.abs().max(q.vz.abs())*1000.0 <= speed as f64);
+                    assert!(!input.jump || !q.grounded);
+                }
+            }
+        }
+        v += 1;
+    }
+}

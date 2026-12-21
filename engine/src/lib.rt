@@ -1,12 +1,14 @@
 #![dialect(Rust)]
 
-//! Sprint jumps from rest over stone at y = 0 in Java Edition 26.4.1.
+//! Dry stone movement in Java Edition 26.4.1.
 
 pub mod landing;
+pub mod course;
+
+use core::num::MaybeNan;
 
 ghost { from RattleIeee.Compare use lt as float_lt };
 ghost { from RattleIeee.Float use binary64, canonicalize };
-ghost { from RattleIeee.Arithmetic use mul as times, sub as minus };
 ghost { from RattleIeee.Bits use of_bits };
 ghost { from Rattle.core.specs.Numbers.F64 use abs };
 
@@ -14,11 +16,13 @@ ghost { from Rattle.core.specs.Numbers.F64 use abs };
 pub struct Heading {
     x: f64,
     z: f64,
+    ghost separated: { specs.Separated (canonicalize x) (canonicalize z) },
 }
 
 impl Heading {
     // Mth rounds the lookup index. Cardinal zeros are exact and the
     // diagonal components share one widened binary32 value.
+    #[total]
     pub fn at(yaw: i32) -> Option<Self> {
         let d = 0.7071067690849304;
         let (x, z) = match yaw {
@@ -51,13 +55,8 @@ pub struct State {
 // fixes both bit patterns and the rounding between subtraction and scaling.
 #[total]
 fn gravity(vy: f64) -> f64
-    ensures {
-        canonicalize result ≡ times binary64
-            (minus binary64 (canonicalize vy) (of_bits binary64 4590429028186199163))
-            (of_bits binary64 4607002274986721280)
-    }
+    ensures { canonicalize result ≡ specs.gravity (canonicalize vy) }
 {
-    use core::num::MaybeNan;
     let falling = MaybeNan::new(vy) - MaybeNan::new(0.08f64);
     let dragged = falling * MaybeNan::new(0.9800000190734863f64);
     f64::from_bits(dragged.to_bits())
@@ -90,8 +89,44 @@ fn spans(center: f64, moved: f64, block: f64) -> bool {
     overlaps_face(center - HALF + moved, center + HALF + moved, block)
 }
 
-fn overlaps_face(lo: f64, hi: f64, block: f64) -> bool {
-    lo + EPS < block + 1.0 && hi - EPS >= block
+#[total]
+fn overlaps_face(lo: f64, hi: f64, block: f64) -> bool
+    ensures { result ≡ specs.spans (canonicalize lo) (canonicalize hi) (canonicalize block) }
+{
+    let b = MaybeNan::new(block);
+    let eps = MaybeNan::new(EPS);
+    MaybeNan::new(lo) + eps < b + MaybeNan::new(1.0f64) && MaybeNan::new(hi) - eps >= b
+}
+
+#[total]
+fn clip_face(lo: f64, hi: f64, block: f64, delta: f64) -> f64
+    ensures {
+        canonicalize result ≡ specs.clip (canonicalize lo) (canonicalize hi)
+            (canonicalize block) (canonicalize delta)
+    }
+{
+    let b = MaybeNan::new(block);
+    let eps = MaybeNan::new(EPS);
+    let lo = MaybeNan::new(lo);
+    let hi = MaybeNan::new(hi);
+    let d = MaybeNan::new(delta);
+    if delta > 0.0 {
+        if hi - eps < b {
+            let gap = b - hi;
+            if gap >= MaybeNan::new(-EPS) && gap < d {
+                return f64::from_bits(gap.to_bits());
+            }
+        }
+    } else if delta < 0.0 {
+        let far = b + MaybeNan::new(1.0f64);
+        if lo + eps >= far {
+            let gap = far - lo;
+            if gap <= eps && d < gap {
+                return f64::from_bits(gap.to_bits());
+            }
+        }
+    }
+    delta
 }
 
 fn clip(p: &State, stone: &[(i32, i32)], axis_x: bool, other_move: f64, mut delta: f64) -> f64 {
@@ -106,18 +141,7 @@ fn clip(p: &State, stone: &[(i32, i32)], axis_x: bool, other_move: f64, mut delt
         if !spans(across, other_move, b as f64) {
             continue;
         }
-        let face = a as f64;
-        if delta > 0.0 && along + HALF - EPS < face {
-            let gap = face - (along + HALF);
-            if gap >= -EPS {
-                delta = delta.min(gap);
-            }
-        } else if delta < 0.0 && along - HALF + EPS >= face + 1.0 {
-            let gap = (face + 1.0) - (along - HALF);
-            if gap <= EPS {
-                delta = delta.max(gap);
-            }
-        }
+        delta = clip_face(along - HALF, along + HALF, a as f64, delta);
     }
     delta
 }
@@ -167,40 +191,80 @@ fn collide(p: &State, stone: &[(i32, i32)]) -> (f64, f64, bool) {
     (dx, dz, false)
 }
 
+const LAUNCH_DRAG: f64 = (0.6f32 * 0.91f32) as f64;
+const LAUNCH_SPEED: f32 = (0.1f32 as f64 * (1.0 + 0.3f32 as f64)) as f32;
+const LAUNCH_THRUST: f64 = 0.98f32 as f64 * LAUNCH_SPEED as f64;
+
 // The launch impulse rounds separately from forward thrust.
-fn accelerate(mut v: f64, direction: f64, launch: bool) -> f64 {
-    let thrust = if launch {
-        v += direction * 0.2;
-        let speed = (0.1f32 as f64 * (1.0 + 0.3f32 as f64)) as f32;
-        0.98f32 as f64 * speed as f64
+#[total]
+fn accelerate(v: f64, direction: f64, launch: bool) -> f64
+    ensures { canonicalize result ≡ specs.impulse (canonicalize v) (canonicalize direction) launch }
+{
+    let v = MaybeNan::new(v);
+    let h = MaybeNan::new(direction);
+    let speed = if launch {
+        (v + h * MaybeNan::new(0.2f64)) + MaybeNan::new(LAUNCH_THRUST) * h
     } else {
-        AIR_THRUST
+        v + MaybeNan::new(AIR_THRUST) * h
     };
-    v + thrust * direction
+    f64::from_bits(speed.to_bits())
 }
 
-fn drag(launch: bool) -> f64 {
-    if launch {
-        (0.6f32 * 0.91f32) as f64
-    } else {
-        AIR_DRAG
+#[total]
+fn drag(launch: bool) -> f64
+    ensures { result ≡ specs.drag launch }
+{
+    if launch { LAUNCH_DRAG } else { AIR_DRAG }
+}
+
+#[total]
+fn resets(vx: f64, vz: f64) -> bool
+    ensures { result ≡ specs.resets (canonicalize vx) (canonicalize vz) }
+{
+    let x = MaybeNan::new(vx);
+    let z = MaybeNan::new(vz);
+    x * x + z * z < MaybeNan::new(MIN_SPEED * MIN_SPEED)
+}
+
+#[total]
+fn damp(speed: f64, launch: bool) -> f64
+    ensures { canonicalize result ≡ specs.damp (canonicalize speed) launch }
+{
+    let slowed = MaybeNan::new(speed) * MaybeNan::new(drag(launch));
+    f64::from_bits(slowed.to_bits())
+}
+
+// After a reset the next tick cannot reset again if collision preserves
+// horizontal velocity. The displacement may still snap to zero.
+#[total]
+fn steer(vx: f64, vz: f64, heading: Heading, launch: bool) -> (f64, f64)
+    ensures velocity {
+        (canonicalize result.0, canonicalize result.1) ≡
+            specs.steer (canonicalize vx) (canonicalize vz)
+                (canonicalize heading.x) (canonicalize heading.z) launch
     }
+    ensures separated {
+        specs.resets (canonicalize vx) (canonicalize vz) ≡ true →
+        specs.resets (specs.damp (canonicalize result.0) launch)
+            (specs.damp (canonicalize result.1) launch) ≡ false
+    }
+{
+    let (x, z) = if resets(vx, vz) { (0.0, 0.0) } else { (vx, vz) };
+    (
+        accelerate(x, heading.x, launch),
+        accelerate(z, heading.z, launch),
+    )
 }
 
 fn step(p: &mut State, heading: Heading, stone: &[(i32, i32)]) {
     let launch = p.grounded;
-    if p.vx * p.vx + p.vz * p.vz < MIN_SPEED * MIN_SPEED {
-        p.vx = 0.0;
-        p.vz = 0.0;
-    }
+    (p.vx, p.vz) = steer(p.vx, p.vz, heading, launch);
     if p.vy.abs() < MIN_SPEED {
         p.vy = 0.0;
     }
     if launch {
         p.vy = 0.42f32 as f64;
     }
-    p.vx = accelerate(p.vx, heading.x, launch);
-    p.vz = accelerate(p.vz, heading.z, launch);
 
     let (dx, dz, landed) = collide(p, stone);
     p.x += dx;
@@ -216,9 +280,8 @@ fn step(p: &mut State, heading: Heading, stone: &[(i32, i32)]) {
     p.y += if landed { 1.0 - p.y } else { p.vy };
     p.grounded = landed;
     p.vy = gravity(if landed { 0.0 } else { p.vy });
-    let drag = drag(launch);
-    p.vx *= drag;
-    p.vz *= drag;
+    p.vx = damp(p.vx, launch);
+    p.vz = damp(p.vz, launch);
 }
 
 const START: State = State {

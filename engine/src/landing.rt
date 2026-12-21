@@ -9,6 +9,7 @@ use super::{
 mod dual;
 
 use dual::Envelope;
+pub use dual::price_bound;
 
 const DIRECTIONS: usize = 8;
 pub const YAWS: [i32; DIRECTIONS] = [-135, -90, -45, 0, 45, 90, 135, 180];
@@ -517,16 +518,11 @@ impl Search {
     }
 }
 
-/// After the fixed prefix, choose one yaw per tick. Limit counts simulated ticks,
-/// including shared prefixes. An interrupted search leaves the optimum open.
-pub fn search(
+fn inputs(
     targets: &[(i32, i32)],
-    exit: Heading,
     yaws: &[i32],
     fixed: &[i32],
-    limit: u64,
-    method: Method,
-) -> Result<Report, &'static str> {
+) -> Result<(Vec<(i32, Heading)>, Vec<(i32, Heading)>), &'static str> {
     if yaws.is_empty() {
         return Err("Expected at least one yaw.");
     }
@@ -542,14 +538,31 @@ pub fn search(
         prefix.push((yaw, Heading::at(yaw).ok_or("Unsupported prefix yaw.")?));
     }
     let mut choices = Vec::new();
-    let mut ax = (1.0f64, -1.0f64);
-    let mut az = ax;
     for (i, &yaw) in yaws.iter().enumerate() {
         let h = Heading::at(yaw).ok_or("Unsupported steering yaw.")?;
         if yaws[..i].contains(&yaw) {
             return Err("Repeated yaw.");
         }
         choices.push((yaw, h));
+    }
+    Ok((prefix, choices))
+}
+
+/// After the fixed prefix, choose one yaw per tick. Limit counts simulated ticks,
+/// including shared prefixes. An interrupted search leaves the optimum open.
+pub fn search(
+    targets: &[(i32, i32)],
+    exit: Heading,
+    yaws: &[i32],
+    fixed: &[i32],
+    limit: u64,
+    method: Method,
+) -> Result<Report, &'static str> {
+    let (prefix, mut choices) = inputs(targets, yaws, fixed)?;
+    let ticks = targets.len() * 12;
+    let mut ax = (1.0f64, -1.0f64);
+    let mut az = ax;
+    for &(_, h) in &choices {
         ax = (ax.0.min(h.x), ax.1.max(h.x));
         az = (az.0.min(h.z), az.1.max(h.z));
     }

@@ -1,7 +1,7 @@
 #![dialect(Rust)]
 
 use motion::Heading;
-use motion::landing::{search, Method, YAWS};
+use motion::landing::{price_bound, search, Method, YAWS};
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
@@ -17,7 +17,7 @@ fn main() -> ExitCode {
 fn run() -> Result<(), &'static str> {
     let mut args = std::env::args().skip(1);
     let usage =
-        "Usage: ./stride land X Z EXIT [--via X Z]... [--prefix A,B,...] [--yaws A,B,...] [--limit STEPS] [--box|--clipped|--support|--dual|--guided|--exhaustive]";
+        "Usage: ./stride land X Z EXIT [--via X Z]... [--prefix A,B,...] [--yaws A,B,...] [[--limit STEPS] [--box|--clipped|--support|--dual|--guided|--exhaustive] | --prices DX,DZ,...]";
     let mut number = || args.next().ok_or(usage)?.parse::<i32>().map_err(|_| usage);
     let target = (number()?, number()?);
     let exit = Heading::at(number()?).ok_or("Unsupported exit yaw.")?;
@@ -25,15 +25,29 @@ fn run() -> Result<(), &'static str> {
     let mut prefix = Vec::new();
     let mut targets = Vec::new();
     let mut limit = None;
-    let mut method = Method::Box;
+    let mut method = None;
+    let mut prices = None;
     while let Some(flag) = args.next() {
         match flag.as_str() {
-            "--box" => method = Method::Box,
-            "--clipped" => method = Method::Clipped,
-            "--guided" => method = Method::Guided,
-            "--dual" => method = Method::Dual,
-            "--support" => method = Method::Support,
-            "--exhaustive" => method = Method::Exhaustive,
+            "--box" => method = Some(Method::Box),
+            "--clipped" => method = Some(Method::Clipped),
+            "--guided" => method = Some(Method::Guided),
+            "--dual" => method = Some(Method::Dual),
+            "--support" => method = Some(Method::Support),
+            "--exhaustive" => method = Some(Method::Exhaustive),
+            "--prices" => {
+                if prices.is_some() {
+                    return Err(usage);
+                }
+                let list = args.next().ok_or(usage)?;
+                let mut values = list.split(',');
+                let mut pairs = Vec::new();
+                while let Some(x) = values.next() {
+                    let z = values.next().ok_or(usage)?;
+                    pairs.push((x.parse().map_err(|_| usage)?, z.parse().map_err(|_| usage)?));
+                }
+                prices = Some(pairs);
+            }
             "--limit" => limit = Some(args.next().ok_or(usage)?.parse().map_err(|_| usage)?),
             "--via" => {
                 let x = args.next().ok_or(usage)?.parse().map_err(|_| usage)?;
@@ -54,12 +68,21 @@ fn run() -> Result<(), &'static str> {
             _ => return Err(usage),
         }
     }
-    let limit = limit.unwrap_or(if targets.is_empty() {
+    targets.push(target);
+    if let Some(pairs) = prices {
+        if limit.is_some() || method.is_some() {
+            return Err("Use --prices separately from search methods and --limit.");
+        }
+        let bound = price_bound(&targets, exit, &yaws, &prefix, &pairs)?;
+        println!("experimental upper {bound}");
+        return Ok(());
+    }
+    let method = method.unwrap_or(Method::Box);
+    let limit = limit.unwrap_or(if targets.len() == 1 {
         u64::MAX
     } else {
         50_000_000
     });
-    targets.push(target);
     let result = search(&targets, exit, &yaws, &prefix, limit, method)?;
     if let Some(counts) = result.schedules() {
         println!("schedules {}   simulated ticks {}", counts.total, result.steps);

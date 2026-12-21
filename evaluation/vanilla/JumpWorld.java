@@ -7,6 +7,8 @@ import java.util.UUID;
 import net.minecraft.client.Camera;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.MouseHandler;
+import net.minecraft.client.CameraType;
 import net.minecraft.client.OptionInstance;
 import net.minecraft.client.Options;
 import net.minecraft.client.ToggleKeyMapping;
@@ -84,7 +86,10 @@ final class JumpWorld extends ClientLevel {
     }
 
     LocalPlayer spawn() {
-        var game = blank(Minecraft.class);
+        return spawn(blank(Minecraft.class));
+    }
+
+    private LocalPlayer spawn(Minecraft game) {
         set(game, Minecraft.class, "gui", blank(Gui.class));
         set(game, Minecraft.class, "tutorial", blank(Tutorial.class));
         set(game, Minecraft.class, "options", KEYS);
@@ -105,18 +110,60 @@ final class JumpWorld extends ClientLevel {
         set(renderer, GameRenderer.class, "mainCamera", camera);
         set(game, Minecraft.class, "gameRenderer", renderer);
         player.input = new KeyboardInput(KEYS);
+        // LocalPlayer otherwise starts with auto-jump enabled until its first tick.
+        set(player, LocalPlayer.class, "autoJumpEnabled", false);
         player.setPos(0.5, 1.0, 0.5);
         player.setOnGround(true);
         return player;
     }
 
     void step(LocalPlayer player, int yaw, boolean jump) {
+        step(player, yaw, jump, false);
+    }
+
+    void step(LocalPlayer player, int yaw, boolean jump, boolean left) {
+        player.setYRot(yaw);
+        player.setXRot(0);
+        keyboard(player, jump, left);
+    }
+
+    private void keyboard(LocalPlayer player, boolean jump, boolean left) {
+        KEYS.keyLeft.setDown(left);
         KEYS.keyUp.setDown(true);
         KEYS.keySprint.setDown(true);
         KEYS.keyJump.setDown(jump);
-        player.setYRot(yaw);
-        player.setXRot(0);
         tickNonPassenger(player);
+    }
+
+    // Inject the accumulated count at the boundary between GLFW and the
+    // pinned client's own sensitivity, camera rotation and movement code.
+    final class MouseRun {
+        final LocalPlayer player;
+        private final MouseHandler handler;
+        private final java.lang.reflect.Field dx;
+        private final java.lang.reflect.Method turn;
+
+        MouseRun(double sensitivity, float yaw) throws ReflectiveOperationException {
+            var option = blank(OptionInstance.class);
+            set(option, OptionInstance.class, "value", sensitivity);
+            set(KEYS, Options.class, "sensitivity", option);
+            var game = blank(Minecraft.class);
+            player = spawn(game);
+            player.setYRot(yaw);
+            player.setXRot(0);
+            handler = new MouseHandler(game);
+            dx = MouseHandler.class.getDeclaredField("accumulatedDX");
+            turn = MouseHandler.class.getDeclaredMethod("turnPlayer", double.class);
+            dx.setAccessible(true);
+            turn.setAccessible(true);
+        }
+
+        void step(int count, boolean jump, boolean left) throws ReflectiveOperationException {
+            if (jump && !player.onGround()) throw new AssertionError("Airborne jump");
+            dx.setDouble(handler, count);
+            turn.invoke(handler, 0.05);
+            keyboard(player, jump, left);
+        }
     }
 
     private static Options keys() {
@@ -124,7 +171,10 @@ final class JumpWorld extends ClientLevel {
         set(options, Options.class, "autoJump", OptionInstance.createBoolean("options.autoJump", false));
         set(options, Options.class, "sprintWindow", new OptionInstance<>("options.sprintWindow",
                 OptionInstance.noTooltip(), (label, ignored) -> label, new OptionInstance.IntRange(0, 10),
-                7, OptionInstance.NO_ACTION));
+                0, OptionInstance.NO_ACTION));
+        set(options, Options.class, "invertXMouse", OptionInstance.createBoolean("x", false));
+        set(options, Options.class, "invertYMouse", OptionInstance.createBoolean("y", false));
+        set(options, Options.class, "cameraType", CameraType.FIRST_PERSON);
         var movement = KeyMapping.Category.MOVEMENT;
         set(options, Options.class, "keyUp", new KeyMapping("key.forward", 87, movement));
         set(options, Options.class, "keyLeft", new KeyMapping("key.left", 65, movement));
@@ -137,11 +187,9 @@ final class JumpWorld extends ClientLevel {
     }
 
     @Override public BlockState getBlockState(BlockPos pos) {
-        if (pos.getY() == 0) {
-            if (pos.getX() == 0 && pos.getZ() == 0) return Blocks.STONE.defaultBlockState();
-            for (var b : stones) {
-                if (b.x() == pos.getX() && b.z() == pos.getZ()) return Blocks.STONE.defaultBlockState();
-            }
+        if (pos.getX() == 0 && pos.getY() == 0 && pos.getZ() == 0) return Blocks.STONE.defaultBlockState();
+        for (var b : stones) {
+            if (b.x() == pos.getX() && b.y() == pos.getY() && b.z() == pos.getZ()) return Blocks.STONE.defaultBlockState();
         }
         return Blocks.AIR.defaultBlockState();
     }

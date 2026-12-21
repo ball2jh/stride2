@@ -1,0 +1,4 @@
+# One additional cube changes the oblique jump into a possible run.
+start 0 0 0
+stone 1 0 2
+goal 2 0 3

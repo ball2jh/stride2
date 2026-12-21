@@ -1,0 +1,159 @@
+-- Two full cubes at (0,0,0) and (1,0,1). The checker must establish
+-- start support before each move. A failure of that guard is inconclusive.
+from Prim.Native.Nat use ℕ, ◌+◌, ◌%◌, ◌*◌, ◌<◌, ◌≤◌
+from Rattle.motion.specs use clip, damp, drive, edge, floor_hit, gravity, resets, spans, vertical
+from Rattle.core.specs.Numbers.F64 use abs
+from RattleIeee.Arithmetic use add, mul, sub
+from RattleIeee.Bits use of_bits
+from RattleIeee.Compare use eq, le, lt, ne
+from RattleIeee.Float use Float, binary64, down, fin, inf, nan, neg, up
+from native.Bool use eqb, leb, ltb
+from std.Bool use Bool, beq, cond, false, not, true, ◌&&◌, ◌||◌
+from native.List use get_or, length
+from std.List use List, [], ◌∷◌
+from std.Path use ◌≡◌
+
+abbrev bits : ℕ → Float
+bits = of_bits binary64
+
+abbrev zero : Float
+zero = bits 0
+
+abbrev one : Float
+one = bits 4607182418800017408
+
+abbrev half : Float
+half = bits 4599075939685498880
+
+abbrev eps : Float
+eps = bits 4502148214488346440
+
+pub record State : Type 0 where
+    pub x : Float
+    pub y : Float
+    pub z : Float
+    pub vx : Float
+    pub vy : Float
+    pub vz : Float
+    pub ground : Bool
+
+abbrev pub spawn : State
+spawn =
+    let center = bits 4602678819172646912 in
+    record { x = center; y = one; z = center; vx = zero; vy = zero; vz = zero; ground = true }
+
+abbrev crosses : Float → Float → Bool
+crosses p b = spans (sub binary64 p half) (add binary64 p half) b
+
+abbrev pub supported : State → Bool
+supported p = le one p.y && crosses p.x zero && crosses p.z zero
+
+abbrev pub goal : State → Bool
+goal p = p.ground && eq p.y one && crosses p.x one && crosses p.z one
+
+abbrev pub heading : ℕ → Float × Float
+heading code =
+    let d = bits 4604544271108800512 in
+    get_or [ (zero,one), (neg d,d), (neg one,zero), (neg d,neg d),
+             (zero,neg one), (d,neg d), (one,zero), (d,d) ] (code % 8) (zero,zero)
+
+abbrev snap : Float → Float
+snap d = cond (lt (abs d) eps) zero d
+
+abbrev norm : Float → Float → Float → Float
+norm x y z = add binary64 (add binary64 (mul binary64 x x) (mul binary64 y y)) (mul binary64 z z)
+
+-- When the old footprint covers the start, crossing y=1 clips against
+-- that face. Both cubes have the same top. After Y resolution only a
+-- small-displacement snap can change X or Z.
+abbrev pub tick : State → ℕ → State
+tick p code =
+    let h = heading code in
+    let left = leb 8 (code % 16) in
+    let jump = leb 16 code in
+    let clear = resets p.vx p.vz in
+    let vx = drive (cond clear zero p.vx) h.0 h.1 p.ground true left jump in
+    let vz = drive (cond clear zero p.vz) h.1 (neg h.0) p.ground true left jump in
+    let vy = vertical p.vy jump in
+    let collision = lt (add binary64 p.y vy) one in
+    let dy = cond collision (clip p.y (add binary64 p.y (bits 4610785298287165440)) zero (snap vy)) vy in
+    let dx = cond collision (snap vx) vx in
+    let dz = cond collision (snap vz) vz in
+    let moved = norm dx dy dz in
+    let move = lt eps moved || lt (sub binary64 (norm vx vy vz) moved) eps in
+    record {
+        x = cond move (add binary64 p.x dx) p.x;
+        y = cond move (add binary64 p.y dy) p.y;
+        z = cond move (add binary64 p.z dz) p.z;
+        vx = damp vx p.ground;
+        vy = gravity (cond (ne vy dy) zero vy);
+        vz = damp vz p.ground;
+        ground = floor_hit vy dy;
+    }
+
+-- Compare a binary64 magnitude to an integer number of thousandths
+-- without rounding the conversion, even for subnormals.
+abbrev inside : Float → ℕ → Bool
+inside (fin _ m e) limit = leb (1000 * m * up e) (limit * down e)
+inside (inf _) _ = false
+inside (nan _ _ _) _ = false
+
+-- The real difference of two represented positions. Cross-multiply
+-- before subtracting so cancellation never hides displacement.
+abbrev distance : Float → Float → ℕ → Bool
+distance (fin s m e) (fin t n f) limit =
+    let a = 1000 * m * up e * down f in
+    let b = 1000 * n * up f * down e in
+    let room = limit * down e * down f in
+    cond (beq s t) (leb a (b + room) && leb b (a + room)) (leb (a + b) room)
+distance _ _ _ = false
+
+abbrev pub cap : State → ℕ → ℕ → ℕ × ℕ
+cap p v a = edge v p.ground (leb 16 a)
+
+abbrev pub fits : State → ℕ → ℕ → Bool
+fits p v a =
+    let q = tick p a in
+    let bound = cap p v a in
+    le one q.y && not (leb 16 a && q.ground)
+        && distance q.x p.x bound.0 && distance q.z p.z bound.0
+        && inside q.vx bound.1 && inside q.vz bound.1
+
+abbrev pub controls : State → ℕ
+controls p = cond p.ground 32 16
+
+-- No guard is allowed to discard a shorter solution. The lower proof
+-- separately establishes the start footprint guard at every prior prefix.
+abbrev pub Wins : State → List ℕ → Type 0
+Wins p [] = goal p ≡ true
+Wins p (a ∷ rest) = (a < controls p) × Wins (tick p a) rest
+
+abbrev pub Checked : State → ℕ → List ℕ → Type 0
+Checked p v [] = goal p ≡ true
+Checked p v (a ∷ rest) =
+    (a < controls p) × (supported p ≡ true) × (fits p v a ≡ true)
+        × Checked (tick p a) (cap p v a).1 rest
+
+abbrev pub Optimal : List ℕ → Type 0
+Optimal word =
+    Wins spawn word × Checked spawn 0 word
+        × ((other : List ℕ) → Wins spawn other → length word ≤ length other)
+
+-- A compact family of witnesses. The first move points diagonally at
+-- the goal. A cardinal finish needs enough momentum on the other axis.
+abbrev diagonal : ℕ → Bool
+diagonal a = eqb a 7 || eqb a 8
+
+abbrev pub pattern : ℕ → ℕ → ℕ → Bool
+pattern a b c =
+    let south = eqb c 0 || eqb c 9 in
+    let east = eqb c 6 || eqb c 15 in
+    let eastward = (leb 5 b && leb b 8) || leb 14 b in
+    let southward = leb b 1 || (leb 7 b && leb b 10) in
+    diagonal a && (diagonal c || (south && eastward) || (east && southward))
+
+abbrev pub check : State → ℕ → List ℕ → Bool
+check p v [] = goal p
+check p v (a ∷ rest) =
+    ltb a (controls p) && supported p && fits p v a
+        && check (tick p a) (cap p v a).1 rest

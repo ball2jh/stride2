@@ -3,9 +3,17 @@
 Read the [README](README.md) for the aim and entry point. Use independent
 judgment. Existing algorithms, boundaries and tools are open to challenge.
 
+After `./stride setup`, consult the pinned [Rattle skill](.toolchain/skills/rattle/SKILL.md)
+for `.rt` code, contracts and invariants, and the [AnTT skill](.toolchain/skills/antt/SKILL.md)
+for `.antt` definitions, proofs and diagnostics. Run checks with `./stride check`
+or use `./stride bazel` for individual targets.
+
 - Look for a better formulation of the problem before optimizing a search.
   Compare ideas under the same rules and compute budget. Check prior work
   before claiming novelty.
+- Follow surprising movement back to the game rule that causes it. Try to
+  isolate the effect in a small replay pair and find where it stops working.
+  A result specific to Minecraft is worth keeping.
 - Keep the evidence straight. A proof establishes its stated contract.
   Independent vanilla replay tests the model. A search timeout says nothing
   about impossibility. State the assumptions behind a bound or record.

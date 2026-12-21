@@ -10,13 +10,16 @@ import net.minecraft.server.Bootstrap;
 import static java.lang.Double.doubleToRawLongBits;
 
 public final class CheckJump {
-    record Stone(int x, int z) {}
+    record Stone(int x, int y, int z) {
+        Stone(int x, int z) { this(x, 0, z); }
+    }
 
     public static void main(String[] args) throws Exception {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
         String version = SharedConstants.getCurrentVersion().name();
         if (!version.equals(args[2])) throw new AssertionError("Unexpected Minecraft " + version);
+        CheckCourse.run(args[3], java.nio.file.Path.of(args[4]));
 
         // Grazing a face on tick 12 can change the displacement by less than 1e-7.
         var a = new Stone(1, 2);

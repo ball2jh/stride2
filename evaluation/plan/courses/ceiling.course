@@ -1,0 +1,4 @@
+# A head hit shortens the jump. The vertical bound must decline.
+start 0 0 0
+stone 0 4 1
+goal 0 1 2

@@ -1,0 +1,480 @@
+-- A run cannot cross the empty rows. A jump cannot land early.
+from Prim.Native.Nat use suc, zero as nil, ℕ, ◌<◌ as ◌<ℕ◌, ◌≤◌ as ◌≤ℕ◌
+from RattleGenerated.Prelude use pos, ℤ
+from RattleIntegers.Integer use negsuc
+use Rattle.motion.specs as motion
+from Rattle.motion.specs use drive, keyboard
+from Rattle.motion.specs.Ascent use State, adjust, position, finish, spawn
+from Rattle.motion.crate.proofs.Ascent use same, equal
+from Rattle.motion.specs.Gap use
+    Banks, Bound, Far, Lower, Move, Overlap, Projected, Rows, Sweep, Trace, advance, carry, center,
+    height, row, velocity, zero
+from RattleFloats.Proofs.FloatOps use InRange, add_val, mul_val
+from RattleFloats.Proofs.Rounding use abs-fl, fl_mono
+from RattleFloats.Proofs.Whole use int
+from RattleFloats.Value use HasVal, IsFinite, fl, grid_of, largest, val
+from RattleFloats.Solve.Rat use atom, follows, lin, ◌&◌
+from RattleIeee.Arithmetic use add, mul
+from RattleIeee.Bits use of_bits
+from RattleIeee.Float use Float, binary64
+from native.List use length
+from reals.Rational.Rat use abs, computes, nat, neg, ℚ, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌//◌, ◌≤◌
+from reals.Rational.RatLaws use nat_mono, ℚ_algebra, ≤_trans
+from reals.Solver.Order use abs-≤, abs-add, abs-mul, abs_nonneg, add-le-add, mul_mono₂, neg-≤-abs, ≤-abs
+from std.Bool use Bool, cond, false, true, false≢true, not, ◌&&◌
+from std.List use List, [], ◌∷◌
+from std.Logic use inl, inr, ◌⊎◌
+from std.Path use ap, refl, subst, sym, ◌≡◌
+
+abbrev distance : Float → ℚ
+distance x = abs (val x - 1 // 2)
+
+abbrev Contact : Float → Float → Type 0
+Contact x u = (distance x ≤ 81 // 100 + abs (val u))
+    ⊎ (219 // 100 ≤ distance x + abs (val u))
+
+abbrev Wins : State → Float → Float → List Move → Type 0
+Wins = Trace Contact (λ x. 219 // 100 ≤ distance x)
+
+range : (x b : ℚ) → abs x ≤ b → b ≤ largest binary64 → InRange binary64 x
+range x b h k = (lin (neg-≤-abs ℚ_algebra x & h & k) (reify atom) unfold follows in tt,
+    lin (≤-abs ℚ_algebra x & h & k) (reify atom) unfold follows in tt)
+
+rounded : (r : Float) (x b c : ℚ) → HasVal r (fl binary64 x)
+    → abs x ≤ b → fl binary64 b ≤ c → Bound r c
+rounded r x b c got h k = (got.0, rw (got.1, abs-fl) (≤_trans _ _ _ (fl_mono binary64 _ _ h) k))
+
+plus : (x y : Float) (a b c : ℚ) → Bound x a → Bound y b
+    → a + b ≤ largest binary64 → fl binary64 (a + b) ≤ c → Bound (add binary64 x y) c
+plus x y a b c u v small room =
+    let h = ≤_trans _ _ _ (abs-add ℚ_algebra (val x) (val y)) (add-le-add ℚ_algebra _ _ _ _ u.1 v.1) in
+    rounded _ _ _ _ (add_val binary64 x y u.0 v.0 (range _ _ h small)) h room
+
+times : (x y : Float) (a b c : ℚ) → Bound x a → Bound y b
+    → a * b ≤ largest binary64 → fl binary64 (a * b) ≤ c → Bound (mul binary64 x y) c
+times x y a b c u v small room =
+    let h : abs (val x * val y) ≤ a * b = rw (abs-mul ℚ_algebra (val x) (val y)) (mul_mono₂ ℚ_algebra _ _ _ _
+        (abs_nonneg ℚ_algebra _) (abs_nonneg ℚ_algebra _) u.1 v.1) in
+    rounded _ _ _ _ (mul_val binary64 x y u.0 v.0 (range _ _ h small)) h room
+
+
+-- Ground running adds at most 3/16 along either axis. This even
+-- permits forward and left to *both* point directly along that axis.
+abbrev thrust : Float → Float → Bool → Bool → Bool → Float
+thrust f s g sprint left = let a = keyboard g sprint left in
+    add binary64 (mul binary64 a f) (mul binary64 (cond left a zero) s)
+
+abbrev impulse : Bool → ℚ
+impulse ground = cond ground (3 // 16) (1 // 16)
+
+ground_coeff : (s l : Bool) → Bound (keyboard true s l) (cond l (3 // 32) (3 // 16))
+unfolding val computes
+ground_coeff true true = (tt,tt)
+ground_coeff true false = (tt,tt)
+ground_coeff false true = (tt,tt)
+ground_coeff false false = (tt,tt)
+
+kick : (f s : Float) (g sprint left : Bool) → Bound f 𝟙 → Bound s 𝟙
+    → Bound (thrust f s g sprint left) (impulse g)
+unfolding val fl grid_of computes
+kick f s true sprint true hf hs =
+    let a = keyboard true sprint true in
+    let h : Bound a (3 // 32) = ground_coeff sprint true in
+    plus _ _ (3 // 32) (3 // 32) (3 // 16)
+        (times a f (3 // 32) 𝟙 (3 // 32) h hf tt tt)
+        (times a s (3 // 32) 𝟙 (3 // 32) h hs tt tt) tt tt
+kick f s true sprint false hf hs =
+    let a = keyboard true sprint false in
+    let h : Bound a (3 // 16) = ground_coeff sprint false in
+    plus _ _ (3 // 16) 𝟘 (3 // 16)
+        (times a f (3 // 16) 𝟙 (3 // 16) h hf tt tt)
+        (times zero s 𝟘 𝟙 𝟘 (tt,tt) hs tt tt) tt tt
+kick f s false sprint left hf hs =
+    let a = keyboard false sprint left in
+    let h = air sprint left in
+    plus _ _ (1 // 32) (1 // 32) (1 // 16)
+        (times a f (1 // 32) 𝟙 (1 // 32) h.0 hf tt tt)
+        (times (cond left a zero) s (1 // 32) 𝟙 (1 // 32) h.1 hs tt tt) tt tt
+  where
+    air : (s l : Bool) → Bound (keyboard false s l) (1 // 32)
+        × Bound (cond l (keyboard false s l) zero) (1 // 32)
+    air false false = ((tt,tt),(tt,tt))
+    air false true = ((tt,tt),(tt,tt))
+    air true false = ((tt,tt),(tt,tt))
+    air true true = ((tt,tt),(tt,tt))
+
+-- Spawn starts with vy=0. Its first non-jump move ends airborne,
+-- so the second move uses air drag even if still above the start.
+pub data Phase : Type 0 where
+    start : Phase
+    air : Phase
+    run : Phase
+
+abbrev ground : Phase → Bool
+ground air = false
+ground _ = true
+
+abbrev incoming : Phase → ℚ
+incoming start = 𝟘
+incoming air = 1 // 8
+incoming run = 1 // 4
+
+abbrev outgoing : Phase → ℚ
+outgoing start = 1 // 8
+outgoing _ = 1 // 4
+
+abbrev step : Phase → ℚ
+step run = 7 // 16
+step _ = 3 // 16
+
+keep : (x : Float) (b : ℚ) (clear : Bool) → Bound x b → 𝟘 ≤ b → Bound (cond clear zero x) b
+unfolding val computes
+keep x b false h k = h
+keep x b true h k = (tt, k)
+
+nonneg : (p : Phase) → 𝟘 ≤ incoming p
+unfolding computes
+nonneg start = tt
+nonneg air = tt
+nonneg run = tt
+
+budget : (p : Phase) → (incoming p + impulse (ground p) ≤ largest binary64)
+    × (fl binary64 (incoming p + impulse (ground p)) ≤ step p)
+unfolding fl grid_of computes
+budget start = (tt,tt)
+budget air = (tt,tt)
+budget run = (tt,tt)
+
+speed : (p : Phase) (v : Float) (m : Move) → Bound v (incoming p)
+    → Bound m.forward 𝟙 → Bound m.side 𝟙 → (ground p && m.jump) ≡ false
+    → Bound (velocity v (ground p) m) (step p)
+speed p v m h f s idle =
+    let kept = keep v (incoming p) m.reset h (nonneg p) in
+    let pushed = kick m.forward m.side (ground p) m.sprint m.left f s in
+    let plain = plus _ _ (incoming p) (impulse (ground p)) (step p) kept pushed (budget p).0 (budget p).1 in
+    subst (λ j. Bound (drive (cond m.reset zero v) m.forward m.side (ground p) m.sprint m.left j) (step p)) (sym idle) plain
+
+drag : (p : Phase) (u : Float) (cancel : Bool) → Bound u (step p)
+    → Bound (carry u (ground p) cancel) (outgoing p)
+unfolding val fl grid_of computes
+drag start u c h = keep _ (1 // 8) c (times u (motion.drag true)
+    (3 // 16) (9 // 16) (1 // 8) h (tt,tt) tt tt) tt
+drag air u c h = keep _ (1 // 4) c (times u (motion.drag false)
+    (3 // 16) 𝟙 (1 // 4) h (tt,tt) tt tt) tt
+drag run u c h = keep _ (1 // 4) c (times u (motion.drag true)
+    (7 // 16) (9 // 16) (1 // 4) h (tt,tt) tt tt) tt
+
+loosen : (p : Phase) (u : Float) → Bound u (step p) → Bound u (7 // 16)
+unfolding computes
+loosen start u h = (h.0, ≤_trans (abs (val u)) (3 // 16) (7 // 16) h.1 tt)
+loosen air u h = (h.0, ≤_trans (abs (val u)) (3 // 16) (7 // 16) h.1 tt)
+loosen run u h = h
+
+-- A contact on the near row is allowed up to 0.81 + 7/16 from
+-- spawn. Even granting a further full move, the next sweep cannot
+-- reach the other bank (7/4 + 7/16 < 3 - 0.81).
+abbrev Near : Float → Type 0
+Near x = IsFinite x × (distance x ≤ 7 // 4)
+
+short : (d u : ℚ) → d ≤ 7 // 4 → u ≤ 7 // 16 → 219 // 100 ≤ d + u → ⊥
+unfolding computes
+short d u a b c =
+    let impossible : 219 // 100 ≤ 7 // 4 + 7 // 16 =
+            ≤_trans (219 // 100) (d + u) (7 // 4 + 7 // 16) c (add-le-add ℚ_algebra d (7 // 4) u (7 // 16) a b) in
+    absurd impossible
+
+close : (x u : Float) → Near x → Bound u (7 // 16) → Contact x u → distance x ≤ 5 // 4
+unfolding computes
+close x u h k (inl touched) =
+    ≤_trans (distance x) (81 // 100 + abs (val u)) (5 // 4) touched
+        (≤_trans (81 // 100 + abs (val u)) (81 // 100 + 7 // 16) (5 // 4)
+            (add-le-add ℚ_algebra (81 // 100) (81 // 100) (abs (val u)) (7 // 16) tt k.1) tt)
+close x u h k (inr far) = absurd (short (distance x) (abs (val u)) h.1 k.1 far)
+
+inside : (x : Float) → Near x → 219 // 100 ≤ distance x → ⊥
+unfolding computes
+inside x h far = absurd (≤_trans (219 // 100) (distance x) (7 // 4) far h.1)
+
+interval : (x u : ℚ) → abs (x - 1 // 2) ≤ 5 // 4 → abs u ≤ 7 // 16
+    → (neg (5 // 4) ≤ x + u) × (x + u ≤ 9 // 4)
+interval x u h k =
+    (lin (neg-≤-abs ℚ_algebra (x - 1 // 2) & h & neg-≤-abs ℚ_algebra u & k)
+        (reify atom) unfold follows in tt,
+     lin (≤-abs ℚ_algebra (x - 1 // 2) & h & ≤-abs ℚ_algebra u & k)
+        (reify atom) unfold follows in tt)
+
+radius : (x : ℚ) → neg (5 // 4) ≤ x → x ≤ 9 // 4 → abs (x - 1 // 2) ≤ 7 // 4
+radius x lo hi = abs-≤ ℚ_algebra (x - 1 // 2) (7 // 4)
+    (lin hi (reify atom) unfold follows in tt) (lin lo (reify atom) unfold follows in tt)
+
+move : (x u : Float) (stop : Bool) → IsFinite x → distance x ≤ 5 // 4
+    → Bound u (7 // 16) → Near (advance x u stop)
+unfolding fl grid_of computes
+move x u true hx h k = (hx, ≤_trans (distance x) (5 // 4) (7 // 4) h tt)
+move x u false hx h k =
+    let s = val x + val u in
+    let bounds = interval (val x) (val u) h k.1 in
+    let lo = neg (5 // 4) in
+    let hi = 9 // 4 in
+    let big = largest binary64 in
+    let got = add_val binary64 x u hx k.0
+            (≤_trans (neg big) lo s tt bounds.0, ≤_trans s hi big bounds.1 tt) in
+    let low = ≤_trans lo (fl binary64 lo) (fl binary64 s) tt (fl_mono binary64 lo s bounds.0) in
+    let high = ≤_trans (fl binary64 s) (fl binary64 hi) hi (fl_mono binary64 s hi bounds.1) tt in
+    (got.0, subst (λ t. abs (t - 1 // 2) ≤ 7 // 4) (sym got.1) (radius (fl binary64 s) low high))
+
+-- After a jump, and also after missing the floor, the rest of a
+-- short trace is forced. Check each binary64 displacement just once,
+-- allowing floor clipping and suppression at every tick.
+abbrev fall : State → Float
+fall p = motion.vertical p.vy false
+
+abbrev free : State → State
+free p = finish p (fall p) (fall p) false
+
+abbrev clear : ℕ → State → Bool
+clear nil p = not p.ground
+clear (suc n) p =
+    let v = fall p in
+    not p.ground && same (adjust p v v 0) v && same (position p v true) (position p v false)
+        && clear n (free p)
+
+abbrev launch : State
+launch = height spawn true false false
+
+abbrev first : State
+first = height spawn false false false
+
+abbrev missed : State
+missed = free first
+
+abbrev standing : State
+standing = height first false true false
+
+flight : clear 10 launch ≡ true
+flight = refl
+
+drop : clear 10 missed ≡ true
+drop = refl
+
+forced : (p : State) (j b s : Bool) → p.ground ≡ false
+    → adjust p (fall p) (fall p) 0 ≡ fall p
+    → position p (fall p) true ≡ position p (fall p) false
+    → height p j b s ≡ free p
+forced p j b s off clip unchanged =
+    let v = fall p in
+    let path : motion.vertical p.vy (p.ground && j) ≡ v = rw off in
+    let fixed : cond b (adjust p v v 0) v ≡ v = grind_qf only (clip) in
+    let q = free p in
+    subst (λ w. finish p w (cond b (adjust p w w 0) w) s ≡ q) (sym path)
+        (subst (λ d. finish p v d s ≡ q) (sym fixed) (stable p v s unchanged))
+  where
+    stable : (p : State) (v : Float) (s : Bool) → position p v true ≡ position p v false
+        → finish p v v s ≡ finish p v v false
+    stable p v false h = refl
+    stable p v true h =
+        let q = finish p v v false in
+        ap (λ y. record { y = y; vy = q.vy; ground = q.ground }) h
+
+parts : (a b c d : Bool) → not a && b && c && d ≡ true
+    → (a ≡ false) × (b ≡ true) × (c ≡ true) × (d ≡ true)
+parts a b c d h = grind_qf
+
+coast : (n : ℕ) (p : State) (x v : Float) (ms : List Move)
+    → clear n p ≡ true → Wins p x v ms → n <ℕ length ms
+coast nil p x v [] h win = absurd (grind_qf only (h, win.0))
+coast nil p x v (m ∷ ms) h win = omega
+coast (suc n) p x v [] h win =
+    let ok = parts p.ground _ _ _ h in
+    absurd (false≢true (rw ok.0 at win.0))
+coast (suc n) p x v (m ∷ ms) h win =
+    let w = fall p in
+    let ok = parts p.ground (same (adjust p w w 0) w) (same (position p w true) (position p w false))
+            (clear n (free p)) h in
+    let path = forced p m.jump m.floor m.suppress ok.0 (equal _ _ ok.1) (equal _ _ ok.2) in
+    let u = velocity v p.ground m in
+    let z = advance x u m.stop in
+    let d = carry u p.ground m.cancel in
+    omega (coast n (free p) z d ms ok.3 (subst (λ q. Wins q z d ms) path win.3))
+
+abbrev state : Phase → State
+state start = spawn
+state air = first
+state run = standing
+
+abbrev next : Phase → Phase
+next start = air
+next _ = run
+
+abbrev stays : Phase → Bool → Bool
+stays start b = true
+stays _ b = b
+
+-- Enumerate the vertical transitions from the only three states at
+-- floor height. A missed contact cannot be recovered by steering later.
+transition : (p : Phase) (j b s : Bool)
+    → height (state p) j b s ≡ cond (ground p && j) launch
+        (cond (stays p b) (state (next p)) missed)
+transition start false false false = refl
+transition start false false true = refl
+transition start false true false = refl
+transition start false true true = refl
+transition start true false false = refl
+transition start true false true = refl
+transition start true true false = refl
+transition start true true true = refl
+transition air j false false = refl
+transition air j false true = refl
+transition air j true false = refl
+transition air j true true = refl
+transition run false false false = refl
+transition run false false true = refl
+transition run false true false = refl
+transition run false true true = refl
+transition run true false false = refl
+transition run true false true = refl
+transition run true true false = refl
+transition run true true true = refl
+
+grounded : (p : Phase) → (state p).ground ≡ ground p
+grounded start = refl
+grounded air = refl
+grounded run = refl
+
+carry_bound : (p : Phase) → outgoing p ≡ incoming (next p)
+carry_bound start = refl
+carry_bound air = refl
+carry_bound run = refl
+
+contact : (p : Phase) (x u : Float) → Near x → (p ≡ start → x ≡ center)
+    → Bound u (7 // 16) → ((state (next p)).ground ≡ true → Contact x u)
+    → distance x ≤ 5 // 4
+unfolding val computes
+contact start x u h initial k touched = subst (λ y. distance y ≤ 5 // 4) (sym (initial refl)) tt
+contact air x u h initial k touched = close x u h k (touched refl)
+contact run x u h initial k touched = close x u h k (touched refl)
+
+later : (p : Phase) (x : Float) → next p ≡ start → x ≡ center
+later start x e = absurd (grind_qf only (e))
+later air x e = absurd (grind_qf only (e))
+later run x e = absurd (grind_qf only (e))
+
+cases : (b : Bool) → (b ≡ true) ⊎ (b ≡ false)
+cases true = inl refl
+cases false = inr refl
+
+exclude : (p : Phase) (x v : Float) (ms : List Move)
+    → Near x → (p ≡ start → x ≡ center) → Bound v (incoming p)
+    → Wins (state p) x v ms → 12 ≤ℕ length ms
+exclude p x v [] near initial capped win = absurd (inside x near win.1)
+exclude p x v (m ∷ ms) near initial capped win =
+    let u = velocity v (ground p) m in
+    let z = advance x u m.stop in
+    let d = carry u (ground p) m.cancel in
+    let q = height (state p) m.jump m.floor m.suppress in
+    let branch = transition p m.jump m.floor m.suppress in
+    let rest = subst (λ g. (q.ground ≡ true → Contact x (velocity v g m))
+            × Wins q (advance x (velocity v g m) m.stop) (carry (velocity v g m) g m.cancel) ms)
+        (grounded p) (win.2, win.3) in
+    let tail = subst (λ r. (r.ground ≡ true → Contact x u) × Wins r z d ms) branch rest in
+    let after : Bool → State = λ b. cond b launch (cond (stays p m.floor) (state (next p)) missed) in
+    let outcome : Bool → Type 0 = λ b. ((after b).ground ≡ true → Contact x u) × Wins (after b) z d ms in
+    elim (cases (ground p && m.jump)) [
+      | inl jumped ↦ omega (coast 10 launch z d ms flight (subst outcome jumped tail).1)
+      | inr idle ↦
+        let plain = subst outcome idle tail in
+        elim (cases (stays p m.floor)) [
+          | inr fell ↦ omega (coast 10 missed z d ms drop (rw fell at plain.1))
+          | inl stayed ↦
+            let next_win = rw stayed at plain in
+            let h = speed p v m capped win.0 win.1 idle in
+            let k = loosen p u h in
+            let loc = contact p x u near initial k next_win.0 in
+            let safe = move x u m.stop near.0 loc k in
+            let slower = subst (Bound d) (carry_bound p) (drag p u m.cancel h) in
+            omega (exclude (next p) z d ms safe (later p z) slower next_win.1)
+        ]
+    ]
+
+-- Derive the two distance tests from the actual projected block rows.
+far_row : (i : ℤ) → Far i → (nat 3 ≤ int i) ⊎ (nat 3 ≤ neg (int i))
+far_row (pos n) h = inl (nat_mono 3 n (grind_qf only (h)))
+far_row (negsuc n) h =
+    let bound = nat_mono 3 (suc n) (grind_qf only (h)) in
+    inr (lin bound (reify atom) unfold follows in tt)
+
+away : (p i e : ℚ) → (nat 3 ≤ i) ⊎ (nat 3 ≤ neg i)
+    → abs (p - i) ≤ 81 // 100 + e → 219 // 100 ≤ abs p + e
+away p i e (inl right) hit =
+    lin (right & neg-≤-abs ℚ_algebra (p - i) & hit & ≤-abs ℚ_algebra p) (reify atom) unfold follows in tt
+away p i e (inr left) hit =
+    lin (left & ≤-abs ℚ_algebra (p - i) & hit & neg-≤-abs ℚ_algebra p) (reify atom) unfold follows in tt
+
+on_start : (p e : ℚ) → abs (p - int (pos 0)) ≤ 81 // 100 + e → abs p ≤ 81 // 100 + e
+on_start p e hit = abs-≤ ℚ_algebra p (81 // 100 + e)
+    (lin (≤-abs ℚ_algebra (p - int (pos 0)) & hit) (reify atom) unfold follows in tt)
+    (lin (neg-≤-abs ℚ_algebra (p - int (pos 0)) & hit) (reify atom) unfold follows in tt)
+
+abbrev Block : Type 0
+Block = ℤ × ℤ × ℤ
+
+touch : (a : Bool) (bs : List Block) (x u : Float) → Rows a bs → Sweep a bs x u → Contact x u
+touch a [] x u _ never = absurd never
+touch a (b ∷ bs) x u rows (inr rest) = touch a bs x u rows.2 rest
+touch a (b ∷ bs) x u rows (inl h) =
+    let p = val x - 1 // 2 in
+    let e = abs (val u) in
+    elim rows.1 [
+      | inl at_start ↦ inl (on_start p e (subst (λ i. Overlap i x e) at_start h))
+      | inr far ↦ inr (away p (int (row a b)) e (far_row (row a b) far) h)
+    ]
+
+project : (a : Bool) (bs : List Block) (g : Block) → Rows a bs → Far (row a g)
+    → (p : State) (x v : Float) (ms : List Move)
+    → Trace (Sweep a bs) (λ z. Overlap (row a g) z (0 // 1)) p x v ms → Wins p x v ms
+project a bs g rows far p x v [] win =
+    let dist = away (val x - 1 // 2) (int (row a g)) (0 // 1) (far_row (row a g) far) win.1 in
+    (win.0, lin dist (reify atom) unfold follows in tt)
+project a bs g rows far p x v (m ∷ ms) win =
+    let u = velocity v p.ground m in
+    (win.0, win.1, λ hit. touch a bs x u rows (win.2 hit),
+        project a bs g rows far (height p m.jump m.floor m.suppress)
+            (advance x u m.stop) (carry u p.ground m.cancel) ms win.3)
+
+axis_bound : (a : Bool) (bs : List Block) (g : Block)
+    → Far (row a g) → Rows a bs → Projected a bs g
+unfolding val computes
+axis_bound a bs g far rows ms win = exclude start center zero ms (tt,tt) (λ _. refl) (tt,tt)
+    (project a bs g rows far spawn center zero ms win)
+
+pub lower : (bs : List Block) (g : Block) → Banks bs g → Lower bs g
+lower bs g (_, inl (far, rows)) = inl (axis_bound true bs g far rows)
+lower bs g (_, inr (far, rows)) = inr (axis_bound false bs g far rows)
+
+-- Check tightness on the oblique example, including the horizontal
+-- arithmetic. Start with the widened z component of the -191 count
+-- replay at sensitivity 0.5 (sine table slot 5216 + 16384). The mouse
+-- conversion itself is tested separately against the client.
+abbrev oblique : List Move
+oblique =
+    let a : Move = record {
+        jump = false; floor = false; suppress = false; sprint = true;
+        left = false; reset = false; stop = false; cancel = false;
+        forward = of_bits binary64 4606079444891729920; side = zero;
+    } in
+    [ record a { jump = true }, a, a, a, a, a, a, a, a, a, a, record a { floor = true } ]
+
+abbrev stones : List Block
+stones = [ (pos 0,pos 0,pos 0), (pos 2,pos 0,pos 3) ]
+
+in_flight : {A B : Type 0} → B → Bound (of_bits binary64 4606079444891729920) 𝟙
+    × Bound zero 𝟙 × (false ≡ true → A) × B
+unfolding val computes
+in_flight tail = ((tt,tt),(tt,tt),λ hit. absurd (false≢true hit),tail)
+
+pub tight : Trace (Sweep false stones) (λ x. Overlap (pos 3) x (0 // 1)) spawn center zero oblique
+unfolding val computes
+tight =
+    in_flight (in_flight (in_flight (in_flight (in_flight (in_flight
+    (in_flight (in_flight (in_flight (in_flight (in_flight
+        ((tt,tt),(tt,tt),λ _. inr (inl tt),(refl,tt))))))))))))

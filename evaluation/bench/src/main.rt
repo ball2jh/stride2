@@ -1,7 +1,7 @@
 #![dialect(Rust)]
 
 use motion::{Heading, sprint_route};
-use motion::landing::{search, Method, YAWS, MAX_JUMPS};
+use motion::landing::{price_bound, search, Method, YAWS, MAX_JUMPS};
 use std::time::Instant;
 
 fn course(pattern: &[i32]) -> (Vec<(i32, i32)>, Vec<i32>) {
@@ -213,6 +213,15 @@ fn generated_courses_match_exhaustive_finishes() {
             // Even with no simulation budget it must admit this witness.
             let root = search(&targets[..n], exit, &pattern, &[], 0, Method::Dual).unwrap();
             assert!(root.root_upper.unwrap() >= winner.score);
+            // Both signs must cover the exact finish, even for prices
+            // chosen without regard to the course or the exit.
+            let mut prices = vec![(0.0, 0.0); 2 * n];
+            for scale in [0.0, 0.005, -0.005] {
+                prices[2 * n - 4] = (-scale, scale);
+                prices[2 * n - 1] = (scale, -scale);
+                let cap = price_bound(&targets[..n], exit, &pattern, prefix, &prices).unwrap();
+                assert!(cap >= winner.score);
+            }
             for method in [
                 Method::Box,
                 Method::Clipped,

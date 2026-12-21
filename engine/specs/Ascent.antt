@@ -1,0 +1,97 @@
+-- Horizontal steering may select any sequence of full-cube faces,
+-- including no support at all. Heights below are block bases.
+from RattleGenerated.Prelude use pos, ℤ, ⊤, ◌≤ℤ◌
+from Prim.Native.Nat use min, ℕ, ◌≤◌
+from Rattle.motion.specs use clip, floor_hit, gravity, vertical
+from Rattle.core.specs.Numbers.F64 use abs
+from RattleIeee.Arithmetic use add, mul, sub
+from RattleIeee.Bits use of_bits
+from RattleIeee.Compare use eq, lt, ne
+from RattleIeee.Float use Float, binary64
+from native.Bool use eqb
+from native.List use length
+from std.Bool use Bool, cond, not, true, ◌&&◌
+from std.List use List, [], ◌∷◌
+from std.Path use ◌≡◌
+
+abbrev pub Layers : List (ℤ × ℤ × ℤ) → Type 0
+Layers [] = ⊤
+Layers (b ∷ rest) = (pos 0 ≤ℤ b.1) × (b.1 ≤ℤ pos 2) × Layers rest
+
+abbrev bits : ℕ → Float
+bits = of_bits binary64
+
+abbrev nil_speed : Float
+nil_speed = bits 0
+
+abbrev pub one : Float
+one = bits 4607182418800017408
+
+abbrev pub two : Float
+two = bits 4611686018427387904
+
+abbrev pub three : Float
+three = bits 4613937818241073152
+
+abbrev pub eps : Float
+eps = bits 4502148214488346440
+
+pub record State : Type 0 where
+    pub y : Float
+    pub vy : Float
+    pub ground : Bool
+
+abbrev pub spawn : State
+spawn = record { y = one; vy = nil_speed; ground = true }
+
+abbrev pub goal : Float → State → Bool
+goal target p = p.ground && eq p.y target
+
+-- A grounded or freshly landed player can step back onto the same
+-- level. The proof checks that every such base is integral, so a
+-- 0.6-block step cannot reach any other full-cube face.
+abbrev step : State → Float → Float → Float
+step p v d = cond (floor_hit v d)
+    (sub binary64 nil_speed (sub binary64 p.y (add binary64 p.y d)))
+    (cond p.ground nil_speed d)
+
+-- Operations 0..2 clip against a cube, 3 only snaps a tiny displacement
+-- (no horizontal overlap), 4 requests a step. Allow repeats in any order.
+abbrev pub adjust : State → Float → Float → ℕ → Float
+adjust p v d op =
+    let b = cond (eqb op 0) nil_speed (cond (eqb op 1) one two) in
+    let head = add binary64 p.y (bits 4610785298287165440) in
+    let snapped = cond (lt (abs d) eps) nil_speed d in
+    cond (eqb op 4) (step p v d) (cond (eqb op 3) snapped (clip p.y head b snapped))
+
+abbrev pub resolve : State → Float → Float → List ℕ → Float
+resolve p v d [] = d
+resolve p v d (op ∷ rest) = resolve p v (adjust p v d (min op 4)) rest
+
+-- Let the horizontal motion suppress any sufficiently small move.
+abbrev pub position : State → Float → Bool → Float
+position p d suppress = cond (suppress && not (lt eps (mul binary64 d d))) p.y (add binary64 p.y d)
+
+abbrev pub finish : State → Float → Float → Bool → State
+finish p v d suppress = record {
+    y = position p d suppress;
+    vy = gravity (cond (ne v d) nil_speed v);
+    ground = floor_hit v d;
+}
+
+pub record Move : Type 0 where
+    pub jump : Bool
+    pub ops : List ℕ
+    pub suppress : Bool
+
+abbrev pub tick : State → Move → State
+tick p m =
+    let v = vertical p.vy (p.ground && m.jump) in
+    finish p v (resolve p v v m.ops) m.suppress
+
+abbrev pub Wins : Float → State → List Move → Type 0
+Wins target p [] = goal target p ≡ true
+Wins target p (m ∷ rest) = Wins target (tick p m) rest
+
+abbrev pub Lower : Float → ℕ → Type 0
+Lower target n = (word : List Move) → Wins target spawn word → n ≤ length word

@@ -1,0 +1,5 @@
+# Land one block lower against the wall, then jump back up toward +Z.
+start 0 0 0
+stone 3 -1 0
+stone 4 0 0
+goal 3 0 2

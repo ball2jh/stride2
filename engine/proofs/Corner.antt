@@ -1,0 +1,94 @@
+from Prim.Native.Nat use ℕ, ◌<◌, ◌≤◌
+from Rattle.motion.specs.Corner use
+    State, Checked, Optimal, Wins, cap, check, pattern, controls, fits, goal, spawn, supported, tick
+from native.Bool use all_below, ltb, ltb-eq-true_iff, of_all_below
+from native.List use length
+from std.Bool use Bool, beq, false, false≢true, not, true, ◌&&◌, ◌||◌
+from std.List use List, [], ◌∷◌
+from std.Path use refl, ◌≡◌
+
+abbrev second : ℕ → ℕ → Bool
+second a b =
+    let p = tick spawn a in
+    fits p (cap spawn 0 a).1 b && not (goal (tick p b))
+
+abbrev row : ℕ → Bool
+row a =
+    let p = tick spawn a in
+    fits spawn 0 a && supported p && not p.ground && all_below 16 (second a)
+
+pub checked : all_below 32 row ≡ true
+checked = refl
+
+-- Split the computed conjunctions without unfolding floating point inside
+-- the arithmetic solver.
+parts : (a b c d : Bool) → a && b && not c && d ≡ true
+    → (a ≡ true) × (b ≡ true) × (c ≡ false) × (d ≡ true)
+parts a b c d h = grind_qf
+
+miss : (ok hit : Bool) → ok && not hit ≡ true → hit ≡ true → ⊥
+miss ok hit h g = grind_qf
+
+airborne : (a : ℕ) → a < 32 → ((tick spawn a).ground ≡ false) × (all_below 16 (second a) ≡ true)
+airborne a legal =
+    let p = tick spawn a in
+    let h = parts (fits spawn 0 a) (supported p) p.ground (all_below 16 (second a))
+        (of_all_below 32 row checked a legal) in
+    (h.2, h.3)
+
+pub lower : (word : List ℕ) → Wins spawn word → 3 ≤ length word
+lower [] won = absurd (false≢true won)
+lower (a ∷ []) won = absurd (false≢true (rw (airborne a won.0).0 at won.1))
+lower (a ∷ b ∷ []) won =
+    let p = tick spawn a in
+    let h = airborne a won.0 in
+    let air : b < 16 = rw h.0 at won.1.0 in
+    let test = of_all_below 16 (second a) h.1 b air in
+    absurd (miss (fits p (cap spawn 0 a).1 b) (goal (tick p b)) test won.1.1)
+lower (a ∷ b ∷ c ∷ rest) won = omega
+
+abbrev accepted : ℕ → ℕ → ℕ → Bool
+accepted a b c = not (pattern a b c) || check spawn 0 (a ∷ b ∷ c ∷ [])
+
+table : all_below 16 (λ a. all_below 16 (λ b. all_below 16 (accepted a b))) ≡ true
+table = refl
+
+split : (a b c d : Bool) → a && b && c && d ≡ true
+    → (a ≡ true) × (b ≡ true) × (c ≡ true) × (d ≡ true)
+split a b c d h = grind_qf
+
+sound : (p : State) (v : ℕ) (word : List ℕ)
+    → check p v word ≡ true → Checked p v word
+sound p v [] ok = ok
+sound p v (a ∷ rest) ok =
+    let h = split (ltb a (controls p)) (supported p) (fits p v a)
+        (check (tick p a) (cap p v a).1 rest) ok in
+    ((ltb-eq-true_iff a (controls p)).0 h.0, h.1, h.2, sound (tick p a) (cap p v a).1 rest h.3)
+
+wins : (p : State) (v : ℕ) (word : List ℕ) → Checked p v word → Wins p word
+wins p v [] ok = ok
+wins p v (a ∷ rest) ok = (ok.0, wins (tick p a) (cap p v a).1 rest ok.3)
+
+pub certify : (a b c : ℕ) → a < 16 → b < 16 → c < 16 → pattern a b c ≡ true
+    → Optimal (a ∷ b ∷ c ∷ [])
+certify a b c ha hb hc allowed =
+    let rows = of_all_below 16 (λ i. all_below 16 (λ j. all_below 16 (accepted i j))) table a ha in
+    let cols = of_all_below 16 (λ j. all_below 16 (accepted a j)) rows b hb in
+    let entry = of_all_below 16 (accepted a b) cols c hc in
+    let ok = sound spawn 0 (a ∷ b ∷ c ∷ []) (rw allowed at entry) in
+    (wins spawn 0 (a ∷ b ∷ c ∷ []) ok, ok, lower)
+
+pub optimal : Optimal (8 ∷ 8 ∷ 8 ∷ [])
+optimal = certify 8 8 8 omega omega omega refl
+
+-- Also check all legal final moves, including jumps and misses.
+abbrev final_moves : ℕ → ℕ → Bool
+final_moves a b =
+    let p = tick spawn a in
+    let q = tick p b in
+    let v = (cap p (cap spawn 0 a).1 b).1 in
+    supported q && all_below (controls q) (λ c.
+        fits q v c && beq (goal (tick q c)) (ltb a 16 && ltb c 16 && pattern a b c))
+
+pub complete : all_below 32 (λ a. all_below 16 (final_moves a)) ≡ true
+complete = refl

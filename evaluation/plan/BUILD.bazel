@@ -1,0 +1,23 @@
+load("@rattle//bazel:rules.bzl", "rattle_binary")
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
+
+rattle_binary(
+    name = "plan",
+    o3 = True,
+    deps = [
+        "//engine:motion",
+        "//evaluation:bounds",
+        "@rattle//library/std",
+    ],
+)
+
+sh_test(
+    name = "plan_test",
+    size = "small",
+    srcs = ["check.sh"],
+    args = [
+        "$(rootpath :plan)",
+        "$(rootpath courses/drop.course)",
+    ],
+    data = [":plan"] + glob(["courses/*.course"]),
+)

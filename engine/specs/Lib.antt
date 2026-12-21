@@ -1,0 +1,123 @@
+pub mod Ascent
+pub mod Corner
+pub mod Gap
+
+from Rattle.core.specs.Numbers.F64 use abs
+from Prim.Native.Nat use max, ℕ, ◌*◌, ◌+◌, ◌/◌
+from RattleIeee.Arithmetic use add, mul, sub
+from RattleIeee.Bits use of_bits
+from RattleIeee.Compare use le, lt, ne
+from RattleIeee.Float use Float, binary32, binary64
+from std.Bool use Bool, cond, false, true
+from std.Path use ◌≡◌
+
+-- Each product and sum rounds separately. Thrust and drag below are the
+-- widened game constants, including the binary32 rounding at launch.
+abbrev pub impulse : Float → Float → Bool → Float
+impulse v h launch =
+    cond launch
+        (add binary64 (add binary64 v (mul binary64 h (of_bits binary64 4596373779694328218)))
+            (mul binary64 (of_bits binary64 4593758089477857536) h))
+        (add binary64 v (mul binary64 (of_bits binary64 4583001331161099008) h))
+
+abbrev pub drag : Bool → Float
+drag launch = cond launch (of_bits binary64 4603093150909595648) (of_bits binary64 4606371771103313920)
+
+abbrev pub resets : Float → Float → Bool
+resets x z = lt (add binary64 (mul binary64 x x) (mul binary64 z z)) (of_bits binary64 4531430287800576831)
+
+abbrev pub steer : Float → Float → Float → Float → Bool → Float × Float
+steer vx vz hx hz launch =
+    let clear = resets vx vz in
+    let zero = of_bits binary64 0 in
+    (impulse (cond clear zero vx) hx launch, impulse (cond clear zero vz) hz launch)
+
+abbrev pub damp : Float → Bool → Float
+damp v launch = mul binary64 v (drag launch)
+
+-- On a supported landing snap changes displacement only. This calculation
+-- does not apply to a wall that cancels a velocity component.
+abbrev pub from_rest : Float → Bool → Float
+from_rest h launch = damp (impulse (of_bits binary64 0) h launch) launch
+
+abbrev pub Separated : Float → Float → Type 0
+Separated x z =
+    (resets (from_rest x false) (from_rest z false) ≡ false) ×
+    (resets (from_rest x true) (from_rest z true) ≡ false)
+
+-- Entity.turn receives the scaled mouse delta narrowed to binary32.
+abbrev pub turn : Float → Float → Float
+turn yaw scaled = add binary32 yaw (mul binary32 scaled (of_bits binary32 1041865114))
+
+-- KeyboardInput rounds the forward-left components before yaw rotation.
+-- Facing and movement direction differ for a diagonal sprint jump.
+abbrev pub keyboard : Bool → Bool → Bool → Float
+keyboard ground sprint left =
+    let walking = cond ground (of_bits binary64 4591870180174331904) (of_bits binary64 4581421828802609152) in
+    let running = cond ground (of_bits binary64 4593851764268072960) (of_bits binary64 4583151210806116352) in
+    let component = cond left (of_bits binary64 4604544270571929600) (of_bits binary64 4607002274986721280) in
+    mul binary64 component (cond sprint running walking)
+
+abbrev pub drive : Float → Float → Float → Bool → Bool → Bool → Bool → Float
+drive v forward side ground sprint left jump =
+    let a = keyboard ground sprint left in
+    let boost = add binary64 v (mul binary64 forward (of_bits binary64 4596373779694328218)) in
+    let thrust = add binary64 (mul binary64 a forward)
+        (mul binary64 (cond left a (of_bits binary64 0)) side) in
+    add binary64 (cond jump (cond sprint boost v) v) thrust
+
+abbrev pub vertical : Float → Bool → Float
+vertical v jump =
+    let vy = cond (lt (abs v) (of_bits binary64 4569063951553953530)) (of_bits binary64 0) v in
+    let boost = of_bits binary64 4601237667055665152 in
+    cond jump (cond (lt vy boost) boost vy) vy
+
+abbrev pub gravity : Float → Float
+gravity v = mul binary64 (sub binary64 v (of_bits binary64 4590429028186199163))
+    (of_bits binary64 4607002274986721280)
+
+abbrev pub floor_hit : Float → Float → Bool
+floor_hit vy dy = cond (lt vy (of_bits binary64 0)) (ne vy dy) false
+
+abbrev epsilon : Float
+epsilon = of_bits binary64 4502148214488346440
+
+abbrev top : Float → Float
+top b = add binary64 b (of_bits binary64 4607182418800017408)
+
+-- A face touched at exactly epsilon is included on just one side.
+abbrev pub spans : Float → Float → Float → Bool
+spans lo hi b = cond (lt (add binary64 lo epsilon) (top b)) (le b (sub binary64 hi epsilon)) false
+
+abbrev pub clip : Float → Float → Float → Float → Float
+clip lo hi b d =
+    let zero = of_bits binary64 0 in
+    let ahead = sub binary64 b hi in
+    let behind = sub binary64 (top b) lo in
+    let neg_eps = of_bits binary64 13725520251343122248 in
+    cond (lt zero d)
+        (cond (lt (sub binary64 hi epsilon) b)
+            (cond (le neg_eps ahead) (cond (lt ahead d) ahead d) d) d)
+        (cond (lt d zero)
+            (cond (le (top b) (add binary64 lo epsilon))
+                (cond (le behind epsilon) (cond (lt d behind) behind d) d) d) d)
+
+-- Per-axis magnitudes, in thousandths of a block. Round outwards at
+-- acceleration, contact and drag. A jump forces the next tick into air.
+abbrev pub speed : ℕ → Bool → Bool → ℕ
+speed v ground jump = v + cond ground (cond jump 331 131) 27
+
+abbrev pub edge : ℕ → Bool → Bool → ℕ × ℕ
+edge v ground jump =
+    let u = speed v ground jump in
+    (u + 1, (u * cond ground 547 911 + 999) / 1000)
+
+abbrev pub choices : ℕ → ℕ → ℕ → Bool → ℕ × ℕ
+choices air run jump last = (max air (max run (cond last 0 jump)), air)
+
+abbrev pub cell : (ℕ → ℕ × ℕ) → ℕ → Bool → ℕ × ℕ
+cell prev v last =
+    let a = edge v false false in
+    let r = edge v true false in
+    let b = edge v true true in
+    choices (a.0 + (prev a.1).0) (r.0 + (prev r.1).0) (b.0 + (prev b.1).1) last

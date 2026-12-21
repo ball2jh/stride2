@@ -1,0 +1,280 @@
+#![dialect(Rust)]
+
+use motion::course::{Course, Input, Mouse, MouseInput, Player, SPAWN, MAX_TICKS};
+use std::process::ExitCode;
+
+fn main() -> ExitCode {
+    match run() {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(reason) => {
+            eprintln!("{reason}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+const CODES: &[u8] = b"0123456789abcdefghijklmnopqrstuv";
+
+fn publish(steps: u64, word: &[u8]) {
+    let mut inputs = String::new();
+    for &code in word {
+        inputs.push(CODES[code as usize] as char);
+    }
+    if word.is_empty() {
+        inputs.push('-');
+    }
+    println!("route {} at {} --replay {}", word.len(), steps, inputs);
+}
+
+fn run() -> Result<(), &'static str> {
+    let mut args = std::env::args().skip(1);
+    let file = args.next().ok_or(
+        "Expected COURSE [--mouse S] [--limit STEPS] [--horizon TICKS] or COURSE [--mouse S] (--replay|--verify) INPUTS.",
+    )?;
+    let text = std::fs::read_to_string(&file).map_err(|_| "Cannot read course.")?;
+    let course = Course::parse(&text)?;
+    let mut limit = 100000u64;
+    let mut horizon = 128usize;
+    let mut sensitivity = None;
+    let mut yaw = None;
+    let mut max_dx = None;
+    let mut replay_word = None;
+    let mut search = false;
+    while let Some(flag) = args.next() {
+        let value = args.next().ok_or("Missing option value.")?;
+        match flag.as_str() {
+            "--limit" => limit = value.parse().map_err(|_| "Invalid limit.")?,
+            "--horizon" => horizon = value.parse().map_err(|_| "Invalid horizon.")?,
+            "--mouse" => {
+                sensitivity = Some(value.parse().map_err(|_| "Invalid sensitivity.")?);
+                continue;
+            }
+            "--yaw" => {
+                yaw = Some(value.parse().map_err(|_| "Invalid yaw.")?);
+                continue;
+            }
+            "--max-dx" => {
+                max_dx = Some(value.parse().map_err(|_| "Invalid count limit.")?);
+                continue;
+            }
+            "--replay" | "--verify" if !search && args.next().is_none() => {
+                replay_word = Some((value, flag == "--verify"));
+                break;
+            }
+            _ => return Err("Expected planning options or a final --replay or --verify sequence."),
+        }
+        search = true;
+    }
+    if let Some(s) = sensitivity {
+        let start = yaw.unwrap_or(0.0);
+        let cap = max_dx.unwrap_or(i32::MAX);
+        let mouse = Mouse::new(s, start, cap)?;
+        if let Some((value, verify)) = replay_word {
+            let actions = decode_mouse(&value)?;
+            if verify {
+                let lower = course.gap_lower();
+                if lower == 0 || actions.len() != lower {
+                    return Err("No matching flat gap bound for this course and length.");
+                }
+                replay_mouse(&course, mouse, &actions, true)?;
+                report_gap(lower, actions.len());
+                return Ok(());
+            }
+            return replay_mouse(&course, mouse, &actions, false);
+        }
+        let result = course.plan_mouse(mouse, horizon, limit, |steps, word| {
+            let mut actions = String::new();
+            for action in word {
+                if !actions.is_empty() {
+                    actions.push(',');
+                }
+                let mode = action.left as usize + 2 * action.jump as usize;
+                actions.push(KEYS[mode] as char);
+                actions.push_str(&action.dx.to_string());
+            }
+            if actions.is_empty() {
+                actions.push('-');
+            }
+            println!("route {} at {} --mouse {} --yaw {} --max-dx {} --replay {}",
+                word.len(), steps, s, start, cap, actions);
+        })?;
+        println!("steps {} horizon {}", result.steps, horizon);
+        let lower = course.gap_lower();
+        if let Some(best) = result.best {
+            if lower > best.len() {
+                return Err("Flat gap bound exceeded replay length.");
+            }
+            if lower != 0 {
+                replay_mouse(&course, mouse, &best, true)?;
+                report_gap(lower, best.len());
+            } else {
+                println!("upper {}", best.len());
+            }
+        } else if lower != 0 {
+            println!("conditional flat lower {lower} upper unknown");
+        } else {
+            println!("upper unknown");
+        }
+        return Ok(());
+    }
+    if yaw.is_some() || max_dx.is_some() {
+        return Err("--yaw and --max-dx require --mouse SENSITIVITY.");
+    }
+    if let Some((value, verify)) = replay_word {
+        let word = decode(&value)?;
+        if !verify {
+            return replay(&course, &word);
+        }
+        if !report_certificate(&course, &word)? {
+            return Err("No matching certificate for this course and input sequence.");
+        }
+        return Ok(());
+    }
+    let result = course.plan(horizon, limit, publish)?;
+    println!("steps {} refinement {} horizon {}", result.steps, result.refinement_steps, horizon);
+    let vertical = course.ascent_lower();
+    if let Some(best) = result.best {
+        let lower = result.lower as u32;
+        let achieved = best.len() as u32;
+        if lower > achieved || vertical > best.len() {
+            return Err("Lower bound exceeded replay length.");
+        }
+        if report_certificate(&course, &best)? {
+            return Ok(());
+        }
+        if vertical != 0 {
+            println!("vertical lower {vertical}");
+        }
+        println!("conditional lower {} upper {} gap {}", lower, achieved, bounds::gap(lower, achieved));
+    } else if vertical != 0 && vertical >= result.lower {
+        println!("vertical lower {vertical} upper unknown");
+    } else {
+        println!("conditional lower {} upper unknown", result.lower);
+    }
+    Ok(())
+}
+
+fn report_certificate(course: &Course, word: &[u8]) -> Result<bool, &'static str> {
+    if course.certified_corner(word) {
+        println!("certified corner lower {} upper {} gap 0", word.len(), word.len());
+        return Ok(true);
+    }
+    let bound = course.ascent_lower();
+    if bound == 0 || word.len() != bound {
+        return Ok(false);
+    }
+    // Reconstruct the upper bound without trusting any planner state.
+    let mut player = SPAWN;
+    for &code in word {
+        if course.reached(player) {
+            return Err("Goal reached before the vertical bound.");
+        }
+        player = course
+            .tick(player, Input::from_code(code).ok_or("Invalid input code.")?)
+            .ok_or("Cannot press jump in the air.")?;
+    }
+    if !course.reached(player) {
+        return Err("Replay missed the goal.");
+    }
+    println!("vertical lower {bound} replayed upper {bound} gap 0");
+    Ok(true)
+}
+
+fn decode(word: &str) -> Result<Vec<u8>, &'static str> {
+    if word == "-" {
+        return Ok(Vec::new());
+    }
+    if word.len() > MAX_TICKS {
+        return Err("Replay exceeds 512 ticks.");
+    }
+    let mut result = Vec::new();
+    for c in word.bytes() {
+        let code = CODES
+            .iter()
+            .position(|&v| v == c)
+            .ok_or("Invalid input code.")?;
+        result.push(code as u8);
+    }
+    Ok(result)
+}
+
+fn replay(course: &Course, word: &[u8]) -> Result<(), &'static str> {
+    let mut player = SPAWN;
+    for (i, &code) in word.iter().enumerate() {
+        player = course
+            .tick(player, Input::from_code(code).unwrap())
+            .ok_or("Cannot press jump in the air.")?;
+        trace(course, i + 1, player, None);
+    }
+    Ok(())
+}
+
+const KEYS: &[u8] = b"fljb";
+
+fn report_gap(lower: usize, upper: usize) {
+    println!("conditional flat lower {lower} replayed upper {upper} gap {}", upper - lower);
+}
+
+fn decode_mouse(word: &str) -> Result<Vec<MouseInput>, &'static str> {
+    let mut actions = Vec::new();
+    if word == "-" {
+        return Ok(actions);
+    }
+    for (i, token) in word.split(',').enumerate() {
+        if i >= MAX_TICKS {
+            return Err("Replay exceeds 512 ticks.");
+        }
+        let key = KEYS
+            .iter()
+            .position(|&k| token.as_bytes().first() == Some(&k))
+            .ok_or("Expected f, l, j or b followed by a signed mouse count.")?;
+        let action = MouseInput {
+            dx: token[1..].parse().map_err(|_| "Invalid mouse count.")?,
+            left: key & 1 != 0,
+            jump: key >= 2,
+        };
+        actions.push(action);
+    }
+    Ok(actions)
+}
+
+fn replay_mouse(
+    course: &Course,
+    mouse: Mouse,
+    actions: &[MouseInput],
+    verify: bool,
+) -> Result<(), &'static str> {
+    let mut player = SPAWN;
+    let mut yaw = mouse.start_yaw();
+    for (i, &action) in actions.iter().enumerate() {
+        if verify && course.reached(player) {
+            return Err("Goal reached before the last input.");
+        }
+        let (next, input) = mouse
+            .apply(yaw, action)
+            .ok_or("Mouse count exceeds --max-dx.")?;
+        player = course
+            .tick(player, input)
+            .ok_or("Cannot press jump in the air.")?;
+        yaw = next;
+        if !verify {
+            trace(course, i + 1, player, Some(yaw));
+        }
+    }
+    if verify && !course.reached(player) {
+        return Err("Replay missed the goal.");
+    }
+    Ok(())
+}
+
+fn trace(course: &Course, tick: usize, player: Player, yaw: Option<f32>) {
+    let p = player.motion;
+    print!("{} {} {} {} {} {} {} {} {} {} {}",tick,
+        p.x.to_bits() as i64,p.y.to_bits() as i64,p.z.to_bits() as i64,
+        p.vx.to_bits() as i64,p.vy.to_bits() as i64,p.vz.to_bits() as i64,
+        p.grounded as u8,player.sprinting as u8,player.hard_wall as u8,course.reached(player) as u8);
+    if let Some(y) = yaw {
+        print!(" {}", y.to_bits() as i32);
+    }
+    println!();
+}

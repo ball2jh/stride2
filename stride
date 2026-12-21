@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
+# Bazel runs the binary in its runfiles tree. Resolve a course at the caller.
+if [[ ${1:-} == plan && $# -ge 2 && $2 != /* ]]; then
+    set -- plan "$PWD/$2" "${@:3}"
+fi
 cd "$(dirname "$0")"
 
 revision=3237c1496bb7566637d2bacf51c67d8c984d4e56
@@ -15,8 +19,10 @@ usage() {
 ./stride check                Check Rattle proofs and run all tests
 ./stride jump YAWS [X Z]...   Replay one to ten sprint jumps
 ./stride land X Z EXIT        Optimize exit speed with repeated --via X Z
+./stride plan COURSE          Find a route, --replay INPUTS or --verify INPUTS
+./stride plan COURSE --mouse S  Plan or replay mouse counts [--yaw DEG] [--max-dx N]
 ./stride bench [STEPS [--mixed]]  Measure search on generated courses
-./stride vanilla              Compare jumps against the pinned Minecraft client
+./stride vanilla              Compare routes against the pinned Minecraft client
 ./stride fmt                  Format project Rattle sources in place
 ./stride bazel ARGS...        Run Bazel in this workspace
 HELP
@@ -50,7 +56,7 @@ prepare() (
 case ${1:-help} in
     help|-h|--help) usage; exit 0 ;;
     setup|check|fmt) [[ $# == 1 ]] || fail "See ./stride help" ;;
-    jump|land|bench|bazel) ;;
+    jump|land|bench|plan|bazel) ;;
     vanilla) [[ $# == 1 ]] || fail "See ./stride help"; exec evaluation/vanilla/check ;;
     *) usage >&2; exit 2 ;;
 esac
@@ -78,6 +84,6 @@ case $1 in
         if ((${#paths[@]})); then
             exec "$bazel" "${startup[@]}" run @rattle//tools/format/cli:rattle_format -- "${paths[@]}"
         fi ;;
-    jump|land|bench) name=$1; shift; exec "$bazel" "${startup[@]}" run "//evaluation/$name" -- "$@" ;;
+    jump|land|bench|plan) name=$1; shift; exec "$bazel" "${startup[@]}" run "//evaluation/$name" -- "$@" ;;
     bazel) shift; exec "$bazel" "${startup[@]}" "$@" ;;
 esac

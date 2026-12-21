@@ -1,0 +1,98 @@
+-- A projection onto one horizontal axis. Only row zero and rows at
+-- least three blocks from zero may contain cubes. All tops are at y=1.
+from RattleGenerated.Prelude use pos, ℤ, ⊤, ◌≤ℤ◌
+from RattleIntegers.Integer use negsuc
+from RattleFloats.Proofs.Whole use int
+from Prim.Native.Nat use ℕ, ◌≤◌ as ◌≤ℕ◌
+from Rattle.motion.specs use damp, drive, vertical
+from Rattle.motion.specs.Ascent use State, adjust, finish, spawn
+from RattleFloats.Value use IsFinite, val
+from RattleIeee.Arithmetic use add
+from RattleIeee.Bits use of_bits
+from RattleIeee.Float use Float, binary64
+from native.List use length
+from reals.Rational.Rat use abs, ℚ, 𝟙, ◌+◌, ◌-◌, ◌//◌, ◌≤◌
+from std.Bool use Bool, cond, false, true, ◌&&◌
+from std.List use List, [], ◌∷◌
+from std.Logic use ◌⊎◌
+from std.Path use ◌≡◌
+
+abbrev pub Bound : Float → ℚ → Type 0
+Bound x r = IsFinite x × (abs (val x) ≤ r)
+
+abbrev pub zero : Float
+zero = of_bits binary64 0
+
+abbrev pub center : Float
+center = of_bits binary64 4602678819172646912
+
+pub record Move : Type 0 where
+    pub jump : Bool
+    pub floor : Bool
+    pub suppress : Bool
+    pub sprint : Bool
+    pub left : Bool
+    pub reset : Bool
+    pub stop : Bool
+    pub cancel : Bool
+    pub forward : Float
+    pub side : Float
+
+-- At one common floor height there is only one possible clipping face.
+-- A step back onto the floor gives the same height as clipping there.
+abbrev pub height : State → Bool → Bool → Bool → State
+height p jump floor suppress =
+    let v = vertical p.vy (p.ground && jump) in
+    finish p v (cond floor (adjust p v v 0) v) suppress
+
+abbrev pub velocity : Float → Bool → Move → Float
+velocity v ground m = drive (cond m.reset zero v) m.forward m.side ground m.sprint m.left (ground && m.jump)
+
+abbrev pub advance : Float → Float → Bool → Float
+advance x u stop = cond stop x (add binary64 x u)
+
+abbrev pub carry : Float → Bool → Bool → Float
+carry u ground cancel = cond cancel zero (damp u ground)
+
+-- Allow independent direction components in [-1,1], arbitrary sprint,
+-- resets, movement suppression and velocity cancellation. Ignore the
+-- other axis altogether, including whether a real block is there.
+abbrev pub Trace : (Float → Float → Type 0) → (Float → Type 0)
+    → State → Float → Float → List Move → Type 0
+Trace touch target p x v [] = (p.ground ≡ true) × target x
+Trace touch target p x v (m ∷ ms) =
+    let q = height p m.jump m.floor m.suppress in
+    let u = velocity v p.ground m in
+    Bound m.forward 𝟙 × Bound m.side 𝟙 × (q.ground ≡ true → touch x u)
+        × Trace touch target q (advance x u m.stop) (carry u p.ground m.cancel) ms
+
+abbrev pub Far : ℤ → Type 0
+Far i = (i ≤ℤ negsuc 2) ⊎ (pos 3 ≤ℤ i)
+
+abbrev pub row : Bool → (ℤ × ℤ × ℤ) → ℤ
+row x b = cond x b.0 b.2
+
+abbrev pub Rows : Bool → List (ℤ × ℤ × ℤ) → Type 0
+Rows x [] = ⊤
+Rows x (b ∷ rest) = (b.1 ≡ pos 0) × ((row x b ≡ pos 0) ⊎ Far (row x b)) × Rows x rest
+
+abbrev pub Banks : List (ℤ × ℤ × ℤ) → (ℤ × ℤ × ℤ) → Type 0
+Banks blocks goal = (goal.1 ≡ pos 0) ×
+    ((Far goal.0 × Rows true blocks) ⊎ (Far goal.2 × Rows false blocks))
+
+-- The projected center may touch any cube along the sweep, in either
+-- direction. 0.81 rounds the half-width of block + player out.
+abbrev pub Overlap : ℤ → Float → ℚ → Type 0
+Overlap i x extra = abs (val x - 1 // 2 - int i) ≤ 81 // 100 + extra
+
+abbrev pub Sweep : Bool → List (ℤ × ℤ × ℤ) → Float → Float → Type 0
+Sweep axis [] x u = ⊥
+Sweep axis (b ∷ bs) x u = Overlap (row axis b) x (abs (val u)) ⊎ Sweep axis bs x u
+
+abbrev pub Projected : Bool → List (ℤ × ℤ × ℤ) → (ℤ × ℤ × ℤ) → Type 0
+Projected axis blocks goal = (ms : List Move) →
+    Trace (Sweep axis blocks) (λ x. Overlap (row axis goal) x (0 // 1)) spawn center zero ms →
+    12 ≤ℕ length ms
+
+abbrev pub Lower : List (ℤ × ℤ × ℤ) → (ℤ × ℤ × ℤ) → Type 0
+Lower blocks goal = Projected true blocks goal ⊎ Projected false blocks goal

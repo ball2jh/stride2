@@ -1,7 +1,10 @@
 load("@rattle//bazel:rules.bzl", "rattle_library", "rattle_test")
 load("@rules_shell//shell:sh_test.bzl", "sh_test")
 
-rattle_library(name = "bounds")
+rattle_library(
+    name = "bounds",
+    visibility = ["//evaluation/plan:__pkg__"],
+)
 
 rattle_test(
     name = "bounds_test",

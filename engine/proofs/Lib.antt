@@ -1,11 +1,33 @@
 from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 
+pub mod Resets
+pub mod Reach
+pub mod Corner
+pub mod Ascent
+pub mod Gap
+
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
 
+from Rattle.motion.crate.proofs.Ascent use ledge, stairs
+from Rattle.motion.crate.proofs.Gap use lower as gap_lower
+from Rattle.motion.crate.needs use
+    course-certificate-impl-Course-gap_lower-returns-then-bank_rows-clause-bound-goal,
+    course-certificate-impl-Course-ascent_lower-returns-clause-ledge-goal,
+    course-certificate-impl-Course-ascent_lower-returns-clause-stairs-goal,
+    course-certificate-impl-Course-certified_corner-returns-clause-course-goal,
+    course-certificate-impl-Course-certified_corner-returns-clause-winner-goal,
+    course-certificate-witness-returns-goal, course-reach-cell-returns-goal
+from Rattle.motion.crate.proofs.Corner use certify
+from Rattle.motion.specs.Corner use Optimal
+from native.List use get_elem?, get_elem?-eq-get_or, length
+from std.List use List, [], ◌∷◌
+from std.Option use some
 from RattleFloats.Solve.Rat use atom, follows, lin, multiple, ◌&◌, ◌✕◌
-from reals.Rational.Rat use ℚ, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌≤◌
-from std.Path use ◌≡◌
+from reals.Rational.Rat use abs, ℚ, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌≤◌
+from reals.Rational.RatLaws use ℚ_algebra
+from reals.Solver.Order use abs-mul, abs_nonneg, ≤-abs
+from std.Path use refl, subst, sym, ◌≡◌
 
 -- One side of Strip, over rationals. Negating the axis gives the other.
 -- The caller must bound thrust (including resets) and numerical error.
@@ -22,6 +44,20 @@ pub landing_cap : (p v k reciprocal floor edge : ℚ)
     → v ≤ (edge - floor) * reciprocal
 landing_cap p v k reciprocal floor edge inverse pos strip contact =
     lin (multiple v inverse & pos ✕ strip & pos ✕ contact) (reify atom) unfold follows in tt
+
+axis_cost : (d x r : ℚ) → abs x ≤ r → d * x ≤ abs d * r
+axis_cost d x r inside =
+    lin (≤-abs ℚ_algebra (d * x) & abs-mul ℚ_algebra d x & abs_nonneg ℚ_algebra d ✕ inside)
+        (reify atom) unfold follows in tt
+
+-- The contact charge for arbitrary signed changes of weight. At center
+-- zero this also bounds the cost of discarding two small velocity components.
+pub box_cost : (dx dz x z cx cz r : ℚ)
+    → abs (x - cx) ≤ r → abs (z - cz) ≤ r
+    → dx * x + dz * z ≤ dx * cx + dz * cz + r * (abs dx + abs dz)
+box_cost dx dz x z cx cz r along across =
+    lin (axis_cost dx (x - cx) r along & axis_cost dz (z - cz) r across)
+        (reify atom) unfold follows in tt
 
 -- Change the position weights at a checkpoint. The plane remains an
 -- upper bound if the contact window covers the cost of the change.
@@ -51,3 +87,47 @@ pub reset_window : (p v k reciprocal floor edge a launch x u h cutoff spread : �
 reset_window p v k reciprocal floor edge a launch x u h cutoff spread inverse pos strip contact impulse air slope slow =
     lin (landing_cap p v k reciprocal floor edge inverse pos strip contact
         & contact & impulse & air & slope ✕ slow) (reify atom) unfold follows in tt
+
+-- The table looks up each successor cap in the previous row.
+pub course-reach-cell-returns {𝓁} : course-reach-cell-returns-goal {𝓁}
+course-reach-cell-returns k = grind (get_elem?-eq-get_or k.args.prev.now (0,0))
+
+pub course-certificate-witness-returns {𝓁} : course-certificate-witness-returns-goal {𝓁}
+course-certificate-witness-returns k accepted = certify k.args.a k.args.b k.args.c omega omega omega grind_qf
+
+two : {A : Type 0} (xs : List A) (a b : A) → length xs ≡ 2
+    → get_elem? xs 0 ≡ some a → get_elem? xs 1 ≡ some b → xs ≡ a ∷ b ∷ []
+two [] a b n _ _ = absurd omega
+two (x ∷ []) a b n _ _ = absurd omega
+two (x ∷ y ∷ []) a b n i j = grind_qf
+two (x ∷ y ∷ z ∷ xs) a b n _ _ = absurd omega
+
+three : {A : Type 0} (xs : List A) (a b c : A) → length xs ≡ 3
+    → get_elem? xs 0 ≡ some a → get_elem? xs 1 ≡ some b → get_elem? xs 2 ≡ some c → xs ≡ a ∷ b ∷ c ∷ []
+three [] a b c n _ _ _ = absurd omega
+three (x ∷ xs) a b c n i j k = grind_qf (two xs b c omega j k)
+
+pub course-certificate-impl-Course-certified_corner-returns-clause-course {𝓁} :
+    course-certificate-impl-Course-certified_corner-returns-clause-course-goal {𝓁}
+course-certificate-impl-Course-certified_corner-returns-clause-course k ok =
+    (grind_qf, two k.args.self.now.blocks _ _ grind_qf grind_qf grind_qf)
+
+pub course-certificate-impl-Course-certified_corner-returns-clause-winner {𝓁} :
+    course-certificate-impl-Course-certified_corner-returns-clause-winner-goal {𝓁}
+course-certificate-impl-Course-certified_corner-returns-clause-winner k ok =
+    let eq = three k.args.word.now k.element-word.value k.element-word-2.value k.element-word-3.value
+        grind_qf k.element-word.is k.element-word-2.is k.element-word-3.is in
+    subst Optimal (sym eq) (k.witness.ensures.value ok)
+
+pub course-certificate-impl-Course-ascent_lower-returns-clause-ledge {𝓁} :
+    course-certificate-impl-Course-ascent_lower-returns-clause-ledge-goal {𝓁}
+course-certificate-impl-Course-ascent_lower-returns-clause-ledge k ok = ledge
+
+pub course-certificate-impl-Course-ascent_lower-returns-clause-stairs {𝓁} :
+    course-certificate-impl-Course-ascent_lower-returns-clause-stairs-goal {𝓁}
+course-certificate-impl-Course-ascent_lower-returns-clause-stairs k ok = stairs
+
+pub course-certificate-impl-Course-gap_lower-returns-then-bank_rows-clause-bound {𝓁} :
+    course-certificate-impl-Course-gap_lower-returns-then-bank_rows-clause-bound-goal {𝓁}
+course-certificate-impl-Course-gap_lower-returns-then-bank_rows-clause-bound k ok =
+    (refl, gap_lower k.args.self.now.blocks k.args.self.now.goal grind_qf)

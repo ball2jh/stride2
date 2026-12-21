@@ -19,6 +19,21 @@ fn cardinal_and_diagonal_heading_precision() {
 }
 
 #[test]
+fn reset_uses_both_axes_and_a_strict_cutoff() {
+    use super::{MIN_SPEED, steer};
+    let south = Heading::at(0).unwrap();
+    let below = f64::from_bits(MIN_SPEED.to_bits() - 1);
+    for launch in [false, true] {
+        let rest = steer(0.0, 0.0, south, launch);
+        assert!(steer(-below, 0.0, south, launch) == rest);
+        assert!(steer(-MIN_SPEED, 0.0, south, launch).0 == -MIN_SPEED);
+        // Both components would be erased by independent axis tests.
+        let (x, z) = steer(0.0025, -0.0025, south, launch);
+        assert!(x == 0.0025 && z < rest.1);
+    }
+}
+
+#[test]
 fn contact_precedes_horizontal_motion() {
     let trace = sprint_jump(turn(-90, 45), &[(0, 0)]).unwrap();
     assert!(trace[10].z - HALF < 1.0);
