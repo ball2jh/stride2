@@ -1,14 +1,15 @@
 #![dialect(Rust)]
 
-//! Maximize exit velocity on a specified stone, starting from the origin.
+//! Maximize exit velocity after one or two consecutive sprint jumps.
 use super::{
-    Heading, State, START, HALF, MIN_SPEED, overlaps_face, AIR_DRAG, AIR_THRUST, snap, spans, step,
+    Heading, State, START, HALF, MIN_SPEED, overlaps_face, accelerate, drag, snap, spans, step,
 };
 
 pub const YAWS: [i32; 8] = [-135, -90, -45, 0, 45, 90, 135, 180];
 
 pub struct Arrival {
-    pub yaws: [i32; 12],
+    pub yaws: Vec<i32>,
+    pub middle: Option<State>,
     pub state: State,
     pub score: f64,
 }
@@ -17,14 +18,18 @@ pub struct Arrival {
 pub struct Report {
     pub best: Option<Arrival>,
     pub steps: u64,
-    pub evaluated: u64,
-    pub missed: u64,
-    pub outscored: u64,
-    pub total: u64,
+    pub evaluated: u128,
+    pub missed: u128,
+    pub outscored: u128,
+    pub total: u128,
 }
 
 impl Report {
-    pub fn remaining(&self) -> u64 {
+    fn improves(&self, score: f64) -> bool {
+        self.best.as_ref().map_or(true, |best| score > best.score)
+    }
+
+    pub fn remaining(&self) -> u128 {
         self.total - self.evaluated - self.missed - self.outscored
     }
 }
@@ -58,7 +63,7 @@ impl Axis {
         }
     }
 
-    fn advance(&mut self, thrust: (f64, f64), landing: bool) {
+    fn advance(&mut self, directions: (f64, f64), tick: usize) {
         let lo = if self.v_min <= MIN_SPEED {
             self.v_min.min(0.0)
         } else {
@@ -69,12 +74,14 @@ impl Axis {
         } else {
             self.v_max
         };
-        let a = lo + thrust.0;
-        let b = hi + thrust.1;
+        let launch = tick == 0;
+        let landing = tick == 11;
+        let a = accelerate(lo, directions.0, launch);
+        let b = accelerate(hi, directions.1, launch);
         self.lo += if landing { snap(a) } else { a };
         self.hi += if landing { snap(b) } else { b };
-        self.v_min = a * AIR_DRAG;
-        self.v_max = b * AIR_DRAG;
+        self.v_min = a * drag(launch);
+        self.v_max = b * drag(launch);
     }
 
     fn reaches(&self, block: i32) -> bool {
@@ -87,56 +94,63 @@ impl Axis {
 }
 
 struct Search {
-    target: (i32, i32),
+    stones: Vec<(i32, i32)>,
     exit: Heading,
     prefix: Vec<(i32, Heading)>,
-    launch: Vec<(i32, Heading)>,
+    launch: Vec<Vec<(i32, Heading)>>,
     choices: Vec<(i32, Heading)>,
     ax: (f64, f64),
     az: (f64, f64),
+    middle: Option<State>,
     report: Report,
     limit: u64,
     exhaustive: bool,
 }
 
 impl Search {
-    // No contact before tick 12. Any successful jump must cover the target
-    // at tick 11, so tick 12 resolves Y first and cannot hit a side. Keep
-    // the engine's operation order even at the endpoints of the enclosure.
+    // Only successful continuations matter. Each must overlap the intended
+    // stone on both sides of the landing move. Y resolves first, so these
+    // trajectories cannot hit a side. Carry the whole box into the next
+    // launch, including velocities. No representative arrival is selected.
     fn upper(&self, p: State, depth: usize) -> Option<f64> {
+        if depth % 12 == 11 && !on(&p, self.stones[depth / 12 + 1]) {
+            return None;
+        }
         let mut x = Axis::new(p.x, p.vx);
         let mut z = Axis::new(p.z, p.vz);
-        for _ in depth..11 {
-            x.advance(self.ax, false);
-            z.advance(self.az, false);
-        }
-        if !x.reaches(self.target.0) || !z.reaches(self.target.1) {
-            return None;
-        }
-        x.advance(self.ax, true);
-        z.advance(self.az, true);
-        if !x.reaches(self.target.0) || !z.reaches(self.target.1) {
-            return None;
+        for i in depth..12 * (self.stones.len() - 1) {
+            let tick = i % 12;
+            x.advance(self.ax, tick);
+            z.advance(self.az, tick);
+            if tick >= 10 {
+                let target = self.stones[i / 12 + 1];
+                if !x.reaches(target.0) || !z.reaches(target.1) {
+                    return None;
+                }
+            }
         }
         Some(dot(self.exit, x.extreme(self.exit.x), z.extreme(self.exit.z)))
     }
 
-    fn visit(&mut self, p: State, depth: usize, count: u64, path: &mut [i32; 12]) {
-        if depth > 0 && depth >= self.prefix.len() && !self.exhaustive {
-            match self.upper(p, depth) {
-                None => {
-                    self.report.missed += count;
-                    return;
+    fn prune(&mut self, p: State, depth: usize, count: u128) -> bool {
+        if self.exhaustive || depth < self.prefix.len() || depth == 0 {
+            return false;
+        }
+        match self.upper(p, depth) {
+            None => self.report.missed += count,
+            Some(score) => {
+                if self.report.improves(score) {
+                    return false;
                 }
-                Some(upper) => {
-                    if let Some(best) = &self.report.best {
-                        if upper <= best.score {
-                            self.report.outscored += count;
-                            return;
-                        }
-                    }
-                }
+                self.report.outscored += count;
             }
+        }
+        true
+    }
+
+    fn visit(&mut self, p: State, depth: usize, count: u128, path: &mut [i32]) {
+        if self.prune(p, depth, count) {
+            return;
         }
         let fixed = self.prefix.get(depth).copied();
         let branches = if fixed.is_some() {
@@ -144,39 +158,53 @@ impl Search {
         } else {
             self.choices.len()
         };
+        let jump = depth / 12;
+        let tick = depth % 12;
+        let suffixes = count / branches as u128;
         for i in 0..branches {
             if self.report.steps >= self.limit {
                 return;
             }
             let (yaw, heading) = match fixed {
                 Some(input) => input,
-                None if depth == 0 => self.launch[i],
+                None if tick == 0 => self.launch[jump][i],
                 None => self.choices[i],
             };
             path[depth] = yaw;
             let mut next = p;
-            step(&mut next, heading, &[(0, 0), self.target]);
+            step(&mut next, heading, &self.stones);
             self.report.steps += 1;
-            if depth < 11 {
-                self.visit(next, depth + 1, count / branches as u64, path);
-            } else {
-                self.report.evaluated += 1;
-                if next.grounded && on(&p, self.target) && on(&next, self.target) {
-                    let score = dot(self.exit, next.vx, next.vz);
-                    if self
-                        .report
-                        .best
-                        .as_ref()
-                        .map_or(true, |best| score > best.score)
-                    {
-                        self.report.best = Some(Arrival {
-                            yaws: *path,
-                            state: next,
-                            score,
-                        });
+            if tick == 11 {
+                let target = self.stones[jump + 1];
+                let landed = next.grounded && on(&p, target) && on(&next, target);
+                if depth + 1 == path.len() {
+                    self.report.evaluated += 1;
+                    if landed {
+                        self.record(next, path);
                     }
+                    continue;
                 }
+                // Even exhaustive enumeration ends an invalid prefix here.
+                // None of its suffixes can repair a missed checkpoint.
+                if !landed {
+                    self.report.missed += suffixes;
+                    continue;
+                }
+                self.middle = Some(next);
             }
+            self.visit(next, depth + 1, suffixes, path);
+        }
+    }
+
+    fn record(&mut self, state: State, path: &[i32]) {
+        let score = dot(self.exit, state.vx, state.vz);
+        if self.report.improves(score) {
+            self.report.best = Some(Arrival {
+                yaws: path.to_vec(),
+                middle: self.middle,
+                state,
+                score,
+            });
         }
     }
 }
@@ -184,7 +212,7 @@ impl Search {
 /// After the fixed prefix, choose one yaw per tick. Limit counts simulated ticks,
 /// including shared prefixes. A nonzero remaining count leaves the optimum open.
 pub fn search(
-    target: (i32, i32),
+    targets: &[(i32, i32)],
     exit: Heading,
     yaws: &[i32],
     fixed: &[i32],
@@ -194,28 +222,32 @@ pub fn search(
     if yaws.is_empty() {
         return Err("Expected at least one yaw.");
     }
-    if fixed.len() > 12 {
-        return Err("Prefix longer than the jump.");
+    if targets.is_empty() || targets.len() > 2 {
+        return Err("Expected one or two target stones.");
+    }
+    let ticks = targets.len() * 12;
+    if fixed.len() > ticks {
+        return Err("Prefix longer than the route.");
     }
     let mut prefix = Vec::new();
     for &yaw in fixed {
         prefix.push((yaw, Heading::at(yaw).ok_or("Unsupported prefix yaw.")?));
     }
     let mut choices = Vec::new();
-    let mut ax = (AIR_THRUST, -AIR_THRUST);
+    let mut ax = (1.0f64, -1.0f64);
     let mut az = ax;
-    let mut total = 1u64;
+    let mut total = 1u128;
     for (i, &yaw) in yaws.iter().enumerate() {
         let h = Heading::at(yaw).ok_or("Unsupported steering yaw.")?;
         if yaws[..i].contains(&yaw) {
             return Err("Repeated yaw.");
         }
         choices.push((yaw, h));
-        ax = (ax.0.min(AIR_THRUST * h.x), ax.1.max(AIR_THRUST * h.x));
-        az = (az.0.min(AIR_THRUST * h.z), az.1.max(AIR_THRUST * h.z));
+        ax = (ax.0.min(h.x), ax.1.max(h.x));
+        az = (az.0.min(h.z), az.1.max(h.z));
     }
-    for _ in prefix.len()..12 {
-        total *= choices.len() as u64;
+    for _ in prefix.len()..ticks {
+        total *= choices.len() as u128;
     }
     choices.sort_unstable_by(|a, b| {
         let u = dot(exit, a.1.x, a.1.z);
@@ -224,16 +256,24 @@ pub fn search(
     });
     // The launch impulse largely determines the destination. Try aiming it
     // toward the stone first, then favor thrust in the requested exit direction.
-    let mut launch = choices.clone();
-    launch.sort_unstable_by(|a, b| {
-        let alignment = |h| dot(h, target.0 as f64, target.1 as f64);
-        alignment(b.1)
-            .partial_cmp(&alignment(a.1))
-            .unwrap()
-            .then(a.0.cmp(&b.0))
-    });
+    let mut stones = vec![(0, 0)];
+    let mut launch = Vec::new();
+    for &target in targets {
+        let from = stones[stones.len() - 1];
+        let x = target.0 as f64 - from.0 as f64;
+        let z = target.1 as f64 - from.1 as f64;
+        let mut ordered = choices.clone();
+        ordered.sort_unstable_by(|a, b| {
+            dot(b.1, x, z)
+                .partial_cmp(&dot(a.1, x, z))
+                .unwrap()
+                .then(a.0.cmp(&b.0))
+        });
+        launch.push(ordered);
+        stones.push(target);
+    }
     let mut search = Search {
-        target,
+        stones,
         exit,
         prefix,
         launch,
@@ -242,11 +282,12 @@ pub fn search(
         az,
         limit,
         exhaustive,
+        middle: None,
         report: Report {
             total,
             ..Report::default()
         },
     };
-    search.visit(START, 0, total, &mut [0; 12]);
+    search.visit(START, 0, total, &mut [0; 24][..ticks]);
     Ok(search.report)
 }

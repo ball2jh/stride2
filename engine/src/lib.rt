@@ -1,6 +1,6 @@
 #![dialect(Rust)]
 
-//! A standing sprint jump over stone at y = 0 in Java Edition 26.2.
+//! Sprint jumps from rest over stone at y = 0 in Java Edition 26.2.
 
 pub mod landing;
 
@@ -168,6 +168,26 @@ fn collide(p: &State, stone: &[(i32, i32)]) -> (f64, f64, bool) {
     (dx, dz, false)
 }
 
+// The launch impulse rounds separately from forward thrust.
+fn accelerate(mut v: f64, direction: f64, launch: bool) -> f64 {
+    let thrust = if launch {
+        v += direction * 0.2;
+        let speed = (0.1f32 as f64 * (1.0 + 0.3f32 as f64)) as f32;
+        0.98f32 as f64 * speed as f64
+    } else {
+        AIR_THRUST
+    };
+    v + thrust * direction
+}
+
+fn drag(launch: bool) -> f64 {
+    if launch {
+        (0.6f32 * 0.91f32) as f64
+    } else {
+        AIR_DRAG
+    }
+}
+
 fn step(p: &mut State, heading: Heading, stone: &[(i32, i32)]) {
     let launch = p.grounded;
     if p.vx * p.vx + p.vz * p.vz < MIN_SPEED * MIN_SPEED {
@@ -177,17 +197,11 @@ fn step(p: &mut State, heading: Heading, stone: &[(i32, i32)]) {
     if p.vy.abs() < MIN_SPEED {
         p.vy = 0.0;
     }
-    let thrust = if launch {
+    if launch {
         p.vy = 0.42f32 as f64;
-        p.vx += heading.x * 0.2;
-        p.vz += heading.z * 0.2;
-        let speed = (0.1f32 as f64 * (1.0 + 0.3f32 as f64)) as f32;
-        0.98f32 as f64 * speed as f64
-    } else {
-        AIR_THRUST
-    };
-    p.vx += thrust * heading.x;
-    p.vz += thrust * heading.z;
+    }
+    p.vx = accelerate(p.vx, heading.x, launch);
+    p.vz = accelerate(p.vz, heading.z, launch);
 
     let (dx, dz, landed) = collide(p, stone);
     p.x += dx;
@@ -203,11 +217,7 @@ fn step(p: &mut State, heading: Heading, stone: &[(i32, i32)]) {
     p.y += if landed { 1.0 - p.y } else { p.vy };
     p.grounded = landed;
     p.vy = gravity(if landed { 0.0 } else { p.vy });
-    let drag = if launch {
-        (0.6f32 * 0.91f32) as f64
-    } else {
-        AIR_DRAG
-    };
+    let drag = drag(launch);
     p.vx *= drag;
     p.vz *= drag;
 }
@@ -229,13 +239,29 @@ pub fn sprint_jump(headings: [Heading; 12], stone: &[(i32, i32)]) -> Option<[Sta
     if !stone.contains(&(0, 0)) {
         return None;
     }
-    let mut player = START;
+    Some(arc(START, headings, stone))
+}
+
+fn arc(mut player: State, headings: [Heading; 12], stone: &[(i32, i32)]) -> [State; 12] {
     let mut trace = [player; 12];
     for i in 0..12 {
         step(&mut player, headings[i], stone);
         trace[i] = player;
     }
-    Some(trace)
+    trace
+}
+
+/// Press jump again on tick 13. A missed first jump cannot launch a second.
+pub fn sprint_pair(
+    first: [Heading; 12],
+    second: [Heading; 12],
+    stone: &[(i32, i32)],
+) -> Option<[[State; 12]; 2]> {
+    let start = sprint_jump(first, stone)?;
+    if !start[11].grounded {
+        return None;
+    }
+    Some([start, arc(start[11], second, stone)])
 }
 
 #[cfg(test)]

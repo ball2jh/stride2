@@ -36,7 +36,8 @@ Stride cache. Only use trusted sources and caches with this
 The [Rattle engine](engine/src/lib.rt) starts at rest on stone at the origin,
 jumps on tick one and holds sprint and forward for 12 ticks. Supply one to
 twelve yaws in 45° steps from −135° to 180°. The last yaw holds. Each extra
-pair places a stone at (x, 0, z).
+pair places a stone at (x, 0, z). Supply exactly 24 yaws to jump again on
+tick 13 from the first landing, carrying position and velocity forward.
 
 ```sh
 ./stride jump 180 0 -3    # north to a landing
@@ -52,21 +53,27 @@ overlap and small displacements.
 
 `./stride land X Z EXIT` places one target stone and searches the same jump.
 The footprint must overlap the target before and after the horizontal move
-on tick 12. The score is the dot product of final horizontal velocity with
+on tick 12. Add `--via X Z` to require a middle landing there on tick 12
+and apply the same test to the final stone on tick 24.
+The score is the dot product of final horizontal velocity with
 Minecraft’s direction vector for EXIT. The winner includes a replay command.
 
 ```sh
 ./stride land 0 3 -90                 # jump south, carry speed east
 ./stride land 0 3 -90 --limit 100     # stop after 100 simulated ticks
 ./stride land 0 3 -90 --prefix 0,0    # commit the first two inputs
-./stride land 0 3 -90 --yaws 0,-45,-90 --exhaustive
+./stride land 0 7 0 --via 0 2 --yaws 0,180   # plan both jumps together
+./stride land 0 7 0 --via 0 2 --yaws 0,180 --exhaustive
 ```
 
-The [search](engine/src/landing.rt) shares prefixes and bounds the remaining
-positions and velocities independently on each axis. Use `--exhaustive` to
-disable pruning and `--yaws` to restrict choices after any fixed prefix.
-Optimality and unreachability apply only to this model and input set.
-A positive remaining count means the search is incomplete.
+The [search](engine/src/landing.rt) shares prefixes and bounds position and
+velocity on each axis through the final landing. `--yaws` restricts choices
+after any fixed prefix. `--exhaustive` disables the bounds. Both searches
+stop a path when it misses a required landing.
+
+Two-jump runs default to 50 million simulated ticks. Override with `--limit`.
+A positive remaining count means the search is incomplete. Optimality and
+unreachability apply only to the selected inputs and fixed jump timing.
 
 `./stride vanilla` compares replays, including optimized landings, against
 headless Minecraft Java 26.2. This optional check uses JDK 25 (`STRIDE_JDK`)
