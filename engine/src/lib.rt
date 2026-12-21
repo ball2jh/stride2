@@ -2,6 +2,8 @@
 
 //! A standing sprint jump over stone at y = 0 in Java Edition 26.2.
 
+pub mod landing;
+
 ghost { from RattleIeee.Compare use lt as float_lt };
 ghost { from RattleIeee.Float use binary64, canonicalize };
 ghost { from RattleIeee.Arithmetic use mul as times, sub as minus };
@@ -71,6 +73,9 @@ fn overlaps(lo: f64, hi: f64, left: f64, right: f64) -> bool
 
 const HALF: f64 = 0.30000001192092896;
 const EPS: f64 = 1.0e-7;
+const MIN_SPEED: f64 = 0.003;
+const AIR_THRUST: f64 = 0.98f32 as f64 * 0.025999999f32 as f64;
+const AIR_DRAG: f64 = 0.91f32 as f64;
 
 // Shapes.collide only snaps small displacements when there is a collider.
 // The velocity itself survives this test.
@@ -83,7 +88,11 @@ fn snap(v: f64) -> f64
 
 // VoxelShape.findIndex includes its lower face and excludes its upper face.
 fn spans(center: f64, moved: f64, block: f64) -> bool {
-    center - HALF + moved + EPS < block + 1.0 && center + HALF + moved - EPS >= block
+    overlaps_face(center - HALF + moved, center + HALF + moved, block)
+}
+
+fn overlaps_face(lo: f64, hi: f64, block: f64) -> bool {
+    lo + EPS < block + 1.0 && hi - EPS >= block
 }
 
 fn clip(p: &State, stone: &[(i32, i32)], axis_x: bool, other_move: f64, mut delta: f64) -> f64 {
@@ -161,22 +170,22 @@ fn collide(p: &State, stone: &[(i32, i32)]) -> (f64, f64, bool) {
 
 fn step(p: &mut State, heading: Heading, stone: &[(i32, i32)]) {
     let launch = p.grounded;
-    if p.vx * p.vx + p.vz * p.vz < 9.0e-6 {
+    if p.vx * p.vx + p.vz * p.vz < MIN_SPEED * MIN_SPEED {
         p.vx = 0.0;
         p.vz = 0.0;
     }
-    if p.vy.abs() < 0.003 {
+    if p.vy.abs() < MIN_SPEED {
         p.vy = 0.0;
     }
-    let speed = if launch {
+    let thrust = if launch {
         p.vy = 0.42f32 as f64;
         p.vx += heading.x * 0.2;
         p.vz += heading.z * 0.2;
-        (0.1f32 as f64 * (1.0 + 0.3f32 as f64)) as f32
+        let speed = (0.1f32 as f64 * (1.0 + 0.3f32 as f64)) as f32;
+        0.98f32 as f64 * speed as f64
     } else {
-        0.025999999f32
+        AIR_THRUST
     };
-    let thrust = 0.98f32 as f64 * speed as f64;
     p.vx += thrust * heading.x;
     p.vz += thrust * heading.z;
 
@@ -194,10 +203,24 @@ fn step(p: &mut State, heading: Heading, stone: &[(i32, i32)]) {
     p.y += if landed { 1.0 - p.y } else { p.vy };
     p.grounded = landed;
     p.vy = gravity(if landed { 0.0 } else { p.vy });
-    let drag = if launch { 0.6f32 * 0.91f32 } else { 0.91f32 };
-    p.vx *= drag as f64;
-    p.vz *= drag as f64;
+    let drag = if launch {
+        (0.6f32 * 0.91f32) as f64
+    } else {
+        AIR_DRAG
+    };
+    p.vx *= drag;
+    p.vz *= drag;
 }
+
+const START: State = State {
+    x: 0.5,
+    y: 1.0,
+    z: 0.5,
+    vx: 0.0,
+    vy: 0.0,
+    vz: 0.0,
+    grounded: true,
+};
 
 /// Start at rest on (0,0,0), looking level. Hold sprint and forward,
 /// pressing jump only on tick one. Each pair names a stone cube's x and z.
@@ -206,15 +229,7 @@ pub fn sprint_jump(headings: [Heading; 12], stone: &[(i32, i32)]) -> Option<[Sta
     if !stone.contains(&(0, 0)) {
         return None;
     }
-    let mut player = State {
-        x: 0.5,
-        y: 1.0,
-        z: 0.5,
-        vx: 0.0,
-        vy: 0.0,
-        vz: 0.0,
-        grounded: true,
-    };
+    let mut player = START;
     let mut trace = [player; 12];
     for i in 0..12 {
         step(&mut player, headings[i], stone);

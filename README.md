@@ -48,7 +48,27 @@ because tiny displacements can vanish on contact while velocity survives.
 `./stride check` includes that replay and the contracts on gravity, interval
 overlap and small displacements.
 
-For a wider comparison, `./stride vanilla` runs the same inputs through
+## Optimize a landing
+
+`./stride land X Z EXIT` places one target stone and searches the same jump.
+The footprint must overlap the target before and after the horizontal move
+on tick 12. The score is the dot product of final horizontal velocity with
+Minecraft’s direction vector for EXIT. The winner includes a replay command.
+
+```sh
+./stride land 0 3 -90                 # jump south, carry speed east
+./stride land 0 3 -90 --limit 100     # stop after 100 simulated ticks
+./stride land 0 3 -90 --prefix 0,0    # commit the first two inputs
+./stride land 0 3 -90 --yaws 0,-45,-90 --exhaustive
+```
+
+The [search](engine/src/landing.rt) shares prefixes and bounds the remaining
+positions and velocities independently on each axis. Use `--exhaustive` to
+disable pruning and `--yaws` to restrict choices after any fixed prefix.
+Optimality and unreachability apply only to this model and input set.
+A positive remaining count means the search is incomplete.
+
+`./stride vanilla` compares replays, including optimized landings, against
 headless Minecraft Java 26.2. This optional check uses JDK 25 (`STRIDE_JDK`)
 and the [pinned](evaluation/vanilla/check) Java Stride checkout at
 `../stride` (`STRIDE_REFERENCE`).

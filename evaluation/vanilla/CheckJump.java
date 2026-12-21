@@ -54,19 +54,52 @@ public final class CheckJump {
                 turns.add(new int[]{launch, steer});
             }
         }
+        int arrivals = 0;
         List<Stone> floor = new ArrayList<>();
         for (int x = -3; x <= 3; x++) {
             for (int z = -3; z <= 3; z++) {
                 var target = new Stone(x, z);
                 floor.add(target);
                 cases += compareWorld(args[0], List.of(target), turns);
+                var winners = landings(args[1], target);
+                arrivals += compareWorld(args[0], List.of(target), winners, target);
             }
         }
         cases += compareWorld(args[0], floor, turns);
-        System.err.printf("Minecraft %s matched %d jumps (%d ticks)%n", version, cases, cases * 12);
+        if (arrivals == 0) throw new AssertionError("No optimized landings to check");
+        cases += arrivals;
+        System.err.printf("Minecraft %s matched %d jumps (%d ticks), including %d optimized landings%n",
+                version, cases, cases * 12, arrivals);
     }
 
     static int compareWorld(String binary, List<Stone> stones, List<int[]> schedules) throws Exception {
+        return compareWorld(binary, stones, schedules, null);
+    }
+
+    // Exercise the replay command printed by the planner. Vanilla only receives
+    // the requested inputs and the world, never the planner's predicted state.
+    static List<int[]> landings(String binary, Stone target) throws Exception {
+        var winners = new ArrayList<int[]>();
+        for (int exit = -135; exit <= 180; exit += 45) {
+            var child = new ProcessBuilder(binary, "" + target.x, "" + target.z, "" + exit)
+                    .redirectError(ProcessBuilder.Redirect.INHERIT).start();
+            try (var output = child.inputReader()) {
+                var lines = output.lines().toList();
+                if (child.waitFor() != 0 || lines.isEmpty()) throw new AssertionError(lines);
+                String last = lines.getLast();
+                if (last.equals("unreachable with these inputs")) continue;
+                var fields = last.split(" ");
+                if (fields.length != 5 || !last.startsWith("./stride jump ")
+                        || !last.endsWith(" " + target.x + " " + target.z)) throw new AssertionError(lines);
+                winners.add(Arrays.stream(fields[2].split(",")).mapToInt(Integer::parseInt).toArray());
+            } finally {
+                child.destroy();
+            }
+        }
+        return winners;
+    }
+
+    static int compareWorld(String binary, List<Stone> stones, List<int[]> schedules, Stone goal) throws Exception {
         var grid = WorldSnapshot.builder(WorldSnapshot.OutsideRegion.ROLLOUT_TERMINATING,
                 -16, -8, -16, 32, 24, 32).palette(
                 WorldSnapshot.BlockEntry.builder(Block.getId(Blocks.AIR.defaultBlockState()), "minecraft:air").build(),
@@ -91,6 +124,12 @@ public final class CheckJump {
                     h.apply(new PlayerInput(true, false, false, false, tick == 1, false, true,
                             yaws[Math.min(tick - 1, yaws.length - 1)], 0f));
                     h.tick();
+                    if (goal != null && tick >= 11) {
+                        var box = p.getBoundingBox();
+                        if (box.maxX - 1e-7 < goal.x || box.minX + 1e-7 >= goal.x + 1
+                                || box.maxZ - 1e-7 < goal.z || box.minZ + 1e-7 >= goal.z + 1
+                                || (tick == 12 && !p.onGround())) throw new AssertionError(command);
+                    }
                     var v = p.getDeltaMovement();
                     String expected = tick + " " + doubleToRawLongBits(p.getX()) + " " + doubleToRawLongBits(p.getY())
                             + " " + doubleToRawLongBits(p.getZ()) + " " + doubleToRawLongBits(v.x)

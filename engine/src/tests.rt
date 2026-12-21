@@ -63,3 +63,73 @@ fn second_block_snaps_a_grazing_hit() {
         assert!(both[11].z == both[10].z);
     }
 }
+
+#[test]
+fn landing_bounds_match_enumeration() {
+    use super::landing::search;
+    for (target, yaw, inputs) in [
+        ((0, 3), -90, [0, -45, -90]),
+        ((-2, -2), 135, [135, 90, 180]),
+        ((0, 0), 0, [0, 180, 90]),
+        ((1, -2), 45, [-135, 180, 0]),
+        ((3, 3), 0, [0, -45, -90]),
+    ] {
+        let exit = Heading::at(yaw).unwrap();
+        let full = search(target, exit, &inputs, &[], u64::MAX, true).unwrap();
+        let bounded = search(target, exit, &inputs, &[], u64::MAX, false).unwrap();
+        assert!(full.evaluated == 531441 && full.remaining() == 0);
+        assert!(bounded.total == full.evaluated && bounded.remaining() == 0);
+        assert!(bounded.steps < full.steps);
+        assert!(full.best.map(|a| a.yaws) == bounded.best.map(|a| a.yaws));
+    }
+}
+
+#[test]
+fn turn_east_after_crossing_the_gap() {
+    use super::landing::{search, YAWS};
+    let exit = Heading::at(-90).unwrap();
+    let solve = |limit| search((0, 3), exit, &YAWS, &[], limit, false).unwrap();
+    let short = solve(100);
+    let complete = solve(u64::MAX);
+    assert!(short.steps == 100 && short.remaining() > 0);
+    assert!(complete.remaining() == 0 && complete.total == 68719476736);
+    assert!(complete.missed > 0 && complete.outscored > 0);
+    let best = complete.best.unwrap();
+    assert!(short.best.unwrap().score <= best.score);
+    let headings = best.yaws.map(|yaw| Heading::at(yaw).unwrap());
+    let trace = sprint_jump(headings, &[(0, 0), (0, 3)]).unwrap();
+    assert!(trace[11].grounded && trace[11].vx.to_bits() == best.score.to_bits());
+    assert!(trace[11].vx == best.state.vx && trace[11].z == best.state.z);
+    assert!(trace[10].z + HALF > 3.0 && trace[11].x - HALF < 1.0);
+    assert!(best.score.to_bits() == 0.1325855216364476f64.to_bits());
+}
+
+#[test]
+fn landing_needs_contact_before_and_after_the_horizontal_move() {
+    use super::landing::search;
+    let exit = Heading::at(45).unwrap();
+    let result = search((0, 0), exit, &[45], &[-90], 12, false).unwrap();
+    assert!(result.total == 1 && result.remaining() == 0 && result.best.is_none());
+    let hit = search((0, -3), exit, &[0], &[180; 12], 12, false).unwrap();
+    assert!(hit.total == 1 && hit.best.is_some());
+    let partial = search((0, -3), exit, &[0, 90], &[180; 10], 8, false).unwrap();
+    assert!(partial.total == 4 && partial.remaining() == 4);
+}
+
+#[test]
+fn landing_rejects_bad_domains() {
+    use super::landing::search;
+    let run = |inputs: &[i32], prefix: &[i32]| search(
+        (0, 1),
+        Heading::at(0).unwrap(),
+        inputs,
+        prefix,
+        0,
+        false,
+    );
+    assert!(run(&[], &[]).is_err());
+    assert!(run(&[90, 90], &[]).is_err());
+    assert!(run(&[1], &[]).is_err());
+    assert!(run(&[0], &[0; 13]).is_err());
+    assert!(run(&[0], &[1]).is_err());
+}

@@ -14,6 +14,7 @@ usage() {
 ./stride setup                Prepare the pinned Rattle checkout and run checks
 ./stride check                Check Rattle proofs and run all tests
 ./stride jump YAWS [X Z]...   Replay 12 ticks, holding the last comma-separated yaw
+./stride land X Z EXIT        Optimize a landing for exit yaw EXIT
 ./stride vanilla              Compare jumps against headless Minecraft 26.2
 ./stride fmt                  Format project Rattle sources in place
 ./stride bazel ARGS...        Run Bazel in this workspace
@@ -48,7 +49,7 @@ prepare() (
 case ${1:-help} in
     help|-h|--help) usage; exit 0 ;;
     setup|check|fmt) [[ $# == 1 ]] || fail "See ./stride help" ;;
-    jump|bazel) ;;
+    jump|land|bazel) ;;
     vanilla) [[ $# == 1 ]] || fail "See ./stride help"; exec evaluation/vanilla/check ;;
     *) usage >&2; exit 2 ;;
 esac
@@ -76,6 +77,6 @@ case $1 in
         if ((${#paths[@]})); then
             exec "$bazel" "${startup[@]}" run @rattle//tools/format/cli:rattle_format -- "${paths[@]}"
         fi ;;
-    jump) shift; exec "$bazel" "${startup[@]}" run //evaluation/jump -- "$@" ;;
+    jump|land) name=$1; shift; exec "$bazel" "${startup[@]}" run "//evaluation/$name" -- "$@" ;;
     bazel) shift; exec "$bazel" "${startup[@]}" "$@" ;;
 esac
