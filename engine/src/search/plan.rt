@@ -1,0 +1,218 @@
+#![dialect(Rust)]
+
+//! Turn a set that ends at the goal into inputs for one real player.
+//!
+//! Aim at the plan again from the true state after every tick, so rounding
+//! never builds up. The plan sometimes wants a weaker push than any key
+//! gives. Then try real pushes, turned either way so that the useful part
+//! stays the same, and take the first that leaves the rest possible.
+use crate::course::Course;
+use crate::movement::{Input, Keys, Player};
+use crate::reach::{Drive, Limit, Precision, Solver};
+use crate::rules::{DIAGONAL, FORWARD};
+use crate::sets::{Explorer, Push, Set};
+use super::refine::VISITS;
+
+// Limits get easier to meet, as rounding eats into the margin planned for.
+const TRIES: [(f64, f64); 3] = [(8e-5, 1.0003), (3e-5, 1.0006), (5e-6, 1.002)];
+
+const AIMS: [[f64; 4]; 6] = [
+    [1.0, 0.0, 0.0, 0.0],
+    [-1.0, 0.0, 0.0, 0.0],
+    [0.0, 1.0, 0.0, 0.0],
+    [0.0, -1.0, 0.0, 0.0],
+    [0.7, 0.7, 1.0, 1.0],
+    [-0.7, -0.7, -1.0, -1.0],
+];
+
+fn precision(margin: f64) -> Precision {
+    Precision {
+        margin,
+        smooth: 1e-4,
+        tight: 5e-6,
+    }
+}
+
+/// The route, and the ticks it took to find in simulator steps.
+pub(super) fn exact(
+    course: &Course,
+    from: Player,
+    explorer: &Explorer,
+    set: &Set,
+) -> (Option<Vec<Input>>, u64) {
+    let mut solver = Solver::new();
+    let mut steps = 0;
+    for aim in AIMS {
+        let route = follow(course, from, explorer, set, aim, &mut solver, &mut steps);
+        if route.is_some() {
+            return (route, steps + solver.work / VISITS);
+        }
+    }
+    (None, steps + solver.work / VISITS)
+}
+
+// The part of the plan that starts after this many ticks.
+fn rest(limits: &[Limit], after: usize) -> Vec<Limit> {
+    limits
+        .iter()
+        .filter_map(|&limit| match limit {
+            Limit::Side {
+                axis,
+                tick,
+                sign,
+                bound,
+            } if tick > after => Some(Limit::Side {
+                axis,
+                tick: tick - after,
+                sign,
+                bound,
+            }),
+            Limit::Lead {
+                axis,
+                tick,
+                big,
+                small,
+            } if tick > after => Some(Limit::Lead {
+                axis,
+                tick: tick - after,
+                big,
+                small,
+            }),
+            _ => None,
+        })
+        .collect()
+}
+
+fn follow(
+    course: &Course,
+    from: Player,
+    explorer: &Explorer,
+    set: &Set,
+    aim: [f64; 4],
+    solver: &mut Solver,
+    steps: &mut u64,
+) -> Option<Vec<Input>> {
+    let mut player = from;
+    let mut word = Vec::new();
+    let whole = explorer.drive(&set.pushes);
+    for (t, &push) in set.pushes.iter().enumerate() {
+        if player.motion.grounded != push.ground {
+            return None;
+        }
+        let p = player.motion;
+        let remaining = |after: usize, place: [f64; 2], speed: [f64; 2], slack: f64| Drive {
+            push: whole.push[after..].iter().map(|s| s * slack).collect(),
+            drag: whole.drag[after..].to_vec(),
+            place,
+            speed,
+        };
+        let limits = rest(&set.limits, t);
+        let mut wanted = None;
+        for (margin, slack) in TRIES {
+            solver.load(&limits, margin);
+            let drive = remaining(t, [p.x, p.z], [p.vx, p.vz], slack);
+            wanted = solver.furthest(&drive, aim, precision(margin));
+            if wanted.is_some() {
+                break;
+            }
+        }
+        let wanted = wanted?.first;
+        let choices = realistic(push, wanted);
+        let strength = push.strength();
+        let mut chosen = None;
+        if wanted[0].hypot(wanted[1]) < 0.998 * strength && t + 1 < set.pushes.len() {
+            let after = rest(&set.limits, t + 1);
+            solver.load(&after, 2e-5);
+            for &(input, real) in &choices {
+                let moved = [p.vx + real[0], p.vz + real[1]];
+                let place = [p.x + moved[0], p.z + moved[1]];
+                let meets = limits.iter().all(|&limit| match limit {
+                    Limit::Side {
+                        axis,
+                        tick: 1,
+                        sign,
+                        bound,
+                    } => sign * place[axis] <= bound - 5e-6,
+                    _ => true,
+                });
+                let drag = push.drag();
+                let drive = remaining(t + 1, place, [drag * moved[0], drag * moved[1]], 1.0003);
+                if meets && solver.furthest(&drive, aim, precision(2e-5)).is_some() {
+                    chosen = Some(input);
+                    break;
+                }
+            }
+        }
+        let input = chosen.unwrap_or(choices[0].0);
+        player = course.world.tick(player, input)?;
+        *steps += 1;
+        word.push(input);
+        if course.reached(player) {
+            return Some(word);
+        }
+    }
+    None
+}
+
+// Inputs close to the push we want, nearest first, with what each really does.
+fn realistic(push: Push, wanted: [f64; 2]) -> Vec<(Input, [f64; 2])> {
+    let want = wanted[0].hypot(wanted[1]);
+    let toward = wanted[1].atan2(wanted[0]);
+    let speed = |sprint: bool| Push {
+        jump: false,
+        sprint,
+        ..push
+    }
+    .strength();
+    // Keys, their strength, and how far the push turns from the view.
+    let mut keys = Vec::new();
+    let mut offer = |ahead: i8, strafe: i8, strength: f64, turn: f64| {
+        let held = Keys {
+            ahead,
+            strafe,
+            sprint: push.sprint && ahead > 0,
+            jump: push.jump,
+        };
+        keys.push((held, strength, turn));
+    };
+    if push.jump && push.sprint {
+        let along = 0.2 + DIAGONAL * speed(true);
+        let across = DIAGONAL * speed(true);
+        offer(1, 0, push.strength(), 0.0);
+        offer(1, 1, along.hypot(across), across.atan2(along).to_degrees());
+    } else {
+        offer(1, 1, speed(push.sprint), 45.0);
+        offer(1, 0, FORWARD * speed(push.sprint), 0.0);
+    }
+    offer(-1, 1, speed(false), 135.0);
+    offer(0, 0, 0.0, 0.0);
+    let mut all = Vec::new();
+    for (keys, strength, turn) in keys {
+        let near = strength <= want * 1.001 || strength == 0.0;
+        let swing = if near { 0.0 } else { (want / strength).acos() };
+        for swing in if near {
+            vec![0.0]
+        } else {
+            vec![swing, -swing, 0.0]
+        } {
+            let a = toward + swing;
+            let real = [strength * a.cos(), strength * a.sin()];
+            let miss = (real[0] - wanted[0]).hypot(real[1] - wanted[1]);
+            let yaw = (-real[0]).atan2(real[1]).to_degrees() + turn;
+            let input = Input {
+                yaw: yaw as f32,
+                keys,
+            };
+            all.push((
+                (strength - want).abs() > 0.002 * push.strength(),
+                miss,
+                input,
+                real,
+            ));
+        }
+    }
+    all.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
+    all.into_iter()
+        .map(|(_, _, input, real)| (input, real))
+        .collect()
+}

@@ -1,6 +1,6 @@
 # Chain: side step
 # Zigzag between two rows of single blocks.
-# best 36 wrj-45,war-0.00000085377366,war,war,war,war,war,war,war,war,war,war,wrj14.6102705,war59.61027,war,war,war,war,war,war,war,war,war,war,wrj0,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
+# best 31 war43.320183,war43.231857,war43.13972,war42.97905,wrj-2.1857965,war42.663456,war42.55918,war42.439224,war42.3002,war42.13805,war41.94721,war41.720562,war41.44783,war41.115158,war40.70187,war40.17734,wrj-5.506636,war38.544174,war37.831635,war36.977905,war35.941006,war34.662174,war33.05645,war30.991669,war28.262327,war24.525524,war19.181927,war11.151741,war-1.47225,war-21.156132,war-21.147394
 start 0 0 0
 goal 2 0 10
 stone 2 0 2

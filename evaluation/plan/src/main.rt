@@ -31,19 +31,28 @@ fn run() -> Result<(), &'static str> {
     }
     let mut limit = 100000u64;
     let mut horizon = MAX_ROUTE;
+    let mut refine = 0u64;
     let mut i = 1;
     while i < args.len() {
         let value = args.get(i + 1).ok_or(USAGE)?;
         match args[i].as_str() {
             "--limit" => limit = value.parse().map_err(|_| "Invalid limit.")?,
             "--horizon" => horizon = value.parse().map_err(|_| "Invalid horizon.")?,
+            "--refine" => refine = value.parse().map_err(|_| "Invalid effort.")?,
             _ => return Err(USAGE),
         }
         i += 2;
     }
-    let plan = course.plan(SPAWN, horizon, limit, |steps, route| {
+    let mut show = |steps: u64, route: &[Input]| {
         println!("route {} at {} --replay {}", route.len(), steps, write_route(route));
-    })?;
+    };
+    let mut plan = course.plan(SPAWN, horizon, limit, &mut show)?;
+    if refine > 0 {
+        let ceiling = plan.best.as_ref().map_or(horizon + 1, |r| r.len());
+        let better = course.refine(SPAWN, ceiling, refine, &mut show);
+        plan.steps += better.steps;
+        plan.best = better.best.or(plan.best);
+    }
     println!("steps {}", plan.steps);
     let (lower, kind) = bound(&course);
     match plan.best {

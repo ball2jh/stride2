@@ -1,6 +1,6 @@
 # Drop: through gap
 # Fall through a one-block hole, then land to the side.
-# best 32 wrj-90,wr,wr,wr,wr,wr,wr-45,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,war90,war,war,war,war,war,war,war,war135,war,war,war,war,war,wr0
+# best 27 war-29.057037,war-28.290937,wrj-72.60295,war-26.61465,war-25.828003,war-24.842102,war-23.578058,war-21.908712,war-19.618893,war-16.313833,war-11.203258,wr-47.510815,wr-31.101522,wr0.27977324,wr37.635838,wr60.014206,war118.114586,wr77.188324,war130.08536,war130.70735,war131.57788,war132.8908,war135,wr90,wr,wr,wr
 start 0 0 0
 goal 2 -7 3
 fill 3 -7 3  3 -7 4

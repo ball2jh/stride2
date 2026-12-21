@@ -1,6 +1,6 @@
 # Momentum: drop gap 5
 # Drop one block onto a short runway, then jump a 5-block gap to a lower ledge.
-# best 45 wrj,war45,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,wr0,wr,wr,wr,wr,wr,wr,wr
+# best 43 war45,war,war,wrj-0.0000000000000035083546,war45,war,war,war,war,war,war,war,war,war,war,wrj-0.0000000000000035083546,war45,war,war,war,war,war,war,war,war,war,war,war,war,wrj-0.0000000000000035083546,war45,war,war,war,war,war,war,war,war,war,war,war,war
 start 0 0 0
 goal 0 -2 14
 fill -1 -2 14  -1 -2 17

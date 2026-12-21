@@ -5,7 +5,9 @@ use crate::{Course, Input, Keys, Player, read_route};
 mod bounds;
 mod findings;
 mod movement;
+mod reach;
 mod search;
+mod sets;
 mod text;
 
 const RUN: Keys = Keys {

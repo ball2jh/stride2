@@ -1,0 +1,522 @@
+#![dialect(Rust)]
+
+//! The least time a set of players could still need. Distances follow the
+//! ground, and speeds follow the best mix of running and jumping on open
+//! floor. Only a guide: a clever jump can beat the distance map.
+use crate::course::Course;
+use crate::rules::{gravity, vertical_speed, AIR_DRAG, FLY_RUN, FORWARD, HALF, LAUNCH_DRAG, RUN};
+use crate::sets::Set;
+use crate::world::{Block, World};
+use std::collections::{BTreeSet, HashMap};
+
+const FAR: f64 = 1e9;
+// Longest travel table, in ticks.
+const HORIZON: usize = 600;
+// How far a flight can stretch per tick, generously.
+const GLIDE: f64 = 0.36;
+
+pub(super) struct Way {
+    goal: Block,
+    field: Option<Field>,
+    cells: HashMap<Block, Cell>,
+    pace: Pace,
+}
+
+#[derive(Clone, Copy)]
+struct Cell {
+    distance: f64,
+    ticks: f64,
+}
+
+fn heights(vy: f64) -> Vec<f64> {
+    let mut all = vec![0.0];
+    let (mut y, mut vy) = (0.0, vy);
+    for _ in 0..90 {
+        vy = vertical_speed(vy, false);
+        y += vy;
+        all.push(y);
+        vy = gravity(vy);
+    }
+    all
+}
+
+// The move on which this flight lands `rise` blocks up.
+fn landing(heights: &[f64], rise: i32) -> Option<usize> {
+    let h = rise as f64;
+    (1..heights.len()).find(|&n| heights[n] < heights[n - 1]
+        && heights[n] < h
+        && h <= heights[n - 1] + 1e-9)
+}
+
+impl World {
+    fn standable(&self) -> Vec<Block> {
+        let clear = |b: &&Block| !self.contains(b.0, b.1 + 1, b.2)
+            && !self.contains(b.0, b.1 + 2, b.2);
+        self.blocks.iter().filter(clear).copied().collect()
+    }
+}
+
+impl Way {
+    pub(super) fn new(course: &Course, start: f64) -> Self {
+        let world = &course.world;
+        let goal = course.goal;
+        let mut stands = world.standable();
+        if !stands.contains(&goal) {
+            stands.push(goal);
+        }
+        // Tops of tall walls do not count as another height.
+        let level = goal.1 as f64 + 1.0;
+        let flat = (level..level + 1.3).contains(&start)
+            && stands.iter().all(|b| b.1 == goal.1 || b.1 >= goal.1 + 2);
+        let jump = heights(vertical_speed(0.0, true));
+        let fall = heights(gravity(0.0));
+        Self {
+            goal,
+            field: flat.then(|| Field::new(world, goal)),
+            cells: if flat {
+                HashMap::new()
+            } else {
+                graph(&stands, goal, &jump, &fall)
+            },
+            pace: Pace::new(world, &stands, &jump, flat),
+        }
+    }
+
+    /// Fewest ticks before anyone in the set could be at the goal. Checks the
+    /// extreme members and the points halfway between them, which are members
+    /// too: a goal can sit in the middle of a set.
+    pub(super) fn soonest(&self, set: &Set) -> f64 {
+        let all = &set.members;
+        let mut found = Vec::with_capacity(all.len() * (all.len() + 1) / 2);
+        for (i, a) in all.iter().enumerate() {
+            for b in &all[i..] {
+                let m = [
+                    0.5 * (a[0] + b[0]),
+                    0.5 * (a[1] + b[1]),
+                    0.5 * (a[2] + b[2]),
+                    0.5 * (a[3] + b[3]),
+                ];
+                match &self.field {
+                    Some(field) => {
+                        if let Some(c) = field.at(m[0], m[1]) {
+                            let speed = field.way[c][0] * m[2] + field.way[c][1] * m[3];
+                            found.push(((field.far[c] - 0.1).max(0.0), speed));
+                        }
+                    }
+                    None => {
+                        let speed = (m[2] * m[2] + m[3] * m[3]).sqrt();
+                        found.push((self.straight(m[0], m[1]), speed));
+                    }
+                }
+            }
+        }
+        let falling = if self.field.is_some() {
+            self.falling(set)
+        } else {
+            0
+        };
+        let mut least = FAR;
+        // The best trade of distance for speed depends on the time left.
+        for credit in [0.0, 1.0, 2.5, 5.0, 9.0] {
+            let score = |m: &(f64, f64)| m.0 - credit * m.1;
+            let best = found.iter().min_by(|a, b| score(a).total_cmp(&score(b)));
+            if let Some(&(distance, speed)) = best {
+                least = least.min(self.pace.ticks(distance, speed, falling) as f64);
+            }
+        }
+        if self.field.is_none() && set.grounded && least < FAR {
+            least = least.max(self.climb(set));
+        }
+        least
+    }
+
+    // Over several heights: the least any block underfoot still needs.
+    fn climb(&self, set: &Set) -> f64 {
+        let y = set.y.round() as i32 - 1;
+        let mut least = FAR;
+        for m in &set.members {
+            let (cx, cz) = (m[0].floor() as i32, m[1].floor() as i32);
+            let speed = (m[2] * m[2] + m[3] * m[3]).sqrt();
+            for x in cx - 1..=cx + 1 {
+                for z in cz - 1..=cz + 1 {
+                    let Some(cell) = self.cells.get(&(x, y, z)) else {
+                        continue;
+                    };
+                    let off = |c: i32, p: f64| (c as f64 - p).max(p - c as f64 - 1.0).max(0.0);
+                    if off(x, m[0]).hypot(off(z, m[1])) > 0.75 {
+                        continue;
+                    }
+                    let from = (x as f64 + 0.5 - m[0]).hypot(z as f64 + 0.5 - m[1]);
+                    let left = self.straight(m[0], m[1]).max(cell.distance - from - 1.0);
+                    let ticks = self.pace.ticks(left, speed, 0) as f64;
+                    least = least.min(ticks.max(cell.ticks - 3.0));
+                }
+            }
+        }
+        least
+    }
+
+    /// A cheap floor on `soonest`, from the set's bounding box alone.
+    pub(super) fn hopeful(&self, set: &Set, left: f64) -> bool {
+        let Some(field) = &self.field else {
+            return true;
+        };
+        let steps = |axis: usize| {
+            let (low, high) = (set.low(axis), set.high(axis));
+            let n = ((high - low) * 4.0).ceil().max(0.0) as usize;
+            (0..=n).map(move |i| (low + 0.25 * i as f64).min(high))
+        };
+        let mut nearest = FAR;
+        for x in steps(0) {
+            for z in steps(1) {
+                if let Some(c) = field.at(x, z) {
+                    nearest = nearest.min(field.far[c]);
+                }
+            }
+        }
+        nearest < FAR
+            && (self
+                .pace
+                .ticks((nearest - 0.3).max(0.0), 0.5, self.falling(set)) as f64)
+                < left
+    }
+
+    fn straight(&self, x: f64, z: f64) -> f64 {
+        let off = |c: i32, p: f64| (c as f64 - HALF - p)
+            .max(p - c as f64 - 1.0 - HALF)
+            .max(0.0);
+        off(self.goal.0, x).hypot(off(self.goal.2, z))
+    }
+
+    // Ticks until the set could stand on the goal's level.
+    fn falling(&self, set: &Set) -> usize {
+        if set.grounded {
+            return 0;
+        }
+        let (mut y, mut vy) = (set.y, set.vy);
+        for n in 1..90 {
+            vy = vertical_speed(vy, false);
+            y += vy;
+            if vy < 0.0 && y < self.goal.1 as f64 + 1.0 {
+                return n;
+            }
+            vy = gravity(vy);
+        }
+        90
+    }
+}
+
+// Several heights: distance and flight time to the goal from every standable
+// block, over any jump or drop that could possibly reach.
+fn graph(stands: &[Block], goal: Block, jump: &[f64], fall: &[f64]) -> HashMap<Block, Cell> {
+    const REACH: i32 = 12;
+    let mut columns: HashMap<(i32, i32), Vec<i32>> = HashMap::new();
+    for b in stands {
+        columns.entry((b.0, b.2)).or_insert_with(Vec::new).push(b.1);
+    }
+    let unknown = Cell {
+        distance: FAR,
+        ticks: FAR,
+    };
+    let mut cells: HashMap<Block, Cell> = stands.iter().map(|&b| (b, unknown)).collect();
+    // Flights by height gained, from a jump or by walking off.
+    let mut flights: HashMap<i32, Option<(usize, usize)>> = HashMap::new();
+    let mut flight = |rise: i32| {
+        *flights.entry(rise).or_insert_with(|| {
+            let long = landing(jump, rise)?;
+            Some((
+                long,
+                if rise < 0 {
+                    landing(fall, rise).unwrap_or(long).min(long)
+                } else {
+                    long
+                },
+            ))
+        })
+    };
+    for by_time in [false, true] {
+        let value = |c: &Cell| if by_time { c.ticks } else { c.distance };
+        let mut queue = BTreeSet::new();
+        let start = cells.get_mut(&goal).unwrap();
+        *(if by_time {
+            &mut start.ticks
+        } else {
+            &mut start.distance
+        }) = 0.0;
+        queue.insert((0u64, goal));
+        while let Some((key, b)) = queue.pop_first() {
+            let here = value(&cells[&b]);
+            if key != (1e4 * here) as u64 {
+                continue;
+            }
+            for dx in -REACH..=REACH {
+                for dz in -REACH..=REACH {
+                    let Some(column) = columns.get(&(b.0 + dx, b.2 + dz)) else {
+                        continue;
+                    };
+                    let gap = ((dx.abs() - 1).max(0) as f64).hypot((dz.abs() - 1).max(0) as f64);
+                    let middle = (dx as f64).hypot(dz as f64);
+                    for &y in column {
+                        let rise = b.1 - y;
+                        let walk = rise == 0 && gap < 1.2;
+                        let air = if rise > 1 { None } else { flight(rise) };
+                        let ticks = match air {
+                            _ if walk => (2.0 * middle).max(1.0),
+                            Some((long, short)) if gap <= 1.2 + GLIDE * long as f64 => short as f64,
+                            _ => continue,
+                        };
+                        let cost = here + if by_time { ticks } else { middle };
+                        let a = (b.0 + dx, y, b.2 + dz);
+                        let old = cells.get_mut(&a).unwrap();
+                        if cost + 1e-9 < value(old) {
+                            *(if by_time {
+                                &mut old.ticks
+                            } else {
+                                &mut old.distance
+                            }) = cost;
+                            queue.insert(((1e4 * cost) as u64, a));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    cells
+}
+
+// One height: distance to the goal around walls two or more blocks high, and
+// the direction to take, for every quarter block.
+struct Field {
+    corner: [i32; 2],
+    size: [usize; 2],
+    far: Vec<f64>,
+    way: Vec<[f64; 2]>,
+}
+
+impl Field {
+    fn new(world: &World, goal: Block) -> Self {
+        let (mut low, mut high) = ([goal.0, goal.2], [goal.0, goal.2]);
+        for b in &world.blocks {
+            for (a, v) in [b.0, b.2].into_iter().enumerate() {
+                low[a] = low[a].min(v);
+                high[a] = high[a].max(v);
+            }
+        }
+        // Corners of quarter blocks, with a block to spare on each side.
+        let corner = [4 * low[0] - 5, 4 * low[1] - 5];
+        let size = [0, 1].map(|a| (4 * high[a] + 9 - corner[a] + 1) as usize);
+        let count = size[0] * size[1];
+        let spot = |i: usize| (
+            (i / size[1]) as i32 + corner[0],
+            (i % size[1]) as i32 + corner[1],
+        );
+        // Within a hair of a quarter block of a wall is too close.
+        let open: Vec<bool> = (0..count)
+            .map(|i| {
+                let (x, z) = spot(i);
+                let near = |v: i32| [(v - 1).div_euclid(4), v.div_euclid(4)];
+                near(x).into_iter().all(|a| near(z)
+                    .into_iter()
+                    .all(|c| !world.contains(a, goal.1 + 2, c)))
+            })
+            .collect();
+        let mut node = vec![FAR; count];
+        let mut via = vec![usize::MAX; count];
+        let mut queue = BTreeSet::new();
+        let index = |x: i32, z: i32| (x - corner[0]) as usize * size[1] + (z - corner[1]) as usize;
+        for x in -1..=5 {
+            for z in -1..=5 {
+                let i = index(4 * goal.0 + x, 4 * goal.2 + z);
+                node[i] = 0.0;
+                queue.insert((0u64, i));
+            }
+        }
+        while let Some((key, i)) = queue.pop_first() {
+            if key != (1e6 * node[i]) as u64 {
+                continue;
+            }
+            let (x, z) = spot(i);
+            for dx in -2i32..=2 {
+                for dz in -2i32..=2 {
+                    // Skip still moves and doubles of shorter ones.
+                    if dx % 2 == 0 && dz % 2 == 0 {
+                        continue;
+                    }
+                    let (p, q) = (x + dx - corner[0], z + dz - corner[1]);
+                    if p < 0 || q < 0 || p as usize >= size[0] || q as usize >= size[1] {
+                        continue;
+                    }
+                    let j = p as usize * size[1] + q as usize;
+                    let cost = node[i] + 0.25 * (dx as f64).hypot(dz as f64);
+                    if open[j] && cost + 1e-9 < node[j] {
+                        node[j] = cost;
+                        via[j] = i;
+                        queue.insert(((1e6 * cost) as u64, j));
+                    }
+                }
+            }
+        }
+        let mut field = Self {
+            corner,
+            size,
+            far: vec![FAR; count],
+            way: vec![[0.0; 2]; count],
+        };
+        for i in 0..count {
+            let (p, q) = (i / size[1], i % size[1]);
+            if p + 1 == size[0] || q + 1 == size[1] {
+                continue;
+            }
+            let around = [i, i + 1, i + size[1], i + size[1] + 1];
+            let mut at = *around
+                .iter()
+                .min_by(|&&a, &&b| node[a].total_cmp(&node[b]))
+                .unwrap();
+            field.far[i] = node[at];
+            if node[at] == FAR {
+                continue;
+            }
+            // Look a block and a half along the path.
+            let (x, z) = spot(i);
+            let from = [x as f64 / 4.0 + 0.125, z as f64 / 4.0 + 0.125];
+            let mut ahead = [0.0; 2];
+            for _ in 0..8 {
+                if via[at] == usize::MAX {
+                    break;
+                }
+                at = via[at];
+                let (x, z) = spot(at);
+                ahead = [x as f64 / 4.0 - from[0], z as f64 / 4.0 - from[1]];
+                if ahead[0].hypot(ahead[1]) > 1.5 {
+                    break;
+                }
+            }
+            let length = ahead[0].hypot(ahead[1]);
+            if length > 0.4 {
+                field.way[i] = [ahead[0] / length, ahead[1] / length];
+            }
+        }
+        field
+    }
+
+    // The quarter block holding this place, unless walls or void cut it off.
+    fn at(&self, x: f64, z: f64) -> Option<usize> {
+        let p = (4.0 * x).floor() as i32 - self.corner[0];
+        let q = (4.0 * z).floor() as i32 - self.corner[1];
+        if p < 0 || q < 0 || p as usize >= self.size[0] || q as usize >= self.size[1] {
+            return None;
+        }
+        let i = p as usize * self.size[1] + q as usize;
+        (self.far[i] < FAR).then_some(i)
+    }
+}
+
+// Furthest travel in n ticks along a line, over every mix of running and
+// jumping. Each mix gives a line in the starting speed, and only the upper
+// envelope matters.
+struct Pace {
+    mixes: Vec<Vec<(f64, f64)>>,
+}
+
+impl Pace {
+    fn new(world: &World, stands: &[Block], jump: &[f64], flat: bool) -> Self {
+        let mut flights = BTreeSet::from([12usize]);
+        let mut levels = BTreeSet::new();
+        for &(x, y, z) in stands {
+            levels.insert(y);
+            // Ceilings cut flights short. Jumping into an edge gives two ticks.
+            if world.contains(x, y + 3, z) {
+                flights.insert(2);
+                flights.insert(3);
+            }
+            if world.contains(x, y + 4, z) {
+                flights.insert(11);
+            }
+        }
+        if !flat {
+            flights.insert(2);
+            for &a in &levels {
+                for &b in &levels {
+                    flights.extend(landing(jump, b - a).filter(|_| b - a <= 1));
+                }
+            }
+        }
+        let launch = 0.2 + FORWARD * RUN;
+        let mut mixes = vec![vec![(0.0, 0.0)]];
+        for n in 1..=HORIZON {
+            let mut all: Vec<(f64, f64)> = Vec::new();
+            for &(p, q) in &mixes[n - 1] {
+                all.push((1.0 + LAUNCH_DRAG * p, RUN * (1.0 + LAUNCH_DRAG * p) + q));
+            }
+            for &f in &flights {
+                let m = f.min(n);
+                let (mut carry, mut speed, mut a, mut b) = (1.0, 0.0, 0.0, 0.0);
+                for i in 0..m {
+                    speed += if i == 0 { launch } else { FLY_RUN };
+                    a += carry;
+                    b += speed;
+                    let drag = if i == 0 { LAUNCH_DRAG } else { AIR_DRAG };
+                    carry *= drag;
+                    speed *= drag;
+                }
+                for &(p, q) in &mixes[n - m] {
+                    all.push((a + carry * p, b + speed * p + q));
+                }
+            }
+            all.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)));
+            let mut hull: Vec<(f64, f64)> = Vec::new();
+            for m in all {
+                while hull.last().is_some_and(|h| h.1 <= m.1) {
+                    hull.pop();
+                }
+                while hull.len() > 1 {
+                    let (a, b) = (hull[hull.len() - 2], hull[hull.len() - 1]);
+                    if (b.1 - a.1) * (m.0 - a.0) > (m.1 - a.1) * (b.0 - a.0) {
+                        break;
+                    }
+                    hull.pop();
+                }
+                hull.push(m);
+            }
+            mixes.push(hull);
+        }
+        Self { mixes }
+    }
+
+    // Fewest ticks to travel this far with `falling` ticks left in the air.
+    fn ticks(&self, distance: f64, speed: f64, falling: usize) -> usize {
+        let (mut gone, mut speed) = (0.0, speed);
+        for t in 0..falling {
+            if gone >= distance {
+                return t;
+            }
+            speed += FLY_RUN;
+            gone += speed;
+            speed *= AIR_DRAG;
+        }
+        let left = distance - gone;
+        if left <= 0.0 {
+            return falling;
+        }
+        let reaches = |n: usize| self.mixes[n].iter().any(|&(a, b)| a * speed + b >= left);
+        let (mut low, mut high) = (0, 1);
+        while high < HORIZON && !reaches(high) {
+            low = high;
+            high = (2 * high).min(HORIZON);
+        }
+        while high - low > 1 {
+            let middle = (low + high) / 2;
+            if reaches(middle) {
+                high = middle;
+            } else {
+                low = middle;
+            }
+        }
+        // Past the table, assume its average speed.
+        if high == HORIZON && !reaches(HORIZON) {
+            return falling
+                + (left * HORIZON as f64 / self.mixes[HORIZON].last().unwrap().1) as usize;
+        }
+        falling + high
+    }
+}

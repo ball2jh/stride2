@@ -1,6 +1,6 @@
 # Drop: 20 gap 10
 # A 20-block fall across a 10-block gap.
-# best 62 wrj,war45,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,wr0,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
+# best 60 war42.567753,war42.567352,war42.56725,war42.566772,wrj-2.4336593,war42.56545,war42.565342,war42.565224,war42.565094,war42.564945,war42.564774,war42.564575,war42.564346,war42.56407,war42.56374,war42.563377,war42.562878,wrj-2.4383256,war42.559624,war42.559124,war42.55855,war42.5579,war42.55728,war42.556557,war42.5557,war42.554684,war42.553474,war42.55202,war42.550392,wrj-2.4516313,war42.540936,war42.53911,war42.536987,war42.534515,war42.53192,war42.52888,war42.52562,war42.52175,war42.517506,war42.512787,war42.50748,war42.50143,war42.49443,war42.48621,war42.47692,war42.46563,war42.45225,wr-2.5633447,wr-2.576302,wr-2.5926607,wr-2.6133204,wr-2.639907,wr-2.6754012,wr-2.7258341,wr-2.8010778,wr-2.922214,wr-3.1469703,sa131.31207,wr-4.110818,x0
 start 0 0 0
 goal 0 -20 19
 fill -1 -20 19  -1 -20 22

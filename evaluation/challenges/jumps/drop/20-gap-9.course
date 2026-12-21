@@ -1,6 +1,6 @@
 # Drop: 20 gap 9
 # A 20-block fall across a 9-block gap.
-# best 59 wrj,war45,war,war,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war
+# best 57 war45,war,wrj-0.0000000000000035083546,war45,war,war,war,war,war,war,war,war,war,war,wrj-0.0000000000000035083546,war45,war,war,war,war,war,war,war,war,war,war,wrj-0.0000000000000035083546,war45,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war
 start 0 0 0
 goal 0 -20 18
 fill -1 -20 18  -1 -20 21

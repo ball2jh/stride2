@@ -1,6 +1,6 @@
 # Diagonal: 4x2
 # Diagonal jump, 4 blocks across and 2 forward.
-# best 40 war,war,war,wrj-45,war0,war,war,war,war,war,war,war,war,war,war,wrj-45,war0,war,war,war,war,war,war,war,war,war,war,war-45,wrj-90,war0,war,war,war,war,war,war,war,war,war,war
+# best 39 war-2.730356,war-2.8000796,wrj-47.85626,war-2.9401362,war-2.9940605,war-3.0556326,war-3.1264691,war-3.208345,war-3.303701,war-3.415873,war-3.5487628,war-3.7083223,war-3.9029598,war-4.1442575,wrj-49.45029,war-4.886477,war-5.1842604,war-5.5296516,war-5.9327664,war-6.4088383,war-6.97322,war-7.653519,war-8.482979,war-9.510642,war-10.818371,war-12.512296,war-14.664718,wrj-59.966175,war-15.235639,war-15.463294,war-15.747916,war-16.110762,war-16.587166,war-17.235842,war-18.16664,war-19.605812,war-22.099487,war-27.400845,war-45
 start 0 0 0
 goal 10 0 8
 fill -3 0 -3  5 0 -1

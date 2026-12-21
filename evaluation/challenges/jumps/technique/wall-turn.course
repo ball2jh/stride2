@@ -1,6 +1,6 @@
 # Technique: shallow wall turn
 # Turn at a wall while staying shallow enough to keep sprint.
-# best 24 wrj-80.533806,wr,wr,wr,wr,wr,wr-90,wr,wr,wr,wr,wr,wr,wr,war45,wrj4.2838182,war49.283817,war,war,war,war,war,war,war
+# best 23 wrj-89.07781,war-43.058025,war-42.238094,war-41.18472,war-39.79087,war-37.8695,war-35.07834,war-30.704187,war-23.051554,war-7.435089,war27.43585,war71.84204,war101.702736,war94.73027,wrj34.474117,war40.170383,war7.1666303,war-15.338504,war-27.866758,war-35.165413,war-39.897137,war-41.355316,war-45
 start 0 0 0
 goal 3 0 3
 stone 3 -1 0

@@ -1,0 +1,213 @@
+#![dialect(Rust)]
+
+//! Search over sets of players, to beat a route already found.
+//!
+//! Sets are taken in order of the ticks they have spent plus the least they
+//! could still need. In open air a set simply flies on. It is measured and
+//! compared only after something cut it or it touched the ground. A set is
+//! dropped when others at the same height and fall speed, no later, reach
+//! everything it can. Places and speeds are compared in sampled directions
+//! with some tolerance, so running out of sets is strong evidence that nothing
+//! faster exists, but no proof.
+use super::plan::exact;
+use super::way::Way;
+use crate::course::Course;
+use crate::movement::{Input, Player};
+use crate::reach::PLANNING;
+use crate::sets::{Explorer, Set};
+use std::collections::{BTreeMap, HashMap};
+use std::rc::Rc;
+
+/// Coarse, hasty passes find most improvements. The last one is careful.
+struct Pass {
+    directions: usize,
+    // How much further than the others a set must reach to be kept.
+    merge: f64,
+    greed: f64,
+    share: f64,
+}
+
+const PASSES: [Pass; 4] = [
+    Pass {
+        directions: 16,
+        merge: 0.3,
+        greed: 1.5,
+        share: 0.13,
+    },
+    Pass {
+        directions: 16,
+        merge: 0.1,
+        greed: 2.0,
+        share: 0.3,
+    },
+    Pass {
+        directions: 16,
+        merge: 0.1,
+        greed: 1.3,
+        share: 0.55,
+    },
+    Pass {
+        directions: 32,
+        merge: 0.02,
+        greed: 1.0,
+        share: 1.0,
+    },
+];
+
+// The solver visits this many ticks in the time the simulator takes for one.
+pub(super) const VISITS: u64 = 24;
+
+struct Frontier {
+    queue: BTreeMap<(i64, i64, u64), Rc<Set>>,
+    // By height, fall speed and contact.
+    kept: HashMap<(i64, i64, bool), Vec<Rc<Set>>>,
+    merge: f64,
+    greed: f64,
+    added: u64,
+    // Comparisons made, counted as effort.
+    compared: u64,
+}
+
+impl Frontier {
+    fn add(&mut self, set: Rc<Set>, order: f64) {
+        self.added += 1;
+        let ticks = set.ticks() as i64;
+        self.queue
+            .insert(((order * 1000.0) as i64, -ticks, self.added), set);
+    }
+
+    // One kept set, or several together, already reach everything this does.
+    fn covered(&mut self, set: &Set, directions: &[[f64; 4]]) -> bool {
+        let key = (
+            (set.y * 1e5).round() as i64,
+            (set.vy * 1e5).round() as i64,
+            set.grounded,
+        );
+        let merge = self.merge;
+        let rivals = self.kept.entry(key).or_insert_with(Vec::new);
+        self.compared += rivals.len() as u64;
+        let ready = |k: &&Rc<Set>| k.ticks() <= set.ticks();
+        let within = |k: &Rc<Set>| set.far.iter().zip(&k.far).all(|(a, b)| *a <= b + merge);
+        if rivals.iter().rev().filter(ready).any(within) {
+            return true;
+        }
+        let holds = |k: &Rc<Set>, m: &[f64; 4]| {
+            directions.iter().zip(&k.far).all(|(d, far)| d[0] * m[0]
+                + d[1] * m[1]
+                + d[2] * m[2]
+                + d[3] * m[3]
+                <= far + merge)
+        };
+        for member in &set.members {
+            self.compared += rivals.len() as u64;
+            if !rivals.iter().rev().filter(ready).any(|k| holds(k, member)) {
+                return false;
+            }
+        }
+        true
+    }
+
+    fn keep(&mut self, set: &Rc<Set>) {
+        let key = (
+            (set.y * 1e5).round() as i64,
+            (set.vy * 1e5).round() as i64,
+            set.grounded,
+        );
+        self.kept
+            .entry(key)
+            .or_insert_with(Vec::new)
+            .push(set.clone());
+    }
+}
+
+/// Look for routes shorter than `ceiling`, spending at most `limit` steps.
+/// Publishes each one as it is found, with the steps spent.
+pub(super) fn refine<F: FnMut(u64, &[Input])>(
+    course: &Course,
+    from: Player,
+    mut ceiling: usize,
+    limit: u64,
+    publish: &mut F,
+) -> (Option<Vec<Input>>, u64) {
+    let mut best = None;
+    let mut spent = 0;
+    let way = Way::new(course, from.motion.y);
+    let (x, _, z) = course.goal;
+    let goal = [x, x, z, z];
+    for pass in PASSES {
+        let budget = (limit as f64 * pass.share) as u64;
+        let mut explorer = Explorer::new(&course.world, from, pass.directions);
+        let mut frontier = Frontier {
+            queue: BTreeMap::new(),
+            kept: HashMap::new(),
+            merge: pass.merge,
+            greed: pass.greed,
+            added: 0,
+            compared: 0,
+        };
+        let before = spent;
+        let mut extra = 0;
+        let mut rejected = 0;
+        frontier.add(Rc::new(explorer.start()), 0.0);
+        while let Some((_, set)) = frontier.queue.pop_first() {
+            spent = before + extra + explorer.solver.work / VISITS + frontier.compared / 4;
+            if spent >= budget || rejected == 30 {
+                break;
+            }
+            if set.ticks() + 1 >= ceiling {
+                continue;
+            }
+            for jump in [true, false] {
+                if jump && !set.grounded {
+                    continue;
+                }
+                for mut next in explorer.tick(&set, jump) {
+                    let t = next.ticks();
+                    // Nothing happened. Fly on.
+                    if !next.fresh && !next.grounded {
+                        frontier.add(Rc::new(next), t as f64);
+                        continue;
+                    }
+                    let left = (ceiling - t) as f64;
+                    if !way.hopeful(&next, left) || !explorer.measure(&mut next, pass.directions) {
+                        continue;
+                    }
+                    if next.grounded && next.y == course.goal.1 as f64 + 1.0 && next.over(goal) {
+                        let mut done = next.clone();
+                        done.onto(goal, t, Some(&next));
+                        done.far.clear();
+                        done.members.clear();
+                        if t < ceiling && explorer.measure(&mut done, 1) {
+                            let (route, steps) = exact(course, from, &explorer, &done);
+                            extra += steps;
+                            match route {
+                                Some(word) if word.len() < ceiling => {
+                                    ceiling = word.len();
+                                    spent = before
+                                        + extra
+                                        + explorer.solver.work / VISITS
+                                        + frontier.compared / 4;
+                                    publish(spent, &word);
+                                    best = Some(word);
+                                }
+                                _ => rejected += 1,
+                            }
+                        }
+                    }
+                    let soonest = way.soonest(&next);
+                    extra += 20;
+                    if t as f64 + soonest >= ceiling as f64
+                        || frontier.covered(&next, &explorer.directions)
+                    {
+                        continue;
+                    }
+                    let next = Rc::new(next);
+                    frontier.keep(&next);
+                    frontier.add(next, t as f64 + frontier.greed * soonest);
+                }
+            }
+        }
+        spent = before + extra + explorer.solver.work / VISITS + frontier.compared / 4;
+    }
+    (best, spent)
+}

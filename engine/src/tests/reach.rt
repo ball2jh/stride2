@@ -1,0 +1,96 @@
+#![dialect(Rust)]
+
+//! The solver against players who really followed the timing.
+use crate::reach::{Drive, Limit, Solver, PLANNING};
+
+pub(super) struct Dice(pub u64);
+
+impl Dice {
+    pub(super) fn roll(&mut self) -> f64 {
+        self.0 = self
+            .0
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
+        (self.0 >> 40) as f64 / (1u64 << 24) as f64 * 2.0 - 1.0
+    }
+}
+
+#[test]
+fn nobody_gets_past_the_furthest_reach() {
+    let mut dice = Dice(5);
+    let mut solver = Solver::new();
+    for round in 0..400 {
+        let mut drive = Drive {
+            push: Vec::new(),
+            drag: Vec::new(),
+            place: [dice.roll(), dice.roll()],
+            speed: [0.2 * dice.roll(), 0.2 * dice.roll()],
+        };
+        while drive.push.len() < 10 + round % 50 {
+            let jump = dice.roll() > 0.0;
+            drive.push.push(if jump { 0.3274 } else { 0.13 });
+            drive.drag.push(0.546);
+            for _ in 0..if jump { 11 } else { 0 } {
+                drive.push.push(0.026);
+                drive.drag.push(0.91);
+            }
+        }
+        // One player wanders. Its own path sets the limits.
+        let mut heading = 3.0 * dice.roll();
+        let (mut place, mut speed) = (drive.place, drive.speed);
+        let mut path = vec![place];
+        for t in 0..drive.push.len() {
+            heading += 0.3 * dice.roll();
+            for a in 0..2 {
+                speed[a] += 0.97
+                    * drive.push[t]
+                    * if a == 0 { heading.cos() } else { heading.sin() };
+                place[a] += speed[a];
+                speed[a] *= drive.drag[t];
+            }
+            path.push(place);
+        }
+        let n = drive.push.len();
+        let mut limits = Vec::new();
+        for i in 0..12 {
+            let tick = 1 + ((dice.roll() + 1.0) * 0.5 * (n - 1) as f64) as usize;
+            let axis = i % 2;
+            let sign = if dice.roll() > 0.0 { 1.0 } else { -1.0 };
+            let bound = sign * path[tick][axis] + 0.02 + 0.3 * dice.roll().abs();
+            limits.push(Limit::Side {
+                axis,
+                tick,
+                sign,
+                bound,
+            });
+        }
+        let toward = [
+            dice.roll(),
+            dice.roll(),
+            3.0 * dice.roll(),
+            3.0 * dice.roll(),
+        ];
+        let score = |end: [f64; 4]| (0..4).map(|i| toward[i] * end[i]).sum::<f64>();
+        solver.load(&limits, PLANNING.margin);
+        let reach = solver.furthest(&drive, toward, PLANNING).unwrap();
+        // An upper bound that its own member nearly attains.
+        assert!(score([place[0], place[1], speed[0], speed[1]]) <= reach.value + 1e-9);
+        assert!((reach.value - score(reach.end)).abs() < 0.01);
+        // Two limits nobody can meet together.
+        let bound = path[n][0] - 8.0;
+        limits.push(Limit::Side {
+            axis: 0,
+            tick: n,
+            sign: 1.0,
+            bound,
+        });
+        limits.push(Limit::Side {
+            axis: 0,
+            tick: n,
+            sign: -1.0,
+            bound: -bound - 1.0,
+        });
+        solver.load(&limits, PLANNING.margin);
+        assert!(solver.furthest(&drive, toward, PLANNING).is_none());
+    }
+}

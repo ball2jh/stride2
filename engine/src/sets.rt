@@ -1,0 +1,596 @@
+#![dialect(Rust)]
+
+//! One tick of movement for a whole set of players.
+//!
+//! A set is everyone who made the same choices so far: which ticks jump,
+//! which floor holds them, which side of each wall they pass. Height never
+//! depends on steering, so they share it. Sideways, the choices are limits
+//! on a linear path, so places and speeds form one convex shape.
+//!
+//! `movement` has the real rules. This restates them for sets, following its
+//! order: height first over the old footprint, then the longer sideways axis.
+//! Left out: rounding, speed resets, and any tick that ends with the player
+//! held back by a wall.
+use crate::movement::Player;
+use crate::reach::{Drive, Limit, Solver, PLANNING};
+use crate::rules::{
+    gravity, resets, vertical_speed, AIR_DRAG, DIAGONAL, FLY_RUN, FLY_WALK, FORWARD, HALF, HEIGHT,
+    LAUNCH_DRAG, RUN, WALK,
+};
+use crate::world::World;
+
+/// How one tick is pushed. Only the direction is left open.
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) struct Push {
+    pub jump: bool,
+    pub ground: bool,
+    pub sprint: bool,
+}
+
+impl Push {
+    /// The strongest push the keys allow. Forward and left together reach the
+    /// full speed. A sprint jump is strongest straight ahead.
+    pub(crate) fn strength(self) -> f64 {
+        let speed = match (self.ground, self.sprint) {
+            (true, true) => RUN,
+            (true, false) => WALK,
+            (false, true) => FLY_RUN,
+            (false, false) => FLY_WALK,
+        };
+        if self.jump && self.sprint {
+            0.2 + FORWARD * speed
+        } else {
+            DIAGONAL * 2.0f64.sqrt() * speed
+        }
+    }
+
+    pub(crate) fn drag(self) -> f64 {
+        if self.ground { LAUNCH_DRAG } else { AIR_DRAG }
+    }
+}
+
+/// Columns x0 to x1 by z0 to z1, all solid.
+pub(crate) type Patch = [i32; 4];
+
+#[derive(Clone)]
+pub(crate) struct Set {
+    pub pushes: Vec<Push>,
+    pub limits: Vec<Limit>,
+    pub y: f64,
+    pub vy: f64,
+    pub grounded: bool,
+    /// Furthest reach in each measured direction, and who gets there.
+    pub far: Vec<f64>,
+    pub members: Vec<[f64; 4]>,
+    /// Cut by a limit or standing on a floor since it was last compared.
+    pub fresh: bool,
+}
+
+impl Set {
+    pub(crate) fn ticks(&self) -> usize {
+        self.pushes.len()
+    }
+
+    // The first four directions are +x, -x, +z and -z.
+    pub(crate) fn high(&self, axis: usize) -> f64 {
+        self.far[2 * axis]
+    }
+
+    pub(crate) fn low(&self, axis: usize) -> f64 {
+        -self.far[2 * axis + 1]
+    }
+
+    // Keep only the tightest limit of each kind at each tick.
+    fn limit(&mut self, limit: Limit) {
+        if let Limit::Side {
+            axis,
+            tick,
+            sign,
+            bound,
+        } = limit
+        {
+            for old in self.limits.iter_mut().rev() {
+                if let Limit::Side {
+                    axis: a,
+                    tick: t,
+                    sign: s,
+                    bound: b,
+                } = old
+                {
+                    if *t == tick && *a == axis && *s == sign {
+                        *b = b.min(bound);
+                        return;
+                    }
+                }
+            }
+        } else if self.limits.contains(&limit) {
+            return;
+        }
+        self.limits.push(limit);
+    }
+
+    // Some member's footprint is over the patch.
+    pub(crate) fn over(&self, patch: Patch) -> bool {
+        let slack = if self.pushes.is_empty() {
+            1e-7
+        } else {
+            PLANNING.margin
+        };
+        (0..2).all(|a| {
+            let [low, high] = edges(patch, a);
+            self.high(a) > low + slack && self.low(a) < high - slack
+        })
+    }
+
+    // Every member's footprint is over the patch.
+    fn inside(&self, patch: Patch) -> bool {
+        self.pushes.is_empty()
+            || (0..2).all(|a| {
+                let [low, high] = edges(patch, a);
+                self.high(a) < high - PLANNING.margin && self.low(a) > low + PLANNING.margin
+            })
+    }
+
+    /// Require the footprint to be over the patch at this tick. Skip what
+    /// `known`, the set at that tick, already meets.
+    pub(crate) fn onto(&mut self, patch: Patch, tick: usize, known: Option<&Set>) {
+        let slack = 2.0 * PLANNING.margin;
+        for axis in 0..2 {
+            let [low, high] = edges(patch, axis);
+            if known.is_none_or(|k| k.high(axis) > high - slack) {
+                self.limit(side(axis, tick, 1.0, high));
+            }
+            if known.is_none_or(|k| k.low(axis) < low + slack) {
+                self.limit(side(axis, tick, -1.0, low));
+            }
+        }
+    }
+}
+
+// Places where a footprint overlaps the patch along one axis.
+fn edges(patch: Patch, axis: usize) -> [f64; 2] {
+    [
+        patch[2 * axis] as f64 - HALF,
+        patch[2 * axis + 1] as f64 + 1.0 + HALF,
+    ]
+}
+
+// At most `at` for a positive sign, at least `at` for a negative one.
+fn side(axis: usize, tick: usize, sign: f64, at: f64) -> Limit {
+    Limit::Side {
+        axis,
+        tick,
+        sign,
+        bound: sign * at,
+    }
+}
+
+// The four ways to stay off a patch: before or past it on either axis.
+fn around(patch: Patch) -> [(usize, f64, f64); 4] {
+    let ([a, b], [c, d]) = (edges(patch, 0), edges(patch, 1));
+    [(0, 1.0, a), (0, -1.0, b), (1, 1.0, c), (1, -1.0, d)]
+}
+
+/// Moves sets through one world from one starting player.
+pub(crate) struct Explorer<'a> {
+    pub world: &'a World,
+    pub solver: Solver,
+    pub directions: Vec<[f64; 4]>,
+    start: Player,
+    place: [f64; 2],
+    speed: [f64; 2],
+}
+
+impl<'a> Explorer<'a> {
+    pub(crate) fn new(world: &'a World, start: Player, directions: usize) -> Self {
+        let p = start.motion;
+        let speed = if resets(p.vx, p.vz) {
+            [0.0; 2]
+        } else {
+            [p.vx, p.vz]
+        };
+        Self {
+            world,
+            solver: Solver::new(),
+            directions: compass(directions),
+            start,
+            place: [p.x, p.z],
+            speed,
+        }
+    }
+
+    /// Only the starting player.
+    pub(crate) fn start(&self) -> Set {
+        let p = self.start.motion;
+        let here = [p.x, p.z, self.speed[0], self.speed[1]];
+        let score = |d: &[f64; 4]| (0..4).map(|i| d[i] * here[i]).sum::<f64>();
+        Set {
+            pushes: Vec::new(),
+            limits: Vec::new(),
+            y: p.y,
+            vy: p.vy,
+            grounded: p.grounded,
+            far: self.directions.iter().map(score).collect(),
+            members: vec![here; self.directions.len()],
+            fresh: true,
+        }
+    }
+
+    pub(crate) fn drive(&self, pushes: &[Push]) -> Drive {
+        Drive {
+            push: pushes.iter().map(|p| p.strength()).collect(),
+            drag: pushes.iter().map(|p| p.drag()).collect(),
+            place: self.place,
+            speed: self.speed,
+        }
+    }
+
+    /// Extend the measurements to this many directions. False if nobody is
+    /// left in the set.
+    pub(crate) fn measure(&mut self, set: &mut Set, upto: usize) -> bool {
+        if set.far.is_empty() && contradicts(&set.limits) {
+            return false;
+        }
+        let drive = self.drive(&set.pushes);
+        self.solver.load(&set.limits, PLANNING.margin);
+        for d in set.far.len()..upto {
+            let Some(reach) = self.solver.furthest(&drive, self.directions[d], PLANNING) else {
+                return false;
+            };
+            set.far.push(reach.value);
+            set.members.push(reach.end);
+        }
+        // An almost empty set can measure inside out.
+        set.far.len() < 4 || (0..2).all(|a| set.low(a) <= set.high(a))
+    }
+
+    /// Everyone who can stand on the ground or be in the air one tick later,
+    /// split by what they meet. Results are measured in four directions.
+    pub(crate) fn tick(&mut self, set: &Set, jump: bool) -> Vec<Set> {
+        let mut out = Vec::new();
+        let t = set.ticks();
+        let push = Push {
+            jump,
+            ground: set.grounded,
+            sprint: t > 0 || !self.start.hard_wall,
+        };
+        let vy = vertical_speed(set.vy, jump);
+        let y = set.y + vy;
+        let child = |y: f64, vy: f64, grounded: bool, limits: &[Limit]| {
+            let mut next = Set {
+                pushes: set.pushes.clone(),
+                limits: set.limits.clone(),
+                y,
+                vy: gravity(vy),
+                grounded,
+                far: Vec::new(),
+                members: Vec::new(),
+                fresh: true,
+            };
+            next.pushes.push(push);
+            for &limit in limits {
+                next.limit(limit);
+            }
+            next
+        };
+        // Height first. Blocks are met in order, over the old footprint.
+        let mut met = Vec::new();
+        if vy < 0.0 {
+            let mut top = (set.y + 1e-9).floor() as i32;
+            while top as f64 > y + 1e-12 {
+                met.push(top - 1);
+                top -= 1;
+            }
+        } else if vy > 0.0 {
+            let mut ceiling = (set.y + HEIGHT - 1e-6).ceil() as i32;
+            while (ceiling as f64) < y + HEIGHT - 1e-9 {
+                met.push(ceiling);
+                ceiling += 1;
+            }
+        }
+        // Ways to have missed every block so far.
+        let mut missed: Vec<Vec<Limit>> = vec![Vec::new()];
+        for row in met {
+            let patches = self.beneath(set, row);
+            let stop = if vy < 0.0 {
+                row as f64 + 1.0
+            } else {
+                row as f64 - HEIGHT
+            };
+            for limits in &missed {
+                for &patch in &patches {
+                    let mut next = child(stop, 0.0, vy < 0.0, limits);
+                    if t > 0 {
+                        next.onto(patch, t, Some(set));
+                    }
+                    self.clear(next, set, &mut out);
+                }
+            }
+            if patches.iter().any(|&p| set.inside(p)) {
+                return out;
+            }
+            for &patch in &patches {
+                let mut further = Vec::new();
+                for limits in &missed {
+                    for (axis, sign, at) in around(patch) {
+                        let (near, far) = if sign > 0.0 {
+                            (set.low(axis), set.high(axis))
+                        } else {
+                            (-set.high(axis), -set.low(axis))
+                        };
+                        if near < sign * at {
+                            let mut limits = limits.clone();
+                            if far > sign * at - 2.0 * PLANNING.margin {
+                                limits.push(side(axis, t, sign, at));
+                            }
+                            further.push(limits);
+                        }
+                    }
+                }
+                missed = further;
+            }
+        }
+        for limits in &missed {
+            // Below the lowest top there is nothing left to land on.
+            if vy >= 0.0 || y > self.world.bottom as f64 + 1.0 {
+                let mut next = child(y, vy, false, limits);
+                next.fresh = !limits.is_empty();
+                self.clear(next, set, &mut out);
+            }
+            if set.grounded && t > 0 {
+                self.step_up(set, jump, y, limits, &child, &mut out);
+            }
+        }
+        out
+    }
+
+    // When a grounded player's sideways move is blocked, the game retries it
+    // at floor height. Running off an edge then carries on over a small gap.
+    // Jumping into the edge of a ceiling keeps the push but gains no height.
+    fn step_up<F: Fn(f64, f64, bool, &[Limit]) -> Set>(
+        &mut self,
+        set: &Set,
+        jump: bool,
+        y: f64,
+        limits: &[Limit],
+        child: &F,
+        out: &mut Vec<Set>,
+    ) {
+        let rows = if jump {
+            body(y)
+        } else {
+            let floor = set.y.round() as i32 - 1;
+            (floor, floor)
+        };
+        let reach = if jump { 0.75 } else { 0.7 };
+        for patch in self.patches(set, rows, reach) {
+            if jump && set.inside(patch) {
+                continue;
+            }
+            let mut next = child(set.y, 0.0, !jump, limits);
+            next.onto(patch, set.ticks() + 1, None);
+            self.clear(next, set, out);
+        }
+    }
+
+    // The sideways move. Split on the side of each wall within reach.
+    fn clear(&mut self, mut next: Set, old: &Set, out: &mut Vec<Set>) {
+        if !self.measure(&mut next, 4) {
+            return;
+        }
+        let t = next.ticks();
+        let slack = 3.0 * PLANNING.margin;
+        for patch in self.patches(&next, body(next.y), 0.0) {
+            let sides = around(patch);
+            let split = |&(axis, sign, at): &(usize, f64, f64)| next
+                .limits
+                .contains(&side(axis, t, sign, at));
+            if !next.over(patch) || sides.iter().any(split) {
+                continue;
+            }
+            for (axis, sign, at) in sides {
+                // Signed so that smaller means further onto this side.
+                let ends = |s: &Set| {
+                    if sign > 0.0 {
+                        (s.low(axis), s.high(axis))
+                    } else {
+                        (-s.high(axis), -s.low(axis))
+                    }
+                };
+                let edge = sign * at;
+                if ends(&next).0 >= edge {
+                    continue;
+                }
+                let (nearest, furthest) = ends(old);
+                let already = furthest <= edge + slack;
+                if nearest < edge && (t > 1 || already) {
+                    let mut kept = next.clone();
+                    kept.far.clear();
+                    kept.members.clear();
+                    kept.fresh = true;
+                    kept.limit(side(axis, t, sign, at));
+                    if !already {
+                        kept.limit(side(axis, t - 1, sign, at));
+                    }
+                    self.clear(kept, old, out);
+                }
+                // Rounding the corner within this tick needs this axis to go
+                // first, so it must be the longer move.
+                let other = edges(patch, 1 - axis);
+                let clear_of = |s: &Set| {
+                    [
+                        s.high(1 - axis) <= other[0] + slack,
+                        s.low(1 - axis) >= other[1] - slack,
+                    ]
+                };
+                let (was, is) = (clear_of(old), clear_of(&next));
+                if t > 1 && !already && !(was[0] && is[0]) && !(was[1] && is[1]) {
+                    let mut turned = next.clone();
+                    turned.far.clear();
+                    turned.members.clear();
+                    turned.fresh = true;
+                    turned.limit(side(axis, t, sign, at));
+                    turned.limit(side(axis, t - 1, -sign, at - sign * slack));
+                    for small in [1.0, -1.0] {
+                        turned.limit(Limit::Lead {
+                            axis,
+                            tick: t,
+                            big: -sign,
+                            small,
+                        });
+                    }
+                    self.clear(turned, old, out);
+                }
+            }
+            return;
+        }
+        out.push(next);
+    }
+
+    // Patches the set may be standing over. One that covers all of another's
+    // share replaces it.
+    fn beneath(&self, set: &Set, row: i32) -> Vec<Patch> {
+        let mut found: Vec<(Patch, [f64; 4])> = Vec::new();
+        for patch in self.patches(set, (row, row), 0.0) {
+            if !set.over(patch) {
+                continue;
+            }
+            if set.inside(patch) {
+                return vec![patch];
+            }
+            let ([a, b], [c, d]) = (edges(patch, 0), edges(patch, 1));
+            let share = [
+                a.max(set.low(0)),
+                -b.min(set.high(0)),
+                c.max(set.low(1)),
+                -d.min(set.high(1)),
+            ];
+            let covers = |p: &[f64; 4], q: &[f64; 4]| (0..4).all(|i| p[i] <= q[i]);
+            if found.iter().any(|(_, s)| covers(s, &share)) {
+                continue;
+            }
+            found.retain(|(_, s)| !covers(&share, s));
+            found.push((patch, share));
+        }
+        found.into_iter().map(|(p, _)| p).collect()
+    }
+
+    // Maximal solid rectangles near the set, merging these block rows. They
+    // stop two columns past its reach, where nothing can tell the difference.
+    fn patches(&self, set: &Set, rows: (i32, i32), reach: f64) -> Vec<Patch> {
+        let from = |a: usize| (set.low(a) - HALF - reach).floor() as i32 - 2;
+        let to = |a: usize| (set.high(a) + HALF + reach).floor() as i32 + 2;
+        let (x0, z0) = (from(0), from(1));
+        let (w, d) = ((to(0) - x0 + 1) as usize, (to(1) - z0 + 1) as usize);
+        let mut solid = vec![false; w * d];
+        let mut any = false;
+        for (i, cell) in solid.iter_mut().enumerate() {
+            let (x, z) = (x0 + (i % w) as i32, z0 + (i / w) as i32);
+            *cell = (rows.0..=rows.1).any(|y| self.world.contains(x, y, z));
+            any |= *cell;
+        }
+        if !any {
+            return Vec::new();
+        }
+        let mut found: Vec<Patch> = Vec::new();
+        // From each top left corner, extend down and keep what cannot grow.
+        for top in 0..d {
+            for left in 0..w {
+                if !solid[top * w + left] {
+                    continue;
+                }
+                let mut right = w;
+                for bottom in top..d {
+                    let mut end = left;
+                    while end < right && solid[bottom * w + end] {
+                        end += 1;
+                    }
+                    if end == left {
+                        break;
+                    }
+                    right = end;
+                    let full = |r: usize, a: usize, b: usize| (a..b).all(|c| solid[r * w + c]);
+                    let grows_down = bottom + 1 < d && full(bottom + 1, left, right);
+                    let grows_up = top > 0 && full(top - 1, left, right);
+                    let grows_left = left > 0 && (top..=bottom).all(|r| solid[r * w + left - 1]);
+                    if !grows_down && !grows_up && !grows_left {
+                        let (a, b) = (x0 + left as i32, x0 + right as i32 - 1);
+                        found.push([a, b, z0 + top as i32, z0 + bottom as i32]);
+                    }
+                }
+            }
+        }
+        // Distant pieces cannot matter.
+        found.retain(|&p| {
+            (0..2).all(|a| {
+                let [low, high] = edges(p, a);
+                set.high(a) + reach > low && set.low(a) - reach < high
+            })
+        });
+        found
+    }
+}
+
+// Block rows a body standing at this height passes through.
+fn body(y: f64) -> (i32, i32) {
+    (
+        (y + 1e-6).floor() as i32,
+        (y + HEIGHT - 1e-6).floor() as i32,
+    )
+}
+
+fn contradicts(limits: &[Limit]) -> bool {
+    limits.iter().any(|&a| {
+        limits.iter().any(|&b| match (a, b) {
+            (
+                Limit::Side {
+                    axis,
+                    tick,
+                    sign,
+                    bound,
+                },
+                Limit::Side {
+                    axis: other,
+                    tick: when,
+                    sign: against,
+                    bound: least,
+                },
+            ) => axis == other
+                && tick == when
+                && sign > 0.0
+                && against < 0.0
+                && bound + least < 2.0 * PLANNING.margin,
+            _ => false,
+        })
+    })
+}
+
+// Directions to measure a set in: the axes, then places and speeds together,
+// spread evenly over the sphere in four dimensions. A block per tick of speed
+// counts as five blocks of place, about what it is worth over one jump.
+fn compass(count: usize) -> Vec<[f64; 4]> {
+    let mut all =
+        vec![[1.0, 0.0, 0.0, 0.0], [-1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, -1.0, 0.0, 0.0]];
+    let turn = |k: f64| {
+        let a = 2.0 * core::f64::consts::PI * k;
+        [a.cos(), a.sin()]
+    };
+    for k in 0..4 {
+        let [x, z] = turn((k as f64 + 0.5) / 4.0);
+        all.push([x, z, 0.0, 0.0]);
+    }
+    for k in 0..8 {
+        let [x, z] = turn(k as f64 / 8.0);
+        all.push([0.0, 0.0, 4.0 * x, 4.0 * z]);
+    }
+    let rest = count.saturating_sub(all.len());
+    for i in 0..rest {
+        let share = (i as f64 + 0.5) / rest as f64;
+        let [a, b] = turn(i as f64 * 0.7548776662466927);
+        let [c, d] = turn(i as f64 * 0.5698402909980532);
+        let (p, v) = (share.sqrt(), 5.0 * (1.0 - share).sqrt());
+        all.push([p * a, p * b, v * c, v * d]);
+    }
+    all.truncate(count.max(4));
+    all
+}

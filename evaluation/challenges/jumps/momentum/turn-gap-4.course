@@ -1,6 +1,6 @@
 # Momentum: turn gap 4
 # An L-shaped runway. Carry speed around the corner into a 4-block gap.
-# best 43 war,war,warj,war,war,war,war,war,war,war,war,war,war,war,warj-45,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj-90,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
+# best 41 wrj-41.125977,war2.8137245,war2.0707955,war1.2302493,war0.27783695,war-0.80898625,war-2.047833,war-3.4659202,war-5.0980725,war-6.9866414,war-9.165863,war-11.643415,wrj-57.26366,war-13.094343,war-13.755021,war-14.557769,war-15.548095,war-16.793364,war-18.394905,war-20.51591,war-23.43517,war-27.65969,war-34.156643,war-45,war,war,war,war,war,wrj-90,war-45,war,war,war,war,war,war,war,war,war,war
 start 0 0 0
 goal 11 0 5
 fill 1 0 0  1 0 6

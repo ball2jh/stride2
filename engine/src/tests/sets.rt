@@ -1,0 +1,118 @@
+#![dialect(Rust)]
+
+//! Real players must stay inside the predicted sets.
+use super::reach::Dice;
+use crate::reach::Limit;
+use crate::sets::{Explorer, Set};
+use crate::{Course, Input, Keys, SPAWN};
+
+// Floors, gaps, steps, walls, drops and low ceilings near the start.
+const PLACES: [&str; 6] = [
+    "start 0 0 0\nfill -3 0 -3 3 0 3\ngoal 0 0 9\nfill 1 1 1 1 2 1\nfill -2 1 0 -2 2 2",
+    "start 0 0 0\nfill 0 0 1 0 0 2\nstone 0 0 4\nstone 1 0 5\nstone -2 0 3\ngoal 0 0 9",
+    "start 0 0 0\nfill -2 0 0 2 0 6\nfill -2 3 2 2 3 6\ngoal 0 0 9",
+    "start 0 0 0\nfill 0 0 -2 0 0 1\nstone 1 1 2\nstone -1 1 3\nstone 0 2 4\ngoal 0 0 9",
+    "start 0 0 0\nfill -4 -2 -4 4 -2 4\nstone 1 -1 1\nstone 0 0 2\ngoal 0 0 9",
+    "start 0 0 0\nfill -2 0 0 2 0 6\nfill -2 4 1 2 4 3\nfill 1 1 2 1 1 3\ngoal 0 0 9",
+];
+
+fn holds(set: &Set, path: &[[f64; 2]]) -> bool {
+    set.limits.iter().all(|&limit| match limit {
+        Limit::Side {
+            axis,
+            tick,
+            sign,
+            bound,
+        } => sign * path[tick][axis] <= bound + 1e-6,
+        Limit::Lead {
+            axis,
+            tick,
+            big,
+            small,
+        } => {
+            let moved = |a: usize| path[tick][a] - path[tick - 1][a];
+            small * moved(1 - axis) <= big * moved(axis) + 1e-6
+        }
+    })
+}
+
+// Follow a player and the sets that contain it. Returns ticks followed, and
+// whether every one of them had a set.
+fn track<F: FnMut(bool) -> Option<Input>>(course: &Course, mut next_input: F) -> (usize, bool) {
+    let mut explorer = Explorer::new(&course.world, SPAWN, 4);
+    let mut player = SPAWN;
+    let mut path = vec![[0.5, 0.5]];
+    let mut sets = vec![explorer.start()];
+    while let Some(input) = next_input(player.motion.grounded) {
+        player = course.world.tick(player, input).unwrap();
+        let p = player.motion;
+        // A wall that holds the player back is outside the model. Players
+        // who fall below every floor are dropped on purpose.
+        let sunk = !p.grounded && p.y < course.world.bottom as f64 + 1.0;
+        if p.vx == 0.0 || p.vz == 0.0 || sunk {
+            break;
+        }
+        path.push([p.x, p.z]);
+        let mut next = Vec::new();
+        for set in &sets {
+            for child in explorer.tick(set, input.keys.jump) {
+                let same = (child.y - p.y).abs() < 1e-6 && child.grounded == p.grounded;
+                if same && holds(&child, &path) {
+                    next.push(child);
+                }
+            }
+        }
+        next.truncate(4);
+        if next.is_empty() {
+            return (path.len() - 1, false);
+        }
+        sets = next;
+    }
+    (path.len() - 1, true)
+}
+
+#[test]
+fn every_player_is_in_some_set() {
+    let mut dice = Dice(11);
+    let mut ticks = 0;
+    for round in 0..300 {
+        let course = Course::parse(PLACES[round % 6]).unwrap();
+        let mut yaw = 180.0 * dice.roll();
+        let mut left = 45;
+        let (count, found) = track(&course, |grounded| {
+            yaw += 30.0 * dice.roll();
+            left -= 1;
+            let keys = Keys {
+                ahead: 1,
+                strafe: (dice.roll() > 0.0) as i8,
+                sprint: true,
+                jump: grounded && dice.roll() > 0.3,
+            };
+            (left > 0).then_some(Input {
+                yaw: yaw as f32,
+                keys,
+            })
+        });
+        assert!(found);
+        ticks += count;
+    }
+    assert!(ticks > 2000);
+}
+
+// Its second jump hits the edge of the ceiling and stays on the floor.
+#[test]
+fn a_blocked_jump_keeps_its_push() {
+    let layout =
+        "start 0 0 0\nfill 0 0 1 0 0 8\nfill -1 0 0 -1 0 8\nfill 1 0 0 1 0 8\nfill -2 3 4 2 3 8\ngoal 0 0 10";
+    let course = Course::parse(layout).unwrap();
+    let route = "wrj,war45,war,war,war,war,war,war,war,war,war,war,wrj0,war45,wrj0,war45";
+    let mut inputs = crate::read_route(route).unwrap().into_iter();
+    // A hair off straight, so that no speed is exactly zero.
+    let (count, found) = track(&course, |_| {
+        inputs.next().map(|i| Input {
+            yaw: i.yaw + 0.01,
+            keys: i.keys,
+        })
+    });
+    assert!(found && count == 16);
+}

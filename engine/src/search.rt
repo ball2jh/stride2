@@ -7,7 +7,10 @@ use crate::rules::gravity;
 use std::collections::{BTreeMap, HashMap};
 
 mod aim;
+mod plan;
+mod refine;
 pub(crate) mod terrain;
+mod way;
 
 use aim::Aim;
 use terrain::Terrain;
@@ -233,5 +236,17 @@ impl Course {
             }
         }
         Ok(plan)
+    }
+
+    /// Look for routes shorter than `ceiling` ticks with sets of players.
+    pub fn refine<F: FnMut(u64, &[Input])>(
+        &self,
+        from: Player,
+        ceiling: usize,
+        limit: u64,
+        mut publish: F,
+    ) -> Route {
+        let (best, steps) = refine::refine(self, from, ceiling, limit, &mut publish);
+        Route { best, steps }
     }
 }

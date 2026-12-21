@@ -1,6 +1,6 @@
 # Diagonal: 4x3 down 2
 # Diagonal 4 by 3 jump, landing 2 lower.
-# best 42 war,war,wrj-45,war0,war,war,war,war,war,war,war,war,war,war,wrj-45,war0,war,war,war,war,war,war,war,war,war,war,war,wrj-45,war0,war,war,war,war,war-45,war,war,war,war,war,war,war,war
+# best 41 war-3.8524654,war-3.8570242,wrj-48.86114,war-3.8635318,war-3.8672588,war-3.871529,war-3.8764727,war-3.8822503,war-3.889068,war-3.8971932,war-3.906978,war-3.9187636,war-3.9332006,war-3.9510834,wrj-48.9738,war-3.9992325,war-4.0205755,war-4.045223,war-4.074017,war-4.107533,war-4.1471415,war-4.194412,war-4.2512875,war-4.3208966,war-4.407299,war-4.5171046,wrj-49.66008,war-4.840424,war-4.9866633,war-5.1612105,war-5.3723507,war-5.6323514,war-5.958265,war-6.374909,war-6.9246907,war-7.6797566,war-8.7752285,war-10.495052,war-13.540183,war-20.314138,war-45
 start 0 0 0
 goal 10 -2 9
 fill 11 -2 9  13 -2 12

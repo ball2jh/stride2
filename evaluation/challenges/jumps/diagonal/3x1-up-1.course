@@ -1,6 +1,6 @@
 # Diagonal: 3x1 up 1
 # Diagonal 3 by 1 jump, landing 1 higher.
-# best 37 wrj-45,war-0.00000085377366,war,war,war,war,war,war,war,war,war,war,wrj-45,war-0.00000085377366,war,war,war,war,war,war,war,war,war,war,wr-62.95417,wr-64.12504,wr-64.885445,wr-65.37712,wrj-65.69599,war-20.695992,war,war,war,war,war,war,war
+# best 35 war-5.1496716,war-5.2593985,wrj-50.347782,war-5.477015,war-5.5610414,war-5.656999,war-5.766762,war-5.8932457,war-6.040304,war-6.212093,war-6.415341,war-6.6578956,war-6.9513974,war-7.3123155,wrj-52.76457,war-8.403061,war-8.829583,war-9.318836,war-9.881781,war-10.531404,war-11.288936,war-12.177317,war-13.228006,war-14.487531,war-16.019978,war-17.765392,wrj-63.106907,war-18.609291,war-19.057266,war-19.66791,war-20.54207,war-21.884125,war-24.199615,war-29.080824,war-45
 start 0 0 0
 goal 9 1 7
 fill -3 0 -3  5 0 -1
