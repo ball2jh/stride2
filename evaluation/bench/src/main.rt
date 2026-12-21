@@ -59,6 +59,7 @@ fn measure(name: &str, targets: &[(i32, i32)], exit: i32, yaws: &[i32], limit: u
         ("box", Method::Box),
         ("clipped", Method::Clipped),
         ("support", Method::Support),
+        ("dual", Method::Dual),
     ] {
         let start = Instant::now();
         let run = search(targets, heading, yaws, &[], limit, method).unwrap();
@@ -131,7 +132,7 @@ fn main() {
 #[test]
 fn generated_courses_match_exhaustive_finishes() {
     // Leave the last four steering ticks and the entire next jump free.
-    for pattern in [[0, -90], [0, 180]] {
+    for pattern in [[0, -90], [0, 180], [-45, 135], [0, -45]] {
         let (targets, witness) = course(&pattern);
         for n in 2..=MAX_JUMPS {
             let prefix = &witness[..n * 12 - 16];
@@ -146,7 +147,11 @@ fn generated_courses_match_exhaustive_finishes() {
             ).unwrap();
             let full = solve(Method::Exhaustive);
             let winner = full.best.as_ref().unwrap();
-            for method in [Method::Box, Method::Clipped, Method::Support] {
+            // The root sees every landing, including those in the prefix.
+            // Even with no simulation budget it must admit this witness.
+            let root = search(&targets[..n], exit, &pattern, &[], 0, Method::Dual).unwrap();
+            assert!(root.root_upper.unwrap() >= winner.score);
+            for method in [Method::Box, Method::Clipped, Method::Support, Method::Dual] {
                 let run = solve(method);
                 assert!(run.complete && run.schedules().unwrap().remaining() == 0);
                 assert!(run.best.as_ref().unwrap().yaws == winner.yaws);

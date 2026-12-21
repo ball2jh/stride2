@@ -86,7 +86,7 @@ fn landing_bounds_match_enumeration() {
         let exit = Heading::at(yaw).unwrap();
         let full = search(&[target], exit, &inputs, &[], u64::MAX, Method::Exhaustive).unwrap();
         assert!(full.evaluated == 531441 && full.complete);
-        for method in [Method::Box, Method::Clipped, Method::Support] {
+        for method in [Method::Box, Method::Clipped, Method::Support, Method::Dual] {
             let bounded = search(&[target], exit, &inputs, &[], u64::MAX, method).unwrap();
             let counts = bounded.schedules().unwrap();
             assert!(counts.total == full.evaluated as u128 && counts.remaining() == 0);
@@ -219,7 +219,7 @@ fn fixed_inputs_cross_the_launch_boundary() {
     let solve = |method| search(&[(0, 3), (4, 3)], east, &YAWS, &prefix, u64::MAX, method).unwrap();
     let full = solve(Method::Exhaustive);
     assert!(full.evaluated == 262144);
-    for method in [Method::Box, Method::Clipped, Method::Support] {
+    for method in [Method::Box, Method::Clipped, Method::Support, Method::Dual] {
         let bounded = solve(method);
         assert!(bounded.complete && bounded.schedules().unwrap().remaining() == 0);
         assert!(full.best.as_ref().unwrap().yaws == bounded.best.unwrap().yaws);
@@ -247,4 +247,19 @@ fn ten_jumps_can_finish_even_when_schedule_counts_overflow() {
     assert!(solved.best.unwrap().yaws == vec![0; 120]);
     assert!(run(solved.steps).complete && !run(solved.steps - 1).complete);
     assert!(search(&[(0, 3); 11], exit, &YAWS, &[], 0, Method::Box).is_err());
+}
+
+#[test]
+fn braking_before_contact_can_win_the_reversal() {
+    let course = [(0, 3), (0, 1)];
+    let exit = Heading::at(180).unwrap();
+    let solve = |method| search(&course, exit, &YAWS, &[], 100_000, method).unwrap();
+    let dual = solve(Method::Dual);
+    assert!(dual.complete && dual.schedules().unwrap().remaining() == 0);
+    assert!(dual.root_upper.unwrap() < solve(Method::Support).root_upper.unwrap());
+    let best = dual.best.unwrap();
+    assert!(best.yaws[..9] == [0; 9] && best.yaws[9..] == [180; 15]);
+    // With only the two axial headings, enumeration can check the same winner.
+    let axial = search(&course, exit, &[0, 180], &[], u64::MAX, Method::Exhaustive).unwrap();
+    assert!(axial.best.unwrap().yaws == best.yaws);
 }

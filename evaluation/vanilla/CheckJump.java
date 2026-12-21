@@ -47,6 +47,14 @@ public final class CheckJump {
                 new int[]{0, 180, 180, 0, 180, 180, 0, 0, 180, 180, 180, 180}));
 
         int pairs = checkPairs(args[0], args[1]);
+        var reverse = List.of(new Stone(0, 3), new Stone(0, 1));
+        pairs += compareWorld(args[0], reverse, List.of(landing(args[1], reverse, 180, "--dual")), reverse);
+        int triples = 0;
+        for (var course : List.of(
+                List.of(new Stone(0, 3), new Stone(3, 4), new Stone(4, 7)),
+                List.of(new Stone(0, 3), new Stone(0, 1), new Stone(0, 3)))) {
+            triples += compareWorld(args[0], course, List.of(landing(args[1], course, 0, "--dual")), course);
+        }
         var runway = List.of(3, 7, 11, 15, 19, 24, 28, 32, 37, 41).stream()
                 .map(z -> new Stone(0, z)).toList();
         compareWorld(args[0], runway, List.of(landing(args[1], runway, 0, "--support")), runway);
@@ -74,8 +82,8 @@ public final class CheckJump {
         cases += compareWorld(args[0], floor, turns);
         if (arrivals == 0) throw new AssertionError("No optimized landings to check");
         cases += arrivals;
-        System.err.printf("Minecraft %s matched %d single jumps (%d optimized), %d pairs and one ten-jump route (%d total ticks)%n",
-                version, cases, arrivals, pairs, 12 * cases + 24 * pairs + 12 * runway.size());
+        System.err.printf("Minecraft %s matched %d single jumps (%d optimized), %d pairs, %d triples and one ten-jump route (%d total ticks)%n",
+                version, cases, arrivals, pairs, triples, 12 * cases + 24 * pairs + 36 * triples + 12 * runway.size());
     }
 
     static int checkPairs(String jump, String land) throws Exception {

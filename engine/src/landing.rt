@@ -6,6 +6,10 @@ use super::{
     drag, snap, spans, step,
 };
 
+mod dual;
+
+use dual::Envelope;
+
 pub const YAWS: [i32; 8] = [-135, -90, -45, 0, 45, 90, 135, 180];
 
 pub const MAX_JUMPS: usize = 10;
@@ -16,6 +20,7 @@ pub enum Method {
     Box,
     Clipped,
     Support,
+    Dual,
 }
 
 pub struct Arrival {
@@ -140,6 +145,10 @@ impl Axis {
         self.hi = self.hi.min(block as f64 + 1.0 + HALF);
     }
 
+    fn slow(&self) -> bool {
+        self.v_min <= MIN_SPEED && self.v_max >= -MIN_SPEED
+    }
+
     fn extreme(&self, weight: f64) -> f64 {
         if weight < 0.0 { self.v_min } else { self.v_max }
     }
@@ -189,6 +198,7 @@ impl Strip {
 }
 
 struct Search {
+    envelope: Envelope,
     stones: Vec<(i32, i32)>,
     exit: Heading,
     prefix: Vec<(i32, Heading)>,
@@ -209,19 +219,25 @@ impl Search {
     // stone on both sides of the landing move. Y resolves first, so these
     // trajectories cannot hit a side. Carry the whole box into the next
     // launch, including velocities. No representative arrival is selected.
-    fn upper(&self, p: State, depth: usize) -> Option<f64> {
+    fn upper(&mut self, p: State, depth: usize) -> Option<f64> {
         if depth % 12 == 11 && !on(&p, self.stones[depth / 12 + 1]) {
             return None;
         }
         let mut x = Axis::new(p.x, p.vx);
         let mut z = Axis::new(p.z, p.vz);
         let mut starts = [(x, z); 12];
+        let strips = self.method == Method::Support || self.method == Method::Dual;
+        let ticks = (self.stones.len() - 1) * 12;
+        let mut reset = ticks;
         for jump in depth / 12..self.stones.len() - 1 {
             let target = self.stones[jump + 1];
             let first = if jump == depth / 12 { depth % 12 } else { 0 };
             for tick in first..12 {
-                if self.method == Method::Support {
+                if strips {
                     starts[tick] = (x, z);
+                }
+                if self.method == Method::Dual && reset == ticks && x.slow() && z.slow() {
+                    reset = jump * 12 + tick;
                 }
                 x.advance(self.ax, tick);
                 z.advance(self.az, tick);
@@ -235,7 +251,7 @@ impl Search {
                     }
                 }
             }
-            if self.method == Method::Support {
+            if strips {
                 for tick in first.max(1)..12 {
                     self.sx[12 - tick].restrict(starts[tick].0, &mut x);
                     self.sz[12 - tick].restrict(starts[tick].1, &mut z);
@@ -245,7 +261,15 @@ impl Search {
                 }
             }
         }
-        Some(dot(self.exit, x.extreme(self.exit.x), z.extreme(self.exit.z)))
+        let bound = dot(self.exit, x.extreme(self.exit.x), z.extreme(self.exit.z));
+        let best = self.report.best.as_ref().map(|b| b.score);
+        if self.method == Method::Dual
+            && (depth == 0 || best.is_some())
+            && self.report.improves(bound)
+        {
+            return Some(bound.min(self.envelope.upper(p, depth, reset, best)));
+        }
+        Some(bound)
     }
 
     fn prune(&mut self, p: State, depth: usize) -> bool {
@@ -389,7 +413,13 @@ pub fn search(
         launch.push(ordered);
         stones.push(target);
     }
+    let envelope = if method == Method::Dual {
+        Envelope::new(targets, exit, &choices)
+    } else {
+        Envelope::default()
+    };
     let mut search = Search {
+        envelope,
         stones,
         exit,
         prefix,

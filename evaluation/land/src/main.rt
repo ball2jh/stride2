@@ -17,7 +17,7 @@ fn main() -> ExitCode {
 fn run() -> Result<(), &'static str> {
     let mut args = std::env::args().skip(1);
     let usage =
-        "Usage: ./stride land X Z EXIT [--via X Z]... [--prefix A,B,...] [--yaws A,B,...] [--limit STEPS] [--box|--clipped|--support|--exhaustive]";
+        "Usage: ./stride land X Z EXIT [--via X Z]... [--prefix A,B,...] [--yaws A,B,...] [--limit STEPS] [--box|--clipped|--support|--dual|--exhaustive]";
     let mut number = || args.next().ok_or(usage)?.parse::<i32>().map_err(|_| usage);
     let target = (number()?, number()?);
     let exit = Heading::at(number()?).ok_or("Unsupported exit yaw.")?;
@@ -30,6 +30,7 @@ fn run() -> Result<(), &'static str> {
         match flag.as_str() {
             "--box" => method = Method::Box,
             "--clipped" => method = Method::Clipped,
+            "--dual" => method = Method::Dual,
             "--support" => method = Method::Support,
             "--exhaustive" => method = Method::Exhaustive,
             "--limit" => limit = Some(args.next().ok_or(usage)?.parse().map_err(|_| usage)?),

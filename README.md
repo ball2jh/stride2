@@ -65,6 +65,7 @@ Minecraft’s direction vector for EXIT. The winner includes a replay command.
 ./stride land 0 7 0 --via 0 2 --yaws 0,180   # plan both jumps together
 ./stride land 0 7 0 --via 0 2 --yaws 0,180 --exhaustive
 ./stride land 0 6 0 --via 0 1 --support
+./stride land 0 1 180 --via 0 3 --dual  # brake for a reversal
 ./stride land 0 3 0 --via 0 3 --via 0 1 --support --limit 100000
 ```
 
@@ -77,12 +78,17 @@ fit in 128 bits. Results apply only to the selected inputs and jump timing.
 - `--box` (default) bounds each position and velocity component independently.
 - `--clipped` also intersects position with each required landing.
 - `--support` uses bounds on position minus a multiple of velocity to limit
-  the speed compatible with contact. The [proofs](engine/proofs/Lib.antt)
-  cover the rational recurrence and speed bound given an error budget.
-  The binary64 rounding allowance remains an assumption.
+  the speed compatible with contact.
+- `--dual` adds [backward bounds](engine/src/landing/dual.rt) from the exit
+  through earlier landings. Each tick shares one steering choice across both
+  axes. This costs extra time and memory per search.
 - `--exhaustive` disables pruning by bounds.
 
-`./stride bench [STEPS]` runs all three bounds on the same [courses](evaluation/bench/src/main.rt)
+The [proofs](engine/proofs/Lib.antt) cover the rational steps behind the
+support and dual bounds given a valid error budget. The binary64 rounding
+allowances and their application throughout the search remain unverified.
+
+`./stride bench [STEPS]` runs all four bounds on the same [courses](evaluation/bench/src/main.rt)
 with 100,000 simulated ticks per search by default. CSV rows include the
 initial score upper bound, best replayed score, deepest tick, full schedules
 evaluated, search time in nanoseconds and a command to reproduce the run.

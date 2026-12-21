@@ -22,3 +22,21 @@ pub landing_cap : (p v k reciprocal floor edge : ℚ)
     → v ≤ (edge - floor) * reciprocal
 landing_cap p v k reciprocal floor edge inverse pos strip contact =
     lin (multiple v inverse & pos ✕ strip & pos ✕ contact) (reify atom) unfold follows in tt
+
+-- Change the position weights at a checkpoint. The plane remains an
+-- upper bound if the contact window covers the cost of the change.
+pub price_contact : (score c x z a b u v cost : ℚ)
+    → score ≤ c + a * x + b * z → (a - u) * x + (b - v) * z ≤ cost
+    → score ≤ c + cost + u * x + v * z
+price_contact score c x z a b u v cost old window =
+    lin (old & window) (reify atom) unfold follows in tt
+
+-- Pull the plane through one tick. A single bound on the joint impulse
+-- covers both coordinates. Error includes snap, rounding and any reset.
+pub pull_back : (score c x z vx vz ax az d a b u v gain error margin : ℚ)
+    → score ≤ c + a * (x + vx + ax) + b * (z + vz + az)
+        + u * (d * (vx + ax)) + v * (d * (vz + az)) + error
+    → (a + d * u) * ax + (b + d * v) * az ≤ gain → error ≤ margin
+    → score ≤ c + gain + margin + a * x + b * z + (a + d * u) * vx + (b + d * v) * vz
+pull_back score c x z vx vz ax az d a b u v gain error margin old thrust pad =
+    lin (old & thrust & pad) (reify atom) unfold follows in tt

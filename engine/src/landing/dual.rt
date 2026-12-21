@@ -1,0 +1,193 @@
+#![dialect(Rust)]
+
+//! Backward bounds on the exit score, indexed by the number of inputs used.
+use super::{accelerate, drag, dot, Heading, State, HALF, EPS, MIN_SPEED};
+
+// score <= base + px*x + pz*z + vx*player.vx + vz*player.vz
+// Each plane is valid independently. Sampling fewer directions only weakens
+// the bound. The reset allowance is kept separate for the case split below.
+#[derive(Clone, Copy)]
+struct Plane {
+    px: f64,
+    pz: f64,
+    vx: f64,
+    vz: f64,
+    base: f64,
+    slack: f64,
+}
+
+impl Plane {
+    // Change the position coefficients at a required contact. The difference
+    // costs at most its maximum over the stone expanded by the player's width.
+    fn contact(mut self, (x, z): (i32, i32), px: f64, pz: f64) -> Self {
+        let dx = self.px - px;
+        let dz = self.pz - pz;
+        self.base += dx * (x as f64 + 0.5)
+            + dz * (z as f64 + 0.5)
+            + (HALF + 0.5) * (dx.abs() + dz.abs());
+        self.px = px;
+        self.pz = pz;
+        self
+    }
+
+    // Substitute p' = p + v + a, v' = drag * (v + a). Both thrust
+    // components come from the same legal yaw, including at each new launch.
+    fn back(&mut self, i: usize, last_launch: usize, choices: &[(i32, Heading)]) {
+        let launch = i % 12 == 0;
+        self.vx = self.px + drag(launch) * self.vx;
+        self.vz = self.pz + drag(launch) * self.vz;
+        let mut thrust = f64::NEG_INFINITY;
+        for &(_, h) in choices {
+            thrust = thrust.max(dot(h, self.vx, self.vz));
+        }
+        self.base += accelerate(0.0, 1.0, launch) * thrust;
+        if i % 12 == 11 {
+            self.base += EPS * (self.px.abs() + self.pz.abs());
+        }
+        if i <= last_launch {
+            self.slack += MIN_SPEED * (self.vx.abs() + self.vz.abs());
+        }
+    }
+
+    fn at(&self, p: State, allow_reset: bool) -> f64 {
+        let margin = if allow_reset { self.slack } else { 0.0 };
+        self.base + self.px * p.x + self.pz * p.z + self.vx * p.vx + self.vz * p.vz + margin
+    }
+}
+
+#[derive(Default)]
+pub(super) struct Envelope {
+    cuts: Vec<Vec<Plane>>,
+    after_reset: Vec<f64>,
+}
+
+impl Envelope {
+    pub(super) fn new(targets: &[(i32, i32)], exit: Heading, choices: &[(i32, Heading)]) -> Self {
+        let ticks = 12 * targets.len();
+        let last_launch = ticks - 12;
+        let mut cuts = vec![Vec::new(); ticks];
+        let mut after_reset = vec![f64::NEG_INFINITY; ticks + 1];
+        // In addition to the explicit snap terms, reserve EPS for binary64
+        // rounding. Over <=120 ticks |p|<128, |v|<1, drag<=0.911. Even
+        // position weights of 2 give velocity weights below 24. The price
+        // computations choose directions only. This is a numerical allowance,
+        // separate from the rational proof.
+        let objective = Plane {
+            px: 0.0,
+            pz: 0.0,
+            vx: exit.x,
+            vz: exit.z,
+            base: EPS,
+            slack: 0.0,
+        };
+        let mut plain = objective;
+        let mut distance = 0.0;
+        let mut speed = 1.0;
+        let mut rates = vec![0.0];
+        for i in (0..ticks).rev() {
+            plain.back(i, last_launch, choices);
+            cuts[i].push(plain);
+            // Last reset at i starts from zero. Take the maximum over
+            // later resets too, even if every permitted yaw points away.
+            after_reset[i] = plain.base.max(after_reset[i + 1]);
+
+            // An impulse contributes distance to final position and speed
+            // to final velocity. At this price its net value changes sign.
+            let d = drag(i % 12 == 0);
+            distance = 1.0 + d * distance;
+            speed *= d;
+            rates.push(speed / distance);
+        }
+        let target = targets[targets.len() - 1];
+        for switch in (0..ticks).rev() {
+            let rate = rates[ticks - switch];
+            // Tilt the price either way to charge for lateral steering.
+            for side in [0.0, 0.5, -0.5, 1.0, -1.0] {
+                let px = -rate * (exit.x - side * exit.z);
+                let pz = -rate * (exit.z + side * exit.x);
+                let mut c = objective.contact(target, px, pz);
+                for i in (0..ticks).rev() {
+                    c.back(i, last_launch, choices);
+                    if i <= switch {
+                        cuts[i].push(c);
+                    }
+                    // Before the jump containing the switch, price the
+                    // previous stone at the start of its landing move.
+                    if side == 0.0 && switch < last_launch && i + 1 == switch / 12 * 12 {
+                        let previous = targets[i / 12];
+                        for n in [0, 2, 4, 8] {
+                            let mut earlier = c.contact(
+                                previous,
+                                -rates[n] * c.vx,
+                                -rates[n] * c.vz,
+                            );
+                            for j in (0..i).rev() {
+                                earlier.back(j, last_launch, choices);
+                                cuts[j].push(earlier);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Self { cuts, after_reset }
+    }
+
+    pub(super) fn upper(&mut self, p: State, depth: usize, reset: usize, best: Option<f64>) -> f64 {
+        let last_launch = self.cuts.len() - 12;
+        let score = best.unwrap_or(f64::NEG_INFINITY);
+        // If even a reset at the earliest possible tick cannot beat the
+        // incumbent, use the planes for reset-free paths. Otherwise allow
+        // resets through the last launch and cover later ones separately.
+        let allow_reset = reset <= last_launch && self.after_reset[reset] > score;
+        let since = if allow_reset { last_launch + 1 } else { reset };
+        let restart = self.after_reset[since];
+        if best.is_some() && restart > score {
+            return f64::INFINITY;
+        }
+        // A plane that eliminated a sibling often works again nearby.
+        let cuts = &mut self.cuts[depth];
+        let mut bound = f64::INFINITY;
+        for i in 0..cuts.len() {
+            bound = bound.min(cuts[i].at(p, allow_reset));
+            if bound <= score {
+                if i != 0 {
+                    cuts.swap(0, i);
+                }
+                break;
+            }
+        }
+        bound.max(restart)
+    }
+}
+
+#[test]
+fn a_reset_can_raise_the_score() {
+    use super::{START, step};
+    let south = Heading::at(0).unwrap();
+    let north = Heading::at(180).unwrap();
+    let world = [(0, 0), (0, 1), (0, 4)];
+    for launch in [false, true] {
+        let ticks = if launch { 24 } else { 12 };
+        let depth = if launch { 12 } else { 11 };
+        let mut p = START;
+        for i in 0..depth {
+            let forward = i < depth - 8 || i == depth - 2;
+            step(&mut p, if forward { south } else { north }, &world);
+        }
+        assert!(p.vz < 0.0 && p.vz > -MIN_SPEED && p.grounded == launch);
+        let mut finish = p;
+        for _ in depth..ticks {
+            step(&mut finish, south, &world);
+        }
+        let mut envelope = Envelope::new(&world[1..=ticks / 12], south, &[(0, south)]);
+        // The reset discards a small opposing velocity. The unadjusted
+        // plane would prune this continuation against a slightly worse score.
+        assert!(envelope.cuts[depth][0].at(p, false) < finish.vz - EPS);
+        assert!(envelope.upper(p, depth, depth, None) >= finish.vz);
+        assert!(envelope.upper(p, depth, depth, Some(finish.vz - EPS)) >= finish.vz);
+    }
+    // With all remaining inputs pointing away, a later reset is better.
+    let away = Envelope::new(&world[1..2], south, &[(180, north)]);
+    assert!(away.after_reset[10] == away.after_reset[11]);
+}
