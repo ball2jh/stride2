@@ -452,9 +452,8 @@ lower bs g (_, inl (far, rows)) = inl (axis_bound true bs g far rows)
 lower bs g (_, inr (far, rows)) = inr (axis_bound false bs g far rows)
 
 -- Check tightness on the oblique example, including the horizontal
--- arithmetic. Start with the widened z component of the -191 count
--- replay at sensitivity 0.5 (sine table slot 5216 + 16384). The mouse
--- conversion itself is tested separately against the client.
+-- arithmetic. The forward component is the widened z of a view near
+-- -28.65 degrees (sine table slot 5216 + 16384).
 abbrev oblique : List Move
 oblique =
     let a : Move = record {

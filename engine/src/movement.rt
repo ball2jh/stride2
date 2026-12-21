@@ -44,9 +44,9 @@ pub const SPAWN: Player = Player {
 };
 
 #[derive(Clone, Copy)]
-pub(crate) struct Direction {
-    pub(crate) x: f64,
-    pub(crate) z: f64,
+struct Direction {
+    x: f64,
+    z: f64,
 }
 
 impl Direction {
@@ -68,10 +68,34 @@ pub struct Keys {
     pub jump: bool,
 }
 
-#[derive(Clone, Copy)]
+/// One tick of control. The view may point anywhere, so no earlier tick
+/// limits it. Zero degrees faces south and 90 faces west.
+#[derive(Clone, Copy, PartialEq)]
 pub struct Input {
-    pub(crate) heading: Direction,
-    pub(crate) keys: Keys,
+    pub yaw: f32,
+    pub keys: Keys,
+}
+
+// Generate only the requested entries of Mth.SIN, including its exact zeros.
+const SCALE: f64 = 10430.378350470453;
+
+fn sine(index: f64) -> f64 {
+    let i = (index as i64) & 65535;
+    if i % 32768 == 0 {
+        0.0
+    } else {
+        (i as f64 / SCALE).sin() as f32 as f64
+    }
+}
+
+fn direction(yaw: f32) -> Direction {
+    let radians = yaw * 0.017453292f32;
+    let index = radians.abs() as f64 * SCALE;
+    let sin = sine(index + 0.5);
+    Direction {
+        x: if radians < 0.0 { sin } else { -sin },
+        z: sine(index + 16384.0 + 0.5),
+    }
 }
 
 // The rotated thrust before scaling by speed. Two held keys use the smaller
@@ -86,7 +110,7 @@ impl Input {
     // None when no direction key is held.
     fn push(self) -> Option<Push> {
         let k = self.keys;
-        let h = self.heading;
+        let h = direction(self.yaw);
         let left = Direction { x: h.z, z: -h.x };
         if k.ahead != 0 {
             let side = if k.strafe != 0 {
@@ -112,12 +136,13 @@ impl Input {
 }
 
 impl World {
-    /// One client tick. None if jump is pressed in the air.
+    /// One client tick. None if the angle is not finite or jump is pressed
+    /// in the air.
     pub fn tick(&self, player: Player, input: Input) -> Option<Player> {
         let mut p = player.motion;
         let ground = p.grounded;
         let keys = input.keys;
-        if keys.jump && !ground {
+        if !input.yaw.is_finite() || (keys.jump && !ground) {
             return None;
         }
         // Sprint outlasts its key. Releasing forward or last tick's hard hit

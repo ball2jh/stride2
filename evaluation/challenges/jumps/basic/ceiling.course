@@ -1,0 +1,6 @@
+# Basic: ceiling
+# A head hit shortens the jump, so the usual minimum climb time does not apply.
+# best 7 wrj,war45,war,war,war,war,war
+start 0 0 0
+stone 0 4 1
+goal 0 1 2

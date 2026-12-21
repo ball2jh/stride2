@@ -6,16 +6,15 @@
 mod rules;
 mod world;
 mod movement;
-mod steering;
 mod course;
 mod search;
 mod bounds;
+mod route;
 
-pub use bounds::{GridPlan, MAX_TICKS};
 pub use course::Course;
 pub use movement::{Input, Keys, Player, State, SPAWN};
+pub use route::{read_route, write_route};
 pub use search::{Route, MAX_ROUTE};
-pub use steering::{Control, Exact, Mouse, MouseInput, Steering};
 pub use world::{Block, World};
 
 #[cfg(test)]

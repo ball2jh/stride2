@@ -1,13 +1,11 @@
 pub mod Ascent
-pub mod Corner
 pub mod Gap
 
 from Rattle.core.specs.Numbers.F64 use abs
-from Prim.Native.Nat use max, ℕ, ◌*◌, ◌+◌, ◌/◌
 from RattleIeee.Arithmetic use add, mul, sub
 from RattleIeee.Bits use of_bits
 from RattleIeee.Compare use le, lt, ne
-from RattleIeee.Float use Float, binary32, binary64
+from RattleIeee.Float use Float, binary64
 from std.Bool use Bool, cond, false, true
 from std.Path use ◌≡◌
 
@@ -20,10 +18,6 @@ resets x z = lt (add binary64 (mul binary64 x x) (mul binary64 z z)) (of_bits bi
 
 abbrev pub damp : Float → Bool → Float
 damp v launch = mul binary64 v (drag launch)
-
--- Entity.turn receives the scaled mouse delta narrowed to binary32.
-abbrev pub turn : Float → Float → Float
-turn yaw scaled = add binary32 yaw (mul binary32 scaled (of_bits binary32 1041865114))
 
 -- KeyboardInput rounds the forward-left components before yaw rotation.
 -- Facing and movement direction differ for a diagonal sprint jump.
@@ -77,23 +71,3 @@ clip lo hi b d =
         (cond (lt d zero)
             (cond (le (top b) (add binary64 lo epsilon))
                 (cond (le behind epsilon) (cond (lt d behind) behind d) d) d) d)
-
--- Per-axis magnitudes, in thousandths of a block. Round outwards at
--- acceleration, contact and drag. A jump forces the next tick into air.
-abbrev pub speed : ℕ → Bool → Bool → ℕ
-speed v ground jump = v + cond ground (cond jump 331 131) 27
-
-abbrev pub edge : ℕ → Bool → Bool → ℕ × ℕ
-edge v ground jump =
-    let u = speed v ground jump in
-    (u + 1, (u * cond ground 547 911 + 999) / 1000)
-
-abbrev pub choices : ℕ → ℕ → ℕ → Bool → ℕ × ℕ
-choices air run jump last = (max air (max run (cond last 0 jump)), air)
-
-abbrev pub cell : (ℕ → ℕ × ℕ) → ℕ → Bool → ℕ × ℕ
-cell prev v last =
-    let a = edge v false false in
-    let r = edge v true false in
-    let b = edge v true true in
-    choices (a.0 + (prev a.1).0) (r.0 + (prev r.1).0) (b.0 + (prev b.1).1) last

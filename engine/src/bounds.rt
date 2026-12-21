@@ -1,11 +1,75 @@
 #![dialect(Rust)]
 
-//! Limits no route can beat, under stated assumptions. The certificates cover
-//! special layouts. The grid search covers one restricted set of inputs. All
-//! of them assume the player starts at rest on the origin block.
+//! Times no route can beat, under stated assumptions. They hold for any view
+//! angle and keys, from rest on the origin block. BOUNDS.md has the details.
+use crate::course::Course;
+use crate::world::Block;
 
-mod certificate;
-mod grid;
-pub(crate) mod reach;
+ghost { use Rattle.motion.specs.Ascent as ascent };
+ghost { use Rattle.motion.specs.Gap as gap };
 
-pub use grid::{GridPlan, MAX_TICKS};
+impl Course {
+    /// Lower bound in the flat swept-contact relaxation, for any steering.
+    #[total]
+    pub fn gap_lower(&self) -> usize
+        ensures geometry { result ≢ 0 → gap.Banks self.now.world.blocks self.now.goal }
+        ensures bound { result ≢ 0 → (result ≡ 12) × gap.Lower self.now.world.blocks self.now.goal }
+    {
+        let (x, y, z) = self.goal;
+        if y != 0 {
+            return 0;
+        }
+        if ((x <= -3 || x >= 3) && bank_rows(&self.world.blocks, true))
+            || ((z <= -3 || z >= 3) && bank_rows(&self.world.blocks, false))
+        {
+            return 12;
+        }
+        0
+    }
+
+    /// Minimum ticks in the vertical relaxation. Zero means no bound.
+    #[total]
+    pub fn ascent_lower(&self) -> usize
+        ensures course { result ≢ 0 → ascent.Layers self.now.world.blocks }
+        ensures height {
+            result ≢ 0 → (result ≡ 9 × self.now.goal.1 ≡ pos 1)
+                ⊎ (result ≡ 18 × self.now.goal.1 ≡ pos 2)
+        }
+        ensures ledge { result ≡ 9 → ascent.Lower ascent.two 9 }
+        ensures stairs { result ≡ 18 → ascent.Lower ascent.three 18 }
+    {
+        if !layered(&self.world.blocks) {
+            return 0;
+        }
+        match self.goal.1 {
+            1 => 9,
+            2 => 18,
+            _ => 0,
+        }
+    }
+}
+
+#[total]
+fn layered(blocks: &[Block]) -> bool
+    ensures { result ≡ true → ascent.Layers blocks.now }
+{
+    for block in blocks {
+        if block.1 < 0 || block.1 > 2 {
+            return false;
+        }
+    }
+    true
+}
+
+#[total]
+fn bank_rows(blocks: &[Block], x_axis: bool) -> bool
+    ensures { result ≡ true → gap.Rows x_axis blocks.now }
+{
+    for block in blocks {
+        let row = if x_axis { block.0 } else { block.2 };
+        if block.1 != 0 || (row != 0 && row > -3 && row < 3) {
+            return false;
+        }
+    }
+    true
+}

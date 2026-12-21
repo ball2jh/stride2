@@ -1,0 +1,7 @@
+# Basic: turn
+# Two jumps with a turn between them.
+# best 27 wr-29.74488,wr,warj0,war45,war,war,war,war,war,war,war,war,war,war,war0,wrj-47.894844,war-6.325962,war,war,war,war,war,war,war,war,war,war
+start 0 0 0
+stone 0 0 3
+stone 3 0 4
+goal 4 0 7

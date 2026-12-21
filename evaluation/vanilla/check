@@ -29,4 +29,4 @@ classpath=$(cut -f3 artifacts | paste -sd: -)
 "$jdk/bin/javac" -cp "$classpath" -d classes "$root"/evaluation/vanilla/*.java
 exec "$jdk/bin/java" -Xmx2g -cp "classes:$classpath" com.nettarion.stride.oracle.Check \
     "$root/scratch/bazel-bin/evaluation/plan/plan" "$version" \
-    "$root/evaluation/plan/courses" "$root/evaluation/challenges"
+    "$root/evaluation/challenges"

@@ -4,15 +4,15 @@
 use crate::course::Course;
 use crate::movement::{Input, Player};
 use crate::rules::gravity;
-use crate::steering::Steering;
 use std::collections::{BTreeMap, HashMap};
 
 mod aim;
 pub(crate) mod terrain;
 
+use aim::Aim;
 use terrain::Terrain;
 
-/// Longest route with free steering, about three minutes.
+/// Longest route, about three minutes.
 pub const MAX_ROUTE: usize = 4096;
 
 // Try chains of complete jumps, then the wider choice of runs, impacts and
@@ -47,20 +47,23 @@ const PASSES: [Pass; 3] = [
 // overrate long gaps, so this stays well below an honest pace.
 const FASTEST: f64 = 0.35;
 
-pub struct Route<T> {
-    pub best: Option<Vec<T>>,
+// Extra cost of stopping mid-flight. A one-tick takeoff competes with fully
+// simulated landings, which are usually worth expanding first.
+const AIRBORNE: f64 = 6.0;
+
+pub struct Route {
+    pub best: Option<Vec<Input>>,
     pub steps: u64,
 }
 
-pub(crate) struct Node<T> {
-    pub(crate) player: Player,
-    yaw: f32,
-    pub(crate) word: Vec<T>,
+struct Node {
+    player: Player,
+    word: Vec<Input>,
 }
 
 // Only proposal generation merges nearby states. Two arrivals at one
 // stone may still have very different positions and exit velocities.
-fn bucket(player: Player, yaw: f32) -> [i32; 8] {
+fn bucket(player: Player) -> [i32; 7] {
     let p = player.motion;
     [
         (8.0 * p.x).round() as i32,
@@ -70,106 +73,98 @@ fn bucket(player: Player, yaw: f32) -> [i32; 8] {
         (20.0 * p.vy).round() as i32,
         (20.0 * p.vz).round() as i32,
         p.grounded as i32 + 2 * player.hard_wall as i32,
-        ((yaw as f64 / 15.0).round() as i32).rem_euclid(24),
     ]
 }
 
-fn rank<T>(course: &Course, terrain: &Terrain, node: &Node<T>, airborne: f64, greed: f64) -> i64 {
-    let p = node.player.motion;
-    // A one-tick takeoff competes with fully simulated landings.
-    // Prefer useful landings over expanding every unfinished flight.
-    let cost = node.word.len() as f64
-        + (if p.grounded { 0.0 } else { airborne })
-        + greed * terrain.estimate(course, p);
-    (cost * 1000000.0) as i64
-}
-
-pub(crate) struct Events<'a, T> {
-    // Extra cost of stopping mid-flight.
-    airborne: f64,
-    pub(crate) greed: f64,
+struct Frontier<'a> {
+    course: &'a Course,
     terrain: &'a Terrain,
-    pub(crate) queue: BTreeMap<(i64, u64), Node<T>>,
-    seen: HashMap<[i32; 8], usize>,
+    greed: f64,
+    queue: BTreeMap<(i64, u64), Node>,
+    seen: HashMap<[i32; 7], usize>,
 }
 
-impl<'a, T: Copy> Events<'a, T> {
-    pub(crate) fn new(player: Player, yaw: f32, airborne: f64, terrain: &'a Terrain) -> Self {
+impl<'a> Frontier<'a> {
+    fn new(course: &'a Course, terrain: &'a Terrain, greed: f64, player: Player) -> Self {
         let mut queue = BTreeMap::new();
         queue.insert(
             (0, 0),
             Node {
                 player,
-                yaw,
                 word: Vec::new(),
             },
         );
         Self {
-            airborne,
-            greed: 1.0,
+            course,
             terrain,
+            greed,
             queue,
             seen: HashMap::new(),
         }
     }
 
-    pub(crate) fn take(&mut self, ceiling: usize) -> Option<Node<T>> {
+    fn known(&self, player: Player, ticks: usize) -> bool {
+        self.seen
+            .get(&bucket(player))
+            .is_some_and(|&old| old <= ticks)
+    }
+
+    fn take(&mut self, ceiling: usize) -> Option<Node> {
         while let Some((_, node)) = self.queue.pop_first() {
             let t = node.word.len();
-            let key = bucket(node.player, node.yaw);
-            if t + 1 < ceiling && !self.seen.get(&key).is_some_and(|&old| old <= t) {
-                self.seen.insert(key, t);
+            if t + 1 < ceiling && !self.known(node.player, t) {
+                self.seen.insert(bucket(node.player), t);
                 return Some(node);
             }
         }
         None
     }
 
-    // One event can span a whole flight. A controller may also request
-    // another decision immediately after takeoff. Charge every simulated tick.
-    pub(crate) fn follow<F: Fn(f32, bool) -> (T, Input, f32, bool)>(
+    fn add(&mut self, node: Node, order: u64) {
+        let p = node.player.motion;
+        let cost = node.word.len() as f64
+            + (if p.grounded { 0.0 } else { AIRBORNE })
+            + self.greed * self.terrain.estimate(self.course, p);
+        self.queue.insert(((cost * 1000000.0) as i64, order), node);
+    }
+
+    // Hold one aim until something happens, often a whole flight. Return the
+    // route if it reaches the goal. Charge every simulated tick.
+    fn follow(
         &mut self,
-        course: &Course,
-        node: &Node<T>,
+        node: &Node,
+        aim: Aim,
         steps: &mut u64,
         limit: u64,
         ceiling: usize,
-        control: F,
-    ) -> Option<Vec<T>> {
+    ) -> Option<Vec<Input>> {
         let mut player = node.player;
-        let mut yaw = node.yaw;
         let mut word = node.word.clone();
+        let mut input = aim.first;
         while *steps < limit && word.len() + 1 < ceiling {
-            let (action, input, next, split) = control(yaw, word.len() == node.word.len());
             let rising = player.motion.vy > 0.0;
-            player = course.world.tick(player, input).unwrap();
-            yaw = next;
-            word.push(action);
+            player = self.course.world.tick(player, input).unwrap();
+            word.push(input);
             *steps += 1;
-            if course.reached(player) {
+            if self.course.reached(player) {
                 return Some(word);
             }
             let p = player.motion;
-            if *steps == limit || word.len() + 1 >= ceiling || p.y < course.world.bottom as f64 {
+            if *steps == limit
+                || word.len() + 1 >= ceiling
+                || p.y < self.course.world.bottom as f64
+            {
                 break;
             }
-            if split || p.grounded || player.hard_wall || (rising && p.vy == gravity(0.0)) {
-                if !self
-                    .seen
-                    .get(&bucket(player, yaw))
-                    .is_some_and(|&old| old <= word.len())
-                {
-                    let child = Node { player, yaw, word };
-                    self.queue.insert(
-                        (
-                            rank(course, self.terrain, &child, self.airborne, self.greed),
-                            *steps,
-                        ),
-                        child,
-                    );
+            let split = input.keys.jump && !aim.committed;
+            let bumped = rising && p.vy == gravity(0.0);
+            if split || p.grounded || player.hard_wall || bumped {
+                if !self.known(player, word.len()) {
+                    self.add(Node { player, word }, *steps);
                 }
                 break;
             }
+            input = aim.then;
         }
         None
     }
@@ -179,14 +174,13 @@ impl Course {
     /// Search for the fewest ticks from any state to the goal. Each simulated
     /// tick costs one step, including those in discarded attempts. Every
     /// faster route is published as soon as it is found.
-    pub fn plan<S: Steering, F: FnMut(u64, &[S::Action])>(
+    pub fn plan<F: FnMut(u64, &[Input])>(
         &self,
         from: Player,
-        view: S,
         horizon: usize,
         limit: u64,
         mut publish: F,
-    ) -> Result<Route<S::Action>, &'static str> {
+    ) -> Result<Route, &'static str> {
         if horizon > MAX_ROUTE {
             return Err("Horizon exceeds 4096 ticks.");
         }
@@ -200,14 +194,13 @@ impl Course {
             return Ok(plan);
         }
         let mut ceiling = horizon + 1;
-        let terrain = Terrain::new(self, 7.0);
+        let terrain = Terrain::new(self);
         for pass in PASSES {
             let share = (limit as f64 * pass.share) as u64;
             if pass.chain && share < 12 {
                 continue;
             }
-            let mut events = Events::new(from, view.start_yaw(), 6.0, &terrain);
-            events.greed = pass.greed;
+            let mut frontier = Frontier::new(self, &terrain, pass.greed, from);
             loop {
                 // A chain stops at its first route. Without any route yet,
                 // the next pass may use everything that is left.
@@ -216,38 +209,19 @@ impl Course {
                 if plan.steps >= budget || (pass.chain && found) {
                     break;
                 }
-                let Some(node) = events.take(ceiling) else {
+                let Some(node) = frontier.take(ceiling) else {
                     break
                 };
                 let left = FASTEST * terrain.estimate(self, node.player.motion);
                 if found && node.word.len() as f64 + left >= ceiling as f64 {
                     continue;
                 }
-                for target in aim::choices(self, node.player, pass.chain) {
+                for aim in aim::choices(self, node.player, pass.chain) {
                     if plan.steps == budget || node.word.len() + 1 >= ceiling {
                         break;
                     }
-                    let found = events.follow(
-                        self,
-                        &node,
-                        &mut plan.steps,
-                        budget,
-                        ceiling,
-                        |yaw, first| {
-                            let mut keys = target.keys;
-                            keys.jump = keys.jump && first;
-                            let split = keys.jump && target.air.is_none();
-                            let (angle, keys) = if first {
-                                (target.yaw, keys)
-                            } else {
-                                target.air.unwrap_or((target.yaw, keys))
-                            };
-                            let action = view.aim(yaw, angle, keys);
-                            let (next, input) = view.apply(yaw, action).unwrap();
-                            (action, input, view.memory(next), split)
-                        },
-                    );
-                    if let Some(word) = found {
+                    let route = frontier.follow(&node, aim, &mut plan.steps, budget, ceiling);
+                    if let Some(word) = route {
                         ceiling = word.len();
                         publish(plan.steps, &word);
                         plan.best = Some(word);

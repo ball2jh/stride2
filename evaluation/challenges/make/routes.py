@@ -19,7 +19,6 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 PLAN = Path("scratch/bazel-bin/evaluation/plan/plan").resolve()
-CODES = "0123456789abcdefghijklmnopqrstuv"  # bits: yaw 0-7, left 8, jump 16
 TEXT = {
     "flow": "Stepping stones along a gentle curve.",
     "edge": "Stepping stones that force landings on block edges.",
@@ -75,7 +74,7 @@ class Lab:
     def replay(self, blocks, word, goal=(500, -60, 500)):
         """Feet positions, ground flag and goal flag after each tick."""
         number = lambda bits: struct.unpack("d", struct.pack("q", int(bits)))[0]
-        rows = [line.split() for line in self.run(blocks, goal, "--grid", "--replay", word)]
+        rows = [line.split() for line in self.run(blocks, goal, "--replay", ",".join(word))]
         return [(*map(number, row[1:4]), row[7] == "1", row[10] == "1") for row in rows]
 
     def solve(self, blocks, goal):
@@ -93,7 +92,7 @@ def under(state):
 def planted(rng, kind, lab):
     """Choose jumps first, then support each landing."""
     count, side, turn = rng.randint(7, 13), rng.choice((-1, 1)), rng.randrange(8)
-    word = ""
+    word = []
     for i in range(count):
         t = i / (count - 1)
         bend = {
@@ -106,10 +105,10 @@ def planted(rng, kind, lab):
         launch = (turn + side * bend) % 8
         cut, late = rng.randint(3, 9), (launch + rng.choice((-1, 1))) % 8
         for tick in range(12):
-            code = launch if tick < cut else late
+            view, keys = launch if tick < cut else late, "wr" if tick else "wrj"
             if tick and rng.random() < 0.32:
-                code = 8 + (code + 1) % 8
-            word += CODES[code + (0 if tick else 16)]
+                view, keys = view + 1, "war"
+            word.append(f"{keys}{view % 8 * 45}")
     states = lab.replay(floor(-60, 60, -60, 60), word)
     if len(states) != len(word) or sum(s[3] for s in states) != count:
         return None

@@ -1,0 +1,7 @@
+# Basic: impact
+# Land one block lower against a wall, then jump back up to the side.
+# best 12 wrj-61.38863,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
+start 0 0 0
+stone 3 -1 0
+stone 4 0 0
+goal 3 0 2

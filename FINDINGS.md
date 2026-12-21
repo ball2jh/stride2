@@ -89,4 +89,5 @@ Stronger ideas await a port. All assume flat stone and are unproved.
 - **A version for any angle** kept all 2,076 takeoffs in 157 known routes. It
   is the place to start for free steering (`scratch:round9/refine.cpp`).
 - **Bounds from eight directions do not carry over.** One wrongly excluded a
-  12-tick jump that an exact angle makes.
+  12-tick jump that an exact angle makes. The eight-direction planner and its
+  exhaustive bounds were removed after commit `d29c561`.

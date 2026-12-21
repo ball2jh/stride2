@@ -1,0 +1,18 @@
+# Basic: wall
+# Run around the left end of a short wall.
+# best 21 war90,war,war,war,war45,war90,war,wr-10.524045,wrj-11.890939,war33.109062,war,war,war,war,war,war,war,war,war,war,wr-26.348942
+start 0 0 0
+stone 0 0 1
+stone -1 0 1
+stone -1 0 2
+stone -1 0 3
+stone 0 0 3
+stone 0 0 4
+stone 0 0 5
+goal 0 0 6
+stone 0 1 2
+stone 0 2 2
+stone 0 3 2
+stone 1 1 2
+stone 1 2 2
+stone 1 3 2

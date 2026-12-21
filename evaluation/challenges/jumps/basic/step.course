@@ -1,0 +1,5 @@
+# Basic: step
+# Walk off the edge and step back up on the next block without jumping.
+# best 6 war45,war,war,war,war,wr0
+start 0 0 0
+goal 0 0 2

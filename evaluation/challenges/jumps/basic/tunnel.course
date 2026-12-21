@@ -1,3 +1,6 @@
+# Basic: tunnel
+# A short tunnel two blocks high.
+# best 14 wrj,war45,war,wrj0,war45,war,wrj0,war45,war,wrj0,war45,war,war,wr0
 start 0 0 0
 stone 0 0 1
 stone 0 0 2
@@ -5,7 +8,6 @@ stone 0 0 3
 stone 0 0 4
 stone 0 0 5
 goal 0 0 6
-# Two blocks of clearance.
 stone 0 3 0
 stone 0 3 1
 stone 0 3 2

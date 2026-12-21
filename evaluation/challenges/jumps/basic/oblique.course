@@ -1,0 +1,5 @@
+# Basic: oblique
+# A 12-tick sprint jump that needs an angle between the eight compass directions.
+# best 12 wrj-28.611372,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
+start 0 0 0
+goal 2 0 3

@@ -1,8 +1,6 @@
 from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 
-pub mod Reach
-pub mod Corner
 pub mod Ascent
 pub mod Gap
 
@@ -11,59 +9,20 @@ pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
 from Rattle.motion.crate.proofs.Ascent use ledge, stairs
 from Rattle.motion.crate.proofs.Gap use lower as gap_lower
 from Rattle.motion.crate.needs use
-    bounds-certificate-impl-Course-gap_lower-returns-then-bank_rows-clause-bound-goal,
-    bounds-certificate-impl-Course-ascent_lower-returns-clause-ledge-goal,
-    bounds-certificate-impl-Course-ascent_lower-returns-clause-stairs-goal,
-    bounds-certificate-impl-Course-certified_corner-returns-clause-course-goal,
-    bounds-certificate-impl-Course-certified_corner-returns-clause-winner-goal,
-    bounds-certificate-witness-returns-goal, bounds-reach-cell-returns-goal
-from Rattle.motion.crate.proofs.Corner use certify
-from Rattle.motion.specs.Corner use Optimal
-from native.List use get_elem?, get_elem?-eq-get_or, length
-from std.List use List, [], ◌∷◌
-from std.Option use some
-from std.Path use refl, subst, sym, ◌≡◌
+    bounds-impl-Course-gap_lower-returns-then-bank_rows-clause-bound-goal,
+    bounds-impl-Course-ascent_lower-returns-clause-ledge-goal,
+    bounds-impl-Course-ascent_lower-returns-clause-stairs-goal
+from std.Path use refl
 
--- The table looks up each successor cap in the previous row.
-pub bounds-reach-cell-returns {𝓁} : bounds-reach-cell-returns-goal {𝓁}
-bounds-reach-cell-returns k = grind (get_elem?-eq-get_or k.args.prev.now (0,0))
+pub bounds-impl-Course-ascent_lower-returns-clause-ledge {𝓁} :
+    bounds-impl-Course-ascent_lower-returns-clause-ledge-goal {𝓁}
+bounds-impl-Course-ascent_lower-returns-clause-ledge k ok = ledge
 
-pub bounds-certificate-witness-returns {𝓁} : bounds-certificate-witness-returns-goal {𝓁}
-bounds-certificate-witness-returns k accepted = certify k.args.a k.args.b k.args.c omega omega omega grind_qf
+pub bounds-impl-Course-ascent_lower-returns-clause-stairs {𝓁} :
+    bounds-impl-Course-ascent_lower-returns-clause-stairs-goal {𝓁}
+bounds-impl-Course-ascent_lower-returns-clause-stairs k ok = stairs
 
-two : {A : Type 0} (xs : List A) (a b : A) → length xs ≡ 2
-    → get_elem? xs 0 ≡ some a → get_elem? xs 1 ≡ some b → xs ≡ a ∷ b ∷ []
-two [] a b n _ _ = absurd omega
-two (x ∷ []) a b n _ _ = absurd omega
-two (x ∷ y ∷ []) a b n i j = grind_qf
-two (x ∷ y ∷ z ∷ xs) a b n _ _ = absurd omega
-
-three : {A : Type 0} (xs : List A) (a b c : A) → length xs ≡ 3
-    → get_elem? xs 0 ≡ some a → get_elem? xs 1 ≡ some b → get_elem? xs 2 ≡ some c → xs ≡ a ∷ b ∷ c ∷ []
-three [] a b c n _ _ _ = absurd omega
-three (x ∷ xs) a b c n i j k = grind_qf (two xs b c omega j k)
-
-pub bounds-certificate-impl-Course-certified_corner-returns-clause-course {𝓁} :
-    bounds-certificate-impl-Course-certified_corner-returns-clause-course-goal {𝓁}
-bounds-certificate-impl-Course-certified_corner-returns-clause-course k ok =
-    (grind_qf, two k.args.self.now.world.blocks _ _ grind_qf grind_qf grind_qf)
-
-pub bounds-certificate-impl-Course-certified_corner-returns-clause-winner {𝓁} :
-    bounds-certificate-impl-Course-certified_corner-returns-clause-winner-goal {𝓁}
-bounds-certificate-impl-Course-certified_corner-returns-clause-winner k ok =
-    let eq = three k.args.word.now k.element-word.value k.element-word-2.value k.element-word-3.value
-        grind_qf k.element-word.is k.element-word-2.is k.element-word-3.is in
-    subst Optimal (sym eq) (k.witness.ensures.value ok)
-
-pub bounds-certificate-impl-Course-ascent_lower-returns-clause-ledge {𝓁} :
-    bounds-certificate-impl-Course-ascent_lower-returns-clause-ledge-goal {𝓁}
-bounds-certificate-impl-Course-ascent_lower-returns-clause-ledge k ok = ledge
-
-pub bounds-certificate-impl-Course-ascent_lower-returns-clause-stairs {𝓁} :
-    bounds-certificate-impl-Course-ascent_lower-returns-clause-stairs-goal {𝓁}
-bounds-certificate-impl-Course-ascent_lower-returns-clause-stairs k ok = stairs
-
-pub bounds-certificate-impl-Course-gap_lower-returns-then-bank_rows-clause-bound {𝓁} :
-    bounds-certificate-impl-Course-gap_lower-returns-then-bank_rows-clause-bound-goal {𝓁}
-bounds-certificate-impl-Course-gap_lower-returns-then-bank_rows-clause-bound k ok =
+pub bounds-impl-Course-gap_lower-returns-then-bank_rows-clause-bound {𝓁} :
+    bounds-impl-Course-gap_lower-returns-then-bank_rows-clause-bound-goal {𝓁}
+bounds-impl-Course-gap_lower-returns-then-bank_rows-clause-bound k ok =
     (refl, gap_lower k.args.self.now.world.blocks k.args.self.now.goal grind_qf)

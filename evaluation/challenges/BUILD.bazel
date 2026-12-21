@@ -11,3 +11,11 @@ sh_test(
         "//evaluation/plan",
     ] + glob(["**/*.course"]),
 )
+
+exports_files(["jumps/basic/north.course"])
+
+filegroup(
+    name = "basic",
+    srcs = glob(["jumps/basic/*.course"]),
+    visibility = ["//evaluation:__subpackages__"],
+)

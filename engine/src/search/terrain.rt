@@ -9,6 +9,8 @@ use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap};
 
 const REACH: i32 = 8;
+// Ticks charged per block, about twice what a sprint takes.
+const PACE: f64 = 7.0;
 // Walls to cross outrank any detour when choosing a way to the goal. A maze
 // has a way around. A neo does not, so its crossing must then cost little.
 const WALL: f64 = 100000.0;
@@ -23,7 +25,6 @@ fn charge(key: f64) -> f64 {
 pub(crate) struct Terrain {
     // Heights of standable blocks and their costs, by column.
     columns: HashMap<(i32, i32), Vec<(i32, f64)>>,
-    weight: f64,
     nearest: RefCell<HashMap<Block, Option<(Block, f64)>>>,
 }
 
@@ -48,7 +49,7 @@ impl World {
     }
 
     // A generous jump from one standing block to another.
-    fn hop(&self, a: Block, b: Block, weight: f64) -> Option<f64> {
+    fn hop(&self, a: Block, b: Block) -> Option<f64> {
         let dx = (a.0 - b.0) as f64;
         let dz = (a.2 - b.2) as f64;
         let rise = b.1 - a.1;
@@ -65,7 +66,7 @@ impl World {
         }
         let length = (dx * dx + dz * dz).sqrt();
         let stretch = (length - 4.2 + 0.4 * rise as f64).max(0.0);
-        let mut cost = weight * length + vertical(a.1 as f64, b.1 as f64);
+        let mut cost = PACE * length + vertical(a.1 as f64, b.1 as f64);
         if gap > 0.0 {
             cost += 2.0 + 14.0 * stretch * stretch;
         }
@@ -79,7 +80,7 @@ impl World {
 }
 
 impl Terrain {
-    pub(crate) fn new(course: &Course, weight: f64) -> Self {
+    pub(crate) fn new(course: &Course) -> Self {
         let mut columns = HashMap::new();
         for &(x, y, z) in &course.world.blocks {
             if !course.world.contains(x, y + 1, z) && !course.world.contains(x, y + 2, z) {
@@ -119,7 +120,7 @@ impl Terrain {
                         if a == b || cost >= *old {
                             continue;
                         }
-                        if let Some(step) = course.world.hop(a, b, weight) {
+                        if let Some(step) = course.world.hop(a, b) {
                             if cost + step < *old {
                                 *old = cost + step;
                                 queue.insert(((1000.0 * *old) as u64, a));
@@ -136,14 +137,13 @@ impl Terrain {
                 if *cost == f64::INFINITY {
                     let (dx, dz) = ((x - gx) as f64, (z - gz) as f64);
                     *cost = STRANDED
-                        + weight * (dx * dx + dz * dz).sqrt()
+                        + PACE * (dx * dx + dz * dz).sqrt()
                         + vertical(*y as f64, gy as f64);
                 }
             }
         }
         Self {
             columns,
-            weight,
             nearest: RefCell::new(HashMap::new()),
         }
     }
@@ -176,7 +176,7 @@ impl Terrain {
                     // Break ties toward the farther block for a smooth slope.
                     let mut wall = 0.0;
                     let mut total = cost
-                        + (self.weight - 0.01) * ((dx * dx + dz * dz) as f64).sqrt()
+                        + (PACE - 0.01) * ((dx * dx + dz * dz) as f64).sqrt()
                         + vertical(y as f64, (top + 1) as f64);
                     if (dx != 0 || dz != 0)
                         && course.world.blocked(cx, cz, bx, bz, top.max(y - 1))
@@ -215,6 +215,6 @@ impl Terrain {
         };
         let dx = b.0 as f64 + 0.5 - x;
         let dz = b.2 as f64 + 0.5 - z;
-        base + self.weight * (dx * dx + dz * dz).sqrt() + vertical(p.y, b.1 as f64 + 1.0)
+        base + PACE * (dx * dx + dz * dz).sqrt() + vertical(p.y, b.1 as f64 + 1.0)
     }
 }

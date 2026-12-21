@@ -1,11 +1,12 @@
 #![dialect(Rust)]
 
-use crate::{Control, Course, Exact, Input, Keys, Player, Steering};
+use crate::{Course, Input, Keys, Player, read_route};
 
 mod bounds;
 mod findings;
 mod movement;
 mod search;
+mod text;
 
 const RUN: Keys = Keys {
     ahead: 1,
@@ -21,11 +22,33 @@ const IDLE: Keys = Keys {
     jump: false,
 };
 
+// Forward and sprint in 45 degree steps. Add 8 for left and 16 for jump.
+fn coarse(code: u8) -> Input {
+    let yaw = [0.0f32, 45.0, 90.0, 135.0, 180.0, -135.0, -90.0, -45.0][(code % 8) as usize];
+    let keys = Keys {
+        strafe: (code & 8 != 0) as i8,
+        jump: code >= 16,
+        ..RUN
+    };
+    Input { yaw, keys }
+}
+
 fn advance(c: &Course, p: Player, code: u8) -> Player {
-    c.world.tick(p, Input::from_code(code).unwrap()).unwrap()
+    c.world.tick(p, coarse(code)).unwrap()
 }
 
 fn hold(c: &Course, p: Player, yaw: f32, keys: Keys) -> Player {
-    let (_, input) = Exact.apply(0.0, Control { yaw, keys }).unwrap();
-    c.world.tick(p, input).unwrap()
+    c.world.tick(p, Input { yaw, keys }).unwrap()
+}
+
+fn follow(c: &Course, from: Player, route: &[Input]) -> Player {
+    let mut p = from;
+    for &input in route {
+        p = c.world.tick(p, input).unwrap();
+    }
+    p
+}
+
+fn run(c: &Course, from: Player, route: &str) -> Player {
+    follow(c, from, &read_route(route).unwrap())
 }

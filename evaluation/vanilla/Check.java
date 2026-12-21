@@ -7,7 +7,7 @@ import java.util.List;
 import net.minecraft.SharedConstants;
 import net.minecraft.server.Bootstrap;
 
-// Arguments: planner binary, expected version, example courses, challenges.
+// Arguments: planner binary, expected version, challenges.
 public final class Check {
     record Stone(int x, int y, int z) {
         Stone(int x, int z) { this(x, 0, z); }
@@ -18,8 +18,7 @@ public final class Check {
         Bootstrap.bootStrap();
         String version = SharedConstants.getCurrentVersion().name();
         if (!version.equals(args[1])) throw new AssertionError("Unexpected Minecraft " + version);
-        CheckCourse.run(args[0], Path.of(args[2]));
-        CheckCourse.runChallenges(args[0], Path.of(args[3]));
+        CheckRoutes.run(args[0], Path.of(args[2]));
         int jumps = rareContacts(args[0]) + sweep(args[0]);
         System.err.printf("Minecraft %s matched %d single jumps%n", version, jumps);
     }
@@ -71,11 +70,8 @@ public final class Check {
 
     // Jump on tick one and hold sprint. The last heading holds through tick 12.
     private static int jump(String binary, List<Stone> stones, int[] yaws) throws Exception {
-        var word = new StringBuilder();
-        for (int t = 0; t < 12; t++) {
-            int yaw = yaws[Math.min(t, yaws.length - 1)];
-            word.append(Character.forDigit(Math.floorMod(yaw, 360) / 45 + (t == 0 ? 16 : 0), 32));
-        }
+        var route = new ArrayList<String>();
+        for (int t = 0; t < 12; t++) route.add((t == 0 ? "wrj" : "wr") + yaws[Math.min(t, yaws.length - 1)]);
         var goal = stones.getLast();
         var text = new StringBuilder("start 0 0 0\n");
         for (var b : stones.subList(0, stones.size() - 1)) text.append("stone %d %d %d%n".formatted(b.x, b.y, b.z));
@@ -83,7 +79,7 @@ public final class Check {
         var file = Files.createTempFile("stride", ".course");
         try {
             Files.writeString(file, text);
-            CheckCourse.compare(binary, file, JumpWorld.create(stones), goal, word.toString(), false);
+            CheckRoutes.compare(binary, file, JumpWorld.create(stones), goal, String.join(",", route), false);
         } finally {
             Files.delete(file);
         }

@@ -1,0 +1,5 @@
+# Basic: north
+# Jump three blocks north. A frozen Minecraft trace covers this one.
+# best 12 wrj-180,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
+start 0 0 0
+goal 0 0 -3

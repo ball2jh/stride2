@@ -2,33 +2,21 @@
 
 //! Surprising movement, each pinned by the smallest pair that shows it.
 //! FINDINGS.md explains why. Minecraft 26.4.1 agreed with every trace.
-use super::{advance, hold, IDLE};
-use crate::{Block, Course, Player, World, SPAWN};
-
-fn code(c: u8) -> u8 {
-    if c < 58 { c - 48 } else { c - 87 }
-}
-
-fn run(c: &Course, from: Player, word: &str) -> Player {
-    let mut p = from;
-    for b in word.bytes() {
-        p = advance(c, p, code(b));
-    }
-    p
-}
+use super::{advance, hold, run, IDLE};
+use crate::{Block, Course, World, SPAWN};
 
 #[test]
 fn a_step_can_stay_grounded_entirely_over_void() {
     let layout = "start 0 0 0\nstone 2 0 0\ngoal 4 0 3";
     let c = Course::parse(layout).unwrap();
-    let before = run(&c, SPAWN, "ff99f9ff");
-    let after = run(&c, before, "f");
+    let before = run(&c, SPAWN, "war-45,war,war45,war,war-45,war45,war-45,war");
+    let after = run(&c, before, "war-45");
     for p in [before, after] {
         // North edge of the footprint. The stone ends at z = 1.
         assert!(p.motion.grounded && p.motion.z - 0.3 < 1.03);
     }
     assert!(after.motion.grounded && after.motion.y == 1.0);
-    assert!(c.reached(run(&c, after, "n88888888888")));
+    assert!(c.reached(run(&c, after, "wrj-45,war0,war,war,war,war,war,war,war,war,war,war")));
     // Without the stone the same tick falls.
     let bare = Course::parse("start 0 0 0\ngoal 4 0 3").unwrap();
     assert!(!advance(&bare, before, 15).motion.grounded);
@@ -39,8 +27,8 @@ fn turning_the_world_can_break_a_jump() {
     // Axis order depends on speed and X wins a tie, so this is no symmetry.
     let a = Course::parse("start 0 0 0\nstone 1 1 1\ngoal 2 0 0").unwrap();
     let b = Course::parse("start 0 0 0\nstone -1 1 1\ngoal 0 0 2").unwrap();
-    assert!(a.reached(run(&a, SPAWN, "nfffffffffff")));
-    assert!(!b.reached(run(&b, SPAWN, "h99999999999")));
+    assert!(a.reached(run(&a, SPAWN, "wrj-45,war,war,war,war,war,war,war,war,war,war,war")));
+    assert!(!b.reached(run(&b, SPAWN, "wrj45,war,war,war,war,war,war,war,war,war,war,war")));
 }
 
 // The same four stones and inputs, moved east.
@@ -55,16 +43,17 @@ fn impact(shift: i32, word: &str) -> bool {
 
 #[test]
 fn one_bit_at_a_wall_decides_the_next_jump() {
-    assert!(impact(0, "mfffffffffff66g99999999"));
-    assert!(!impact(0, "mfffffffffff6fg99999999"));
-    assert!(!impact(0, "mffffffff6f6f6g99999999"));
-    assert!(impact(0, "mffffffff6f6ffg99999999"));
+    assert!(impact(0, "wrj-90,war-45,war,war,war,war,war,war,war,war,war,war,wr-90,wr,wrj0,war45,war,war,war,war,war,war,war"));
+    assert!(!impact(0, "wrj-90,war-45,war,war,war,war,war,war,war,war,war,war,wr-90,war-45,wrj0,war45,war,war,war,war,war,war,war"));
+    assert!(!impact(0, "wrj-90,war-45,war,war,war,war,war,war,war,wr-90,war-45,wr-90,war-45,wr-90,wrj0,war45,war,war,war,war,war,war,war"));
+    assert!(impact(0, "wrj-90,war-45,war,war,war,war,war,war,war,wr-90,war-45,wr-90,war-45,war,wrj0,war45,war,war,war,war,war,war,war"));
 }
 
 #[test]
 fn moving_the_world_one_block_can_fix_a_jump() {
     // Coordinates round differently further from the origin.
-    let word = "mffffffff6f6f6g99999999";
+    let word =
+        "wrj-90,war-45,war,war,war,war,war,war,war,wr-90,war-45,wr-90,war-45,wr-90,wrj0,war45,war,war,war,war,war,war,war";
     assert!(!impact(0, word) && impact(1, word));
 }
 
@@ -74,7 +63,12 @@ fn a_blocked_velocity_keeps_its_zero_sign() {
     let layout =
         "start 0 0 0\nstone 1 0 -1\nstone 2 0 -1\nstone 4 0 -1\nstone 0 1 -1\nstone 0 0 -1\nstone 4 2 -2\nstone 4 1 0\nstone 2 2 -1\nstone 1 1 -1\nstone 4 0 1\nstone 4 0 0\nstone 3 -1 0\nstone 2 1 -1\nstone 4 2 -1\nstone 0 2 -1\nstone 4 0 -2\nstone 1 2 -1\nstone 4 2 0\ngoal 0 0 9";
     let c = Course::parse(layout).unwrap();
-    let p = run(&c, SPAWN, "mffffffffffffdk").motion;
+    let p = run(
+        &c,
+        SPAWN,
+        "wrj-90,war-45,war,war,war,war,war,war,war,war,war,war,war,war-135,wrj180",
+    )
+    .motion;
     assert!(p.vx.to_bits() == 1 << 63);
 }
 

@@ -1,0 +1,14 @@
+# Basic: runway
+# Ten long jumps in a row.
+# best 120 wrj,war45,war,war,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,war,war,war,war,war,war,wrj0,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
+start 0 0 0
+stone 0 0 3
+stone 0 0 7
+stone 0 0 11
+stone 0 0 15
+stone 0 0 19
+stone 0 0 24
+stone 0 0 28
+stone 0 0 32
+stone 0 0 37
+goal 0 0 41

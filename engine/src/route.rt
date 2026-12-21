@@ -1,0 +1,92 @@
+#![dialect(Rust)]
+
+//! Routes as text, one comma-separated entry per tick. Each lists the held
+//! keys, then a view angle in degrees if it changed, as in `wrj-28.65,wr`.
+//! The view starts at 0. An `x` holds no keys and `-` is an empty route.
+use crate::movement::{Input, Keys};
+use crate::search::MAX_ROUTE;
+
+const KEYS: &[u8] = b"wsadrj";
+
+pub fn write_route(route: &[Input]) -> String {
+    if route.is_empty() {
+        return "-".to_string();
+    }
+    let mut text = String::new();
+    let mut view = 0.0f32;
+    for (t, input) in route.iter().enumerate() {
+        if t > 0 {
+            text.push(',');
+        }
+        let k = input.keys;
+        let held = [
+            k.ahead > 0,
+            k.ahead < 0,
+            k.strafe > 0,
+            k.strafe < 0,
+            k.sprint,
+            k.jump,
+        ];
+        for i in 0..6 {
+            if held[i] {
+                text.push(KEYS[i] as char);
+            }
+        }
+        if !held.contains(&true) {
+            text.push('x');
+        }
+        if input.yaw.to_bits() != view.to_bits() {
+            text.push_str(&input.yaw.to_string());
+            view = input.yaw;
+        }
+    }
+    text
+}
+
+pub fn read_route(text: &str) -> Result<Vec<Input>, &'static str> {
+    let mut route = Vec::new();
+    if text == "-" {
+        return Ok(route);
+    }
+    let mut yaw = 0.0f32;
+    for (t, entry) in text.split(',').enumerate() {
+        if t >= MAX_ROUTE {
+            return Err("Route exceeds 4096 ticks.");
+        }
+        let mut held = [false; 6];
+        let mut used = 0;
+        for c in entry.bytes() {
+            let Some(k) = KEYS.iter().position(|&v| v == c) else {
+                break
+            };
+            if held[k] {
+                return Err("Repeated key.");
+            }
+            held[k] = true;
+            used += 1;
+        }
+        if used == 0 {
+            if entry.as_bytes().first() != Some(&b'x') {
+                return Err("Expected keys from wasdrj, or x for none, before each angle.");
+            }
+            used = 1;
+        }
+        if (held[0] && held[1]) || (held[2] && held[3]) {
+            return Err("Opposite keys cancel. Leave both out.");
+        }
+        if entry.len() > used {
+            yaw = entry[used..].parse().map_err(|_| "Invalid angle.")?;
+        }
+        if !yaw.is_finite() {
+            return Err("Invalid angle.");
+        }
+        let keys = Keys {
+            ahead: held[0] as i8 - held[1] as i8,
+            strafe: held[2] as i8 - held[3] as i8,
+            sprint: held[4],
+            jump: held[5],
+        };
+        route.push(Input { yaw, keys });
+    }
+    Ok(route)
+}

@@ -9,7 +9,6 @@ import java.util.UUID;
 import net.minecraft.client.Camera;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.MouseHandler;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.OptionInstance;
 import net.minecraft.client.Options;
@@ -89,10 +88,7 @@ final class JumpWorld extends ClientLevel {
     }
 
     LocalPlayer spawn() {
-        return spawn(blank(Minecraft.class));
-    }
-
-    private LocalPlayer spawn(Minecraft game) {
+        var game = blank(Minecraft.class);
         set(game, Minecraft.class, "gui", blank(Gui.class));
         set(game, Minecraft.class, "tutorial", blank(Tutorial.class));
         set(game, Minecraft.class, "options", KEYS);
@@ -120,22 +116,10 @@ final class JumpWorld extends ClientLevel {
         return player;
     }
 
-    void step(LocalPlayer player, int yaw, boolean jump) {
-        step(player, yaw, jump, false);
-    }
-
-    void step(LocalPlayer player, int yaw, boolean jump, boolean left) {
-        step(player, (float) yaw, (left ? "wa" : "w") + (jump ? "rj" : "r"));
-    }
-
     // Hold exactly the named keys for one tick. Any view angle is legal.
     void step(LocalPlayer player, float yaw, String held) {
         player.setYRot(yaw);
         player.setXRot(0);
-        keyboard(player, held);
-    }
-
-    private void keyboard(LocalPlayer player, String held) {
         if (held.contains("j") && !player.onGround()) throw new AssertionError("Airborne jump");
         KEYS.keyUp.setDown(held.contains("w"));
         KEYS.keyDown.setDown(held.contains("s"));
@@ -146,44 +130,12 @@ final class JumpWorld extends ClientLevel {
         tickNonPassenger(player);
     }
 
-    // Inject the accumulated count at the boundary between GLFW and the
-    // pinned client's own sensitivity, camera rotation and movement code.
-    final class MouseRun {
-        final LocalPlayer player;
-        private final MouseHandler handler;
-        private final java.lang.reflect.Field dx;
-        private final java.lang.reflect.Method turn;
-
-        MouseRun(double sensitivity, float yaw) throws ReflectiveOperationException {
-            var option = blank(OptionInstance.class);
-            set(option, OptionInstance.class, "value", sensitivity);
-            set(KEYS, Options.class, "sensitivity", option);
-            var game = blank(Minecraft.class);
-            player = spawn(game);
-            player.setYRot(yaw);
-            player.setXRot(0);
-            handler = new MouseHandler(game);
-            dx = MouseHandler.class.getDeclaredField("accumulatedDX");
-            turn = MouseHandler.class.getDeclaredMethod("turnPlayer", double.class);
-            dx.setAccessible(true);
-            turn.setAccessible(true);
-        }
-
-        void step(int count, String held) throws ReflectiveOperationException {
-            dx.setDouble(handler, count);
-            turn.invoke(handler, 0.05);
-            keyboard(player, held);
-        }
-    }
-
     private static Options keys() {
         var options = blank(Options.class);
         set(options, Options.class, "autoJump", OptionInstance.createBoolean("options.autoJump", false));
         set(options, Options.class, "sprintWindow", new OptionInstance<>("options.sprintWindow",
                 OptionInstance.noTooltip(), (label, ignored) -> label, new OptionInstance.IntRange(0, 10),
                 0, OptionInstance.NO_ACTION));
-        set(options, Options.class, "invertXMouse", OptionInstance.createBoolean("x", false));
-        set(options, Options.class, "invertYMouse", OptionInstance.createBoolean("y", false));
         set(options, Options.class, "cameraType", CameraType.FIRST_PERSON);
         var movement = KeyMapping.Category.MOVEMENT;
         set(options, Options.class, "keyUp", new KeyMapping("key.forward", 87, movement));

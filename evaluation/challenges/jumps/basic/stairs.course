@@ -1,0 +1,6 @@
+# Basic: stairs
+# Two jumps up in a row.
+# best 18 wrj-45,war0,war,war,war,war,war,war,war,wrj-45,war0,war,war,war,war,war,war,war
+start 0 0 0
+stone 2 1 2
+goal 4 2 4

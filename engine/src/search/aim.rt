@@ -1,7 +1,7 @@
 #![dialect(Rust)]
 
-//! Angular proposals only. All of them still go through the chosen steering,
-//! velocity resets, collisions and the actual goal test in the event search.
+//! Angular proposals only. All of them still go through velocity resets,
+//! collisions and the actual goal test in the search.
 //!
 //! With a free view angle, a push is just a length and a direction, so back
 //! and right add nothing here. Shorter pushes are legal and replayable, but
@@ -9,31 +9,46 @@
 //! budget. It lost more challenge courses than it gained. A neo with a
 //! two-block runway does need a walking setup, which this search misses.
 use crate::course::Course;
-use crate::movement::{Keys, Player, State};
+use crate::movement::{Input, Keys, Player, State};
 use crate::rules::{gravity, AIR_DRAG, LAUNCH_DRAG, RUN, FORWARD, FLY_RUN, DIAGONAL};
 
 #[derive(Clone, Copy)]
 pub(super) struct Aim {
-    pub yaw: f64,
-    pub keys: Keys,
-    /// View and keys after takeoff, held until the flight ends.
-    pub air: Option<(f64, Keys)>,
+    pub first: Input,
+    /// Held after the first tick until something happens.
+    pub then: Input,
+    /// Fly to the landing. Otherwise a jump ends right after takeoff.
+    pub committed: bool,
 }
 
-fn sprint(left: bool, jump: bool) -> Keys {
-    Keys {
+// Forward and sprint, with left and jump optional.
+fn sprint(yaw: f64, left: bool, jump: bool) -> Input {
+    let keys = Keys {
         ahead: 1,
         strafe: left as i8,
         sprint: true,
         jump,
+    };
+    let wrapped = (yaw + 180.0).rem_euclid(360.0) - 180.0;
+    Input {
+        yaw: wrapped as f32,
+        keys,
+    }
+}
+
+fn hold(yaw: f64, left: bool, jump: bool) -> Aim {
+    Aim {
+        first: sprint(yaw, left, jump),
+        then: sprint(yaw, left, false),
+        committed: false,
     }
 }
 
 fn jump(yaw: f64, air: f64, left: bool) -> Aim {
     Aim {
-        yaw,
-        keys: sprint(false, true),
-        air: Some((air, sprint(left, false))),
+        first: sprint(yaw, false, true),
+        then: sprint(air, left, false),
+        committed: true,
     }
 }
 
@@ -118,11 +133,7 @@ fn descent(aims: &mut Vec<Aim>, p: State, x: f64, top: f64, z: f64) {
                 let (ux, uz) = (ax / length, az / length);
                 if (dx - pull * ux).abs() < 0.8 && (dz - pull * uz).abs() < 0.8 {
                     let yaw = -ux.atan2(uz).to_degrees();
-                    aims.push(Aim {
-                        yaw: yaw + 45.0,
-                        keys: sprint(true, false),
-                        air: None,
-                    });
+                    aims.push(hold(yaw + 45.0, true, false));
                 }
             }
             return;
@@ -167,26 +178,18 @@ pub(super) fn choices(course: &Course, player: Player, probe: bool) -> Vec<Aim> 
     if probe {
         return aims;
     }
-    aims.push(Aim {
-        yaw,
-        keys: sprint(false, false),
-        air: None,
-    });
+    aims.push(hold(yaw, false, false));
     // Preserve the event planner's run-ups and separate takeoff decisions.
     // Coarse targets here must obey the same steering rules as every other aim.
     for code in 0..if p.grounded { 32 } else { 16 } {
-        aims.push(Aim {
-            yaw: (code % 8) as f64 * 45.0,
-            keys: sprint(code & 8 != 0, code >= 16),
-            air: None,
-        });
+        aims.push(hold((code % 8) as f64 * 45.0, code & 8 != 0, code >= 16));
     }
     aims
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{flight, landing, Keys};
+    use super::{flight, landing};
 
     #[test]
     fn both_bends_reach_the_requested_center() {
@@ -195,14 +198,15 @@ mod tests {
         landing(&mut aims, 1.0, -2.0, a, b);
         let mut bends = 0;
         for aim in aims {
-            if let Some((air, Keys { strafe: 1, .. })) = aim.air {
-                let (sx, cz) = (-aim.yaw).to_radians().sin_cos();
-                let (tx, dz) = (45.0 - air).to_radians().sin_cos();
-                let x = a * sx + b * tx;
-                let z = a * cz + b * dz;
-                if (x - 1.0).abs() < 1e-10 && (z + 2.0).abs() < 1e-10 {
-                    bends += 1;
-                }
+            if aim.then.keys.strafe == 0 {
+                continue;
+            }
+            let (sx, cz) = (-aim.first.yaw as f64).to_radians().sin_cos();
+            let (tx, dz) = (45.0 - aim.then.yaw as f64).to_radians().sin_cos();
+            let x = a * sx + b * tx;
+            let z = a * cz + b * dz;
+            if (x - 1.0).abs() < 1e-6 && (z + 2.0).abs() < 1e-6 {
+                bends += 1;
             }
         }
         assert!(bends == 2);

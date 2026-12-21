@@ -7,9 +7,9 @@
 ./stride plan evaluation/challenges/jumps/neo/double.course
 ```
 
-Each challenge is a course file with a short
-description and the fastest known route. `# best unknown` marks a course
-nobody has solved here, which does not make it impossible.
+Each challenge is a course file with a short description and the fastest
+known route. `# best unknown` marks a course nobody has solved here, which
+does not make it impossible.
 
 - `jumps` holds named jumps, including long gaps, diagonals, low ceilings,
   neos, tight run-ups, chains, drops and unusual techniques.

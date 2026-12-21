@@ -1,0 +1,5 @@
+# Basic: runup
+# A short run-up helps reach the ledge.
+# best 11 war45,war,wrj0,war45,war,war,war,war,war,war,war
+start 0 0 0
+goal 0 1 3

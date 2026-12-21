@@ -5,23 +5,17 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 plan=$here/../../scratch/bazel-bin/evaluation/plan/plan
 fail() { echo "challenge: $*" >&2; exit 1; }
 
-check=false save=false options=() paths=() horizon=
+check=false save=false options=() paths=()
 while (($#)); do
     case $1 in
         --check) check=true; shift ;;
         --save) save=true; shift ;;
-        --grid) options+=("$1"); shift ;;
-        --limit|--mouse|--max-dx|--yaw|--horizon)
-            (($# > 1)) || fail "Missing value for $1."
-            [[ $1 == --horizon ]] && horizon=$2 || options+=("$1" "$2")
-            shift 2 ;;
+        --limit|--horizon) (($# > 1)) || fail "Missing value for $1."; options+=("$1" "$2"); shift 2 ;;
         --plan) (($# > 1)) || fail "Missing value for --plan."; plan=$2; shift 2 ;;
         -*) fail "Unknown option $1. See the README." ;;
         *) if [[ -e $here/$1 ]]; then paths+=("$here/$1"); else paths+=("$1"); fi; shift ;;
     esac
 done
-[[ " ${options[*]-} " != *" --grid "* ]] || horizon=${horizon:-512}
-horizon=${horizon:-4096}
 # The held-out courses are for confirming a finished change, by name only.
 ((${#paths[@]})) || paths=("$here"/{jumps,routes,maps,terrain})
 
@@ -37,7 +31,7 @@ one() {
         return
     fi
     start=${EPOCHREALTIME/./}
-    line=$("$PLAN" "$file" --horizon "$HORIZON" "$@") || { echo "Failed on $file" >&2; return 1; }
+    line=$("$PLAN" "$file" "$@") || { echo "Failed on $file" >&2; return 1; }
     awk -v f="$file" -v b="$best" -v us=$((${EPOCHREALTIME/./} - start)) '
         /^route / { ticks = $2; at = $4; word = $NF }
         END { print f, b, ticks + 0, us, at + 0, (word == "" ? "-" : word) }' <<<"$line"
@@ -47,7 +41,7 @@ store() { one "$@" >"$RESULTS/$BASHPID"; }
 export -f one store
 RESULTS=$(mktemp -d)
 trap 'rm -rf "$RESULTS"' EXIT
-export CHECK=$check PLAN=$plan HORIZON=$horizon RESULTS
+export CHECK=$check PLAN=$plan RESULTS
 find "${paths[@]}" -name '*.course' -print0 |
     xargs -0 -P "$(nproc)" -I{} bash -c 'store "$@"' _ {} "${options[@]}" || fail "Some courses failed."
 results=$(find "$RESULTS" -type f -exec cat {} + | sort -V)
@@ -79,7 +73,6 @@ awk -v root="$here/" '
       return n }' <<<"$results"
 
 if $save; then
-    [[ " ${options[*]-} " != *" --grid "* && " ${options[*]-} " != *" --mouse "* ]] || fail "Only exact-angle routes can be saved."
     while read -r file best ticks _ _ word; do
         if ((ticks > 0)) && { [[ $best == unknown ]] || ((ticks < best)); }; then
             sed -i "s|^# best .*|# best $ticks $word|" "$file"

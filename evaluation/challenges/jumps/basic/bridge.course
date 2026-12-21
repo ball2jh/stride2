@@ -1,0 +1,6 @@
+# Basic: bridge
+# One stone in the gap turns the oblique jump into a possible run.
+# best 11 wr-31.95,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
+start 0 0 0
+stone 1 0 2
+goal 2 0 3

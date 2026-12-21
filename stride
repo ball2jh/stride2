@@ -17,9 +17,7 @@ usage() {
     cat <<'HELP'
 ./stride setup                Prepare the pinned Rattle checkout and run checks
 ./stride check                Check Rattle proofs and run all tests
-./stride plan COURSE          Find a route, --replay INPUTS or --verify INPUTS
-./stride plan COURSE --mouse S  Turn by whole mouse counts [--yaw DEG] [--max-dx N]
-./stride plan COURSE --grid   Search eight directions with lower bounds
+./stride plan COURSE          Find a route, --replay ROUTE or --verify ROUTE
 ./stride challenge [NAME]...   Score the planner on jumps, routes, maps and terrain
 ./stride vanilla              Compare routes against the pinned Minecraft client
 ./stride fmt                  Format project Rattle sources in place
