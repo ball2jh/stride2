@@ -1,0 +1,227 @@
+#![dialect(Rust)]
+
+//! A standing sprint jump over stone at y = 0 in Java Edition 26.2.
+
+ghost { from RattleIeee.Compare use lt as float_lt };
+ghost { from RattleIeee.Float use binary64, canonicalize };
+ghost { from RattleIeee.Arithmetic use mul as times, sub as minus };
+ghost { from RattleIeee.Bits use of_bits };
+ghost { from Rattle.core.specs.Numbers.F64 use abs };
+
+#[derive(Clone, Copy)]
+pub struct Heading {
+    x: f64,
+    z: f64,
+}
+
+impl Heading {
+    // Mth.sin/cos first truncate scaled radians to a lookup-table index.
+    // In particular, cos(-45°) and cos(45°) use different entries.
+    pub fn at(yaw: i32) -> Option<Self> {
+        let d = 0.7071067690849304;
+        let e = 1.2246468525851679e-16;
+        let (x, z) = match yaw {
+            -135 => (d, -d),
+            -90 => (1.0, 0.0),
+            -45 => (d, 0.7070389986038208),
+            0 => (0.0, 1.0),
+            45 => (-d, d),
+            90 => (-1.0, e),
+            135 => (-d, -d),
+            180 => (-e, -1.0),
+            _ => return None,
+        };
+        Some(Self { x, z })
+    }
+}
+
+#[derive(Clone, Copy)]
+pub struct State {
+    pub x: f64,
+    pub y: f64,
+    pub z: f64,
+    pub vx: f64,
+    pub vy: f64,
+    pub vz: f64,
+    pub grounded: bool,
+}
+
+// Gravity is binary64. Vertical drag is widened binary32. The contract
+// fixes both bit patterns and the rounding between subtraction and scaling.
+#[total]
+fn gravity(vy: f64) -> f64
+    ensures {
+        canonicalize result ≡ times binary64
+            (minus binary64 (canonicalize vy) (of_bits binary64 4590429028186199163))
+            (of_bits binary64 4607002274986721280)
+    }
+{
+    use core::num::MaybeNan;
+    let falling = MaybeNan::new(vy) - MaybeNan::new(0.08f64);
+    let dragged = falling * MaybeNan::new(0.9800000190734863f64);
+    f64::from_bits(dragged.to_bits())
+}
+
+#[total]
+fn overlaps(lo: f64, hi: f64, left: f64, right: f64) -> bool
+    ensures { result ≡ cond (float_lt lo right) (float_lt left hi) false }
+{
+    lo < right && left < hi
+}
+
+const HALF: f64 = 0.30000001192092896;
+const EPS: f64 = 1.0e-7;
+
+// Shapes.collide only snaps small displacements when there is a collider.
+// The velocity itself survives this test.
+#[total]
+fn snap(v: f64) -> f64
+    ensures { result ≡ cond (float_lt (abs v) (of_bits binary64 4502148214488346440)) (of_bits binary64 0) v }
+{
+    if v.abs() < EPS { 0.0 } else { v }
+}
+
+// VoxelShape.findIndex includes its lower face and excludes its upper face.
+fn spans(center: f64, moved: f64, block: f64) -> bool {
+    center - HALF + moved + EPS < block + 1.0 && center + HALF + moved - EPS >= block
+}
+
+fn clip(p: &State, stone: &[(i32, i32)], axis_x: bool, other_move: f64, mut delta: f64) -> f64 {
+    let (along, across) = if axis_x { (p.x, p.z) } else { (p.z, p.x) };
+    for &(x, z) in stone {
+        // A preceding block can have reduced the motion below EPS.
+        delta = snap(delta);
+        if delta == 0.0 {
+            break;
+        }
+        let (a, b) = if axis_x { (x, z) } else { (z, x) };
+        if !spans(across, other_move, b as f64) {
+            continue;
+        }
+        let face = a as f64;
+        if delta > 0.0 && along + HALF - EPS < face {
+            let gap = face - (along + HALF);
+            if gap >= -EPS {
+                delta = delta.min(gap);
+            }
+        } else if delta < 0.0 && along - HALF + EPS >= face + 1.0 {
+            let gap = (face + 1.0) - (along - HALF);
+            if gap <= EPS {
+                delta = delta.max(gap);
+            }
+        }
+    }
+    delta
+}
+
+// All stones share a top face. Resolve Y against the old footprint, then
+// move along the larger horizontal component first (X wins a tie).
+fn collide(p: &State, stone: &[(i32, i32)]) -> (f64, f64, bool) {
+    if p.y + p.vy >= 1.0 {
+        return (p.vx, p.vz, false);
+    }
+    let mut sides = Vec::new();
+    for &block in stone {
+        let (x, z) = (block.0 as f64, block.1 as f64);
+        if overlaps(
+            p.x - HALF + p.vx.min(0.0),
+            p.x + HALF + p.vx.max(0.0),
+            x,
+            x + 1.0,
+        ) && overlaps(
+            p.z - HALF + p.vz.min(0.0),
+            p.z + HALF + p.vz.max(0.0),
+            z,
+            z + 1.0,
+        ) {
+            sides.push(block);
+            if spans(p.x, 0.0, x) && spans(p.z, 0.0, z) {
+                return (snap(p.vx), snap(p.vz), true);
+            }
+        }
+    }
+    if sides.is_empty() {
+        return (p.vx, p.vz, false);
+    }
+    // Cursor3D visits X fastest. A second collider can snap the first
+    // collider's clipped result to zero even when it cannot block motion.
+    sides.sort_unstable_by_key(|&(x, z)| (z, x));
+    sides.dedup();
+    let mut dx = p.vx;
+    let mut dz = p.vz;
+    if dx.abs() < dz.abs() {
+        dz = clip(p, &sides, false, 0.0, dz);
+        dx = clip(p, &sides, true, dz, dx);
+    } else {
+        dx = clip(p, &sides, true, 0.0, dx);
+        dz = clip(p, &sides, false, dx, dz);
+    }
+    (dx, dz, false)
+}
+
+fn step(p: &mut State, heading: Heading, stone: &[(i32, i32)]) {
+    let launch = p.grounded;
+    if p.vx * p.vx + p.vz * p.vz < 9.0e-6 {
+        p.vx = 0.0;
+        p.vz = 0.0;
+    }
+    if p.vy.abs() < 0.003 {
+        p.vy = 0.0;
+    }
+    let speed = if launch {
+        p.vy = 0.42f32 as f64;
+        p.vx += heading.x * 0.2;
+        p.vz += heading.z * 0.2;
+        (0.1f32 as f64 * (1.0 + 0.3f32 as f64)) as f32
+    } else {
+        0.025999999f32
+    };
+    let thrust = 0.98f32 as f64 * speed as f64;
+    p.vx += thrust * heading.x;
+    p.vz += thrust * heading.z;
+
+    let (dx, dz, landed) = collide(p, stone);
+    p.x += dx;
+    p.z += dz;
+    // Zero restitution still leaves a sign bit. Vanilla compares the
+    // requested and resolved deltas at a different tolerance from Shapes.
+    if (dx - p.vx).abs() >= 1.0e-5f32 as f64 {
+        p.vx = -p.vx * 0.0;
+    }
+    if (dz - p.vz).abs() >= 1.0e-5f32 as f64 {
+        p.vz = -p.vz * 0.0;
+    }
+    p.y += if landed { 1.0 - p.y } else { p.vy };
+    p.grounded = landed;
+    p.vy = gravity(if landed { 0.0 } else { p.vy });
+    let drag = if launch { 0.6f32 * 0.91f32 } else { 0.91f32 };
+    p.vx *= drag as f64;
+    p.vz *= drag as f64;
+}
+
+/// Start at rest on (0,0,0), looking level. Hold sprint and forward,
+/// pressing jump only on tick one. Each pair names a stone cube's x and z.
+/// An absent start returns None. A missed landing still yields a trace.
+pub fn sprint_jump(headings: [Heading; 12], stone: &[(i32, i32)]) -> Option<[State; 12]> {
+    if !stone.contains(&(0, 0)) {
+        return None;
+    }
+    let mut player = State {
+        x: 0.5,
+        y: 1.0,
+        z: 0.5,
+        vx: 0.0,
+        vy: 0.0,
+        vz: 0.0,
+        grounded: true,
+    };
+    let mut trace = [player; 12];
+    for i in 0..12 {
+        step(&mut player, headings[i], stone);
+        trace[i] = player;
+    }
+    Some(trace)
+}
+
+#[cfg(test)]
+mod tests;

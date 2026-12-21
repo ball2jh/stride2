@@ -1,3 +1,4 @@
 module(name = "stride")
 
 bazel_dep(name = "rattle")
+bazel_dep(name = "rules_shell", version = "0.8.0")

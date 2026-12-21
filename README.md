@@ -31,13 +31,27 @@ hours for the first bootstrap. Worktrees share the compiler in the user's
 Stride cache. Only use trusted sources and caches with this
 [research toolchain](https://github.com/anthropics/rattle#security-considerations).
 
-## First movement problem
+## Replay a sprint jump
 
-Reproduce [a northward sprint jump](evaluation/north.trace) in Rattle.
-Compare the raw position and velocity bits and ground flag after each tick.
-On landing, Minecraft can suppress tiny displacements while retaining velocity.
-A tolerance would hide that difference. Then vary the inputs and check new
-predictions against vanilla before widening the search.
+The [Rattle engine](engine/src/lib.rt) starts at rest on stone at the origin,
+jumps on tick one and holds sprint and forward for 12 ticks. Supply one to
+twelve yaws in 45° steps from −135° to 180°. The last yaw holds. Each extra
+pair places a stone at (x, 0, z).
+
+```sh
+./stride jump 180 0 -3    # north to a landing
+./stride jump 0,-90 2 1  # turn east on tick two and hit the side
+```
+
+Each row follows [north.trace](evaluation/north.trace). Compare the raw bits
+because tiny displacements can vanish on contact while velocity survives.
+`./stride check` includes that replay and the contracts on gravity, interval
+overlap and small displacements.
+
+For a wider comparison, `./stride vanilla` runs the same inputs through
+headless Minecraft Java 26.2. This optional check uses JDK 25 (`STRIDE_JDK`)
+and the [pinned](evaluation/vanilla/check) Java Stride checkout at
+`../stride` (`STRIDE_REFERENCE`).
 
 ## Research direction
 

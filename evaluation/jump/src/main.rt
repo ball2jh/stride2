@@ -1,0 +1,55 @@
+#![dialect(Rust)]
+
+use motion::{Heading, sprint_jump};
+use std::process::ExitCode;
+
+fn main() -> ExitCode {
+    match replay() {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(reason) => {
+            eprintln!("{reason}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn replay() -> Result<(), &'static str> {
+    let mut args = std::env::args().skip(1);
+    let input = args.next().ok_or(
+        "Expected comma-separated yaws followed by optional stone x z pairs.",
+    )?;
+    let mut yaws = input.split(',');
+    let parse = |s: &str| s
+        .parse::<i32>()
+        .ok()
+        .and_then(Heading::at)
+        .ok_or("Expected a yaw in 45-degree steps from -135 to 180.");
+    let mut headings = [parse(yaws.next().unwrap())?; 12];
+    for i in 1..12 {
+        headings[i] = match yaws.next() {
+            Some(yaw) => parse(yaw)?,
+            None => headings[i - 1],
+        };
+    }
+    if yaws.next().is_some() {
+        return Err("A jump takes at most twelve headings.");
+    }
+    let mut stone = vec![(0, 0)];
+    while let Some(x) = args.next() {
+        let z = args
+            .next()
+            .ok_or("Expected stone coordinates in x z pairs.")?;
+        stone.push((
+            x.parse().map_err(|_| "Invalid x.")?,
+            z.parse().map_err(|_| "Invalid z.")?,
+        ));
+    }
+    let trace = sprint_jump(headings, &stone).ok_or("Missing launch block.")?;
+    for (i, s) in trace.iter().enumerate() {
+        println!("{} {} {} {} {} {} {} {}", i + 1,
+            s.x.to_bits() as i64, s.y.to_bits() as i64, s.z.to_bits() as i64,
+            s.vx.to_bits() as i64, s.vy.to_bits() as i64, s.vz.to_bits() as i64,
+            s.grounded as u8);
+    }
+    Ok(())
+}

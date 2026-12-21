@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+root=$PWD
+reference=${STRIDE_REFERENCE:-../stride}
+if [[ $(git -C "$reference" rev-parse HEAD) != e6a9a080094b341b1197e6b7b14bb0de06b57019 ]]; then
+    echo 'Point STRIDE_REFERENCE at the pinned Java Stride checkout.' >&2
+    exit 1
+fi
+./stride bazel build //evaluation/jump
+export JAVA_HOME=${STRIDE_JDK:-/usr/lib/jvm/java-25-openjdk}
+classpath=$(cd "$reference" && ./gradlew -q --no-configuration-cache \
+    -I "$root/evaluation/vanilla/classpath.gradle" :vanilla-oracle:jumpClasspath)
+classpath=${classpath##*$'\n'}
+mkdir -p scratch/vanilla
+"$JAVA_HOME/bin/javac" -cp "$classpath" -d scratch/vanilla evaluation/vanilla/CheckJump.java
+cd scratch/vanilla
+exec "$JAVA_HOME/bin/java" -Xmx2g -cp ".:$classpath" com.nettarion.stride.oracle.CheckJump \
+    "$root/scratch/bazel-bin/evaluation/jump/jump"
