@@ -13,7 +13,7 @@ struct Plane {
     vx: f64,
     vz: f64,
     base: f64,
-    slack: f64,
+    reset_row: usize,
 }
 
 impl Plane {
@@ -32,7 +32,13 @@ impl Plane {
 
     // Substitute p' = p + v + a, v' = drag * (v + a). Both thrust
     // components come from the same legal yaw, including at each new launch.
-    fn back(&mut self, i: usize, last_launch: usize, choices: &[(i32, Heading)]) {
+    fn back(
+        &mut self,
+        i: usize,
+        last_launch: usize,
+        choices: &[(i32, Heading)],
+        costs: &mut [Vec<f64>],
+    ) {
         let launch = i % 12 == 0;
         self.vx = self.px + drag(launch) * self.vx;
         self.vz = self.pz + drag(launch) * self.vz;
@@ -44,13 +50,19 @@ impl Plane {
         if i % 12 == 11 {
             self.base += EPS * (self.px.abs() + self.pz.abs());
         }
+        // A reset discards at most MIN_SPEED per component. Even the
+        // weakest held input from rest leaves speed > 0.02 after drag.
+        // A valid landing can snap displacement but preserves velocity,
+        // so resets cannot be adjacent. Either skip i or pay for i and
+        // resume at i+2. Later resets are handled by after_reset.
         if i <= last_launch {
-            self.slack += MIN_SPEED * (self.vx.abs() + self.vz.abs());
+            let cost = MIN_SPEED * (self.vx.abs() + self.vz.abs());
+            let row = &mut costs[self.reset_row];
+            row[i] = row[i + 1].max(cost + row[i + 2]);
         }
     }
 
-    fn at(&self, p: State, allow_reset: bool) -> f64 {
-        let margin = if allow_reset { self.slack } else { 0.0 };
+    fn at(&self, p: State, margin: f64) -> f64 {
         self.base + self.px * p.x + self.pz * p.z + self.vx * p.vx + self.vz * p.vz + margin
     }
 }
@@ -59,6 +71,9 @@ impl Plane {
 pub(super) struct Envelope {
     cuts: Vec<Vec<Plane>>,
     after_reset: Vec<f64>,
+    // One row per backward pass, indexed by the first tick at which
+    // the forward intervals admit a reset. All depths share its suffixes.
+    costs: Vec<Vec<f64>>,
 }
 
 impl Envelope {
@@ -78,14 +93,17 @@ impl Envelope {
             vx: exit.x,
             vz: exit.z,
             base: EPS,
-            slack: 0.0,
+            reset_row: 0,
         };
+        // Include the last launch and two zero entries for the recurrence.
+        let width = last_launch + 3;
+        let mut costs = vec![vec![0.0; width]];
         let mut plain = objective;
         let mut distance = 0.0;
         let mut speed = 1.0;
         let mut rates = vec![0.0];
         for i in (0..ticks).rev() {
-            plain.back(i, last_launch, choices);
+            plain.back(i, last_launch, choices, &mut costs);
             cuts[i].push(plain);
             // Last reset at i starts from zero. Take the maximum over
             // later resets too, even if every permitted yaw points away.
@@ -106,8 +124,10 @@ impl Envelope {
                 let px = -rate * (exit.x - side * exit.z);
                 let pz = -rate * (exit.z + side * exit.x);
                 let mut c = objective.contact(target, px, pz);
+                c.reset_row = costs.len();
+                costs.push(vec![0.0; width]);
                 for i in (0..ticks).rev() {
-                    c.back(i, last_launch, choices);
+                    c.back(i, last_launch, choices, &mut costs);
                     if i <= switch {
                         cuts[i].push(c);
                     }
@@ -121,8 +141,12 @@ impl Envelope {
                                 -rates[n] * c.vx,
                                 -rates[n] * c.vz,
                             );
+                            // The new contact changes only ticks before i.
+                            // Preserve both boundary entries for the recurrence.
+                            earlier.reset_row = costs.len();
+                            costs.push(costs[c.reset_row].clone());
                             for j in (0..i).rev() {
-                                earlier.back(j, last_launch, choices);
+                                earlier.back(j, last_launch, choices, &mut costs);
                                 cuts[j].push(earlier);
                             }
                         }
@@ -130,7 +154,11 @@ impl Envelope {
                 }
             }
         }
-        Self { cuts, after_reset }
+        Self {
+            cuts,
+            after_reset,
+            costs,
+        }
     }
 
     pub(super) fn upper(&mut self, p: State, depth: usize, reset: usize, best: Option<f64>) -> f64 {
@@ -149,7 +177,12 @@ impl Envelope {
         let cuts = &mut self.cuts[depth];
         let mut bound = f64::INFINITY;
         for i in 0..cuts.len() {
-            bound = bound.min(cuts[i].at(p, allow_reset));
+            let margin = if allow_reset {
+                self.costs[cuts[i].reset_row][reset]
+            } else {
+                0.0
+            };
+            bound = bound.min(cuts[i].at(p, margin));
             if bound <= score {
                 if i != 0 {
                     cuts.swap(0, i);
@@ -183,11 +216,56 @@ fn a_reset_can_raise_the_score() {
         let mut envelope = Envelope::new(&world[1..=ticks / 12], south, &[(0, south)]);
         // The reset discards a small opposing velocity. The unadjusted
         // plane would prune this continuation against a slightly worse score.
-        assert!(envelope.cuts[depth][0].at(p, false) < finish.vz - EPS);
+        assert!(envelope.cuts[depth][0].at(p, 0.0) < finish.vz - EPS);
         assert!(envelope.upper(p, depth, depth, None) >= finish.vz);
         assert!(envelope.upper(p, depth, depth, Some(finish.vz - EPS)) >= finish.vz);
     }
     // With all remaining inputs pointing away, a later reset is better.
     let away = Envelope::new(&world[1..2], south, &[(180, north)]);
     assert!(away.after_reset[10] == away.after_reset[11]);
+}
+
+#[test]
+fn resets_need_a_gap_of_at_least_two_ticks() {
+    use super::{YAWS, START, step};
+    for yaw in YAWS {
+        let h = Heading::at(yaw).unwrap();
+        for launch in [false, true] {
+            let mut p = START;
+            p.grounded = launch;
+            p.vx = MIN_SPEED * 0.5;
+            step(&mut p, h, &[(0, 0)]);
+            assert!(p.vx * p.vx + p.vz * p.vz > 0.02 * 0.02);
+        }
+    }
+    // Opposite air inputs can already trigger another reset two ticks later.
+    let mut p = START;
+    p.grounded = false;
+    step(&mut p, Heading::at(0).unwrap(), &[]);
+    step(&mut p, Heading::at(180).unwrap(), &[]);
+    assert!(p.vz.abs() < MIN_SPEED);
+}
+
+#[test]
+fn reset_allowance_matches_nonadjacent_subsets() {
+    let south = Heading::at(0).unwrap();
+    let e = Envelope::new(&[(0, 3), (0, 1)], south, &[(0, south)]);
+    // Enumerate reset patterns through the second launch for the plain
+    // velocity plane. Use the same summation order as the backward pass.
+    for start in [0, 1, 6, 11, 12] {
+        let mut worst = 0.0f64;
+        for mask in 0usize..1 << (13 - start) {
+            if mask & (mask >> 1) != 0 {
+                continue;
+            }
+            let mut sum = 0.0;
+            for i in (start..13).rev() {
+                if mask & (1 << (i - start)) != 0 {
+                    sum += MIN_SPEED * e.cuts[i][0].vz.abs();
+                }
+            }
+            worst = worst.max(sum);
+        }
+        assert!(e.costs[0][start] == worst);
+    }
 }
