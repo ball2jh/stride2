@@ -1,5 +1,4 @@
 load("@rattle//bazel:rules.bzl", "rattle_library", "rattle_test")
-load("@rules_shell//shell:sh_test.bzl", "sh_test")
 
 rattle_library(
     name = "bounds",
@@ -10,18 +9,4 @@ rattle_test(
     name = "bounds_test",
     size = "small",
     crate = ":bounds",
-)
-
-sh_test(
-    name = "north_test",
-    size = "small",
-    srcs = ["north.sh"],
-    args = [
-        "$(rootpath //evaluation/jump)",
-        "$(rootpath north.trace)",
-    ],
-    data = [
-        "north.trace",
-        "//evaluation/jump",
-    ],
 )

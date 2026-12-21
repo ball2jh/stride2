@@ -1,7 +1,7 @@
 # LC Rank VII 1
 # Real map section. The start block is 1088 28 -541 in "LC Rank VII".
 # Cut automatically, so it may not follow the intended path.
-# best 63 war-135,war,war,wrj180,war-90,war,war,war,war,war,war,war,war,war,war,wrj-135,war-90,war,war,war,war,war,war,war,war,war,war,wrj-135,war-45,war,war,war,war,war,war,war,war,war,war,warj,war,war,war,war,war,war,war,war,war,war,war,wrj-135,wr-90,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
+# best 62 war-135,war,war,war,warj,war-90,war,war,war,war,war,war,war,war,war,war,wrj-135,war-90,war,war,war,war,war,war,war,war,war,war,war,wr-106.52136,war-45,war,war,war,war,war,war,wrj-100.65785,war-55.657852,war,war,war,war,war,war,war,war,war,war,wr-115.20285,wrj-112.22135,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
 start 0 0 0
 goal 15 0 -10
 stone -3 -1 3

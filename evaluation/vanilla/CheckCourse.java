@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Random;
 import net.minecraft.client.player.LocalPlayer;
 
-import static com.nettarion.stride.oracle.CheckJump.Stone;
+import static com.nettarion.stride.oracle.Check.Stone;
 import static java.lang.Double.doubleToRawLongBits;
 
 // Compare the motion bits and the tick that vanilla first stands on the goal.
@@ -231,7 +231,7 @@ final class CheckCourse {
         System.err.printf("Minecraft checked %d legal three-tick corner routes, %d certified winners%n", legal, winners);
     }
 
-    private static void compare(String binary, Path file, JumpWorld world, Stone goal, String word, boolean winner)
+    static void compare(String binary, Path file, JumpWorld world, Stone goal, String word, boolean winner)
             throws Exception {
         var lines = output(binary, file.toString(), "--grid", "--replay", word);
         if (lines.size() != word.length()) throw new AssertionError(lines);

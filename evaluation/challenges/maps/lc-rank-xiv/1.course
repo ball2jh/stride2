@@ -1,7 +1,7 @@
 # LC Rank XIV 1
 # Real map section. The start block is -455 60 -535 in "LC Rank XIV".
 # Cut automatically, so it may not follow the intended path.
-# best 131 warj-45,war,war0,war,war,war,war,war,war,war45,wrj-45,war0,war,war,war,war,war,war,war,war,war,war,war,war,wrj-45,war,war0,war45,war,war,war,war,war,wrj0,war90,war,war,war,war,war,war,wr45,wr,wr,wr,war0,wrj-90,war-45,war0,war,war45,war,war,war,war,war,war,war,warj-45,war0,war,war,war,war,war,war,war,war,war,war,war,war-45,wrj0,war,war45,war,war,war,war,war,war,wrj-45,war0,war,war,war,war,war,war,war,war,war,war,war,war,wrj-90,war90,war,war,war,war,war,war,war,war,war,war,warj0,war,war,war,war,war,war,war,war,war,war,war,wrj-90,wr0,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
+# best 117 war-45,war,war,war,war,war,war0,war-45,war0,wrj,war,war,war,war,war,war-45,war,war,war,war,war,warj,war0,war,war,war,war,war,war,war,warj-45,war,war,war,war,war,wr-135,wr,wr,wr,wr,wr,wr,wr,war0,wrj-45,war0,war,war,war,war,war45,war,war,war0,war,war,war45,war,war,war,war,wrj0,war45,war,war,war,war,war90,war,war,war,war,war,war0,war45,war0,wr-45,war0,warj-45,war0,war,war,war,war,war-45,war,war,war0,war,war,warj,war,war,war,war,war,war45,war,war,war,war,war,war,war,warj-45,wr,wr,wr,wr,wr,wr45,wr,wr,wr,wr,wr
 start 0 0 0
 goal 20 0 22
 fill 12 -1 -3  17 1 -3

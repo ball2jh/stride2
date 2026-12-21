@@ -1,7 +1,7 @@
 # Evil XIV 3
 # Real map section. The start block is 326 76 52 in "Evil XIV".
 # Cut automatically, so it may not follow the intended path.
-# best 150 wrj-90,war-45,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj31.094772,war7.8662057,war,war,war,war,war,war,war,war-90,wrj-91.08095,war-124.30721,war,war,war,wr-93.44027,wr,wr,wr,wr,wr,wr,wrj-93.595924,war-48.595924,war,war,war,war,war,war,war,war,war,war,war,war,wrj-18.759562,war-41.365887,war,war,war,war,war,war,war-90,wrj-92.16164,war-125.299446,war,war,war,wr-97.682304,wr,wr,wr,wr,wr,wr,war-45,wrj-98.21075,war-53.21075,war,war,war,war,war,war,war,war,war,war,wrj-98.561325,war-53.56133,war,war,war,war,war,war,war,war,war,war,war,war,wrj-80.09107,war-35.091072,war,war,war,war,war,war,war,wrj-83.476524,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj-45,war-90,war,war,war,war,war,war,war,war,war,war,warj-180,wr-90,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
+# best 146 wrj-90,war-45,war,war,war,war,wr-90,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr45,warj0,war,war,war,war,war,war-45,war,war,war,war,war,war,wrj-90,war0,war,war,war,war,war-45,war,war,war,war,war,wrj180,war-90,war,war,war,war,war,war,war,war,war,war,wrj-135,war-45,war,war,war,war,wr180,wr,wr,war-45,war,war,war,war,war,wrj,wr0,wr,wr,wr,wr,war,war,war,war,war,war,wrj-90,war-45,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj-90,war-45,war,war,war,war,war,war,war,warj,war,war,war,war,war,war-90,war,war,war,war,war,war,war,wrj,war-45,war,war,war,war,war-135,war,war,war,war,war,warj-90,war,war,war,war,war,wr0,wr,wr,wr,wr,wr
 start 0 0 0
 goal 37 -5 0
 fill -3 -6 -3  1 5 -3

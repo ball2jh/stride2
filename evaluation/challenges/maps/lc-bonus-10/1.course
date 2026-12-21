@@ -1,7 +1,7 @@
 # LC Bonus 10 1
 # Real map section. The start block is 678 42 -401 in "LC Bonus 10".
 # Cut automatically, so it may not follow the intended path.
-# best 156 war-45,war,war,war,war,wrj-90,war-45,war,war,war,war,war,war,war,war,war,war,warj-90,wr45,wr,wr,wr,wr,wr,wr,wr,wr,war0,war-90,war,war0,war-45,wrj-90,war-45,war,war,war,war,war,war,war,war,war,war,warj-90,wr45,wr,wr,wr,wr,wr,wr,war-45,war,war,war,war,wrj-90,war-45,war,war,war,war,war,war,war,war,war,war,warj-90,war90,war,war,war,war,war,war-45,war,war,war,war,wrj-90,war-45,war,war,war,war,war,war,war,war,war,war,warj-90,war90,war,war,war,war,war,war-45,war,war,war,war,wrj-90,war-45,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj-90,war-45,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj-90,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
+# best 134 war-45,war,war,war,war,wrj-90,war-45,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war0,war-45,wrj-90,war0,war-45,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj-90,war-45,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj-90,war-45,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj-90,war-45,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war-90,war-45,wrj-90,war-45,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj-90,war-45,war,war,war,war,wr-90,wr,wr,wr,wr,wr
 start 0 0 0
 goal 41 0 0
 fill -1 -1 0  0 -1 3

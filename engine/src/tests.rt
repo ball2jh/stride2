@@ -3,6 +3,7 @@
 use crate::{Control, Course, Exact, Input, Keys, Player, Steering};
 
 mod bounds;
+mod findings;
 mod movement;
 mod search;
 

@@ -1,7 +1,6 @@
 from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 
-pub mod Resets
 pub mod Reach
 pub mod Corner
 pub mod Ascent
@@ -23,70 +22,7 @@ from Rattle.motion.specs.Corner use Optimal
 from native.List use get_elem?, get_elem?-eq-get_or, length
 from std.List use List, [], ◌∷◌
 from std.Option use some
-from RattleFloats.Solve.Rat use atom, follows, lin, multiple, ◌&◌, ◌✕◌
-from reals.Rational.Rat use abs, ℚ, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌≤◌
-from reals.Rational.RatLaws use ℚ_algebra
-from reals.Solver.Order use abs-mul, abs_nonneg, ≤-abs
 from std.Path use refl, subst, sym, ◌≡◌
-
--- One side of Strip, over rationals. Negating the axis gives the other.
--- The caller must bound thrust (including resets) and numerical error.
-pub advance_strip : (p v k next d a cap floor error margin : ℚ)
-    → next * d ≡ 𝟙 + k → 𝟘 ≤ k → a ≤ cap
-    → floor ≤ p - k * v → 𝟘 - margin ≤ error
-    → floor - k * cap - margin ≤ p + (v + a) + error - next * (d * (v + a))
-advance_strip p v k next d a cap floor error margin slope pos thrust strip pad =
-    lin (multiple (v + a) slope & pos ✕ thrust & strip & pad) (reify atom) unfold follows in tt
-
--- Any arrival inside the landing window must obey this speed limit.
-pub landing_cap : (p v k reciprocal floor edge : ℚ)
-    → reciprocal * k ≡ 𝟙 → 𝟘 ≤ reciprocal → floor ≤ p - k * v → p ≤ edge
-    → v ≤ (edge - floor) * reciprocal
-landing_cap p v k reciprocal floor edge inverse pos strip contact =
-    lin (multiple v inverse & pos ✕ strip & pos ✕ contact) (reify atom) unfold follows in tt
-
-axis_cost : (d x r : ℚ) → abs x ≤ r → d * x ≤ abs d * r
-axis_cost d x r inside =
-    lin (≤-abs ℚ_algebra (d * x) & abs-mul ℚ_algebra d x & abs_nonneg ℚ_algebra d ✕ inside)
-        (reify atom) unfold follows in tt
-
--- The contact charge for arbitrary signed changes of weight. At center
--- zero this also bounds the cost of discarding two small velocity components.
-pub box_cost : (dx dz x z cx cz r : ℚ)
-    → abs (x - cx) ≤ r → abs (z - cz) ≤ r
-    → dx * x + dz * z ≤ dx * cx + dz * cz + r * (abs dx + abs dz)
-box_cost dx dz x z cx cz r along across =
-    lin (axis_cost dx (x - cx) r along & axis_cost dz (z - cz) r across)
-        (reify atom) unfold follows in tt
-
--- Change the position weights at a checkpoint. The plane remains an
--- upper bound if the contact window covers the cost of the change.
-pub price_contact : (score c x z a b u v cost : ℚ)
-    → score ≤ c + a * x + b * z → (a - u) * x + (b - v) * z ≤ cost
-    → score ≤ c + cost + u * x + v * z
-price_contact score c x z a b u v cost old window =
-    lin (old & window) (reify atom) unfold follows in tt
-
--- Pull the plane through one tick. A single bound on the joint impulse
--- covers both coordinates. Error includes snap, rounding and any reset.
-pub pull_back : (score c x z vx vz ax az d a b u v gain error margin : ℚ)
-    → score ≤ c + a * (x + vx + ax) + b * (z + vz + az)
-        + u * (d * (vx + ax)) + v * (d * (vz + az)) + error
-    → (a + d * u) * ax + (b + d * v) * az ≤ gain → error ≤ margin
-    → score ≤ c + gain + margin + a * x + b * z + (a + d * u) * vx + (b + d * v) * vz
-pull_back score c x z vx vz ax az d a b u v gain error margin old thrust pad =
-    lin (old & thrust & pad) (reify atom) unfold follows in tt
-
--- Project through a landing to the next reset. Use the first strip
--- to bound incoming speed and a second strip after the launch move.
--- Here u is speed immediately before the reset, in the signed axis.
-pub reset_window : (p v k reciprocal floor edge a launch x u h cutoff spread : ℚ)
-    → reciprocal * k ≡ 𝟙 → 𝟘 ≤ reciprocal → floor ≤ p - k * v → p ≤ edge
-    → a ≤ launch → x - h * u ≤ p + v + a + spread → 𝟘 ≤ h → u ≤ cutoff
-    → x ≤ edge + (edge - floor) * reciprocal + launch + spread + h * cutoff
-reset_window p v k reciprocal floor edge a launch x u h cutoff spread inverse pos strip contact impulse air slope slow =
-    lin (landing_cap p v k reciprocal floor edge inverse pos strip contact
-        & contact & impulse & air & slope ✕ slow) (reify atom) unfold follows in tt
 
 -- The table looks up each successor cap in the previous row.
 pub bounds-reach-cell-returns {𝓁} : bounds-reach-cell-returns-goal {𝓁}

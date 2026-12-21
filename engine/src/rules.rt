@@ -121,13 +121,6 @@ pub(crate) fn snap(v: f64) -> f64
 }
 
 #[total]
-pub(crate) fn overlaps(lo: f64, hi: f64, left: f64, right: f64) -> bool
-    ensures { result ≡ cond (float_lt lo right) (float_lt left hi) false }
-{
-    lo < right && left < hi
-}
-
-#[total]
 pub(crate) fn overlaps_face(lo: f64, hi: f64, block: f64) -> bool
     ensures { result ≡ specs.spans (canonicalize lo) (canonicalize hi) (canonicalize block) }
 {

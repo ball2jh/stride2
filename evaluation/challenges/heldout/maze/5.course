@@ -1,6 +1,6 @@
 # Maze 5
 # A walled maze. Walls are too high to jump.
-# best 50 war-45,war,war0,war-45,war,war,war,war,war0,war,war45,war,warj0,war45,war,war,war,war,war,war,war,war,war,war,war0,war,war-45,war,war,war,wrj-90,war0,war,war,war,war,war,war,war,war,war,war,war,war45,war,war0,war45,war,war,wr0
+# best 49 war-45,war,war0,war-45,war,war,war,war,war45,war,war,wrj-18.669817,war26.330181,war,war,war,war,war,war,war,war,war,war,war45,wr-52.78297,war-45,wrj-78.160126,war-33.160126,war,war,war,war,war,war,war,war,war,war,war-45,war0,war,wr-23.894253,wr-21.90384,wr-20.573986,wr-19.660477,wr-19.011372,wr-18.529823,wr-18.151415,wr-17.828146
 start 0 0 0
 goal 9 0 9
 fill -2 0 -2  11 0 -1

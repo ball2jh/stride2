@@ -1,9 +1,0 @@
-load("@rattle//bazel:rules.bzl", "rattle_binary")
-
-rattle_binary(
-    name = "jump",
-    deps = [
-        "//engine:motion",
-        "@rattle//library/std",
-    ],
-)

@@ -1,6 +1,6 @@
 # Islands 1
 # Small islands at changing heights, with decoys.
-# best 76 war45,war,war,war,wrj-45,war45,war0,war45,war,war0,war45,war0,war45,war0,war45,war0,wrj-45,war0,war,war45,war0,war,war,war,war,war45,war0,war,wrj-45,war0,war,war,war,war,war,war,war,war,war,war,wrj,war,war,war,war,war,war,war,war,war,war,war,wrj,war45,war,war,war,war,war,war,war0,war,war,war,wrj,war45,war,war,war,war,war0,war,war,war,war,war
+# best 75 wr-26.565052,wr,wr,wrj-18.133345,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj-46.76026,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj-46.94289,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj-18.728308,war26.271692,war,war,war,war,war,war,war,war,war,war,wrj-14.593091,war30.40691,war,war,war,war,war,war,war,war,war,war,wrj0,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
 start 0 0 0
 goal 11 0 22
 fill 2 0 4  3 0 6

@@ -15,6 +15,38 @@ use terrain::Terrain;
 /// Longest route with free steering, about three minutes.
 pub const MAX_ROUTE: usize = 4096;
 
+// Try chains of complete jumps, then the wider choice of runs, impacts and
+// midair corrections. The terrain map assumes twice the time a sprint takes,
+// which finds a first route fast but overlooks quicker detours. The last pass
+// starts again at an honest pace with most of the budget.
+struct Pass {
+    chain: bool,
+    greed: f64,
+    share: f64,
+}
+
+const PASSES: [Pass; 3] = [
+    Pass {
+        chain: true,
+        greed: 1.0,
+        share: 0.2,
+    },
+    Pass {
+        chain: false,
+        greed: 1.0,
+        share: 0.25,
+    },
+    Pass {
+        chain: false,
+        greed: 0.5,
+        share: 1.0,
+    },
+];
+
+// Once a route exists, skip states too slow to beat it. The terrain map can
+// overrate long gaps, so this stays well below an honest pace.
+const FASTEST: f64 = 0.35;
+
 pub struct Route<T> {
     pub best: Option<Vec<T>>,
     pub steps: u64,
@@ -42,19 +74,20 @@ fn bucket(player: Player, yaw: f32) -> [i32; 8] {
     ]
 }
 
-fn rank<T>(course: &Course, terrain: &Terrain, node: &Node<T>, airborne: f64) -> i64 {
+fn rank<T>(course: &Course, terrain: &Terrain, node: &Node<T>, airborne: f64, greed: f64) -> i64 {
     let p = node.player.motion;
     // A one-tick takeoff competes with fully simulated landings.
     // Prefer useful landings over expanding every unfinished flight.
     let cost = node.word.len() as f64
         + (if p.grounded { 0.0 } else { airborne })
-        + terrain.estimate(course, p);
+        + greed * terrain.estimate(course, p);
     (cost * 1000000.0) as i64
 }
 
 pub(crate) struct Events<'a, T> {
     // Extra cost of stopping mid-flight.
     airborne: f64,
+    pub(crate) greed: f64,
     terrain: &'a Terrain,
     pub(crate) queue: BTreeMap<(i64, u64), Node<T>>,
     seen: HashMap<[i32; 8], usize>,
@@ -73,6 +106,7 @@ impl<'a, T: Copy> Events<'a, T> {
         );
         Self {
             airborne,
+            greed: 1.0,
             terrain,
             queue,
             seen: HashMap::new(),
@@ -127,7 +161,10 @@ impl<'a, T: Copy> Events<'a, T> {
                 {
                     let child = Node { player, yaw, word };
                     self.queue.insert(
-                        (rank(course, self.terrain, &child, self.airborne), *steps),
+                        (
+                            rank(course, self.terrain, &child, self.airborne, self.greed),
+                            *steps,
+                        ),
                         child,
                     );
                 }
@@ -164,19 +201,29 @@ impl Course {
         }
         let mut ceiling = horizon + 1;
         let terrain = Terrain::new(self, 7.0);
-        // Try chains of complete jumps before branching on individual
-        // takeoffs. Reopen all arrivals for the wider search, including
-        // runs, impacts and midair corrections. Both spend the same budget.
-        for (probe, budget) in [(true, limit / 5), (false, limit)] {
-            if probe && budget < 12 {
+        for pass in PASSES {
+            let share = (limit as f64 * pass.share) as u64;
+            if pass.chain && share < 12 {
                 continue;
             }
             let mut events = Events::new(from, view.start_yaw(), 6.0, &terrain);
-            while plan.steps < budget && (!probe || plan.best.is_none()) {
+            events.greed = pass.greed;
+            loop {
+                // A chain stops at its first route. Without any route yet,
+                // the next pass may use everything that is left.
+                let found = plan.best.is_some();
+                let budget = if pass.chain || found { share } else { limit };
+                if plan.steps >= budget || (pass.chain && found) {
+                    break;
+                }
                 let Some(node) = events.take(ceiling) else {
                     break
                 };
-                for target in aim::choices(self, node.player, probe) {
+                let left = FASTEST * terrain.estimate(self, node.player.motion);
+                if found && node.word.len() as f64 + left >= ceiling as f64 {
+                    continue;
+                }
+                for target in aim::choices(self, node.player, pass.chain) {
                     if plan.steps == budget || node.word.len() + 1 >= ceiling {
                         break;
                     }
@@ -204,7 +251,7 @@ impl Course {
                         ceiling = word.len();
                         publish(plan.steps, &word);
                         plan.best = Some(word);
-                        if probe {
+                        if pass.chain {
                             break;
                         }
                     }

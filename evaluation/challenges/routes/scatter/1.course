@@ -1,6 +1,6 @@
 # Scatter 1
 # Random stones with no planned route.
-# best 64 wrj14.036243,war59.036243,war,war,war,war,war,war,war,war,war,war,wrj0,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj-6.302539,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj27.467472,war72.46747,war,war,war,war,war,war,war,war,war,war,wr31.239788,wrj40.762753,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,war45,wr18.55439,wr16.781616
+# best 63 wrj14.036243,war59.036243,war,war,war,war,war,war,war,war,war,war,wrj0,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj-6.302539,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr25.448496,war90,wrj26.533947,war71.53394,war,war,war,war,war,war,war,war,war,war,wrj27.655157,war72.65516,war,war,war,war,war,war,war,war,war,war,wr29.746
 start 0 0 0
 goal -5 0 20
 stone -1 -1 -1

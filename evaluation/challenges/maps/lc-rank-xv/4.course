@@ -1,7 +1,7 @@
 # LC Rank XV 4
 # Real map section. The start block is 1214 115 -2238 in "LC Rank XV".
 # Cut automatically, so it may not follow the intended path.
-# best 35 warj,war45,war,war,war,war,war,war,war,war,war,war,war90,war,war,war,war,war,war,war,war,war,wr135,wr-45,wr,wr,wr,wr,wr,wr,war0,wr-135,wr,wr,wr
+# best 28 war45,war,war,war90,war,war,wrj0,war90,war,war,war,war,war0,war,war,war,war,war,war,war,war,war,war,war,war-90,wr-45,wr,wr
 start 0 0 0
 goal 0 -8 6
 fill 0 -9 -7  1 -5 -7

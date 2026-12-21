@@ -1,7 +1,7 @@
 # LC Rank XIII 2
 # Real map section. The start block is -2423 42 -575 in "LC Rank XIII".
 # Cut automatically, so it may not follow the intended path.
-# best 125 war135,war,war,war,war,wrj90,war135,war,war,war,war,war,war,war,war,war,war,warj,wr-180,wr-45,wr,wr,wr,wr,wr,wr,wr,wr,wr,war135,war,war,wrj91.51459,war136.51459,war,war,war,war,war,war,war,war,war,war,wrj174.61087,war145.6747,war,war,war,wr-135,war135,war,war,war,war,war,wrj86.23917,war131.23917,war,war,war,war,war,war,war,war,war,war,war135,war,war,war,war,war,wrj90.424774,war135.42477,war,war,war,war,war,war,war,war,war,war,war135,war,war,war,war,war,war,war,wrj90.0012,war135.0012,war,war,war,war,war,war,war,war,war,war,war135,war,war,war,war,war,war,wrj90,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
+# best 115 war135,war,war,war,war,wrj90,war135,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war90,war135,wrj90,war135,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj90,war135,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war180,war135,wrj90,war135,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj90,war135,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj90,war135,war,war,war,war,wr45,wr,wr,wr,wr,wr
 start 0 0 0
 goal -35 0 0
 fill -38 -1 -3  3 -1 -1

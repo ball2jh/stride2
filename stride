@@ -17,13 +17,10 @@ usage() {
     cat <<'HELP'
 ./stride setup                Prepare the pinned Rattle checkout and run checks
 ./stride check                Check Rattle proofs and run all tests
-./stride jump YAWS [X Z]...   Replay one to ten sprint jumps
-./stride land X Z EXIT        Optimize exit speed with repeated --via X Z
 ./stride plan COURSE          Find a route, --replay INPUTS or --verify INPUTS
 ./stride plan COURSE --mouse S  Turn by whole mouse counts [--yaw DEG] [--max-dx N]
 ./stride plan COURSE --grid   Search eight directions with lower bounds
 ./stride challenge [NAME]...   Score the planner on jumps, routes, maps and terrain
-./stride bench [STEPS [--mixed]]  Measure search on generated courses
 ./stride vanilla              Compare routes against the pinned Minecraft client
 ./stride fmt                  Format project Rattle sources in place
 ./stride bazel ARGS...        Run Bazel in this workspace
@@ -58,7 +55,7 @@ prepare() (
 case ${1:-help} in
     help|-h|--help) usage; exit 0 ;;
     setup|check|fmt) [[ $# == 1 ]] || fail "See ./stride help" ;;
-    jump|land|bench|plan|bazel|challenge) ;;
+    plan|bazel|challenge) ;;
     vanilla) [[ $# == 1 ]] || fail "See ./stride help"; exec evaluation/vanilla/check ;;
     *) usage >&2; exit 2 ;;
 esac
@@ -86,7 +83,7 @@ case $1 in
         if ((${#paths[@]})); then
             exec "$bazel" "${startup[@]}" run @rattle//tools/format/cli:rattle_format -- "${paths[@]}"
         fi ;;
-    jump|land|bench|plan) name=$1; shift; exec "$bazel" "${startup[@]}" run "//evaluation/$name" -- "$@" ;;
+    plan) shift; exec "$bazel" "${startup[@]}" run //evaluation/plan -- "$@" ;;
     challenge)
         shift
         "$bazel" "${startup[@]}" build --ui_event_filters=-info --noshow_progress //evaluation/plan

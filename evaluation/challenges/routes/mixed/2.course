@@ -1,6 +1,6 @@
 # Mixed 2
 # Walking and jumping over stones of mixed spacing.
-# best 84 war180,war,war,wrj135,war180,war,war,war,war,war135,war,war,war,war,war,wrj,war180,war,war,war,war,war,war,war,war,war,war,wrj135,war180,war,war,war,war,war,war,war135,war,war,war,war,wrj,war180,war,war,war,war,war,war,war-135,war,war,war,war,war,war,war,war,war,war,war,wrj135,war180,war,war,war,war,war-135,war,war,war,war,war,wrj180,war-135,war,war,war180,war,war,war,war,war,war,war
+# best 82 wrj123.69007,war168.69006,war,war,war,war,war,war,war,war,war,war,wrj138.35896,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj120.733795,war165.7338,war,war,war,war,war,war,war,war,war,war,war-180,wr151.65367,war-180,war,wr152.76881,wrj131.91971,war176.91971,war,war,war,war,war,war,war,war,war,war,war-135,war,war,war,war,wrj158.8048,war-156.1952,war,war,war,war,war,war,war,war,war,war,wrj162.64374,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
 start 0 0 0
 goal -16 0 -20
 fill -14 0 -17  -14 0 -16

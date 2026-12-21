@@ -1,7 +1,7 @@
 # LC Rank XIII 4
 # Real map section. The start block is -2455 128 -428 in "LC Rank XIII".
 # Cut automatically, so it may not follow the intended path.
-# best 47 warj,war-90,war,war,war,war,war,war,war,warj-45,war0,war,war,war,war,war,war,war,war,war,war,warj-45,war0,war,war,war,war,war,war,war,war,war,war,war,war,wr180,wr,wr,wr,wr,war-90,war,war,war,war,wr135,wr
+# best 43 war45,war,war0,war45,wrj-45,war,war,war,war,war,war0,war,war,war,war,war,warj-45,war0,war,war,war,war,war-45,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj180,wr,wr,wr,wr,wr0,wr
 start 0 0 0
 goal 9 -5 4
 fill -3 -6 -3  12 -2 -3

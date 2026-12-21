@@ -1,7 +1,7 @@
 # Parkour Spiral 3
 # Real map section. The start block is -45 236 -17 in "Parkour Spiral".
 # Cut automatically, so it may not follow the intended path.
-# best 47 wrj,war45,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj19.706028,war64.706024,war,war,war,war,war,war,war,war,war,war,wr-11.055233,wr-12.611546,wr-13.596928,wr-14.218602,wr-14.611848,wr-14.862212,wrj-15.023103,war29.976898,war,war,war,war,war,war,war
+# best 46 wrj,war39.918312,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj1.5437908,war46.543793,war,war,war,war,war,war,war,wrj0,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,war90,wr7.0639873,wr,wr,wr,wr
 start 0 0 0
 goal 0 -5 14
 fill 1 -6 -3  2 -6 4

@@ -11,39 +11,15 @@ from RattleIeee.Float use Float, binary32, binary64
 from std.Bool use Bool, cond, false, true
 from std.Path use ◌≡◌
 
--- Each product and sum rounds separately. Thrust and drag below are the
--- widened game constants, including the binary32 rounding at launch.
-abbrev pub impulse : Float → Float → Bool → Float
-impulse v h launch =
-    cond launch
-        (add binary64 (add binary64 v (mul binary64 h (of_bits binary64 4596373779694328218)))
-            (mul binary64 (of_bits binary64 4593758089477857536) h))
-        (add binary64 v (mul binary64 (of_bits binary64 4583001331161099008) h))
-
+-- Widened game constants, including the binary32 rounding at launch.
 abbrev pub drag : Bool → Float
 drag launch = cond launch (of_bits binary64 4603093150909595648) (of_bits binary64 4606371771103313920)
 
 abbrev pub resets : Float → Float → Bool
 resets x z = lt (add binary64 (mul binary64 x x) (mul binary64 z z)) (of_bits binary64 4531430287800576831)
 
-abbrev pub steer : Float → Float → Float → Float → Bool → Float × Float
-steer vx vz hx hz launch =
-    let clear = resets vx vz in
-    let zero = of_bits binary64 0 in
-    (impulse (cond clear zero vx) hx launch, impulse (cond clear zero vz) hz launch)
-
 abbrev pub damp : Float → Bool → Float
 damp v launch = mul binary64 v (drag launch)
-
--- On a supported landing snap changes displacement only. This calculation
--- does not apply to a wall that cancels a velocity component.
-abbrev pub from_rest : Float → Bool → Float
-from_rest h launch = damp (impulse (of_bits binary64 0) h launch) launch
-
-abbrev pub Separated : Float → Float → Type 0
-Separated x z =
-    (resets (from_rest x false) (from_rest z false) ≡ false) ×
-    (resets (from_rest x true) (from_rest z true) ≡ false)
 
 -- Entity.turn receives the scaled mouse delta narrowed to binary32.
 abbrev pub turn : Float → Float → Float

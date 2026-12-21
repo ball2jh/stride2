@@ -125,3 +125,7 @@ done
 if "$plan" "$oblique" --grid --mouse 0.5; then exit 1; fi
 if "$plan" "$oblique" --limit 5 --replay w; then exit 1; fi
 if "$plan" "$oblique" --replay w --limit 5; then exit 1; fi
+
+# A frozen Minecraft trace guards the movement bits without the game.
+"$plan" "$courses/north.course" --replay wrj180,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr |
+    cut -d' ' -f1-8 | diff -u <(grep -v '^#' "$courses/../north.trace") -

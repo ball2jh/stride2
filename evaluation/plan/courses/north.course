@@ -1,0 +1,3 @@
+# Jump north to a stone three blocks away.
+start 0 0 0
+goal 0 0 -3

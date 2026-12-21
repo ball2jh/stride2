@@ -19,5 +19,8 @@ sh_test(
         "$(rootpath :plan)",
         "$(rootpath courses/drop.course)",
     ],
-    data = [":plan"] + glob(["courses/*.course"]),
+    data = [
+        "north.trace",
+        ":plan",
+    ] + glob(["courses/*.course"]),
 )

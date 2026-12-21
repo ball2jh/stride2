@@ -1,7 +1,7 @@
 # LC Bonus 9 2
 # Real map section. The start block is 510 37 -1150 in "LC Bonus 9".
 # Cut automatically, so it may not follow the intended path.
-# best 98 warj-90,war180,war,war,war,war,war-135,war,war,warj180,war-135,war,war,war,war,wr90,wr,wr,wr,wr,wr,wrj180,war-135,war,war,war,war,war,war,war,war,war,war,wrj180,war-135,war,war,war,war,war,war,war,war,war,war,wrj180,war-135,war,war,war,war,war,war,war,war,war,war,war,war,wrj180,war-135,war,war,war,war,war,war,war,war,war,war,wrj180,war-135,war,war,war,war,war,war,war,war,war,war,wrj180,war-135,war,war,war,war,war,war,war,war,war,war,war,war-90,wr180
+# best 97 wrj-180,war-135,war,war,war,war,war,war,war,war,war,war,wrj-180,war-135,war,war,war,war,war,war,war,war,war,war,wrj-180,war-135,war,war,war,war,war,war,war,war,war,war,wrj-180,war-135,war,war,war,war,war,war,war,war,war,war,wrj-180,war-135,war,war,war,war,war,war,war,war,war,war,war,war,wrj-180,war-135,war,war,war,war,war,war,war,war,war,war,wrj-180,war-135,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,wr-180
 start 0 0 0
 goal 0 1 -31
 stone 0 -1 -33

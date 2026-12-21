@@ -66,7 +66,7 @@ final class JumpWorld extends ClientLevel {
         throw new AssertionError();
     }
 
-    static JumpWorld create(List<CheckJump.Stone> stones) {
+    static JumpWorld create(List<Check.Stone> stones) {
         var world = blank(JumpWorld.class);
         world.stones = new HashSet<>();
         for (var b : stones) world.stones.add(BlockPos.asLong(b.x(), b.y(), b.z()));

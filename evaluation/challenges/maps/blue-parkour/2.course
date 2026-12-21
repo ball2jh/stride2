@@ -1,7 +1,7 @@
 # Blue Parkour 2
 # Real map section. The start block is -74 18 40 in "Blue Parkour".
 # Cut automatically, so it may not follow the intended path.
-# best 155 war-135,war,wrj180,war-135,war,war,war,war,war,war,war,war,war,war,wrj,wr90,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,war-90,war,war,war-45,war,war-90,war-135,wrj180,war-90,war,war,war,war,war,war,war,war,war,war,war,war,wrj180,war,war,war,war,war,war,war,war,war,war,war,wrj,war-135,war,war,war,war,war,war,war,war,war,war,war,war,wrj180,war-135,war,war,war,war,war,war,war,war,war,war,war,war,war,warj135,war,war,war,war,war,war,war,war,war,war,war,wrj,wr180,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,war90,war,wrj,war135,war,war,war,war,war,war,war,war,war,war,war,war,war90,warj45,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj90,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
+# best 144 war-135,war,wrj-180,war-135,war,war,war,war,war,war,war,war,war,war,war-90,war,war,war,war,wrj-139.25044,war-78.73555,war,war,war,war,war,war,war,war,war,war,wrj-180,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,war,war-135,war,wrj123.19863,war168.19862,war,war,war,war,war,war,war,war,war,war,war,war,wrj-180,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj,war-135,war,war,war,war,war,war,war,war,war,war,war,war,war,war-180,war,war,war,war,wrj146.03822,war-168.96178,war,war,war,war,war,war,war,war,war,war,wr66.53634,war135,war,war,war,war90,war,war,war45,war,wrj63.795563,war108.79556,war,war,war,war,war,war,war,war,war,war,war,war,war,wr70.72193,wrj85.52307,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
 start 0 0 0
 goal -13 -6 -24
 fill -14 -7 -25  -14 -6 -25

@@ -1,7 +1,7 @@
 # LC Bonus 2 3
 # Real map section. The start block is -654 21 28 in "LC Bonus 2".
 # Cut automatically, so it may not follow the intended path.
-# best 43 wrj180,wr,war-135,war,war,war,war,war,war,warj-90,war180,war,war,war,war,war,war,war,war-135,war,war,war,war,war,war,war,war,war-90,war,warj180,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
+# best 38 warj-90,war180,war,war,war,war,war-135,war,war,wr-90,wrj180,war-135,war,war,war,war,war-90,war,war,warj180,war-135,war,war,war,war,war,war,war,war,war,war,war,war180,wr135,wr,wr,wr,wr
 start 0 0 0
 goal 0 1 -9
 fill 0 -1 -5  0 1 -5

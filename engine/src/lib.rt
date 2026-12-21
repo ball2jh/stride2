@@ -10,7 +10,6 @@ mod steering;
 mod course;
 mod search;
 mod bounds;
-pub mod landing;
 
 pub use bounds::{GridPlan, MAX_TICKS};
 pub use course::Course;

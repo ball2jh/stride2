@@ -1,0 +1,8 @@
+# Technique: shallow wall turn
+# Turn at a wall while staying shallow enough to keep sprint.
+# best 24 wrj-80.533806,wr,wr,wr,wr,wr,wr-90,wr,wr,wr,wr,wr,wr,wr,war45,wrj4.2838182,war49.283817,war,war,war,war,war,war,war
+start 0 0 0
+goal 3 0 3
+stone 3 -1 0
+fill 4 0 0  4 1 1
+fill 0 0 1  2 2 1
