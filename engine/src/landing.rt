@@ -184,17 +184,26 @@ struct Strip {
 }
 
 impl Strip {
+    // The launch impulse has zero weight since k[0] = 0. Only the
+    // first drag factor changes when the strip includes the launch.
+    fn coefficients(ticks: usize, launch: bool) -> (f64, f64) {
+        let mut k = 0.0;
+        let mut sum = 0.0;
+        for tick in 0..ticks {
+            sum += k;
+            k = (1.0 + k) / drag(launch && tick == 0);
+        }
+        (k, sum)
+    }
+
     fn table(directions: (f64, f64)) -> [Self; 12] {
         let mut strips = [Self {
             inv: 0.0,
             low: 0.0,
             high: 0.0,
         }; 12];
-        let mut k = 0.0;
-        let mut sum = 0.0;
         for n in 1..12 {
-            sum += k;
-            k = (1.0 + k) / AIR_DRAG;
+            let (k, sum) = Self::coefficients(n, false);
             // The last move can snap by EPS. Reserve another EPS for
             // binary64 rounding. For <=11 ticks |p|<128, |v|<1, k<22,
             // sum<128. Each op errs by <2^-44, slope errors grow by at

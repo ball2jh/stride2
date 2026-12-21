@@ -81,7 +81,9 @@ fit in 128 bits. Results apply only to the selected inputs and jump timing.
   the speed compatible with contact.
 - `--dual` adds [backward bounds](engine/src/landing/dual.rt) from the exit
   through earlier landings. Each tick shares one steering choice across both
-  axes. This costs extra time and memory per search.
+  axes. A velocity reset leaves less time to regain speed. Earlier landing
+  positions limit where it could happen. These bounds cost extra time and
+  memory per search.
 - `--guided` uses the dual bounds and tries one route by aiming at each
   landing. Until it finds a route, it favors moves that carry the player
   close to the next stone. It then ranks moves by their exit speed bound.

@@ -40,3 +40,14 @@ pub pull_back : (score c x z vx vz ax az d a b u v gain error margin : ℚ)
     → score ≤ c + gain + margin + a * x + b * z + (a + d * u) * vx + (b + d * v) * vz
 pull_back score c x z vx vz ax az d a b u v gain error margin old thrust pad =
     lin (old & thrust & pad) (reify atom) unfold follows in tt
+
+-- Project through a landing to the next reset. Use the first strip
+-- to bound incoming speed and a second strip after the launch move.
+-- Here u is speed immediately before the reset, in the signed axis.
+pub reset_window : (p v k reciprocal floor edge a launch x u h cutoff spread : ℚ)
+    → reciprocal * k ≡ 𝟙 → 𝟘 ≤ reciprocal → floor ≤ p - k * v → p ≤ edge
+    → a ≤ launch → x - h * u ≤ p + v + a + spread → 𝟘 ≤ h → u ≤ cutoff
+    → x ≤ edge + (edge - floor) * reciprocal + launch + spread + h * cutoff
+reset_window p v k reciprocal floor edge a launch x u h cutoff spread inverse pos strip contact impulse air slope slow =
+    lin (landing_cap p v k reciprocal floor edge inverse pos strip contact
+        & contact & impulse & air & slope ✕ slow) (reify atom) unfold follows in tt
