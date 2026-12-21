@@ -2,18 +2,30 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 root=$PWD
-reference=${STRIDE_REFERENCE:-../stride}
-if [[ $(git -C "$reference" rev-parse HEAD) != e6a9a080094b341b1197e6b7b14bb0de06b57019 ]]; then
-    echo 'Point STRIDE_REFERENCE at the pinned Java Stride checkout.' >&2
-    exit 1
-fi
+jdk=${STRIDE_JDK:-/usr/lib/jvm/java-25-openjdk}
+version=26.4.1
+manifest=2e78ccd27d8b41f8450ba452a9d47689ee544578
+
 ./stride bazel build //evaluation/jump //evaluation/land
-export JAVA_HOME=${STRIDE_JDK:-/usr/lib/jvm/java-25-openjdk}
-classpath=$(cd "$reference" && ./gradlew -q --no-configuration-cache \
-    -I "$root/evaluation/vanilla/classpath.gradle" :vanilla-oracle:jumpClasspath)
-classpath=${classpath##*$'\n'}
-mkdir -p scratch/vanilla
-"$JAVA_HOME/bin/javac" -cp "$classpath" -d scratch/vanilla evaluation/vanilla/CheckJump.java
-cd scratch/vanilla
-exec "$JAVA_HOME/bin/java" -Xmx2g -cp ".:$classpath" com.nettarion.stride.oracle.CheckJump \
-    "$root/scratch/bazel-bin/evaluation/jump/jump" "$root/scratch/bazel-bin/evaluation/land/land"
+mkdir -p "scratch/vanilla/$version"
+cd "scratch/vanilla/$version"
+
+# Pin Mojang's version metadata and check every artifact against it.
+fetch() {
+    local hash=$1 url=$2 file=$3 tmp="$3.$BASHPID"
+    if printf '%s  %s\n' "$hash" "$file" | sha1sum --check --status 2>/dev/null; then return; fi
+    curl --fail --silent --show-error --retry 3 "$url" -o "$tmp" || return 1
+    printf '%s  %s\n' "$hash" "$tmp" | sha1sum --check --quiet || return 1
+    mv "$tmp" "$file"
+}
+
+fetch "$manifest" "https://piston-meta.mojang.com/v1/packages/$manifest/$version.json" launcher.json
+export -f fetch
+jq -r '(.downloads.client, (.libraries[] |
+    select(.rules == null or .rules == [{"action":"allow","os":{"name":"linux"}}]) |
+    .downloads.artifact)) | [.sha1, .url, (.url | split("/") | last)] | @tsv' launcher.json >artifacts
+xargs -P 8 -n 3 bash -c 'fetch "$@"' _ <artifacts
+classpath=$(cut -f3 artifacts | paste -sd: -)
+"$jdk/bin/javac" -cp "$classpath" -d classes "$root"/evaluation/vanilla/*.java
+exec "$jdk/bin/java" -Xmx2g -cp "classes:$classpath" com.nettarion.stride.oracle.CheckJump \
+    "$root/scratch/bazel-bin/evaluation/jump/jump" "$root/scratch/bazel-bin/evaluation/land/land" "$version"

@@ -76,9 +76,11 @@ A positive remaining count means the search is incomplete. Optimality and
 unreachability apply only to the selected inputs and fixed jump timing.
 
 `./stride vanilla` compares replays, including optimized landings, against
-headless Minecraft Java 26.2. This optional check uses JDK 25 (`STRIDE_JDK`)
-and the [pinned](evaluation/vanilla/check) Java Stride checkout at
-`../stride` (`STRIDE_REFERENCE`).
+headless Minecraft Java 26.4.1. This optional check uses JDK 25 (`STRIDE_JDK`),
+curl and jq. The [runner](evaluation/vanilla/check) downloads Mojang’s client
+and Linux libraries into `scratch/` and verifies them against the pinned
+release metadata. The [test world](evaluation/vanilla/JumpWorld.java) runs
+vanilla client ticks with keyboard input on a dry stone course.
 
 ## Research direction
 

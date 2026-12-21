@@ -9,6 +9,15 @@ fn turn(launch: i32, steer: i32) -> [Heading; 12] {
 }
 
 #[test]
+fn cardinal_and_diagonal_heading_precision() {
+    let east = Heading::at(-45).unwrap();
+    let west = Heading::at(45).unwrap();
+    assert!(east.x == east.z && east.z == west.z && east.x == -west.x);
+    assert!(Heading::at(90).unwrap().z == 0.0);
+    assert!(Heading::at(180).unwrap().x == 0.0);
+}
+
+#[test]
 fn contact_precedes_horizontal_motion() {
     let trace = sprint_jump(turn(-90, 45), &[(0, 0)]).unwrap();
     assert!(trace[10].z - HALF < 1.0);
@@ -30,9 +39,9 @@ fn wall_stops_only_the_normal_component() {
 #[test]
 fn tiny_motion_requires_a_collider_to_snap() {
     let small = -EPS / 2.0;
-    let north = turn(180, 180);
-    let miss = sprint_jump(north, &[(0, 0)]).unwrap();
-    let hit = sprint_jump(north, &[(0, 0), (0, -3)]).unwrap();
+    let inputs = arc_inputs(&[0, 0, 0, -45, -45, 135, 0, 135, 90, -45, 135, -90]);
+    let miss = sprint_jump(inputs, &[(0, 0)]).unwrap();
+    let hit = sprint_jump(inputs, &[(0, 0), (0, 2)]).unwrap();
     assert!(miss[11].x != miss[10].x);
     assert!(hit[11].x == hit[10].x);
     assert!(miss[11].vx == hit[11].vx);
@@ -49,7 +58,7 @@ fn refuses_an_unsupported_start() {
 #[test]
 fn second_block_snaps_a_grazing_hit() {
     // Only the first stone spans the player when Z is resolved.
-    let yaws = [-45, 0, -45, -45, 180, 90, 135, 180, -45, 180, -45, 45];
+    let yaws = [-45, -90, -90, 90, -135, 45, 90, -45, 45, 45, 180, -90];
     let headings = yaws.map(|yaw| Heading::at(yaw).unwrap());
     let start = (0, 0);
     let a = (1, 2);

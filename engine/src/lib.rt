@@ -1,6 +1,6 @@
 #![dialect(Rust)]
 
-//! Sprint jumps from rest over stone at y = 0 in Java Edition 26.2.
+//! Sprint jumps from rest over stone at y = 0 in Java Edition 26.4.1.
 
 pub mod landing;
 
@@ -17,20 +17,19 @@ pub struct Heading {
 }
 
 impl Heading {
-    // Mth.sin/cos first truncate scaled radians to a lookup-table index.
-    // In particular, cos(-45°) and cos(45°) use different entries.
+    // Mth rounds the lookup index. Cardinal zeros are exact and the
+    // diagonal components share one widened binary32 value.
     pub fn at(yaw: i32) -> Option<Self> {
         let d = 0.7071067690849304;
-        let e = 1.2246468525851679e-16;
         let (x, z) = match yaw {
             -135 => (d, -d),
             -90 => (1.0, 0.0),
-            -45 => (d, 0.7070389986038208),
+            -45 => (d, d),
             0 => (0.0, 1.0),
             45 => (-d, d),
-            90 => (-1.0, e),
+            90 => (-1.0, 0.0),
             135 => (-d, -d),
-            180 => (-e, -1.0),
+            180 => (0.0, -1.0),
             _ => return None,
         };
         Some(Self { x, z })

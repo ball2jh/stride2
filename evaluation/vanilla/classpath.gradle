@@ -1,8 +1,0 @@
-gradle.projectsEvaluated {
-    def oracle = gradle.rootProject.findProject(':vanilla-oracle')
-    if (oracle == null) return
-    oracle.tasks.register('jumpClasspath') {
-        dependsOn oracle.sourceSets.oracle.runtimeClasspath
-        doLast { println oracle.sourceSets.oracle.runtimeClasspath.asPath }
-    }
-}
