@@ -1,6 +1,6 @@
 # Wall: u turn
 # The goal is just behind a long wall. Run around the end.
-# best 58 wr,wr,wr,wrj,wr,wr,wr,wr,wr,wr-45,wr,wr,wr,wr,wr,wrj0,wr,wr,wr,wr,wr,wr-45,wr,wr,wr,wr,wr,war,war,war,war-90,war-45,war-90,wrj-135,war,war,war,war,war,war,war,war,war,war,war,wrj180,war-135,war,war,war,war,war,war,war,war,war,war,wr135
+# best 56 war43.371136,war43.039746,war42.728745,wrj-2.744552,war41.811634,war41.508685,war41.158962,war40.751723,war40.27305,war39.707017,war39.028914,war38.205456,war37.18977,war35.91235,war34.26451,wrj-12.926055,war28.950741,war26.579291,war23.693213,war20.143701,war15.727995,war10.189666,war3.2202126,war-5.4694365,war-15.99906,war-28.050941,war-40.522388,war-56.754628,war-62.166312,war-70.517962,war-81.583397,war-93.13211,war-103.14142,war-124.26958,war-124.2748,war-124.2795,war-124.28525,war-124.29242,wrj-169.30177,war-124.35496,war-124.3618,war-124.36965,war-124.37664,war-124.38127,war-124.39074,war-124.39873,war-124.40612,war-124.40833,war-124.41602,war-124.42487,war-124.428,war-124.45598,war-124.48592,war-124.52422,war-124.59475,war-124.74622
 start 0 0 0
 goal 4 0 0
 fill 1 0 0  3 0 9

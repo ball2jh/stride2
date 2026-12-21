@@ -1,7 +1,7 @@
 # LC Rank VIII 3
 # Real map section. The start block is -294 63 -1078 in "LC Rank VIII".
 # Cut automatically, so it may not follow the intended path.
-# best 45 wrj180,wr45,wr,wr,wr,wr,wr-45,wr,wr,warj-90,war0,war,war,war,wr45,wr,warj180,war,war,war,war,war,wr45,wr,wr,war135,war-135,wrj180,war,war,war,war,war,war-135,war,war,war,war180,wr,wr,wr,wr,wr,wr,wr
+# best 40 saj260.67769,war136.49305,war136.47669,wr71.888986,war-43.968228,war-44.220291,war-44.549647,war-44.996733,war-45.635893,wrj-92.602736,war-50.967412,war-54.325599,war-59.653889,war-69.086091,war-88.136818,war-125.18616,war197.06539,wrj132.38862,war170.64847,war168.22489,war166.29948,war164.74548,war163.6232,war167.01484,war170.80147,war174.93064,wrj163.67605,war213.07973,war216.60747,war220.99316,war-133.51326,war-126.60973,war-118.00325,war-107.62163,war-106.98459,war-106.0348,war-104.4765,war-101.4878,war-93.622275,war-45
 start 0 0 0
 goal -1 2 -7
 fill 1 -1 -8  1 -1 -3

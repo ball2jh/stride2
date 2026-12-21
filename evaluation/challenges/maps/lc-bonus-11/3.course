@@ -1,7 +1,7 @@
 # LC Bonus 11 3
 # Real map section. The start block is -2193 34 1750 in "LC Bonus 11".
 # Cut automatically, so it may not follow the intended path.
-# best 60 wrj-90,war-45,war,war,wrj-90,war-45,war,war,war,war,war-90,war,war,war,war,war,warj,war,war,warj-45,wr-90,wr,wr,wr,wr,war-45,war,war,war,war,war,wrj-90,war-45,war,warj-90,war-45,war,war,war,war,war0,war,war,war,war,war,war-45,war,wrj-90,war-45,war,war,war,war,wr-90,wr,wr,wr,wr,wr
+# best 56 warj-97.026075,wr-113.81998,wr-106.77062,wr-100.37788,wrj-95.652856,sa37.812949,wr-91.054352,war-44.922025,war-44.511859,war-44.111975,war-43.736535,war-43.400279,war-43.120552,war-42.912063,war-42.780049,war-42.716385,wrj-87.654572,war-45.619305,wrj-90.007529,war-45.002377,war-44.953256,war-44.936173,war-44.930253,war-44.927938,war-44.925226,war-44.928137,war-44.92449,wr-89.927768,war-44.919621,war-45.678443,wrj-89.946011,war-45.039884,wrj-90.030984,war-45.014399,war-45.005446,war-44.995939,war-44.985527,war-44.973515,war-44.958394,war-44.941324,war-44.919353,war-44.891472,war-44.849771,war-45.668338,wrj-89.981101,war-44.977704,war-44.977844,war-44.978058,war-44.978391,war-44.978933,war-44.979859,war-44.981571,war-44.981372,war-44.981213,war-44.981481,war-45
 start 0 0 0
 goal 20 0 0
 stone 5 0 0

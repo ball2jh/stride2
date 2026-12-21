@@ -1,7 +1,7 @@
 # LC Rank VII 1
 # Real map section. The start block is 1088 28 -541 in "LC Rank VII".
 # Cut automatically, so it may not follow the intended path.
-# best 62 war-135,war,war,war,warj,war-90,war,war,war,war,war,war,war,war,war,war,wrj-135,war-90,war,war,war,war,war,war,war,war,war,war,war,wr-106.52136,war-45,war,war,war,war,war,war,wrj-100.65785,war-55.657852,war,war,war,war,war,war,war,war,war,war,wr-115.20285,wrj-112.22135,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
+# best 59 war-113.50126,war-112.60896,war-111.67652,war-110.08884,wrj-153.50461,war-107.16093,war-106.19982,war-105.11214,war-103.87789,war-102.47418,war-100.87073,war-99.035976,war-96.930174,war-94.504344,war-91.708829,war-88.543225,wrj-133.21836,war-87.723438,war-87.391533,war-86.999332,war-86.528493,war-85.956601,war-85.248957,war-84.355387,war-83.196707,war-81.639893,war-79.445893,war-76.144704,war-70.84739,war-64.737911,war-52.826234,war-52.894695,war-53.008881,war-53.178883,war-53.39814,wrj-98.633643,war-53.715521,war-53.878373,war-54.078955,war-54.328644,war-54.646213,war-55.059783,war-55.617366,war-56.400325,war-57.575638,war-59.511205,war-63.585444,wrj-108.444,war-63.250748,war-63.093794,war-62.897833,war-62.649332,war-62.324344,war-61.884069,war-61.257913,war-60.302462,war-58.684366,war-55.367476,war-45
 start 0 0 0
 goal 15 0 -10
 stone -3 -1 3

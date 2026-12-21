@@ -1,7 +1,7 @@
 # CCPK Gray 3
 # Real map section. The start block is 89535 49 5374 in "CCPK Gray".
 # Cut automatically, so it may not follow the intended path.
-# best 77 war180,war,war,war,war,wrj135,war-135,war,war,war,war,war180,war,war,war,war,war,war,war,war,war,war-135,war,war,war180,wrj135,war-135,war,war,war,war,war180,war,war,war,war,war,warj135,war180,war,war,war,war,war,war,war,war,war,war,war,war,wrj90,war135,war,war,war,war,war,war,war,war,war,war,wrj90,war135,war,war,war,war,wr0,wr,wr,wr,wr,wr,wr,wr
+# best 75 war199.35088,war199.34944,war199.34687,wrj154.34421,war199.34844,war199.3463,war199.34343,war199.3398,war199.33491,war199.32852,war199.31994,war199.30829,war199.29174,war199.26707,war199.22729,war199.15381,war198.9785,war198.68139,war198.20774,war197.52046,war196.64765,wrj150.7094,war194.89879,war194.25095,war193.47524,war192.5344,war191.37606,war189.92484,war188.06516,war185.61799,war182.2801,war177.53369,war170.33785,wrj124.76604,war169.01896,war168.44523,war167.76788,war166.96172,war165.99054,war164.80293,war163.32977,war161.46362,war159.0404,war155.80534,war151.32247,war144.83647,war135,war135,war135,wrj90,war135,war135,war135,war135,war135,war135,war135,war135,war135,war135,war135,wrj90,war135,war135,war135,war135,war135,sa225,wr-90,wr-90,wr-90,wr-90,wr-90,sa45,war-45
 start 0 0 0
 goal -17 -2 -12
 fill -18 -2 -13  -17 -2 -13

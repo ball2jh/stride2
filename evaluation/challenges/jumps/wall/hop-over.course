@@ -1,6 +1,6 @@
 # Wall: hop over
 # Two one-block hurdles across the runway.
-# best 49 wrj,war45,war,war,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,wr0,wr,wr,wr,wr,wr,wr,wr
+# best 48 wr-3.5083546e-15,wr-3.5083546e-15,wr-3.5083546e-15,wr-3.5083546e-15,wr-3.5083546e-15,wr-3.5083546e-15,wr-3.5083546e-15,wr-3.5083546e-15,wrj-3.5083546e-15,sa135,wr-3.5083546e-15,wr-3.5083546e-15,wr-3.5083546e-15,sa135,wr-3.5083546e-15,war45,wr-3.5083546e-15,wrj-3.5083546e-15,wr-3.5083546e-15,war45,war45,war45,war45,war45,war45,war45,war45,war45,war45,war45,wr-3.5083546e-15,wrj-3.5083546e-15,war45,war45,war45,war45,war45,war45,war45,war45,war45,war45,war45,war45,war45,war45,war45,war45
 start 0 0 0
 goal 0 0 16
 fill -1 0 0  -1 0 16

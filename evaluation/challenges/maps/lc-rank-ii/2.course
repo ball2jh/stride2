@@ -1,7 +1,7 @@
 # LC Rank II 2
 # Real map section. The start block is 713 4 -1244 in "LC Rank II".
 # Cut automatically, so it may not follow the intended path.
-# best 48 war45,war,war,war90,war,war135,war,war,wrj90,war180,war,war,war,war,war135,war,war,wrj90,war135,war,war,war,war,war,war,war,wrj90,war135,war,war,war,war,war,war,war,war,war,war,war,war,wr,wr,war,wr45,wr,wr,wr,wr
+# best 47 war-44.768722,war-44.72011,warj99.972995,sa227.47366,wr90.167194,war135.17952,war135.17923,war135.1789,war135.1785,war135.17818,war135.17774,wrj90.177166,war135.17695,war135.17642,war135.17577,war135.17499,war135.17403,war135.17287,war135.17177,war135.17035,war135.16855,war135.16625,war135.16359,wrj90.16004,war135.15652,war135.1536,war135.14959,war135.14523,war135.14036,war135.13302,war135.12553,war135.11544,war135.10338,war135.08717,war135.06623,war135.03965,war134.99989,war134.99988,wrj89.999863,war134.99983,war134.99978,war134.99964,sa46.386458,wr-90,wr-90,war-45,war-45
 start 0 0 0
 goal -13 0 1
 fill -16 -1 -3  3 -1 4

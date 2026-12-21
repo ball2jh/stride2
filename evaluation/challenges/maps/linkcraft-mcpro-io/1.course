@@ -1,7 +1,7 @@
 # linkcraft_mcpro_io 1
 # Real map section. The start block is 7352 93 -3116 in "linkcraft_mcpro_io".
 # Cut automatically, so it may not follow the intended path.
-# best 69 wrj-84.55648,war62.539032,war,war,war-45,war,war,war,war,war,war,war,war,war,war,war,war,war,war,wr-180,wr,wr,wr,wr,war-45,wr-180,war-90,wrj,war0,war,war,war,war,war,war,war,war,wr-84.66865,wr,wr,wr,wr,wr,wr,wr,wr,war-90,wrj-81.854645,war-36.854645,war,war,war,war,war,war,war,wr-76.65641,wr-75.82775,war-90,warj,wr-45,wr,wr,wr,wr,wr,wr,wr,wr
+# best 56 wrj-122.26586,wr-115.38162,wr-110.20696,wr-103.88974,wr-96.267432,wr-87.335538,wr-77.41942,sa67.636947,wr-57.584792,wr-59.366864,wr-61.567292,wr-64.358716,wr-68.035116,wr-73.118873,wr-80.591215,sa42.642496,wr-100.90016,warj-76.504486,sa63.134285,sa39.914511,war-44.434752,war-44.050395,war-44.259113,war-44.50922,war-44.80974,war-45.188924,war-45.660034,wrj-89.993441,war-44.973602,war-44.963066,war-44.950822,war-44.93489,war-44.916222,war-44.888776,war-44.859074,war-45.036205,wrj-90.032376,war-45.024415,war-45.023079,war-45.019796,war-45.006404,war-45.006538,war-45.006704,war-45.006909,war-45.007162,war-45.007469,war-45.007826,war-45.008204,war-45.008512,sa45.727546,war135.19054,war135.12921,war135.03553,war134.89603,war134.92268,war135
 start 0 0 0
 goal 16 -11 0
 fill -3 -12 1  19 -12 2

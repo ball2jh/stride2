@@ -1,6 +1,6 @@
 # Ceiling 3
 # A run under a low ceiling into jumps between ledges.
-# best 71 wrj-90,war-45,war,wrj-90,war-45,war,wrj-90,war-45,war,wrj-90,war-45,war,wrj-90,war0,war,wrj-90,war45,war,war,war,war,war,war,war,war,war,war,war,war,wrj-90,war45,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,war,war,war,warj0,war45,war,war,war,war,war,war,war,wrj,wr0,wr,wr,wr,wr,wr,wr,wr
+# best 60 wrj-94.61172,war-47.584115,war-45.989024,war-43.786637,wrj-85.521939,war-37.418607,war-35.667923,wrj-78.665535,war-31.335856,war-29.801421,wrj-73.107496,war-26.769835,war-25.362985,wrj-68.652897,war-18.354316,war-14.589276,wrj-59.06128,war-13.390234,war-12.876627,war-12.279026,war-11.578374,war-10.749332,war-9.7590827,war-8.5619845,war-7.0951026,war-5.2674761,war-2.9454885,war0.075337832,war4.1179932,war9.705932,war17.692354,war29.354483,war46.008734,wrj1.130575,war46.309764,war46.43264,war46.576643,war46.747656,war46.953249,war47.203577,war47.51477,war47.90974,wrj3.4259585,war49.148015,war49.686128,war50.333523,war51.122621,war52.100428,war53.340163,war54.960387,war57.115032,wrj11.607068,war55.588257,war54.891345,war53.915126,war52.465832,war50.066348,war45.271118,war31.826909,war-45
 start 0 0 0
 goal 11 0 14
 stone 12 -3 4
