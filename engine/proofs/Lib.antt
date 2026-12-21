@@ -2,3 +2,23 @@ from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+from RattleFloats.Solve.Rat use atom, follows, lin, multiple, ◌&◌, ◌✕◌
+from reals.Rational.Rat use ℚ, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌≤◌
+from std.Path use ◌≡◌
+
+-- One side of Strip, over rationals. Negating the axis gives the other.
+-- The caller must bound thrust (including resets) and numerical error.
+pub advance_strip : (p v k next d a cap floor error margin : ℚ)
+    → next * d ≡ 𝟙 + k → 𝟘 ≤ k → a ≤ cap
+    → floor ≤ p - k * v → 𝟘 - margin ≤ error
+    → floor - k * cap - margin ≤ p + (v + a) + error - next * (d * (v + a))
+advance_strip p v k next d a cap floor error margin slope pos thrust strip pad =
+    lin (multiple (v + a) slope & pos ✕ thrust & strip & pad) (reify atom) unfold follows in tt
+
+-- Any arrival inside the landing window must obey this speed limit.
+pub landing_cap : (p v k reciprocal floor edge : ℚ)
+    → reciprocal * k ≡ 𝟙 → 𝟘 ≤ reciprocal → floor ≤ p - k * v → p ≤ edge
+    → v ≤ (edge - floor) * reciprocal
+landing_cap p v k reciprocal floor edge inverse pos strip contact =
+    lin (multiple v inverse & pos ✕ strip & pos ✕ contact) (reify atom) unfold follows in tt

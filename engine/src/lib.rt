@@ -250,17 +250,22 @@ fn arc(mut player: State, headings: [Heading; 12], stone: &[(i32, i32)]) -> [Sta
     trace
 }
 
-/// Press jump again on tick 13. A missed first jump cannot launch a second.
-pub fn sprint_pair(
-    first: [Heading; 12],
-    second: [Heading; 12],
-    stone: &[(i32, i32)],
-) -> Option<[[State; 12]; 2]> {
-    let start = sprint_jump(first, stone)?;
-    if !start[11].grounded {
+/// Launch every twelve ticks. A missed jump cannot launch the next one.
+pub fn sprint_route(headings: &[[Heading; 12]], stone: &[(i32, i32)]) -> Option<Vec<[State; 12]>> {
+    if !stone.contains(&(0, 0)) {
         return None;
     }
-    Some([start, arc(start[11], second, stone)])
+    let mut player = START;
+    let mut trace = Vec::new();
+    for &inputs in headings {
+        if !player.grounded {
+            return None;
+        }
+        let jump = arc(player, inputs, stone);
+        player = jump[11];
+        trace.push(jump);
+    }
+    Some(trace)
 }
 
 #[cfg(test)]

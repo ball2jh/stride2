@@ -36,8 +36,8 @@ Stride cache. Only use trusted sources and caches with this
 The [Rattle engine](engine/src/lib.rt) starts at rest on stone at the origin,
 jumps on tick one and holds sprint and forward for 12 ticks. Supply one to
 twelve yaws in 45° steps from −135° to 180°. The last yaw holds. Each extra
-pair places a stone at (x, 0, z). Supply exactly 24 yaws to jump again on
-tick 13 from the first landing, carrying position and velocity forward.
+pair places a stone at (x, 0, z). For two to ten consecutive jumps, supply
+12 yaws per jump. Each landing carries position and velocity into the next launch.
 
 ```sh
 ./stride jump 180 0 -3    # north to a landing
@@ -53,8 +53,8 @@ overlap and small displacements.
 
 `./stride land X Z EXIT` places one target stone and searches the same jump.
 The footprint must overlap the target before and after the horizontal move
-on tick 12. Add `--via X Z` to require a middle landing there on tick 12
-and apply the same test to the final stone on tick 24.
+on tick 12. Repeat `--via X Z` to require intermediate stones in order.
+Every jump must pass the same landing test.
 The score is the dot product of final horizontal velocity with
 Minecraft’s direction vector for EXIT. The winner includes a replay command.
 
@@ -64,16 +64,30 @@ Minecraft’s direction vector for EXIT. The winner includes a replay command.
 ./stride land 0 3 -90 --prefix 0,0    # commit the first two inputs
 ./stride land 0 7 0 --via 0 2 --yaws 0,180   # plan both jumps together
 ./stride land 0 7 0 --via 0 2 --yaws 0,180 --exhaustive
+./stride land 0 6 0 --via 0 1 --support
+./stride land 0 3 0 --via 0 3 --via 0 1 --support --limit 100000
 ```
 
-The [search](engine/src/landing.rt) shares prefixes and bounds position and
-velocity on each axis through the final landing. `--yaws` restricts choices
-after any fixed prefix. `--exhaustive` disables the bounds. Both searches
-stop a path when it misses a required landing.
+The [search](engine/src/landing.rt) shares prefixes and stops a path at a
+missed landing. `--yaws` restricts choices after any fixed prefix.
+Multi-jump runs default to 50 million simulated ticks. Override with `--limit`.
+A timeout leaves the optimum open. Exact schedule counts appear when they
+fit in 128 bits. Results apply only to the selected inputs and jump timing.
 
-Two-jump runs default to 50 million simulated ticks. Override with `--limit`.
-A positive remaining count means the search is incomplete. Optimality and
-unreachability apply only to the selected inputs and fixed jump timing.
+- `--box` (default) bounds each position and velocity component independently.
+- `--clipped` also intersects position with each required landing.
+- `--support` uses bounds on position minus a multiple of velocity to limit
+  the speed compatible with contact. The [proofs](engine/proofs/Lib.antt)
+  cover the rational recurrence and speed bound given an error budget.
+  The binary64 rounding allowance remains an assumption.
+- `--exhaustive` disables pruning by bounds.
+
+`./stride bench [STEPS]` runs all three bounds on the same [courses](evaluation/bench/src/main.rt)
+with 100,000 simulated ticks per search by default. CSV rows include the
+initial score upper bound, best replayed score, deepest tick, full schedules
+evaluated, search time in nanoseconds and a command to reproduce the run.
+Peak resident memory covers the entire benchmark process. `partial` means
+a route was found before timeout. `unknown` means none was found in budget.
 
 `./stride vanilla` compares replays, including optimized landings, against
 headless Minecraft Java 26.4.1. This optional check uses JDK 25 (`STRIDE_JDK`),

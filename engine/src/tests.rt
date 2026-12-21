@@ -1,5 +1,6 @@
 #![dialect(Rust)]
 
+use super::landing::{search, Method, YAWS};
 use super::{Heading, sprint_jump, HALF, EPS, snap};
 
 fn turn(launch: i32, steer: i32) -> [Heading; 12] {
@@ -75,7 +76,6 @@ fn second_block_snaps_a_grazing_hit() {
 
 #[test]
 fn landing_bounds_match_enumeration() {
-    use super::landing::search;
     for (target, yaw, inputs) in [
         ((0, 3), -90, [0, -45, -90]),
         ((-2, -2), 135, [135, 90, 180]),
@@ -84,25 +84,31 @@ fn landing_bounds_match_enumeration() {
         ((3, 3), 0, [0, -45, -90]),
     ] {
         let exit = Heading::at(yaw).unwrap();
-        let full = search(&[target], exit, &inputs, &[], u64::MAX, true).unwrap();
-        let bounded = search(&[target], exit, &inputs, &[], u64::MAX, false).unwrap();
-        assert!(full.evaluated == 531441 && full.remaining() == 0);
-        assert!(bounded.total == full.evaluated && bounded.remaining() == 0);
-        assert!(bounded.steps < full.steps);
-        assert!(full.best.map(|a| a.yaws) == bounded.best.map(|a| a.yaws));
+        let full = search(&[target], exit, &inputs, &[], u64::MAX, Method::Exhaustive).unwrap();
+        assert!(full.evaluated == 531441 && full.complete);
+        for method in [Method::Box, Method::Clipped, Method::Support] {
+            let bounded = search(&[target], exit, &inputs, &[], u64::MAX, method).unwrap();
+            let counts = bounded.schedules().unwrap();
+            assert!(counts.total == full.evaluated as u128 && counts.remaining() == 0);
+            assert!(bounded.complete && bounded.steps < full.steps);
+            assert!(full.best.as_ref().map(|a| &a.yaws) == bounded.best.as_ref().map(|a| &a.yaws));
+            if let Some(best) = full.best.as_ref() {
+                assert!(bounded.root_upper.unwrap() >= best.score);
+            }
+        }
     }
 }
 
 #[test]
 fn turn_east_after_crossing_the_gap() {
-    use super::landing::{search, YAWS};
     let exit = Heading::at(-90).unwrap();
-    let solve = |limit| search(&[(0, 3)], exit, &YAWS, &[], limit, false).unwrap();
+    let solve = |limit| search(&[(0, 3)], exit, &YAWS, &[], limit, Method::Box).unwrap();
     let short = solve(100);
     let complete = solve(u64::MAX);
-    assert!(short.steps == 100 && short.remaining() > 0);
-    assert!(complete.remaining() == 0 && complete.total == 68719476736);
-    assert!(complete.missed > 0 && complete.outscored > 0);
+    assert!(short.steps == 100 && !short.complete);
+    let counts = complete.schedules().unwrap();
+    assert!(complete.complete && counts.total == 68719476736);
+    assert!(counts.missed > 0 && counts.outscored > 0);
     let best = complete.best.unwrap();
     assert!(short.best.unwrap().score <= best.score);
     let trace = sprint_jump(arc_inputs(&best.yaws), &[(0, 0), (0, 3)]).unwrap();
@@ -114,26 +120,25 @@ fn turn_east_after_crossing_the_gap() {
 
 #[test]
 fn landing_needs_contact_before_and_after_the_horizontal_move() {
-    use super::landing::search;
     let exit = Heading::at(45).unwrap();
-    let result = search(&[(0, 0)], exit, &[45], &[-90], 12, false).unwrap();
-    assert!(result.total == 1 && result.remaining() == 0 && result.best.is_none());
-    let hit = search(&[(0, -3)], exit, &[0], &[180; 12], 12, false).unwrap();
-    assert!(hit.total == 1 && hit.best.is_some());
-    let partial = search(&[(0, -3)], exit, &[0, 90], &[180; 10], 8, false).unwrap();
-    assert!(partial.total == 4 && partial.remaining() == 4);
+    let result = search(&[(0, 0)], exit, &[45], &[-90], 12, Method::Box).unwrap();
+    assert!(result.schedules().unwrap().total == 1 && result.complete && result.best.is_none());
+    let hit = search(&[(0, -3)], exit, &[0], &[180; 12], 12, Method::Box).unwrap();
+    assert!(hit.schedules().unwrap().total == 1 && hit.best.is_some());
+    let partial = search(&[(0, -3)], exit, &[0, 90], &[180; 10], 8, Method::Box).unwrap();
+    let counts = partial.schedules().unwrap();
+    assert!(!partial.complete && counts.total == 4 && counts.remaining() == 4);
 }
 
 #[test]
 fn landing_rejects_bad_domains() {
-    use super::landing::search;
     let run = |inputs: &[i32], prefix: &[i32]| search(
         &[(0, 1)],
         Heading::at(0).unwrap(),
         inputs,
         prefix,
         0,
-        false,
+        Method::Box,
     );
     assert!(run(&[], &[]).is_err());
     assert!(run(&[90, 90], &[]).is_err());
@@ -152,74 +157,94 @@ fn arc_inputs(yaws: &[i32]) -> [Heading; 12] {
 
 #[test]
 fn faster_first_landing_can_lose_the_route() {
-    use super::{landing::search, sprint_pair};
+    use super::sprint_route;
     let course = [(0, 2), (0, 7)];
     let world = [(0, 0), course[0], course[1]];
     let south = Heading::at(0).unwrap();
-    let solve = |targets: &[(i32, i32)], prefix: &[i32], exhaustive| {
-        search(targets, south, &[0, 180], prefix, u64::MAX, exhaustive).unwrap()
+    let solve = |targets: &[(i32, i32)], prefix: &[i32], method| {
+        search(targets, south, &[0, 180], prefix, u64::MAX, method).unwrap()
     };
 
-    let greedy = solve(&course[..1], &[], true).best.unwrap();
-    let continuations = solve(&course, &greedy.yaws, true);
+    let greedy = solve(&course[..1], &[], Method::Exhaustive).best.unwrap();
+    let continuations = solve(&course, &greedy.yaws, Method::Exhaustive);
     assert!(continuations.evaluated == 4096 && continuations.best.is_none());
-    let miss = sprint_pair(arc_inputs(&greedy.yaws), [south; 12], &world).unwrap();
+    let miss = sprint_route(&[arc_inputs(&greedy.yaws), [south; 12]], &world).unwrap();
     assert!(miss[1][10].z + HALF < 7.0 && !miss[1][11].grounded);
 
-    let full = solve(&course, &[], true);
-    let bounded = solve(&course, &[], false);
-    assert!(full.total == 16777216 && full.remaining() == 0 && full.outscored == 0);
-    assert!(bounded.total == full.total && bounded.remaining() == 0);
-    assert!(bounded.steps < full.steps && bounded.outscored > 0);
+    let full = solve(&course, &[], Method::Exhaustive);
+    let bounded = solve(&course, &[], Method::Box);
+    let counts = full.schedules().unwrap();
+    assert!(counts.total == 16777216 && full.complete && counts.outscored == 0);
+    let cuts = bounded.schedules().unwrap();
+    assert!(cuts.total == counts.total && bounded.complete && cuts.remaining() == 0);
+    assert!(bounded.steps < full.steps && cuts.outscored > 0);
+    let support = solve(&course, &[], Method::Support);
+    assert!(support.complete && support.best.unwrap().yaws == full.best.as_ref().unwrap().yaws);
     let winner = bounded.best.unwrap();
     assert!(winner.yaws == full.best.unwrap().yaws);
     let first = arc_inputs(&winner.yaws);
     let second = arc_inputs(&winner.yaws[12..]);
-    let hit = sprint_pair(first, second, &world).unwrap();
-    let middle = winner.middle.unwrap();
+    let hit = sprint_route(&[first, second], &world).unwrap();
+    let middle = winner.landings[0];
     assert!(middle.z == hit[0][11].z && middle.vz == hit[0][11].vz);
     assert!(hit[0][11].vz < greedy.score && hit[0][11].z > greedy.state.z);
     assert!(hit[1][10].z + HALF > 7.0 && hit[1][11].grounded);
     assert!(hit[1][11].vz.to_bits() == winner.score.to_bits());
-    assert!(sprint_pair(first, second, &[(0, 0)]).is_none());
+    assert!(sprint_route(&[first, second], &[(0, 0)]).is_none());
 }
 
 #[test]
 fn steering_before_the_middle_stone_preserves_more_final_speed() {
-    use super::landing::{search, YAWS};
     let south = Heading::at(0).unwrap();
     let course = [(0, 3), (0, 6)];
     let solve = |targets: &[(i32, i32)], prefix: &[i32], limit| {
-        search(targets, south, &YAWS, prefix, limit, false).unwrap()
+        search(targets, south, &YAWS, prefix, limit, Method::Box).unwrap()
     };
     let first = solve(&course[..1], &[], u64::MAX).best.unwrap();
     let greedy = solve(&course, &first.yaws, u64::MAX);
     let joint = solve(&course, &[], u64::MAX);
-    assert!(joint.total == 1u128 << 72);
-    assert!(greedy.remaining() == 0 && joint.remaining() == 0);
+    assert!(joint.schedules().unwrap().total == 1u128 << 72);
+    assert!(greedy.complete && joint.complete);
     assert!(joint.best.unwrap().score > greedy.best.unwrap().score);
     let stopped = solve(&course, &[], 12);
-    assert!(stopped.steps == 12 && stopped.remaining() > 0 && stopped.best.is_none());
+    assert!(stopped.steps == 12 && !stopped.complete && stopped.best.is_none());
 }
 
 #[test]
 fn fixed_inputs_cross_the_launch_boundary() {
-    use super::landing::{search, YAWS};
     let east = Heading::at(-90).unwrap();
     let prefix = [
         0, 0, 0, -45, -45, -45, -45, -90, -90, -90, -90, -90, -90, -90, -90, -90, -90, -90,
     ];
-    let solve = |exhaustive| search(
-        &[(0, 3), (4, 3)],
-        east,
-        &YAWS,
-        &prefix,
-        u64::MAX,
-        exhaustive,
-    )
-    .unwrap();
-    let full = solve(true);
-    let bounded = solve(false);
-    assert!(full.evaluated == 262144 && bounded.remaining() == 0);
-    assert!(full.best.unwrap().yaws == bounded.best.unwrap().yaws);
+    let solve = |method| search(&[(0, 3), (4, 3)], east, &YAWS, &prefix, u64::MAX, method).unwrap();
+    let full = solve(Method::Exhaustive);
+    assert!(full.evaluated == 262144);
+    for method in [Method::Box, Method::Clipped, Method::Support] {
+        let bounded = solve(method);
+        assert!(bounded.complete && bounded.schedules().unwrap().remaining() == 0);
+        assert!(full.best.as_ref().unwrap().yaws == bounded.best.unwrap().yaws);
+    }
+}
+
+#[test]
+fn landing_position_limits_speed_across_a_long_gap() {
+    let exit = Heading::at(0).unwrap();
+    let run = |method| search(&[(0, 1), (0, 6)], exit, &YAWS, &[], 100_000, method).unwrap();
+    let clipped = run(Method::Clipped);
+    let support = run(Method::Support);
+    assert!(support.root_upper.unwrap() < clipped.root_upper.unwrap());
+    assert!(support.complete && support.schedules().unwrap().remaining() == 0);
+    assert!(support.best.unwrap().score.to_bits() == 0.2635866744233063f64.to_bits());
+}
+
+#[test]
+fn ten_jumps_can_finish_even_when_schedule_counts_overflow() {
+    let targets = [3, 7, 11, 15, 19, 24, 28, 32, 37, 41].map(|z| (0, z));
+    let exit = Heading::at(0).unwrap();
+    let run = |limit| search(&targets, exit, &YAWS, &[], limit, Method::Support).unwrap();
+    let solved = run(u64::MAX);
+    assert!(solved.schedules().is_none() && solved.complete);
+    assert!(solved.best.unwrap().yaws == vec![0; 120]);
+    assert!(run(solved.steps).complete && !run(solved.steps - 1).complete);
+    assert!(search(&[(0, 3); 11], exit, &YAWS, &[], 0, Method::Box).is_err());
 }

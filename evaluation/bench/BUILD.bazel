@@ -1,0 +1,16 @@
+load("@rattle//bazel:rules.bzl", "rattle_binary", "rattle_test")
+
+rattle_binary(
+    name = "bench",
+    o3 = True,
+    deps = [
+        "//engine:motion",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_test(
+    name = "bench_test",
+    size = "small",
+    crate = ":bench",
+)

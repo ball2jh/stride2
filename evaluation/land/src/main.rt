@@ -1,7 +1,7 @@
 #![dialect(Rust)]
 
 use motion::Heading;
-use motion::landing::{search, YAWS};
+use motion::landing::{search, Method, YAWS};
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
@@ -17,23 +17,26 @@ fn main() -> ExitCode {
 fn run() -> Result<(), &'static str> {
     let mut args = std::env::args().skip(1);
     let usage =
-        "Usage: ./stride land X Z EXIT [--via X Z] [--prefix A,B,...] [--yaws A,B,...] [--limit STEPS] [--exhaustive]";
+        "Usage: ./stride land X Z EXIT [--via X Z]... [--prefix A,B,...] [--yaws A,B,...] [--limit STEPS] [--box|--clipped|--support|--exhaustive]";
     let mut number = || args.next().ok_or(usage)?.parse::<i32>().map_err(|_| usage);
     let target = (number()?, number()?);
     let exit = Heading::at(number()?).ok_or("Unsupported exit yaw.")?;
     let mut yaws = YAWS.to_vec();
     let mut prefix = Vec::new();
-    let mut via = None;
+    let mut targets = Vec::new();
     let mut limit = None;
-    let mut exhaustive = false;
+    let mut method = Method::Box;
     while let Some(flag) = args.next() {
         match flag.as_str() {
-            "--exhaustive" => exhaustive = true,
+            "--box" => method = Method::Box,
+            "--clipped" => method = Method::Clipped,
+            "--support" => method = Method::Support,
+            "--exhaustive" => method = Method::Exhaustive,
             "--limit" => limit = Some(args.next().ok_or(usage)?.parse().map_err(|_| usage)?),
-            "--via" if via.is_none() => {
+            "--via" => {
                 let x = args.next().ok_or(usage)?.parse().map_err(|_| usage)?;
                 let z = args.next().ok_or(usage)?.parse().map_err(|_| usage)?;
-                via = Some((x, z));
+                targets.push((x, z));
             }
             "--prefix" | "--yaws" => {
                 let list = if flag == "--prefix" {
@@ -49,22 +52,26 @@ fn run() -> Result<(), &'static str> {
             _ => return Err(usage),
         }
     }
-    let limit = limit.unwrap_or(if via.is_some() { 50_000_000 } else { u64::MAX });
-    let mut targets = Vec::new();
-    if let Some(mid) = via {
-        targets.push(mid);
-    }
+    let limit = limit.unwrap_or(if targets.is_empty() {
+        u64::MAX
+    } else {
+        50_000_000
+    });
     targets.push(target);
-    let result = search(&targets, exit, &yaws, &prefix, limit, exhaustive)?;
-    println!("schedules {}   simulated ticks {}", result.total, result.steps);
-    println!("evaluated {}   excluded by position {}   excluded by speed {}   remaining {}",
-        result.evaluated, result.missed, result.outscored, result.remaining());
-    let complete = result.remaining() == 0;
-    if let Some(best) = result.best {
+    let result = search(&targets, exit, &yaws, &prefix, limit, method)?;
+    if let Some(counts) = result.schedules() {
+        println!("schedules {}   simulated ticks {}", counts.total, result.steps);
+        println!("evaluated {}   excluded by position {}   excluded by speed {}   remaining {}",
+            counts.evaluated, counts.missed, counts.outscored, counts.remaining());
+    } else {
+        println!("simulated ticks {}   evaluated {}", result.steps, result.evaluated);
+    }
+    let complete = result.complete;
+    if let Some(best) = result.best.as_ref() {
         let s = best.state;
         let status = if complete { "optimal" } else { "best so far" };
         println!("{}   exit score {}", status, best.score);
-        if let Some(m) = best.middle {
+        for m in &best.landings {
             println!("middle position ({}, {})   velocity ({}, {})", m.x, m.z, m.vx, m.vz);
         }
         println!("position ({}, {})   velocity ({}, {})", s.x, s.z, s.vx, s.vz);
@@ -74,11 +81,12 @@ fn run() -> Result<(), &'static str> {
             .map(|y| y.to_string())
             .collect::<Vec<_>>()
             .join(",");
-        if let Some((x, z)) = via {
-            println!("./stride jump {} {} {} {} {}", input, x, z, target.0, target.1);
-        } else {
-            println!("./stride jump {} {} {}", input, target.0, target.1);
-        }
+        let stones = targets
+            .iter()
+            .map(|(x, z)| format!("{x} {z}"))
+            .collect::<Vec<_>>()
+            .join(" ");
+        println!("./stride jump {} {}", input, stones);
     } else if complete {
         println!("unreachable with these inputs");
     } else {

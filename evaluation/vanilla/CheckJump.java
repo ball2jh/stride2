@@ -47,6 +47,9 @@ public final class CheckJump {
                 new int[]{0, 180, 180, 0, 180, 180, 0, 0, 180, 180, 180, 180}));
 
         int pairs = checkPairs(args[0], args[1]);
+        var runway = List.of(3, 7, 11, 15, 19, 24, 28, 32, 37, 41).stream()
+                .map(z -> new Stone(0, z)).toList();
+        compareWorld(args[0], runway, List.of(landing(args[1], runway, 0, "--support")), runway);
         var turns = new ArrayList<int[]>();
         for (int launch = -135; launch <= 180; launch += 45) {
             for (int steer = -135; steer <= 180; steer += 45) {
@@ -71,8 +74,8 @@ public final class CheckJump {
         cases += compareWorld(args[0], floor, turns);
         if (arrivals == 0) throw new AssertionError("No optimized landings to check");
         cases += arrivals;
-        System.err.printf("Minecraft %s matched %d single jumps (%d optimized) and %d pairs (%d total ticks)%n",
-                version, cases, arrivals, pairs, 12 * cases + 24 * pairs);
+        System.err.printf("Minecraft %s matched %d single jumps (%d optimized), %d pairs and one ten-jump route (%d total ticks)%n",
+                version, cases, arrivals, pairs, 12 * cases + 24 * pairs + 12 * runway.size());
     }
 
     static int checkPairs(String jump, String land) throws Exception {
@@ -87,6 +90,8 @@ public final class CheckJump {
         cases += compareWorld(jump, straight, List.of(landing(land, straight, 0),
                 landing(land, straight, 0, "--prefix", "0,0,0,0,0,0,0,0,0,0,0,0")), straight);
         cases += compareWorld(jump, turn, List.of(landing(land, turn, -90)), turn);
+        var stretch = List.of(new Stone(0, 1), new Stone(0, 6));
+        cases += compareWorld(jump, stretch, List.of(landing(land, stretch, 0, "--support")), stretch);
         return cases;
     }
 
@@ -94,7 +99,9 @@ public final class CheckJump {
     static int[] landing(String binary, List<Stone> goals, int exit, String... options) throws Exception {
         var target = goals.getLast();
         var command = new ArrayList<>(List.of(binary, "" + target.x, "" + target.z, "" + exit));
-        if (goals.size() == 2) command.addAll(List.of("--via", "" + goals.getFirst().x, "" + goals.getFirst().z));
+        for (var stone : goals.subList(0, goals.size() - 1)) {
+            command.addAll(List.of("--via", "" + stone.x, "" + stone.z));
+        }
         command.addAll(List.of(options));
         var child = new ProcessBuilder(command).redirectError(ProcessBuilder.Redirect.INHERIT).start();
         try (var output = child.inputReader()) {
