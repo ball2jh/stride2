@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+
+revision=3237c1496bb7566637d2bacf51c67d8c984d4e56
+cache=${XDG_CACHE_HOME:-$HOME/.cache}/stride
+source_dir=$cache/$revision
+compiler=$source_dir/rattle/build/rattle
+
+fail() { echo "stride: $*" >&2; exit 1; }
+
+usage() {
+    cat <<'HELP'
+./stride setup          Prepare the pinned Rattle checkout and run checks
+./stride check          Check Rattle proofs and run all tests
+./stride fmt            Format project Rattle sources in place
+./stride bazel ARGS...  Run Bazel in this workspace
+HELP
+}
+
+prepare() (
+    mkdir -p "$cache"
+    # Multiple worktrees can share a completed bootstrap.
+    exec 9>"$cache/$revision.lock"
+    flock 9
+    if [[ ! -d $source_dir/.git ]]; then
+        git init -q "$source_dir"
+        git -C "$source_dir" remote add origin https://github.com/anthropics/rattle.git
+    fi
+    if ! git -C "$source_dir" rev-parse --verify HEAD >/dev/null 2>&1; then
+        git -C "$source_dir" fetch --depth=1 origin "$revision"
+        git -C "$source_dir" checkout -q --detach "$revision"
+    fi
+    [[ $(git -C "$source_dir" rev-parse HEAD) == "$revision" ]] || fail "Unexpected checkout at $source_dir"
+    git -C "$source_dir" diff --quiet HEAD -- || fail "Modified toolchain sources in $source_dir"
+    if [[ ! -x $compiler ]]; then
+        command -v rustup >/dev/null || fail "A cold bootstrap needs rustup on PATH."
+        echo "Bootstrapping Rattle. This can take several hours."
+        (cd "$source_dir/antt" && rustup target add x86_64-unknown-linux-musl)
+        (cd "$source_dir/rattle" && ./bootstrap.sh)
+    fi
+    [[ ! -e .toolchain || -L .toolchain ]] || fail "Expected .toolchain to be a symlink."
+    ln -sfnT "$source_dir" .toolchain
+)
+
+case ${1:-help} in
+    help|-h|--help) usage; exit 0 ;;
+    setup|check|fmt) [[ $# == 1 ]] || fail "See ./stride help" ;;
+    bazel) ;;
+    *) usage >&2; exit 2 ;;
+esac
+
+bazel=${BAZEL:-$cache/bin/bazel}
+if [[ -z ${BAZEL:-} && ! -x $bazel ]]; then bazel=bazel; fi
+version=$(cat .bazelversion)
+command -v "$bazel" >/dev/null || fail "Install Bazel $version or set BAZEL to its executable."
+[[ $("$bazel" --version) == "bazel $version" ]] || fail "Expected Bazel $version (see .bazelversion)."
+startup=()
+if [[ -d /usr/lib/jvm/java-21-openjdk ]]; then
+    startup+=(--server_javabase=/usr/lib/jvm/java-21-openjdk)
+fi
+
+if [[ $1 == setup ]]; then prepare; fi
+[[ -x $compiler && .toolchain -ef $source_dir ]] || fail "Run ./stride setup first."
+case $1 in
+    setup|check) exec "$bazel" "${startup[@]}" test //... ;;
+    fmt)
+        mapfile -d '' files < <(git ls-files -z --cached --others --exclude-standard -- '*.rt')
+        paths=()
+        for file in "${files[@]}"; do
+            if [[ -f $file ]]; then paths+=("$PWD/$file"); fi
+        done
+        if ((${#paths[@]})); then
+            exec "$bazel" "${startup[@]}" run @rattle//tools/format/cli:rattle_format -- "${paths[@]}"
+        fi ;;
+    bazel) shift; exec "$bazel" "${startup[@]}" "$@" ;;
+esac

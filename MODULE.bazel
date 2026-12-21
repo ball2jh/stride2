@@ -1,0 +1,3 @@
+module(name = "stride")
+
+bazel_dep(name = "rattle")

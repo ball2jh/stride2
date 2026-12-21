@@ -1,0 +1,18 @@
+// The caller supplies a valid lower bound and a replayed route for the same problem.
+#[total]
+pub fn gap(lower: u32, achieved: u32) -> u32
+    requires { lower ≤ achieved }
+    ensures { lower + result ≡ achieved }
+{
+    achieved - lower
+}
+
+#[test]
+fn tight() {
+    assert!(gap(68, 68) == 0);
+}
+
+#[test]
+fn open() {
+    assert!(gap(65, 68) == 3);
+}
