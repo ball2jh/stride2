@@ -20,6 +20,9 @@ Most of these are pinned in [findings.rt](engine/src/tests/findings.rt).
   but one of 29,726 running ticks in recorded and random routes.
 - **You can stand on nothing for a tick.** That one exception starts and ends
   over void. X resolves first, clips past a stone, then steps up by zero.
+- **A jump into the edge of a ceiling keeps its push but gains no height.** The
+  blocked sideways move is retried at floor height, so the player lands two
+  ticks later. The fastest low tunnels open with it.
 - **At a corner, the longer sideways move goes first.** Cutting a corner in one
   tick is only possible in one of the two orders. Leaving this out made a neo
   and its mirror image differ by two ticks.
@@ -63,8 +66,8 @@ Most of these are pinned in [findings.rt](engine/src/tests/findings.rt).
 
 Once you fix when to jump and which side of each wall to pass, every tick is
 linear in pushes that lie in discs. All the players who follow that choice
-form one convex set of places and speeds. Measured with the prototype on the
-local branch `study/sets`.
+form one convex set of places and speeds. The planner searches over these
+sets. The prototypes are on the local branch `study/sets`.
 
 - **Height is a small timetable.** Steering never changes it. The courses
   tried needed tens of combinations of height, fall speed and contact. A flat
@@ -72,20 +75,35 @@ local branch `study/sets`.
   one.
 - **Few jump timings matter.** On open floor, 72 ticks allow 37,090 timings.
   Only 20 reach anything the others cannot: a few running ticks, jumps back to
-  back, a few running ticks. It was 20 at 36, 48 and 60 ticks
-  too. Sampled in 625 directions from rest, not proved.
-- **Exact inputs almost always follow.** Aim at the plan again from the real
-  state after every tick. The linear model drifts under 0.0001 blocks per jump.
-- **It found 73 faster routes on 192 courses,** all matched by Minecraft, saving
-  209 ticks. On 69 it finished with nothing faster and on 50 it ran out of
-  time. Finishing is not a proof: it compares sets in sampled directions and
-  leaves out wall touches, speed resets and rounding.
-- **Whole flights suit jumps, single ticks suit walls.** Choosing a whole
-  flight and then its wall sides made 54,000 combinations from 8 steps on
-  `pillars/1`. Advancing sets one tick at a time avoids that but is slower on
-  plain jumps.
-- **A sense of remaining distance is essential.** Without it, open floor looks
-  free to cross and the search drowns.
+  back, a few running ticks. It was 20 at 36, 48 and 60 ticks too. Sampled in
+  625 directions from rest, not proved.
+- **Prices make it fast.** The furthest reach of a set has a dual with one
+  price per limit. Carrying prices back and a covariance forward through the
+  ticks solves it in about ten microseconds, against thirty milliseconds for a
+  general solver. Starting from an earlier answer is slower than starting
+  afresh.
+- **Stop only where something could happen.** Fly through open air in one go,
+  and compare sets after a wall, floor or ceiling cuts them. Choosing whole
+  flights first drowned in wall sides. Comparing on every tick wasted most of
+  its work in open air.
+- **Missing every block means being in one empty rectangle.** Splitting on the
+  sides of each block instead took 20 GB on rough terrain.
+- **The goal can sit in the middle of a set.** Judging a set by its extreme
+  members alone threw away sets that held the goal. Points between two members
+  are members too.
+- **Coarse first.** A tolerance of 0.3 blocks finds most improvements at once.
+  At equal time, sets cut the excess over the best known routes from 3.9% to
+  3.2% at half a second and from 2.5% to 1.1% at about ten. On held-out courses
+  they were 2.4% shorter at ten seconds than the guess alone.
+- **Finishing is not a proof.** An early version ran out of sets on 69 courses
+  and seemed to show nothing was faster. A missing movement rule hid shorter
+  routes on several, one by five ticks. Sets are also compared in sampled
+  directions and leave out rounding.
+- **Touching walls has yet to matter.** Sets leave out ticks that end held back
+  by a wall, and speed resets. 65 of 437 best routes have one. On the six of
+  those we could search to the end, sets did as well or better without. Most of
+  the others are real maps and towers that ran out of time, so this is weak
+  evidence.
 
 The parts have prior work: convex single jumps in ParkourCalculatorMod, and
 search over convex sets with containment pruning in robotics (GCS\*). We have

@@ -1,6 +1,6 @@
 # Chicane 1
 # Stepping stones that swing left and right.
-# best 50 wrj45,war90,war,war,war,war,war,war,war,war,war,war,wrj45,war90,war,war,war,war,war135,war,war,war,war,war,wrj90,war180,war,war,war,war,war,war,war,war,war,war,war,wrj135,war180,war,war,war,war,war,war,war,war135,war,war,war90
+# best 48 wrj36.004967,war81.70854,war82.27808,war82.93928,war83.71094,war84.619736,war85.69884,war86.995056,war88.57109,war90.515816,war92.957664,war96.08665,wrj55.18829,war105.06003,war109.39455,war114.409424,war120.154594,war126.63705,war133.7703,war141.40259,war149.29494,war157.32164,wr120.44527,war170.24205,wrj125.2119,war170.17166,war170.14255,war170.10872,war170.06949,war170.02327,war169.96822,war169.90207,war169.8215,war169.72182,war169.59573,war169.43211,wrj124.21243,war168.88365,war168.6349,war168.32367,war167.92616,war167.40198,war166.68335,war165.6461,war164.02695,wr116.166405,wr110.64325,wr90
 start 0 0 0
 goal -13 0 1
 fill -11 0 -1  -11 0 1

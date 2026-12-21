@@ -1,7 +1,7 @@
 # LC Rank X 1
 # Real map section. The start block is 1165 30 6 in "LC Rank X".
 # Cut automatically, so it may not follow the intended path.
-# best 79 war135,war,war90,wrj,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj,wr,wr,wr,wr,wr,wr,wr,wr,warj0,wr-45,war45,war,war,war,war,war,war,war-45,warj,war45,war,war,war,war,war,war,war,wrj-90,war,war,war,war,war,war,war,war,war,war,war0,war-45,war,war0,wrj-90,war0,war,war,war,war45,war,warj-45,war45,war,wrj0,wr,wr,wr,wr,wr,wr,wr,wr
+# best 69 war135,war,warj90,war95.10085,war,war,war,war,war,war,war,war,war,war,war,war,warj-180,war90,war,war,war,war,war,war,war,war45,wrj-59.100906,wr,wr,wr,wr,wr,wr,wr,wr,warj0,war-75.493065,war,war,war,war,war,war,war,war-45,war,war,war,war,war,warj,war,war,war,war,war,war,wrj-35.167274,wr,wr,wrj0,war45,war,war,war,war,war,war,war
 start 0 0 0
 goal 4 1 8
 fill -6 -1 -4  0 7 -4

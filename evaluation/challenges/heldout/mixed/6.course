@@ -1,6 +1,6 @@
 # Mixed 6
 # Walking and jumping over stones of mixed spacing.
-# best 56 war-90,war,war,war,war,war,wrj-135,war-90,war,war,war,war,war,war,war,war-135,war-90,war,war-135,wrj180,war-135,war,war,war,war,war,war,war,war-90,war,war,wrj-135,war-90,war,war,war,war,war,war,war-135,war,war,war,wrj,war-90,war,war,war,war,war,war,war,war-45,war,war,war-135
+# best 54 warj-115.070335,sa-6.213956,wr-136.61522,wr-136.13599,war-89.40831,war-89.20678,war-88.996605,war-88.836395,war-88.71386,war-88.615425,war-88.53711,war-88.521194,wrj-139.49704,war-100.29998,war-103.47666,war-106.3967,war-109.06334,war-111.491425,war-113.69426,war-115.68922,war-117.49052,war-119.130684,war-120.62728,war-121.73509,wrj-165.89458,war-119.76411,war-119.03155,war-118.22229,war-117.3279,war-116.340195,war-115.24959,war-114.04475,war-112.71714,war-111.253914,war-109.64624,war-107.88143,wrj-150.94453,war-103.418625,war-102.14546,war-100.8494,war-99.536095,war-98.210434,war-96.87717,war-95.545364,war-94.20766,war-92.86786,war-91.51292,war-90.204575,war-89.17413,war-87.86838,war-87.64591,war-87.221855,war-86.36675,war-86.38667
 start 0 0 0
 goal 10 0 -15
 stone 8 0 -13

@@ -1,7 +1,7 @@
 # LC Rank V 3
 # Real map section. The start block is 1575 195 -1031 in "LC Rank V".
 # Cut automatically, so it may not follow the intended path.
-# best 96 war-45,war,wr-73.18061,wr-73.13325,wr-73.106995,wrj-90,wr,wr,wr,wr,wr,wr,wr,wr,war-45,war,war,war,wrj-90,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj-67.91418,war-22.914179,war,war,war,war,war,war,war,wrj-81.24239,war-36.242397,war,war,war,war,war,war,war,wrj-90,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj-9.975203,war-27.631691,war,war,war,war,war,war,war,war,war,war,wrj-57.83402,war-12.834019,war,war,war,war,war,war,war,wrj-45,war-3.9200828,war,war,war,war,war,war,war,war,war,war,war-45,war,wr-75.89435
+# best 93 war-45,war,wr-73.18061,wr-73.13325,wr-73.106995,wrj-90,wr,wr,wr,wr,wr,wr,wr,wr,war-45,war,war,war,wrj-90,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj-67.91418,war-22.914179,war,war,war,war,war,war,war,wrj-81.24239,war-36.242397,war,war,war,war,war,war,war,wrj-90,wr-63.635944,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj-59.60161,war-14.601606,war,war,war,war,war,war,war,war,war,war,wrj-57.45669,war-12.456693,war,war,war,war,war,war,war,wrj-60.282516,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
 start 0 0 0
 goal 30 4 9
 fill 5 -1 -4  5 0 -4

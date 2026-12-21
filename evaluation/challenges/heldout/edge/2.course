@@ -1,6 +1,6 @@
 # Edge 2
 # Stepping stones that force landings on block edges.
-# best 108 wrj-135,war-90,war,war,war,war,war-45,war,war,war,war,war,wrj-90,war-45,war,war,war,war,war-90,war,war,war,war,war,wrj-45,war0,war,war,war,war,war,war,war,war45,war,war,wrj-45,war0,war,war,war,war,war-45,war,war,war,war,war,wrj-135,war-45,war,war,war,war,war,war,war,war,war,war,wrj-90,war-45,war,war,war,war,war0,war,war,war,war,war,wrj-45,war0,war,war,war,war,war-45,war,war,war,war,war,wrj-90,war-45,war,war,war,war,war-90,war,war,war,war,war,wrj-135,war45,war,war,war,war,war,war,war,war,war,war
+# best 104 wrj-131.8862,war-84.974266,war-83.59612,war-82.01814,war-80.2047,war-78.1136,war-75.695244,war-72.88963,war-69.62959,war-65.83991,war-61.445995,war-56.38234,wrj-95.607506,war-43.841587,war-39.82872,war-35.785336,war-31.77223,war-27.848902,war-24.062334,war-20.459791,war-17.063635,war-14.452628,war-11.472161,war-7.990499,wrj-52.172188,war-7.198368,war-7.233813,war-7.275793,war-7.326614,war-7.390245,war-7.471966,war-7.577655,war-7.7199965,war-7.9187307,war-8.209398,war-8.693858,war-9.665854,war-20.516693,war-45,war,war,war,war,war,wrj-79.865204,war-34.865208,war,war,war,war,war,war,war,war,war,war,wrj-67.366714,war-22.366714,war,war,war,war,war,war,war,war,war,war,wrj-44.036964,war-35.47137,war,war,war,war,war,war,war,war,war,war,wrj-151.63235,war2.7431996,war,war,war,war,war,war,war,war,war,war,wrj-108.93579,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
 start 0 0 0
 goal 30 0 3
 stone 5 0 -3

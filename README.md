@@ -46,7 +46,7 @@ Stride cache. Only use trusted sources and caches with this
 
 ```sh
 ./stride plan evaluation/challenges/jumps/neo/double.course
-./stride plan evaluation/challenges/jumps/basic/oblique.course --limit 1000000
+./stride plan evaluation/challenges/jumps/basic/oblique.course --limit 40000000
 ./stride plan evaluation/challenges/jumps/basic/oblique.course --replay wrj-28.65,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
 ```
 
@@ -68,20 +68,34 @@ initially 0. Release jump in the air. Replay prints the tick, the raw
 position and velocity bits, then ground, sprint, hard wall hit and goal flags.
 
 The [planner](engine/src/search.rt) prints each faster route as it finds it.
-`at` counts simulated ticks spent, including discarded attempts. The default
-`--limit` is 100,000. `upper unknown` means no route was found in that search.
+`at` counts steps spent, about ten million a second. A step is one simulated
+tick, or as much work on sets of players. The default `--limit` is 4,000,000,
+and a search may run slightly over. `upper unknown` means no route was found
+in that search.
 Some courses also have a [lower bound](engine/BOUNDS.md).
 
-The search tries takeoff times and steers at launches, contacts and impacts.
-A [terrain map](engine/src/search/terrain.rt) estimates the travel cost from
-every standable block to the goal, first avoiding walls and then minimizing
-distance. [Jump geometry](engine/src/search/aim.rt) turns a chosen landing
-into view angles. Both only guide the search. Every route is simulated.
+Three searches share the budget. Each route they find is simulated before it
+counts.
+
+1. The [guess](engine/src/search.rt) tries single players. It picks takeoff
+   times and steers at launches, contacts and impacts, using
+   [jump geometry](engine/src/search/aim.rt) and a
+   [terrain map](engine/src/search/terrain.rt) of the cost to the goal. It
+   finds a first route in milliseconds and gets the first 100,000 steps, or
+   half of a larger budget.
+2. The [relay](engine/src/search/relay.rt) shortens a long route in stretches,
+   each starting from where the last one left the player.
+3. The [refinement](engine/src/search/refine.rt) moves whole
+   [sets of players](engine/src/sets.rt) at once. All players who jump on the
+   same ticks and pass the same side of each wall form one convex set, and a
+   small [solver](engine/src/reach.rt) finds how far it reaches. This finds the
+   fastest routes. [Exact inputs](engine/src/search/plan.rt) follow by aiming
+   again after every tick.
 
 ## Measure the planner
 
 ```sh
-./stride challenge                    # every open set, under a second
+./stride challenge                    # every open set, about ten seconds
 ./stride challenge jumps/neo maps     # some folders
 ```
 
@@ -100,11 +114,14 @@ those above it.
 | [world](engine/src/world.rt) | Which cells are solid |
 | [movement](engine/src/movement.rt) | Player state, inputs, collision and one client tick |
 | [course](engine/src/course.rt) | A world with a goal, and the course file format |
+| [reach](engine/src/reach.rt) | How far a fixed timing can carry a player |
+| [sets](engine/src/sets.rt) | One tick of movement for a whole set of players |
 | [search](engine/src/search.rt) | Finding fast routes from any state. It proves nothing |
 | [bounds](engine/BOUNDS.md) | Times no route can beat, with their proofs |
 | [route](engine/src/route.rt) | Routes as text |
 
-A new movement rule changes only the first three. A new block shape also
+A new movement rule changes the first three and `sets`, which restates
+movement for sets. A test follows random players to keep the two in step. A new block shape also
 needs the terrain map and jump geometry inside search, which assume full
 cubes. A new planning idea changes only search.
 

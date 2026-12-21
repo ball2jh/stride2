@@ -309,26 +309,17 @@ impl<'a> Explorer<'a> {
             if patches.iter().any(|&p| set.inside(p)) {
                 return out;
             }
-            for &patch in &patches {
-                let mut further = Vec::new();
-                for limits in &missed {
-                    for (axis, sign, at) in around(patch) {
-                        let (near, far) = if sign > 0.0 {
-                            (set.low(axis), set.high(axis))
-                        } else {
-                            (-set.high(axis), -set.low(axis))
-                        };
-                        if near < sign * at {
-                            let mut limits = limits.clone();
-                            if far > sign * at - 2.0 * PLANNING.margin {
-                                limits.push(side(axis, t, sign, at));
-                            }
-                            further.push(limits);
-                        }
-                    }
+            // Missing them all means standing within one empty rectangle.
+            let rooms = self.rooms(set, row);
+            let mut further = Vec::new();
+            for limits in &missed {
+                for room in &rooms {
+                    let mut limits = limits.clone();
+                    limits.extend_from_slice(room);
+                    further.push(limits);
                 }
-                missed = further;
             }
+            missed = further;
         }
         for limits in &missed {
             // Below the lowest top there is nothing left to land on.
@@ -475,51 +466,9 @@ impl<'a> Explorer<'a> {
         found.into_iter().map(|(p, _)| p).collect()
     }
 
-    // Maximal solid rectangles near the set, merging these block rows. They
-    // stop two columns past its reach, where nothing can tell the difference.
+    // Maximal solid rectangles near the set, merging these block rows.
     fn patches(&self, set: &Set, rows: (i32, i32), reach: f64) -> Vec<Patch> {
-        let from = |a: usize| (set.low(a) - HALF - reach).floor() as i32 - 2;
-        let to = |a: usize| (set.high(a) + HALF + reach).floor() as i32 + 2;
-        let (x0, z0) = (from(0), from(1));
-        let (w, d) = ((to(0) - x0 + 1) as usize, (to(1) - z0 + 1) as usize);
-        let mut solid = vec![false; w * d];
-        let mut any = false;
-        for (i, cell) in solid.iter_mut().enumerate() {
-            let (x, z) = (x0 + (i % w) as i32, z0 + (i / w) as i32);
-            *cell = (rows.0..=rows.1).any(|y| self.world.contains(x, y, z));
-            any |= *cell;
-        }
-        if !any {
-            return Vec::new();
-        }
-        let mut found: Vec<Patch> = Vec::new();
-        // From each top left corner, extend down and keep what cannot grow.
-        for top in 0..d {
-            for left in 0..w {
-                if !solid[top * w + left] {
-                    continue;
-                }
-                let mut right = w;
-                for bottom in top..d {
-                    let mut end = left;
-                    while end < right && solid[bottom * w + end] {
-                        end += 1;
-                    }
-                    if end == left {
-                        break;
-                    }
-                    right = end;
-                    let full = |r: usize, a: usize, b: usize| (a..b).all(|c| solid[r * w + c]);
-                    let grows_down = bottom + 1 < d && full(bottom + 1, left, right);
-                    let grows_up = top > 0 && full(top - 1, left, right);
-                    let grows_left = left > 0 && (top..=bottom).all(|r| solid[r * w + left - 1]);
-                    if !grows_down && !grows_up && !grows_left {
-                        let (a, b) = (x0 + left as i32, x0 + right as i32 - 1);
-                        found.push([a, b, z0 + top as i32, z0 + bottom as i32]);
-                    }
-                }
-            }
-        }
+        let mut found = self.map(set, rows, reach).rectangles(true);
         // Distant pieces cannot matter.
         found.retain(|&p| {
             (0..2).all(|a| {
@@ -527,6 +476,104 @@ impl<'a> Explorer<'a> {
                 set.high(a) + reach > low && set.low(a) - reach < high
             })
         });
+        found
+    }
+
+    // Limits that keep the footprint off every block in this row, one list
+    // for each empty rectangle the set could be in.
+    fn rooms(&self, set: &Set, row: i32) -> Vec<Vec<Limit>> {
+        let slack = 2.0 * PLANNING.margin;
+        let mut found = Vec::new();
+        for room in self.map(set, (row, row), 0.0).rectangles(false) {
+            let mut limits = Vec::new();
+            let mut possible = true;
+            for a in 0..2 {
+                let low = room[2 * a] as f64 + HALF;
+                let high = room[2 * a + 1] as f64 + 1.0 - HALF;
+                possible &= set.high(a) > low && set.low(a) < high;
+                if set.high(a) > high - slack {
+                    limits.push(side(a, set.ticks(), 1.0, high));
+                }
+                if set.low(a) < low + slack {
+                    limits.push(side(a, set.ticks(), -1.0, low));
+                }
+            }
+            if possible && limits.is_empty() {
+                return vec![limits];
+            }
+            // The starting player is a point. It is inside or it is not.
+            if possible && set.ticks() > 0 {
+                found.push(limits);
+            }
+        }
+        found
+    }
+
+    // Which columns hold a block in these rows. The map stops two columns
+    // past the set's reach, where nothing can tell the difference.
+    fn map(&self, set: &Set, rows: (i32, i32), reach: f64) -> Map {
+        let from = |a: usize| (set.low(a) - HALF - reach).floor() as i32 - 2;
+        let to = |a: usize| (set.high(a) + HALF + reach).floor() as i32 + 2;
+        let (x, z) = (from(0), from(1));
+        let (width, depth) = ((to(0) - x + 1) as usize, (to(1) - z + 1) as usize);
+        let solid = (0..width * depth)
+            .map(|i| {
+                let (x, z) = (x + (i % width) as i32, z + (i / width) as i32);
+                (rows.0..=rows.1).any(|y| self.world.contains(x, y, z))
+            })
+            .collect();
+        Map {
+            x,
+            z,
+            width,
+            depth,
+            solid,
+        }
+    }
+}
+
+struct Map {
+    x: i32,
+    z: i32,
+    width: usize,
+    depth: usize,
+    solid: Vec<bool>,
+}
+
+impl Map {
+    // Every rectangle of solid (or empty) columns that cannot grow. From each
+    // top left corner, extend down.
+    fn rectangles(&self, solid: bool) -> Vec<Patch> {
+        let mut found = Vec::new();
+        let (w, d) = (self.width, self.depth);
+        if !self.solid.contains(&solid) {
+            return found;
+        }
+        let is = |row: usize, column: usize| self.solid[row * w + column] == solid;
+        for top in 0..d {
+            for left in 0..w {
+                let mut right = w;
+                for bottom in top..d {
+                    let end = (left..right).find(|&c| !is(bottom, c)).unwrap_or(right);
+                    if end == left {
+                        break;
+                    }
+                    right = end;
+                    let full = |row: usize| (left..right).all(|c| is(row, c));
+                    let grows = (bottom + 1 < d && full(bottom + 1))
+                        || (top > 0 && full(top - 1))
+                        || (left > 0 && (top..=bottom).all(|row| is(row, left - 1)));
+                    if !grows {
+                        found.push([
+                            self.x + left as i32,
+                            self.x + right as i32 - 1,
+                            self.z + top as i32,
+                            self.z + bottom as i32,
+                        ]);
+                    }
+                }
+            }
+        }
         found
     }
 }

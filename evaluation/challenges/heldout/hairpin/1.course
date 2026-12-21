@@ -1,6 +1,6 @@
 # Hairpin 1
 # Stepping stones that double back on themselves.
-# best 28 war45,war,war0,wrj45,war90,war,war,war135,war,war,war,war,war,war,war,wrj90,war135,war,war,war,war,war,war,war,war,war,war,war
+# best 26 warj82.980865,sa20.827456,x0,sa202.55289,sa202.299,sa202.1314,war111.96126,war112.02116,wr67.00627,war111.82588,wr67.19836,war111.90634,wrj67.299446,war113.18849,war113.625496,war114.1579,wr69.81828,wr70.531624,wr71.47239,wr72.75883,wr74.602165,wr77.41751,wr82.15548,wr90,sa225,sa
 start 0 0 0
 goal -7 0 3
 stone 0 0 -1

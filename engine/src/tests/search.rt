@@ -88,3 +88,48 @@ fn an_empty_world_has_no_route() {
     assert!(!c.world.contains(0, 0, 0));
     assert!(c.plan(SPAWN, 64, 1000, |_, _| ()).unwrap().best.is_none());
 }
+
+// Budgets past the quick guess, where sets of players take over.
+#[test]
+fn sets_of_players_beat_the_guess() {
+    let layout = "start 0 0 0\nstone 0 0 3\nstone 3 0 4\ngoal 4 0 7";
+    let c = Course::parse(layout).unwrap();
+    let mut last = usize::MAX;
+    let plan = c
+        .plan(SPAWN, 128, 1000000, |_, route| {
+            assert!(route.len() < last);
+            last = route.len();
+            assert!(c.reached(follow(&c, SPAWN, route)));
+        })
+        .unwrap();
+    assert!(last == 26 && plan.best.unwrap().len() == 26);
+    // From the middle of a jump, with its speed.
+    let mut p = SPAWN;
+    for t in 0..5 {
+        let keys = if t == 0 { JUMP } else { RUN };
+        p = c.world.tick(p, Input { yaw: -10.0, keys }).unwrap();
+    }
+    let rest = c.plan(p, 128, 400000, |_, _| ()).unwrap().best.unwrap();
+    assert!(rest.len() <= 24 && c.reached(follow(&c, p, &rest)));
+}
+
+// Longer than one stretch, so it is also shortened piece by piece. The stones
+// swing from side to side.
+#[test]
+fn long_routes_are_shortened_in_stretches() {
+    let layout =
+        "start 0 0 0\ngoal 16 0 10\nstone 6 0 -1\nstone 10 0 -1\nstone 3 0 0\nstone 11 0 2\nstone 10 0 5\nstone 17 0 6\nstone 14 0 8\nstone 18 0 8\nstone 10 0 9\nstone 12 0 9";
+    let c = Course::parse(layout).unwrap();
+    let quick = c
+        .plan(SPAWN, 1000, 100000, |_, _| ())
+        .unwrap()
+        .best
+        .unwrap();
+    let better = c
+        .plan(SPAWN, 1000, 1000000, |_, _| ())
+        .unwrap()
+        .best
+        .unwrap();
+    assert!(better.len() + 5 < quick.len());
+    assert!(c.reached(follow(&c, SPAWN, &better)));
+}
