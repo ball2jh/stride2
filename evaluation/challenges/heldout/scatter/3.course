@@ -1,0 +1,23 @@
+# Scatter 3
+# Random stones with no planned route.
+# best 46 wrj,war90,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,war,war,war,war,war,war,war,war,wrj0,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj,wr,wr,wr,wr,wr,wr,wr,wr
+start 0 0 0
+goal 0 0 14
+stone 1 -1 9
+stone 0 -1 10
+stone 3 0 1
+stone 6 0 1
+stone 2 0 2
+stone -7 0 3
+stone -4 0 3
+stone 6 0 3
+stone 0 0 4
+stone -6 0 5
+stone -4 0 6
+stone -1 0 6
+stone -4 0 8
+stone -3 0 9
+stone -2 0 13
+stone -1 1 1
+stone 1 1 11
+stone -4 1 13

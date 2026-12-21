@@ -1,0 +1,11 @@
+# Height: down 1 gap 6
+# A 6-block gap to a landing one lower. No route is known.
+# best unknown
+start 0 0 0
+goal 0 -1 15
+fill -1 -1 15  -1 -1 19
+fill 1 -1 15  1 -1 19
+fill 0 -1 16  0 -1 19
+fill -1 0 0  -1 0 8
+fill 1 0 0  1 0 8
+fill 0 0 1  0 0 8

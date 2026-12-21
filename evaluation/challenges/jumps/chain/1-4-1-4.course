@@ -1,0 +1,9 @@
+# Chain: 1 4 1 4
+# Alternate short hops with 4-block gaps.
+# best 57 wrj,war45,war,war,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,war,war,war,war,war,war
+start 0 0 0
+goal 0 0 18
+fill 0 0 1  0 0 4
+stone 0 0 6
+stone 0 0 11
+stone 0 0 13

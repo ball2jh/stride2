@@ -1,0 +1,9 @@
+# Chain: right angles right
+# Jump between single blocks, turning 90 degrees each time.
+# best 36 wrj,war45,war,war,war,war,war,war,war,war,war,war,wrj56.284916,war101.28491,war,war,war,war,war,war,war,war,war,war,wrj47.445313,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
+start 0 0 0
+goal -6 0 9
+stone -3 0 3
+stone 0 0 3
+stone -6 0 6
+stone -3 0 6

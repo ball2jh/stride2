@@ -1,0 +1,10 @@
+# Impact 6
+# A wall must be hit or avoided to turn onto the next ledge.
+# best 40 war-45,war,wrj-90,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj0,war45,war,war,war,war,war,war,war,war,war,war,wrj-45,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
+start 0 0 0
+goal 8 -1 7
+stone 3 -4 0
+fill 4 -3 0  4 -3 3
+fill 0 -3 1  2 2 1
+fill 4 -2 0  4 0 2
+stone 5 -2 6

@@ -1,6 +1,9 @@
 #![dialect(Rust)]
 
-use motion::course::{Course, Input, Mouse, MouseInput, Player, SPAWN, MAX_TICKS};
+use motion::{
+    Control, Course, Exact, Input, Keys, Mouse, MouseInput, Player, Steering, SPAWN, MAX_ROUTE,
+    MAX_TICKS,
+};
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
@@ -15,6 +18,285 @@ fn main() -> ExitCode {
 
 const CODES: &[u8] = b"0123456789abcdefghijklmnopqrstuv";
 
+struct Request {
+    course: Course,
+    limit: u64,
+    horizon: usize,
+    replay: Option<(String, bool)>,
+}
+
+fn run() -> Result<(), &'static str> {
+    let mut args = std::env::args().skip(1).peekable();
+    let file = args.next().ok_or(
+        "Expected COURSE [--grid | --mouse S] [--limit STEPS] [--horizon TICKS], or a final (--replay|--verify) INPUTS.",
+    )?;
+    let text = std::fs::read_to_string(&file).map_err(|_| "Cannot read course.")?;
+    let mut request = Request {
+        course: Course::parse(&text)?,
+        limit: 100000,
+        horizon: 128,
+        replay: None,
+    };
+    let mut grid = false;
+    let mut sensitivity = None;
+    let mut yaw = None;
+    let mut max_dx = None;
+    let mut search = false;
+    while let Some(flag) = args.next() {
+        if flag == "--grid" {
+            grid = true;
+            continue;
+        }
+        let value = args.next().ok_or("Missing option value.")?;
+        match flag.as_str() {
+            "--limit" => {
+                request.limit = value.parse().map_err(|_| "Invalid limit.")?;
+                search = true;
+            }
+            "--horizon" => {
+                request.horizon = value.parse().map_err(|_| "Invalid horizon.")?;
+                search = true;
+            }
+            "--mouse" => sensitivity = Some(value.parse().map_err(|_| "Invalid sensitivity.")?),
+            "--yaw" => yaw = Some(value.parse().map_err(|_| "Invalid yaw.")?),
+            "--max-dx" => max_dx = Some(value.parse().map_err(|_| "Invalid count limit.")?),
+            "--replay" | "--verify" if !search && args.peek().is_none() => {
+                request.replay = Some((value, flag == "--verify"));
+            }
+            _ => return Err("Expected planning options or a final --replay or --verify sequence."),
+        }
+    }
+    let Some(s) = sensitivity else {
+        if yaw.is_some() || max_dx.is_some() {
+            return Err("--yaw and --max-dx require --mouse SENSITIVITY.");
+        }
+        if grid {
+            return run_grid(&request);
+        }
+        return run_steered(&request, Exact, "");
+    };
+    if grid {
+        return Err("Choose either --grid or --mouse.");
+    }
+    let start = yaw.unwrap_or(0.0);
+    let cap = max_dx.unwrap_or(i32::MAX);
+    let settings = format!("--mouse {s} --yaw {start} --max-dx {cap} ");
+    run_steered(&request, Mouse::new(s, start, cap)?, &settings)
+}
+
+// Each tick lists the held keys, then a view angle or a mouse count.
+const KEYS: &[u8] = b"wsadrj";
+
+trait Format: Steering {
+    /// None when the number can be left out.
+    fn number(last: Option<Self::Action>, action: Self::Action) -> Option<String>;
+    fn action(last: Option<Self::Action>, keys: Keys, number: &str) -> Option<Self::Action>;
+    fn keys(action: Self::Action) -> Keys;
+}
+
+// Without a number the view keeps its last angle, initially zero.
+impl Format for Exact {
+    fn number(last: Option<Control>, action: Control) -> Option<String> {
+        let held = last.map_or(0.0, |c| c.yaw);
+        if action.yaw.to_bits() == held.to_bits() {
+            return None;
+        }
+        Some(action.yaw.to_string())
+    }
+
+    fn action(last: Option<Control>, keys: Keys, number: &str) -> Option<Control> {
+        let yaw = if number.is_empty() {
+            last.map_or(0.0, |c| c.yaw)
+        } else {
+            number.parse().ok()?
+        };
+        Some(Control { yaw, keys })
+    }
+
+    fn keys(action: Control) -> Keys {
+        action.keys
+    }
+}
+
+impl Format for Mouse {
+    fn number(_last: Option<MouseInput>, action: MouseInput) -> Option<String> {
+        if action.dx == 0 {
+            return None;
+        }
+        Some(action.dx.to_string())
+    }
+
+    fn action(_last: Option<MouseInput>, keys: Keys, number: &str) -> Option<MouseInput> {
+        let dx = if number.is_empty() {
+            0
+        } else {
+            number.parse().ok()?
+        };
+        Some(MouseInput { dx, keys })
+    }
+
+    fn keys(action: MouseInput) -> Keys {
+        action.keys
+    }
+}
+
+fn encode_steered<S: Format>(word: &[S::Action]) -> String {
+    if word.is_empty() {
+        return "-".to_string();
+    }
+    let mut text = String::new();
+    let mut last = None;
+    for &action in word {
+        if last.is_some() {
+            text.push(',');
+        }
+        let k = S::keys(action);
+        let held = [
+            k.ahead > 0,
+            k.ahead < 0,
+            k.strafe > 0,
+            k.strafe < 0,
+            k.sprint,
+            k.jump,
+        ];
+        for i in 0..6 {
+            if held[i] {
+                text.push(KEYS[i] as char);
+            }
+        }
+        if !held.contains(&true) {
+            text.push('x');
+        }
+        if let Some(number) = S::number(last, action) {
+            text.push_str(&number);
+        }
+        last = Some(action);
+    }
+    text
+}
+
+fn decode_steered<S: Format>(word: &str) -> Result<Vec<S::Action>, &'static str> {
+    let mut actions = Vec::new();
+    if word == "-" {
+        return Ok(actions);
+    }
+    let mut last = None;
+    for (i, token) in word.split(',').enumerate() {
+        if i >= MAX_ROUTE {
+            return Err("Replay exceeds 4096 ticks.");
+        }
+        let mut held = [false; 6];
+        let mut used = 0;
+        for c in token.bytes() {
+            let Some(k) = KEYS.iter().position(|&v| v == c) else {
+                break
+            };
+            if held[k] {
+                return Err("Repeated key.");
+            }
+            held[k] = true;
+            used += 1;
+        }
+        if used == 0 {
+            if token.as_bytes().first() != Some(&b'x') {
+                return Err("Expected keys from wasdrj, or x for none, before each number.");
+            }
+            used = 1;
+        }
+        if (held[0] && held[1]) || (held[2] && held[3]) {
+            return Err("Opposite keys cancel. Leave both out.");
+        }
+        let keys = Keys {
+            ahead: held[0] as i8 - held[1] as i8,
+            strafe: held[2] as i8 - held[3] as i8,
+            sprint: held[4],
+            jump: held[5],
+        };
+        let action = S::action(last, keys, &token[used..]).ok_or("Invalid angle or count.")?;
+        actions.push(action);
+        last = Some(action);
+    }
+    Ok(actions)
+}
+
+// Both bounds hold for any view angle and any of these keys.
+fn steered_lower(course: &Course) -> (usize, &'static str) {
+    let flat = course.gap_lower();
+    if flat != 0 {
+        return (flat, "conditional flat");
+    }
+    (course.ascent_lower(), "vertical")
+}
+
+fn run_steered<S: Format>(request: &Request, view: S, settings: &str) -> Result<(), &'static str> {
+    let course = &request.course;
+    let (lower, kind) = steered_lower(course);
+    if let Some((value, verify)) = &request.replay {
+        let actions = decode_steered::<S>(value)?;
+        if *verify {
+            if lower == 0 || actions.len() != lower {
+                return Err("No matching bound for this course and length.");
+            }
+            replay_steered(course, view, &actions, true)?;
+            println!("{kind} lower {lower} replayed upper {lower} gap 0");
+            return Ok(());
+        }
+        return replay_steered(course, view, &actions, false);
+    }
+    let result = course.plan(SPAWN, view, request.horizon, request.limit, |steps, word| {
+        let actions = encode_steered::<S>(word);
+        println!("route {} at {} {}--replay {}", word.len(), steps, settings, actions);
+    })?;
+    println!("steps {} horizon {}", result.steps, request.horizon);
+    if let Some(best) = result.best {
+        if lower > best.len() {
+            return Err("Lower bound exceeded replay length.");
+        }
+        if lower != 0 {
+            replay_steered(course, view, &best, true)?;
+            println!("{kind} lower {lower} replayed upper {} gap {}", best.len(), best.len() - lower);
+        } else {
+            println!("upper {}", best.len());
+        }
+    } else if lower != 0 {
+        println!("{kind} lower {lower} upper unknown");
+    } else {
+        println!("upper unknown");
+    }
+    Ok(())
+}
+
+fn replay_steered<S: Steering>(
+    course: &Course,
+    view: S,
+    actions: &[S::Action],
+    verify: bool,
+) -> Result<(), &'static str> {
+    let mut player = SPAWN;
+    let mut yaw = view.start_yaw();
+    for (i, &action) in actions.iter().enumerate() {
+        if verify && course.reached(player) {
+            return Err("Goal reached before the last input.");
+        }
+        let (next, input) = view
+            .apply(yaw, action)
+            .ok_or("Expected a finite angle or a count within --max-dx.")?;
+        player = course
+            .world
+            .tick(player, input)
+            .ok_or("Cannot press jump in the air.")?;
+        yaw = next;
+        if !verify {
+            trace(course, i + 1, player, Some(yaw));
+        }
+    }
+    if verify && !course.reached(player) {
+        return Err("Replay missed the goal.");
+    }
+    Ok(())
+}
+
+// The eight-direction search has its own bounds and compact input codes.
 fn publish(steps: u64, word: &[u8]) {
     let mut inputs = String::new();
     for &code in word {
@@ -23,115 +305,23 @@ fn publish(steps: u64, word: &[u8]) {
     if word.is_empty() {
         inputs.push('-');
     }
-    println!("route {} at {} --replay {}", word.len(), steps, inputs);
+    println!("route {} at {} --grid --replay {}", word.len(), steps, inputs);
 }
 
-fn run() -> Result<(), &'static str> {
-    let mut args = std::env::args().skip(1);
-    let file = args.next().ok_or(
-        "Expected COURSE [--mouse S] [--limit STEPS] [--horizon TICKS] or COURSE [--mouse S] (--replay|--verify) INPUTS.",
-    )?;
-    let text = std::fs::read_to_string(&file).map_err(|_| "Cannot read course.")?;
-    let course = Course::parse(&text)?;
-    let mut limit = 100000u64;
-    let mut horizon = 128usize;
-    let mut sensitivity = None;
-    let mut yaw = None;
-    let mut max_dx = None;
-    let mut replay_word = None;
-    let mut search = false;
-    while let Some(flag) = args.next() {
-        let value = args.next().ok_or("Missing option value.")?;
-        match flag.as_str() {
-            "--limit" => limit = value.parse().map_err(|_| "Invalid limit.")?,
-            "--horizon" => horizon = value.parse().map_err(|_| "Invalid horizon.")?,
-            "--mouse" => {
-                sensitivity = Some(value.parse().map_err(|_| "Invalid sensitivity.")?);
-                continue;
-            }
-            "--yaw" => {
-                yaw = Some(value.parse().map_err(|_| "Invalid yaw.")?);
-                continue;
-            }
-            "--max-dx" => {
-                max_dx = Some(value.parse().map_err(|_| "Invalid count limit.")?);
-                continue;
-            }
-            "--replay" | "--verify" if !search && args.next().is_none() => {
-                replay_word = Some((value, flag == "--verify"));
-                break;
-            }
-            _ => return Err("Expected planning options or a final --replay or --verify sequence."),
+fn run_grid(request: &Request) -> Result<(), &'static str> {
+    let course = &request.course;
+    if let Some((value, verify)) = &request.replay {
+        let word = decode(value)?;
+        if !*verify {
+            return replay(course, &word);
         }
-        search = true;
-    }
-    if let Some(s) = sensitivity {
-        let start = yaw.unwrap_or(0.0);
-        let cap = max_dx.unwrap_or(i32::MAX);
-        let mouse = Mouse::new(s, start, cap)?;
-        if let Some((value, verify)) = replay_word {
-            let actions = decode_mouse(&value)?;
-            if verify {
-                let lower = course.gap_lower();
-                if lower == 0 || actions.len() != lower {
-                    return Err("No matching flat gap bound for this course and length.");
-                }
-                replay_mouse(&course, mouse, &actions, true)?;
-                report_gap(lower, actions.len());
-                return Ok(());
-            }
-            return replay_mouse(&course, mouse, &actions, false);
-        }
-        let result = course.plan_mouse(mouse, horizon, limit, |steps, word| {
-            let mut actions = String::new();
-            for action in word {
-                if !actions.is_empty() {
-                    actions.push(',');
-                }
-                let mode = action.left as usize + 2 * action.jump as usize;
-                actions.push(KEYS[mode] as char);
-                actions.push_str(&action.dx.to_string());
-            }
-            if actions.is_empty() {
-                actions.push('-');
-            }
-            println!("route {} at {} --mouse {} --yaw {} --max-dx {} --replay {}",
-                word.len(), steps, s, start, cap, actions);
-        })?;
-        println!("steps {} horizon {}", result.steps, horizon);
-        let lower = course.gap_lower();
-        if let Some(best) = result.best {
-            if lower > best.len() {
-                return Err("Flat gap bound exceeded replay length.");
-            }
-            if lower != 0 {
-                replay_mouse(&course, mouse, &best, true)?;
-                report_gap(lower, best.len());
-            } else {
-                println!("upper {}", best.len());
-            }
-        } else if lower != 0 {
-            println!("conditional flat lower {lower} upper unknown");
-        } else {
-            println!("upper unknown");
-        }
-        return Ok(());
-    }
-    if yaw.is_some() || max_dx.is_some() {
-        return Err("--yaw and --max-dx require --mouse SENSITIVITY.");
-    }
-    if let Some((value, verify)) = replay_word {
-        let word = decode(&value)?;
-        if !verify {
-            return replay(&course, &word);
-        }
-        if !report_certificate(&course, &word)? {
+        if !report_certificate(course, &word)? {
             return Err("No matching certificate for this course and input sequence.");
         }
         return Ok(());
     }
-    let result = course.plan(horizon, limit, publish)?;
-    println!("steps {} refinement {} horizon {}", result.steps, result.refinement_steps, horizon);
+    let result = course.plan_grid(request.horizon, request.limit, publish)?;
+    println!("steps {} refinement {} horizon {}", result.steps, result.refinement_steps, request.horizon);
     let vertical = course.ascent_lower();
     if let Some(best) = result.best {
         let lower = result.lower as u32;
@@ -139,7 +329,7 @@ fn run() -> Result<(), &'static str> {
         if lower > achieved || vertical > best.len() {
             return Err("Lower bound exceeded replay length.");
         }
-        if report_certificate(&course, &best)? {
+        if report_certificate(course, &best)? {
             return Ok(());
         }
         if vertical != 0 {
@@ -170,6 +360,7 @@ fn report_certificate(course: &Course, word: &[u8]) -> Result<bool, &'static str
             return Err("Goal reached before the vertical bound.");
         }
         player = course
+            .world
             .tick(player, Input::from_code(code).ok_or("Invalid input code.")?)
             .ok_or("Cannot press jump in the air.")?;
     }
@@ -202,67 +393,10 @@ fn replay(course: &Course, word: &[u8]) -> Result<(), &'static str> {
     let mut player = SPAWN;
     for (i, &code) in word.iter().enumerate() {
         player = course
+            .world
             .tick(player, Input::from_code(code).unwrap())
             .ok_or("Cannot press jump in the air.")?;
         trace(course, i + 1, player, None);
-    }
-    Ok(())
-}
-
-const KEYS: &[u8] = b"fljb";
-
-fn report_gap(lower: usize, upper: usize) {
-    println!("conditional flat lower {lower} replayed upper {upper} gap {}", upper - lower);
-}
-
-fn decode_mouse(word: &str) -> Result<Vec<MouseInput>, &'static str> {
-    let mut actions = Vec::new();
-    if word == "-" {
-        return Ok(actions);
-    }
-    for (i, token) in word.split(',').enumerate() {
-        if i >= MAX_TICKS {
-            return Err("Replay exceeds 512 ticks.");
-        }
-        let key = KEYS
-            .iter()
-            .position(|&k| token.as_bytes().first() == Some(&k))
-            .ok_or("Expected f, l, j or b followed by a signed mouse count.")?;
-        let action = MouseInput {
-            dx: token[1..].parse().map_err(|_| "Invalid mouse count.")?,
-            left: key & 1 != 0,
-            jump: key >= 2,
-        };
-        actions.push(action);
-    }
-    Ok(actions)
-}
-
-fn replay_mouse(
-    course: &Course,
-    mouse: Mouse,
-    actions: &[MouseInput],
-    verify: bool,
-) -> Result<(), &'static str> {
-    let mut player = SPAWN;
-    let mut yaw = mouse.start_yaw();
-    for (i, &action) in actions.iter().enumerate() {
-        if verify && course.reached(player) {
-            return Err("Goal reached before the last input.");
-        }
-        let (next, input) = mouse
-            .apply(yaw, action)
-            .ok_or("Mouse count exceeds --max-dx.")?;
-        player = course
-            .tick(player, input)
-            .ok_or("Cannot press jump in the air.")?;
-        yaw = next;
-        if !verify {
-            trace(course, i + 1, player, Some(yaw));
-        }
-    }
-    if verify && !course.reached(player) {
-        return Err("Replay missed the goal.");
     }
     Ok(())
 }

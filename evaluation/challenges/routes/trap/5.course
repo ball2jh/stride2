@@ -1,0 +1,22 @@
+# Trap 5
+# A direct line of stones leads nowhere near the real route.
+# best 53 war-45,war,war,war,war,wrj-85.524216,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj-86.12801,war-41.128014,war,war,war,war,war,war,war,war,war,war,wrj-86.14858,war-41.148586,war,war,war,war,war,war,war,war,war,war,wrj-46.14347,war-104.88304,war,war,war,war,war,war,war,war,war,war
+start 0 0 0
+goal 16 0 1
+stone 7 0 -22
+stone 3 0 -21
+stone 11 0 -21
+stone 1 0 -18
+stone 14 0 -18
+stone 0 0 -15
+stone 15 0 -14
+stone 0 0 -11
+stone 16 0 -11
+stone 0 0 -6
+stone 16 0 -6
+stone 0 0 -3
+stone 16 0 -3
+stone 5 0 1
+stone 8 0 1
+stone 10 0 1
+stone 13 0 1

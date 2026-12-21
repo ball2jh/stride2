@@ -1,0 +1,15 @@
+# Wall: window
+# Jump through an opening one block wide and three high, one block off the floor.
+# best 39 war45,war,wrj0,war45,war,war,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,wr0,wr,wr,wr,wr,wr
+start 0 0 0
+goal 0 0 12
+fill -1 0 0  -1 0 8
+fill 1 0 0  1 0 8
+fill 0 0 1  0 0 8
+fill -1 0 12  -1 0 16
+fill 1 0 12  1 0 16
+fill 0 0 13  0 0 16
+fill -3 1 10  3 1 10
+fill -3 2 10  -1 5 10
+fill 1 2 10  3 5 10
+stone 0 5 10

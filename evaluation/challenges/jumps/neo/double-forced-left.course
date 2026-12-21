@@ -1,0 +1,8 @@
+# Neo: double forced left
+# Double neo with one side blocked, so only one hand works.
+# best 30 war45,war,war,war,war90,wrj0,war45,war,war,war,war,war90,war,war,war,war,war,war,wrj0,war,war,war,war,war,wr,wr,wr,wr,wr,wr
+start 0 0 0
+goal 0 0 8
+fill 0 0 1  0 0 5
+fill 0 0 9  0 0 12
+fill 0 1 6  1 2 7

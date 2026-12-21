@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+# Score the planner on every course below the given folders or files.
+set -euo pipefail
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+plan=$here/../../scratch/bazel-bin/evaluation/plan/plan
+fail() { echo "challenge: $*" >&2; exit 1; }
+
+check=false save=false options=() paths=() horizon=
+while (($#)); do
+    case $1 in
+        --check) check=true; shift ;;
+        --save) save=true; shift ;;
+        --grid) options+=("$1"); shift ;;
+        --limit|--mouse|--max-dx|--yaw|--horizon)
+            (($# > 1)) || fail "Missing value for $1."
+            [[ $1 == --horizon ]] && horizon=$2 || options+=("$1" "$2")
+            shift 2 ;;
+        --plan) (($# > 1)) || fail "Missing value for --plan."; plan=$2; shift 2 ;;
+        -*) fail "Unknown option $1. See the README." ;;
+        *) if [[ -e $here/$1 ]]; then paths+=("$here/$1"); else paths+=("$1"); fi; shift ;;
+    esac
+done
+[[ " ${options[*]-} " != *" --grid "* ]] || horizon=${horizon:-512}
+horizon=${horizon:-4096}
+# The held-out courses are for confirming a finished change, by name only.
+((${#paths[@]})) || paths=("$here"/{jumps,routes,maps,terrain})
+
+one() {
+    local file=$1 best line start
+    shift
+    read -r _ _ best line < <(grep -m1 '^# best ' "$file") || true
+    if [[ $CHECK == true ]]; then
+        [[ $best != unknown ]] || { echo "$file - 0 0 0 -"; return; }
+        "$PLAN" "$file" --replay "$line" | awk -v n="$best" -v f="$file" '
+            $11 != (NR == n) { bad = 1 }
+            END { if (bad || NR != n) { print "Broken route in " f > "/dev/stderr"; exit 1 } print f, n, n, 0, 0, "-" }'
+        return
+    fi
+    start=${EPOCHREALTIME/./}
+    line=$("$PLAN" "$file" --horizon "$HORIZON" "$@") || { echo "Failed on $file" >&2; return 1; }
+    awk -v f="$file" -v b="$best" -v us=$((${EPOCHREALTIME/./} - start)) '
+        /^route / { ticks = $2; at = $4; word = $NF }
+        END { print f, b, ticks + 0, us, at + 0, (word == "" ? "-" : word) }' <<<"$line"
+}
+# Long routes would interleave on a shared pipe. Give each job its own file.
+store() { one "$@" >"$RESULTS/$BASHPID"; }
+export -f one store
+RESULTS=$(mktemp -d)
+trap 'rm -rf "$RESULTS"' EXIT
+export CHECK=$check PLAN=$plan HORIZON=$horizon RESULTS
+find "${paths[@]}" -name '*.course' -print0 |
+    xargs -0 -P "$(nproc)" -I{} bash -c 'store "$@"' _ {} "${options[@]}" || fail "Some courses failed."
+results=$(find "$RESULTS" -type f -exec cat {} + | sort -V)
+[[ -n $results ]] || fail "No courses found."
+if $check; then
+    awk '{ if ($2 == "-") open++; else n++ } END { printf "%d recorded routes reach their goals, %d courses have none\n", n, open }' <<<"$results"
+    exit
+fi
+
+awk -v root="$here/" '
+    { file = $1; sub(root, "", file); split(file, part, "/")
+      group = part[1] == "maps" ? "maps" : part[1] "/" part[2]
+      if (!(group in total)) order[++groups] = group
+      total[group]++; all++; time[all] = $4
+      if ($3) { solved[group]++; wins++ } else if ($2 != "unknown") missed = missed " " file
+      if ($3 && $2 == "unknown") news = news sprintf("\nFirst route, %d ticks: %s", $3, file)
+      else if ($3 && $3 < $2) news = news sprintf("\n%d ticks faster (%d to %d): %s", $2 - $3, $2, $3, file)
+      if ($3 && $2 != "unknown") { ticks[group] += $3; best[group] += $2; sum += $3; ideal += $2 } }
+    END {
+      printf "%-24s %9s %22s\n", "", "solved", "ticks over best known"
+      for (i = 1; i <= groups; i++) { g = order[i]
+        printf "%-24s %4d/%-4d %21s\n", g, solved[g], total[g], best[g] ? sprintf("%.1f%%", 100 * (ticks[g] / best[g] - 1)) : "" }
+      printf "%-24s %4d/%-4d %21s\n", "all", wins, all, ideal ? sprintf("%.1f%%", 100 * (sum / ideal - 1)) : ""
+      n = asort_n(time, all); printf "median %.0f ms, slowest %.0f ms\n", time[int((n + 1) / 2)] / 1000, time[n] / 1000
+      if (missed) print "\nMissed:" missed
+      if (news) print news }
+    function asort_n(a, n, i, j, v) {
+      for (i = 2; i <= n; i++) { v = a[i]; for (j = i - 1; j > 0 && a[j] > v; j--) a[j + 1] = a[j]; a[j + 1] = v }
+      return n }' <<<"$results"
+
+if $save; then
+    [[ " ${options[*]-} " != *" --grid "* && " ${options[*]-} " != *" --mouse "* ]] || fail "Only exact-angle routes can be saved."
+    while read -r file best ticks _ _ word; do
+        if ((ticks > 0)) && { [[ $best == unknown ]] || ((ticks < best)); }; then
+            sed -i "s|^# best .*|# best $ticks $word|" "$file"
+        fi
+    done <<<"$results"
+fi

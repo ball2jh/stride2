@@ -1,0 +1,22 @@
+# Wall: corridor
+# A one-block-wide corridor with four right-angle turns.
+# best 80 war45,war,war,war,wrj0,war45,war,war,war,war,war,war,war,war,war,war,war0,wr-90,wrj-95.24899,war-50.248997,war,war,war,war,war,war,war,war,war,war,wr-90,war0,wr-90,war0,wr26.620338,wr27.430487,wr27.886126,wrj0,war45,war,war,war,war,war,war,war,war,war,war,wr40.840816,war135,war,wrj90,war135,war,war,war,war,war,war,war,war,war,war,war,wr5.0071363,wrj-6.3596516,war38.640347,war,war,war,war,war,war,war,war,war,war,war45,wr-3.9991972
+start 0 0 0
+goal 0 0 15
+fill 0 0 1  0 0 5
+fill 1 0 5  5 0 5
+fill 5 0 6  5 0 10
+fill 0 0 10  4 0 10
+fill 0 0 11  0 0 14
+fill -1 1 -1  1 3 -1
+fill -1 1 0  -1 3 6
+fill 1 1 0  1 3 4
+fill 2 1 4  6 3 4
+fill 6 1 5  6 3 11
+fill 0 1 6  4 3 6
+fill 4 1 7  4 3 9
+fill -1 1 9  3 3 9
+fill -1 1 10  -1 3 16
+fill 1 1 11  5 3 11
+fill 1 1 12  1 3 16
+fill 0 1 16  0 3 16

@@ -1,0 +1,12 @@
+# Ceiling: headhitter gap 2
+# Jump a 2-block gap from under a ceiling two blocks above the floor.
+# best 37 wrj,war45,war,war,war,war,war,war,war,war,war,war,wrj0,war45,wrj0,war45,war,wrj0,war45,war,wrj0,war45,war,war,war,wrj45.834785,war-43.154633,war,war,war,war,war,war,war,war,war,war
+start 0 0 0
+goal 0 0 11
+fill -1 0 0  -1 0 8
+fill 1 0 0  1 0 8
+fill 0 0 1  0 0 8
+fill -1 0 11  -1 0 15
+fill 1 0 11  1 0 15
+fill 0 0 12  0 0 15
+fill -2 3 4  2 3 8

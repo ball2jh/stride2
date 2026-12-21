@@ -1,0 +1,11 @@
+# Diagonal: 1x4
+# Diagonal jump, 1 blocks across and 4 forward.
+# best 38 wrj-45,war-0.00000085377366,war,war,war,war,war,war,war,war,war,war,wrj-31.9046,war13.095399,war,war,war,war,war,war,war,war,war,war,wr-29.12349,wr-28.849634,wrj-20.56753,war23.564716,war,war,war,war,war,war,war,war,war,war
+start 0 0 0
+goal 7 0 10
+fill -3 0 -3  5 0 -1
+fill -3 0 0  -1 0 5
+fill 1 0 0  5 0 5
+fill 0 0 1  0 0 5
+fill 8 0 10  10 0 13
+fill 7 0 11  7 0 13

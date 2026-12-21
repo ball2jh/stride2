@@ -1,0 +1,103 @@
+#![dialect(Rust)]
+
+use super::{advance, hold, IDLE, JUMP, RUN};
+use crate::{Control, Course, Exact, Input, Keys, Mouse, MouseInput, Steering, SPAWN};
+
+#[test]
+fn contact_events_are_distinct() {
+    let c = Course::parse("start 0 0 0\ngoal 0 0 0").unwrap();
+    let mut p = SPAWN;
+    for _ in 0..5 {
+        p = advance(&c, p, 9);
+    }
+    assert!(p.motion.grounded && !c.reached(p));
+    assert!(advance(&c,p,16).motion.vy > 0.0);
+    let tunnel = Course::parse("start 0 0 0\nstone 0 3 0\ngoal 0 0 1").unwrap();
+    let head = advance(&tunnel, SPAWN, 16);
+    assert!(head.motion.vy < 0.0 && !head.motion.grounded);
+    let landed = advance(&tunnel, advance(&tunnel, head, 9), 9);
+    assert!(tunnel.reached(landed));
+    let wall = Course::parse("start 0 0 0\ngoal 0 1 1").unwrap();
+    let graze = advance(&wall, advance(&wall, SPAWN, 0), 0);
+    assert!(graze.motion.vz == 0.0 && !graze.hard_wall);
+    let hit = advance(&wall, graze, 0);
+    assert!(hit.hard_wall && hit.sprinting);
+    assert!(!advance(&wall,hit,0).sprinting);
+}
+
+#[test]
+fn mouse_counts_depend_on_view_and_sensitivity() {
+    assert!(Mouse::new(f64::NAN, 0.0, 1).is_err());
+    assert!(Mouse::new(0.5, f32::INFINITY, 1).is_err());
+    assert!(Mouse::new(0.5, 0.0, -1).is_err());
+    let mouse = Mouse::new(0.5, 179.0, 200).unwrap();
+    let action = mouse.aim(mouse.start_yaw(), -178.0, JUMP);
+    assert!(action.dx == 20);
+    let (yaw, _) = mouse.apply(mouse.start_yaw(), action).unwrap();
+    assert!(yaw == 182.0);
+    assert!(mouse.aim(yaw, -178.0, RUN).dx == 0);
+    let slow = Mouse::new(0.0, 179.0, 200).unwrap();
+    assert!(slow.aim(179.0, -178.0, JUMP).dx == 200);
+    for dx in [i32::MIN, -201, 201, i32::MAX] {
+        assert!(mouse.apply(yaw, MouseInput { dx, keys: RUN }).is_none());
+    }
+}
+
+#[test]
+fn sprint_outlasts_its_key_but_not_forward() {
+    let c = Course::parse("start 0 0 0\ngoal 0 0 9").unwrap();
+    let walk = Keys {
+        sprint: false,
+        ..RUN
+    };
+    assert!(!hold(&c, SPAWN, 0.0, walk).sprinting);
+    let air = hold(&c, SPAWN, 0.0, JUMP);
+    assert!(air.sprinting && hold(&c, air, 0.0, walk).sprinting);
+    // Left alone, back and idle all release forward, even with sprint held.
+    for (ahead, strafe) in [(0, 1), (-1, 0), (-1, -1), (0, 0)] {
+        let slow = hold(
+            &c,
+            air,
+            0.0,
+            Keys {
+                ahead,
+                strafe,
+                ..RUN
+            },
+        );
+        assert!(!slow.sprinting && !hold(&c, slow, 0.0, walk).sprinting);
+        assert!(!slow.motion.grounded && hold(&c, slow, 0.0, RUN).sprinting);
+    }
+    let bad = Control {
+        yaw: f32::NAN,
+        keys: RUN,
+    };
+    assert!(Exact.apply(0.0, bad).is_none());
+}
+
+#[test]
+fn takeoffs_differ_only_in_push() {
+    let c = Course::parse("start 0 0 0\ngoal 0 0 9").unwrap();
+    let speed = |keys| {
+        let p = hold(&c, SPAWN, 30.0, keys).motion;
+        assert!(p.y > 1.4 && !p.grounded);
+        ((p.x - 0.5) * (p.x - 0.5) + (p.z - 0.5) * (p.z - 0.5)).sqrt()
+    };
+    let near = |a: f64, b: f64| (a - b).abs() < 1e-4;
+    assert!(near(speed(JUMP), 0.3274));
+    assert!(near(speed(Keys { strafe: 1, ..JUMP }), 0.3060));
+    assert!(near(speed(Keys { strafe: -1, ..JUMP }), 0.3060));
+    assert!(near(speed(Keys { ahead: -1, strafe: 1, ..JUMP }), 0.1));
+    assert!(speed(Keys { jump: true, ..IDLE }) == 0.0);
+}
+
+#[test]
+fn coasting_adds_no_thrust() {
+    let c = Course::parse("start 0 0 0\ngoal 0 0 9").unwrap();
+    let mut p = hold(&c, SPAWN, 0.0, JUMP);
+    for yaw in [0.0, 90.0, -135.0] {
+        let v = p.motion.vz;
+        p = hold(&c, p, yaw, IDLE);
+        assert!(p.motion.vz == v * 0.91f32 as f64 && p.motion.vx == 0.0);
+    }
+}

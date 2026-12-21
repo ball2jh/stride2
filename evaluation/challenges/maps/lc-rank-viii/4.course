@@ -1,0 +1,26 @@
+# LC Rank VIII 4
+# Real map section. The start block is -248 78 -1072 in "LC Rank VIII".
+# Cut automatically, so it may not follow the intended path.
+# best unknown
+start 0 0 0
+goal 3 1 -6
+stone 5 -1 -4
+stone 0 0 -6
+stone 4 0 -6
+stone -2 0 -5
+stone 2 1 -8
+stone 0 1 -1
+stone 4 1 2
+fill -1 2 -5  0 2 -5
+stone 4 3 -4
+fill -5 4 -9  7 5 -5
+fill -5 4 -4  3 4 5
+fill 5 4 -4  7 5 5
+fill 4 4 -3  4 4 5
+fill -5 5 -4  4 5 -3
+fill -5 5 -2  3 5 -2
+fill -5 5 -1  0 5 5
+fill 2 5 -1  4 5 5
+fill 1 5 0  1 5 5
+stone 4 6 -2
+stone 1 6 -1

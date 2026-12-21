@@ -1,0 +1,15 @@
+# Flow 3
+# Stepping stones along a gentle curve.
+# best 118 war-90,war,war-45,war-90,war-135,war,war-90,wrj180,war-135,war,war,war,war,war,war,war,war-90,war,war,war,war,warj,war,war,war,war,war,war,war,war,war,war,war,wrj-135,war-90,war,war,war,war,war,war,war,war,war,war,wrj180,war-135,war,war,war,war,war,war,war180,war,war,war,wrj135,war180,war,war,war-135,war,war,war,war,war,war,war,warj135,war180,war,war,war,war,war,war,war,war,war,war,wrj135,war180,war,war,war,war,war,war,war,war135,war,war,wrj,war180,war,war,war,war,war,war,war-135,war,war,war,wrj180,war-135,war,war,war,war,war,war,war-90,war,war,war,war180
+start 0 0 0
+goal -2 0 -31
+stone -3 0 -29
+stone -2 0 -25
+stone 2 0 -23
+stone 5 0 -20
+stone 7 0 -17
+stone 9 0 -13
+stone 8 0 -10
+stone 5 0 -7
+stone 2 0 -5
+stone 0 0 -3

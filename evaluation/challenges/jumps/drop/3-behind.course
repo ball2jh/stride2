@@ -1,0 +1,6 @@
+# Drop: 3 behind
+# Drop to a block underneath and behind the start.
+# best 14 war-135,war,war,wr135,wr,wr-90,wr,wr,wr,wr,wr,wr,wr,wr
+start 0 0 0
+goal 0 -3 -1
+fill 0 0 1  0 0 2

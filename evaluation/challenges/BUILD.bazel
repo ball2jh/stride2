@@ -1,0 +1,13 @@
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
+
+# Every recorded route must still reach its goal on its last tick.
+sh_test(
+    name = "routes_test",
+    size = "small",
+    srcs = ["check.sh"],
+    args = ["$(rootpath //evaluation/plan)"],
+    data = [
+        "run",
+        "//evaluation/plan",
+    ] + glob(["**/*.course"]),
+)

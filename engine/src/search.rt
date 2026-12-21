@@ -1,0 +1,216 @@
+#![dialect(Rust)]
+
+//! Find fast routes. Nothing here can rule a route out. See bounds for that.
+use crate::course::Course;
+use crate::movement::{Input, Player};
+use crate::rules::gravity;
+use crate::steering::Steering;
+use std::collections::{BTreeMap, HashMap};
+
+mod aim;
+pub(crate) mod terrain;
+
+use terrain::Terrain;
+
+/// Longest route with free steering, about three minutes.
+pub const MAX_ROUTE: usize = 4096;
+
+pub struct Route<T> {
+    pub best: Option<Vec<T>>,
+    pub steps: u64,
+}
+
+pub(crate) struct Node<T> {
+    pub(crate) player: Player,
+    yaw: f32,
+    pub(crate) word: Vec<T>,
+}
+
+// Only proposal generation merges nearby states. Two arrivals at one
+// stone may still have very different positions and exit velocities.
+fn bucket(player: Player, yaw: f32) -> [i32; 8] {
+    let p = player.motion;
+    [
+        (8.0 * p.x).round() as i32,
+        (16.0 * p.y).round() as i32,
+        (8.0 * p.z).round() as i32,
+        (20.0 * p.vx).round() as i32,
+        (20.0 * p.vy).round() as i32,
+        (20.0 * p.vz).round() as i32,
+        p.grounded as i32 + 2 * player.hard_wall as i32,
+        ((yaw as f64 / 15.0).round() as i32).rem_euclid(24),
+    ]
+}
+
+fn rank<T>(course: &Course, terrain: &Terrain, node: &Node<T>, airborne: f64) -> i64 {
+    let p = node.player.motion;
+    // A one-tick takeoff competes with fully simulated landings.
+    // Prefer useful landings over expanding every unfinished flight.
+    let cost = node.word.len() as f64
+        + (if p.grounded { 0.0 } else { airborne })
+        + terrain.estimate(course, p);
+    (cost * 1000000.0) as i64
+}
+
+pub(crate) struct Events<'a, T> {
+    // Extra cost of stopping mid-flight.
+    airborne: f64,
+    terrain: &'a Terrain,
+    pub(crate) queue: BTreeMap<(i64, u64), Node<T>>,
+    seen: HashMap<[i32; 8], usize>,
+}
+
+impl<'a, T: Copy> Events<'a, T> {
+    pub(crate) fn new(player: Player, yaw: f32, airborne: f64, terrain: &'a Terrain) -> Self {
+        let mut queue = BTreeMap::new();
+        queue.insert(
+            (0, 0),
+            Node {
+                player,
+                yaw,
+                word: Vec::new(),
+            },
+        );
+        Self {
+            airborne,
+            terrain,
+            queue,
+            seen: HashMap::new(),
+        }
+    }
+
+    pub(crate) fn take(&mut self, ceiling: usize) -> Option<Node<T>> {
+        while let Some((_, node)) = self.queue.pop_first() {
+            let t = node.word.len();
+            let key = bucket(node.player, node.yaw);
+            if t + 1 < ceiling && !self.seen.get(&key).is_some_and(|&old| old <= t) {
+                self.seen.insert(key, t);
+                return Some(node);
+            }
+        }
+        None
+    }
+
+    // One event can span a whole flight. A controller may also request
+    // another decision immediately after takeoff. Charge every simulated tick.
+    pub(crate) fn follow<F: Fn(f32, bool) -> (T, Input, f32, bool)>(
+        &mut self,
+        course: &Course,
+        node: &Node<T>,
+        steps: &mut u64,
+        limit: u64,
+        ceiling: usize,
+        control: F,
+    ) -> Option<Vec<T>> {
+        let mut player = node.player;
+        let mut yaw = node.yaw;
+        let mut word = node.word.clone();
+        while *steps < limit && word.len() + 1 < ceiling {
+            let (action, input, next, split) = control(yaw, word.len() == node.word.len());
+            let rising = player.motion.vy > 0.0;
+            player = course.world.tick(player, input).unwrap();
+            yaw = next;
+            word.push(action);
+            *steps += 1;
+            if course.reached(player) {
+                return Some(word);
+            }
+            let p = player.motion;
+            if *steps == limit || word.len() + 1 >= ceiling || p.y < course.world.bottom as f64 {
+                break;
+            }
+            if split || p.grounded || player.hard_wall || (rising && p.vy == gravity(0.0)) {
+                if !self
+                    .seen
+                    .get(&bucket(player, yaw))
+                    .is_some_and(|&old| old <= word.len())
+                {
+                    let child = Node { player, yaw, word };
+                    self.queue.insert(
+                        (rank(course, self.terrain, &child, self.airborne), *steps),
+                        child,
+                    );
+                }
+                break;
+            }
+        }
+        None
+    }
+}
+
+impl Course {
+    /// Search for the fewest ticks from any state to the goal. Each simulated
+    /// tick costs one step, including those in discarded attempts. Every
+    /// faster route is published as soon as it is found.
+    pub fn plan<S: Steering, F: FnMut(u64, &[S::Action])>(
+        &self,
+        from: Player,
+        view: S,
+        horizon: usize,
+        limit: u64,
+        mut publish: F,
+    ) -> Result<Route<S::Action>, &'static str> {
+        if horizon > MAX_ROUTE {
+            return Err("Horizon exceeds 4096 ticks.");
+        }
+        let mut plan = Route {
+            best: None,
+            steps: 0,
+        };
+        if self.reached(from) {
+            publish(0, &[]);
+            plan.best = Some(Vec::new());
+            return Ok(plan);
+        }
+        let mut ceiling = horizon + 1;
+        let terrain = Terrain::new(self, 7.0);
+        // Try chains of complete jumps before branching on individual
+        // takeoffs. Reopen all arrivals for the wider search, including
+        // runs, impacts and midair corrections. Both spend the same budget.
+        for (probe, budget) in [(true, limit / 5), (false, limit)] {
+            if probe && budget < 12 {
+                continue;
+            }
+            let mut events = Events::new(from, view.start_yaw(), 6.0, &terrain);
+            while plan.steps < budget && (!probe || plan.best.is_none()) {
+                let Some(node) = events.take(ceiling) else {
+                    break
+                };
+                for target in aim::choices(self, node.player, probe) {
+                    if plan.steps == budget || node.word.len() + 1 >= ceiling {
+                        break;
+                    }
+                    let found = events.follow(
+                        self,
+                        &node,
+                        &mut plan.steps,
+                        budget,
+                        ceiling,
+                        |yaw, first| {
+                            let mut keys = target.keys;
+                            keys.jump = keys.jump && first;
+                            let split = keys.jump && target.air.is_none();
+                            let (angle, keys) = if first {
+                                (target.yaw, keys)
+                            } else {
+                                target.air.unwrap_or((target.yaw, keys))
+                            };
+                            let action = view.aim(yaw, angle, keys);
+                            let (next, input) = view.apply(yaw, action).unwrap();
+                            (action, input, view.memory(next), split)
+                        },
+                    );
+                    if let Some(word) = found {
+                        ceiling = word.len();
+                        publish(plan.steps, &word);
+                        plan.best = Some(word);
+                        if probe {
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        Ok(plan)
+    }
+}

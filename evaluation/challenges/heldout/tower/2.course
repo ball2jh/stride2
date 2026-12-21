@@ -1,0 +1,13 @@
+# Tower 2
+# Climb a spiral of single blocks around a pillar.
+# best 72 wrj-90,war45,war,war,war,war,war,war,war,warj-45,war135,war,war,war,war,war,war,war,wrj0,war135,war,war,war,war,war,war,war,warj90,war180,war135,war,war,war,war,war,war,wrj90,war-135,war,war,war,war,war,war,war,wrj180,war-135,war,war,war,war,war,war,war,warj,war180,war-90,war,war,war,war,war,war,warj,wr0,wr-135,wr,wr,wr,wr,wr,wr
+start 0 0 0
+goal 0 8 0
+fill 0 0 2  0 8 2
+stone 2 1 0
+stone 2 2 2
+stone 2 3 4
+stone 0 4 4
+stone -2 5 4
+stone -2 6 2
+stone -2 7 0

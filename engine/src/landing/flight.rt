@@ -1,0 +1,207 @@
+#![dialect(Rust)]
+
+//! Twelve-tick sprint jumps between stones at one height, in eight headings.
+//! This study predates the general movement code and keeps its own simplified
+//! collision. Both are compared with Minecraft.
+use crate::movement::{State, START};
+use crate::rules::{
+    HALF, LAUNCH_SPEED, MIN_SPEED, clip_face, damp, gravity, overlaps, resets, snap, spans,
+};
+use core::num::MaybeNan;
+
+ghost { from RattleIeee.Float use canonicalize };
+
+#[derive(Clone, Copy)]
+pub struct Heading {
+    pub(super) x: f64,
+    pub(super) z: f64,
+    ghost separated: { specs.Separated (canonicalize x) (canonicalize z) },
+}
+
+impl Heading {
+    // Mth rounds the lookup index. Cardinal zeros are exact and the
+    // diagonal components share one widened binary32 value.
+    #[total]
+    pub fn at(yaw: i32) -> Option<Self> {
+        let d = 0.7071067690849304;
+        let (x, z) = match yaw {
+            -135 => (d, -d),
+            -90 => (1.0, 0.0),
+            -45 => (d, d),
+            0 => (0.0, 1.0),
+            45 => (-d, d),
+            90 => (-1.0, 0.0),
+            135 => (-d, -d),
+            180 => (0.0, -1.0),
+            _ => return None,
+        };
+        Some(Self { x, z })
+    }
+}
+
+pub(super) const AIR_THRUST: f64 = 0.98f32 as f64 * 0.025999999f32 as f64;
+const LAUNCH_THRUST: f64 = 0.98f32 as f64 * LAUNCH_SPEED as f64;
+
+// The launch impulse rounds separately from forward thrust.
+#[total]
+pub(super) fn accelerate(v: f64, direction: f64, launch: bool) -> f64
+    ensures { canonicalize result ≡ specs.impulse (canonicalize v) (canonicalize direction) launch }
+{
+    let v = MaybeNan::new(v);
+    let h = MaybeNan::new(direction);
+    let speed = if launch {
+        (v + h * MaybeNan::new(0.2f64)) + MaybeNan::new(LAUNCH_THRUST) * h
+    } else {
+        v + MaybeNan::new(AIR_THRUST) * h
+    };
+    f64::from_bits(speed.to_bits())
+}
+
+// After a reset the next tick cannot reset again if collision preserves
+// horizontal velocity. The displacement may still snap to zero.
+#[total]
+pub(super) fn steer(vx: f64, vz: f64, heading: Heading, launch: bool) -> (f64, f64)
+    ensures velocity {
+        (canonicalize result.0, canonicalize result.1) ≡
+            specs.steer (canonicalize vx) (canonicalize vz)
+                (canonicalize heading.x) (canonicalize heading.z) launch
+    }
+    ensures separated {
+        specs.resets (canonicalize vx) (canonicalize vz) ≡ true →
+        specs.resets (specs.damp (canonicalize result.0) launch)
+            (specs.damp (canonicalize result.1) launch) ≡ false
+    }
+{
+    let (x, z) = if resets(vx, vz) { (0.0, 0.0) } else { (vx, vz) };
+    (
+        accelerate(x, heading.x, launch),
+        accelerate(z, heading.z, launch),
+    )
+}
+
+fn clip(p: &State, stone: &[(i32, i32)], axis_x: bool, other_move: f64, mut delta: f64) -> f64 {
+    let (along, across) = if axis_x { (p.x, p.z) } else { (p.z, p.x) };
+    for &(x, z) in stone {
+        // A preceding block can have reduced the motion below EPS.
+        delta = snap(delta);
+        if delta == 0.0 {
+            break;
+        }
+        let (a, b) = if axis_x { (x, z) } else { (z, x) };
+        if !spans(across, other_move, b as f64) {
+            continue;
+        }
+        delta = clip_face(along - HALF, along + HALF, a as f64, delta);
+    }
+    delta
+}
+
+// All stones share a top face. Resolve Y against the old footprint, then
+// move along the larger horizontal component first (X wins a tie).
+fn collide(p: &State, stone: &[(i32, i32)]) -> (f64, f64, bool) {
+    if p.y + p.vy >= 1.0 {
+        return (p.vx, p.vz, false);
+    }
+    let mut sides = Vec::new();
+    for &block in stone {
+        let (x, z) = (block.0 as f64, block.1 as f64);
+        if overlaps(
+            p.x - HALF + p.vx.min(0.0),
+            p.x + HALF + p.vx.max(0.0),
+            x,
+            x + 1.0,
+        ) && overlaps(
+            p.z - HALF + p.vz.min(0.0),
+            p.z + HALF + p.vz.max(0.0),
+            z,
+            z + 1.0,
+        ) {
+            sides.push(block);
+            if spans(p.x, 0.0, x) && spans(p.z, 0.0, z) {
+                return (snap(p.vx), snap(p.vz), true);
+            }
+        }
+    }
+    if sides.is_empty() {
+        return (p.vx, p.vz, false);
+    }
+    // Cursor3D visits X fastest. A second collider can snap the first
+    // collider's clipped result to zero even when it cannot block motion.
+    sides.sort_unstable_by_key(|&(x, z)| (z, x));
+    sides.dedup();
+    let mut dx = p.vx;
+    let mut dz = p.vz;
+    if dx.abs() < dz.abs() {
+        dz = clip(p, &sides, false, 0.0, dz);
+        dx = clip(p, &sides, true, dz, dx);
+    } else {
+        dx = clip(p, &sides, true, 0.0, dx);
+        dz = clip(p, &sides, false, dx, dz);
+    }
+    (dx, dz, false)
+}
+
+pub(super) fn step(p: &mut State, heading: Heading, stone: &[(i32, i32)]) {
+    let launch = p.grounded;
+    (p.vx, p.vz) = steer(p.vx, p.vz, heading, launch);
+    if p.vy.abs() < MIN_SPEED {
+        p.vy = 0.0;
+    }
+    if launch {
+        p.vy = 0.42f32 as f64;
+    }
+
+    let (dx, dz, landed) = collide(p, stone);
+    p.x += dx;
+    p.z += dz;
+    // Zero restitution still leaves a sign bit. Vanilla compares the
+    // requested and resolved deltas at a different tolerance from Shapes.
+    if (dx - p.vx).abs() >= 1.0e-5f32 as f64 {
+        p.vx = -p.vx * 0.0;
+    }
+    if (dz - p.vz).abs() >= 1.0e-5f32 as f64 {
+        p.vz = -p.vz * 0.0;
+    }
+    p.y += if landed { 1.0 - p.y } else { p.vy };
+    p.grounded = landed;
+    p.vy = gravity(if landed { 0.0 } else { p.vy });
+    p.vx = damp(p.vx, launch);
+    p.vz = damp(p.vz, launch);
+}
+
+/// Start at rest on (0,0,0), looking level. Hold sprint and forward,
+/// pressing jump only on tick one. Each pair names a stone cube's x and z.
+/// An absent start returns None. A missed landing still yields a trace.
+pub fn sprint_jump(headings: [Heading; 12], stone: &[(i32, i32)]) -> Option<[State; 12]> {
+    if !stone.contains(&(0, 0)) {
+        return None;
+    }
+    Some(arc(START, headings, stone))
+}
+
+fn arc(mut player: State, headings: [Heading; 12], stone: &[(i32, i32)]) -> [State; 12] {
+    let mut trace = [player; 12];
+    for i in 0..12 {
+        step(&mut player, headings[i], stone);
+        trace[i] = player;
+    }
+    trace
+}
+
+/// Launch every twelve ticks. A missed jump cannot launch the next one.
+pub fn sprint_route(headings: &[[Heading; 12]], stone: &[(i32, i32)]) -> Option<Vec<[State; 12]>> {
+    if !stone.contains(&(0, 0)) {
+        return None;
+    }
+    let mut player = START;
+    let mut trace = Vec::new();
+    for &inputs in headings {
+        if !player.grounded {
+            return None;
+        }
+        let jump = arc(player, inputs, stone);
+        player = jump[11];
+        trace.push(jump);
+    }
+    Some(trace)
+}

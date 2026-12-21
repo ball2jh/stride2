@@ -1,0 +1,94 @@
+# LC Bonus 6 1
+# Real map section. The start block is -32 53 -378 in "LC Bonus 6".
+# Cut automatically, so it may not follow the intended path.
+# best 38 wrj-45.66777,war-38.568996,war,war,war,war,war,war,war,war,war,war,war,war,wrj-73.847275,war-28.847277,war,war,war,war,war,war,war,war,war,war,war-45,war,wrj-33.278637,war94.865616,wr0,wr-83.74135,wr,wr,wr,wr,wr,wr
+start 0 0 0
+goal 9 -3 2
+fill 0 -4 -3  2 -4 -3
+fill 0 -4 -2  0 -4 7
+fill 2 -4 -2  2 -4 7
+fill -3 -4 -1  -1 -4 7
+fill 1 -4 0  1 -4 7
+fill 3 -4 2  3 -4 7
+fill 4 -4 3  4 -4 7
+fill 5 -4 4  5 -4 7
+fill 6 -4 5  6 -4 7
+fill 8 -4 5  10 -4 7
+fill 7 -4 6  7 -4 7
+fill 11 -4 6  13 -2 7
+fill 0 -3 -3  0 -2 -3
+fill 2 -3 -3  2 -2 -3
+fill -3 -3 -1  -1 -3 -1
+fill -3 -3 0  -3 5 7
+fill 0 -3 0  2 -3 0
+fill 2 -3 1  2 -1 1
+fill 3 -3 2  4 5 2
+fill 5 -3 3  5 1 3
+fill 7 -3 3  7 -1 3
+stone 9 -3 3
+fill 6 -3 4  6 -2 4
+fill 10 -3 4  10 -3 5
+fill 7 -3 5  9 -3 5
+fill -2 -3 7  10 5 7
+stone 1 -2 -3
+fill 0 -2 -2  0 -2 -1
+fill 2 -2 -2  2 -2 0
+fill -3 -2 -1  -2 -2 -1
+fill -1 -2 0  -1 5 0
+stone 1 -2 0
+fill 6 -2 2  8 -2 2
+fill 8 -2 3  8 -2 5
+stone 7 -2 4
+fill 9 -2 6  10 -2 6
+stone -3 -1 -1
+fill -2 -1 0  -2 1 0
+stone 0 -1 0
+fill 1 -1 1  1 5 1
+fill 7 -1 1  9 -1 1
+stone 6 -1 3
+stone 9 -1 3
+fill 8 -1 4  8 0 4
+fill 9 -1 5  13 0 5
+fill 13 -1 6  13 5 7
+fill 11 -1 7  12 5 7
+fill 2 0 2  2 5 2
+fill 6 0 2  7 0 2
+fill 8 0 3  8 1 3
+fill -3 1 -1  -3 5 -1
+fill 0 1 1  0 5 1
+fill 6 1 2  6 5 2
+stone 7 1 3
+fill 9 1 4  13 1 4
+fill 13 1 5  13 5 5
+fill -2 2 -1  -2 5 -1
+fill 5 2 2  5 5 2
+fill 7 2 2  8 2 2
+fill 9 2 3  13 2 3
+fill 13 2 4  13 5 4
+fill -3 3 -2  -3 5 -2
+fill 9 3 0  9 3 2
+stone 8 3 1
+fill 7 3 2  7 5 2
+stone 10 3 2
+fill 12 3 2  13 3 2
+stone 11 3 3
+fill 13 3 3  13 5 3
+fill -3 4 -3  -3 5 -3
+fill 9 4 1  12 4 1
+fill 8 4 2  8 5 2
+fill 11 4 2  11 5 2
+fill 13 4 2  13 5 2
+stone -2 5 -2
+stone -1 5 -1
+fill -2 5 0  -2 5 6
+stone 0 5 0
+fill 8 5 0  10 5 1
+fill -1 5 1  -1 5 6
+stone 2 5 1
+stone 7 5 1
+stone 13 5 1
+fill 0 5 2  1 5 6
+fill 9 5 2  10 5 6
+fill 12 5 2  12 5 6
+fill 2 5 3  8 5 6
+fill 11 5 3  11 5 6

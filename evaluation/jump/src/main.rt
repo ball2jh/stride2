@@ -1,6 +1,7 @@
 #![dialect(Rust)]
 
-use motion::{Heading, State, sprint_route, landing::MAX_JUMPS};
+use motion::State;
+use motion::landing::{Heading, sprint_route, MAX_JUMPS};
 use std::process::ExitCode;
 
 fn main() -> ExitCode {

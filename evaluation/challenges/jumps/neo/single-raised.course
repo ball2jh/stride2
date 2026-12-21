@@ -1,0 +1,8 @@
+# Neo: single raised
+# Single neo landing one block higher.
+# best 26 war45,war,war,war,war,wrj0,war,war,war,war,war,war,war,war,war,war,war,wrj18.056664,war63.056664,war,war,war,war,war,war,war
+start 0 0 0
+goal 0 1 7
+fill 0 0 1  0 0 5
+fill 0 1 6  0 3 6
+fill 0 1 8  0 1 11

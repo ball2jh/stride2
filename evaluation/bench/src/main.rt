@@ -1,7 +1,6 @@
 #![dialect(Rust)]
 
-use motion::{Heading, sprint_route};
-use motion::landing::{price_bound, search, Method, YAWS, MAX_JUMPS};
+use motion::landing::{Heading, sprint_route, price_bound, search, Method, YAWS, MAX_JUMPS};
 use std::time::Instant;
 
 fn course(pattern: &[i32]) -> (Vec<(i32, i32)>, Vec<i32>) {

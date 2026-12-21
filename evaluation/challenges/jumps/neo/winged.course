@@ -1,0 +1,9 @@
+# Neo: winged
+# Double neo with the far end of the wall one block wider and the other side closed. No route is known.
+# best unknown
+start 0 0 0
+goal 0 0 8
+fill 0 0 1  0 0 5
+fill 0 0 9  0 0 12
+fill -1 1 6  0 2 7
+fill 1 1 7  1 2 7

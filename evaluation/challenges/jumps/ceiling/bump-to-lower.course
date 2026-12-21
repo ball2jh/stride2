@@ -1,0 +1,12 @@
+# Ceiling: bump to lower
+# A low ceiling cuts the jump short above a lower landing.
+# best 33 wrj,war45,war,war,war,war,war,war,war,war,war,war,wrj0,war45,wrj0,war45,war,wrj0,war45,war,wrj0,war45,war,warj-45,war90,war,wrj9.707236,war54.707237,war,war,war,war,war
+start 0 0 0
+goal 0 -1 12
+fill -1 -1 12  -1 -1 16
+fill 1 -1 12  1 -1 16
+fill 0 -1 13  0 -1 16
+fill -1 0 0  -1 0 8
+fill 1 0 0  1 0 8
+fill 0 0 1  0 0 8
+fill -2 3 4  2 3 9

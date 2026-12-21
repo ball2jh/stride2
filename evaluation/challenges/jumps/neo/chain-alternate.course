@@ -1,0 +1,10 @@
+# Neo: chain alternate
+# Two single neos in a row, forced to opposite sides.
+# best 46 wrj,war45,war,war,war,war,war90,war,war,war,war,war,war45,war,war90,war,wrj0,war45,war,war,war,war,war-45,war,war,war,war,war,war,war0,war,war,war,war,wrj,war45,war,war,war,war,wr90,wr,wr,wr,wr,wr
+start 0 0 0
+goal 0 0 11
+fill 0 0 1  0 0 5
+fill 0 0 7  0 0 9
+fill 0 0 12  0 0 13
+fill 0 1 6  1 2 6
+fill -1 1 10  0 2 10

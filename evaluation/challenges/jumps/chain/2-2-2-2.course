@@ -1,0 +1,8 @@
+# Chain: 2 2 2 2
+# Four 2-block gaps between single blocks.
+# best 48 wrj,war45,war,war,war,war,war,war,war,war,war,war,wrj0,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj43.043243,war-63.00743,war,war,war,war,war,war,war,war,war,war,wrj0,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
+start 0 0 0
+goal 0 0 12
+stone 0 0 3
+stone 0 0 6
+stone 0 0 9

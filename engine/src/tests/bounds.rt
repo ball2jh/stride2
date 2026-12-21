@@ -1,0 +1,252 @@
+#![dialect(Rust)]
+
+use super::{advance, hold};
+use crate::{Course, Input, Keys, Player, MAX_TICKS, SPAWN};
+use crate::bounds::reach::{Reach, edge};
+use crate::rules::gravity;
+
+#[test]
+fn spawn_and_input_contract() {
+    for text in [
+        "",
+        "start 0 0 0",
+        "goal 0 0 1",
+        "start 1 0 0\ngoal 0 0 1",
+        "start 0 0 0\ngoal 0 1 0",
+        "start 0 0 0\ngoal 0 0 1\ngoal 0 0 2",
+        "start 0 0 0\ngoal 0 0 1 2",
+        "start 0 0 0\nstone 0 0 1\ngoal 0 320 0",
+    ] {
+        assert!(Course::parse(text).is_err());
+    }
+    let c = Course::parse("start 0 0 0 # origin\ngoal 0 0 0").unwrap();
+    let plan = c
+        .plan_grid(0, 0, |t, w| assert!(t==0 && w.is_empty()))
+        .unwrap();
+    assert!(plan.lower==0 && plan.best.unwrap().is_empty());
+    assert!(c.plan_grid(MAX_TICKS+1,0,|_,_| ()).is_err());
+    assert!(Input::from_code(32).is_none());
+    let first = advance(&c, SPAWN, 0);
+    assert!(!first.motion.grounded && first.motion.y==1.0);
+    assert!(c.world.tick(first,Input::from_code(16).unwrap()).is_none());
+    assert!(c.reached(advance(&c,first,0)));
+    assert!(advance(&c,SPAWN,9).motion.z > first.motion.z);
+}
+
+// Enumerate even the controls the event queue never generates. Check the
+// suffix bound independently at every feasible prefix, including walls.
+fn brute(c: &Course, reach: &Reach, p: Player, left: usize) -> Option<usize> {
+    if c.reached(p) {
+        return Some(0);
+    }
+    if left == 0 {
+        return None;
+    }
+    let mut shortest = None;
+    for code in 0..32 {
+        if let Some(next) = c.world.tick(p, Input::from_code(code).unwrap()) {
+            if let Some(n) = brute(c, reach, next, left - 1) {
+                shortest = Some(shortest.unwrap_or(n + 1).min(n + 1));
+            }
+        }
+    }
+    if let Some(n) = shortest {
+        assert!(reach.possible(c,p,n));
+    }
+    shortest
+}
+
+#[test]
+fn refinement_agrees_with_full_input_trees() {
+    let reach = Reach::new(4);
+    for goal in [
+        "0 0 1", "1 0 1", "-1 0 0", "0 1 1", "0 -1 1", "0 0 2", "-1 0 -1",
+    ] {
+        for obstacle in ["", "stone 0 3 0", "stone 1 1 0"] {
+            let c = Course::parse(&format!("start 0 0 0\ngoal {goal}\n{obstacle}")).unwrap();
+            let answer = brute(&c, &reach, SPAWN, 4);
+            let plan = c.plan_grid(4, 1000000, |_, _| ()).unwrap();
+            assert!(plan.lower == answer.unwrap_or(5));
+            assert!(plan.best.as_ref().map(|word| word.len()) == answer);
+        }
+    }
+}
+
+#[test]
+fn interruption_does_not_discard_a_prefix() {
+    let c = Course::parse("start 0 0 0\ngoal 1 0 1").unwrap();
+    let mut lower = 0;
+    let mut upper = 5;
+    for limit in 0..=120 {
+        let run = c
+            .plan_grid(4, limit, |at, word| {
+                assert!(at<=limit && word.len()<upper+1);
+                let mut p = SPAWN;
+                for &code in word {
+                    p = advance(&c, p, code);
+                }
+                assert!(c.reached(p));
+            })
+            .unwrap();
+        assert!(run.steps<=limit && lower<=run.lower && run.lower<=3);
+        lower = run.lower;
+        let new_upper = run.best.as_ref().map_or(5, |word| word.len());
+        assert!(3<=new_upper && new_upper<=upper);
+        upper = new_upper;
+    }
+    assert!(lower==3 && upper==3);
+}
+
+#[test]
+fn certificate_matches_every_legal_corner_route() {
+    let c = Course::parse("start 0 0 0\ngoal 1 0 1").unwrap();
+    let mut legal = 0;
+    let mut winners = 0;
+    for a in 0..32 {
+        let first = advance(&c, SPAWN, a);
+        assert!(!first.motion.grounded && !c.reached(first));
+        for b in 0..16 {
+            let second = advance(&c, first, b);
+            assert!(!c.reached(second));
+            for d in 0..32 {
+                let accepted = c.certified_corner(&[a, b, d]);
+                if let Some(last) = c.world.tick(second, Input::from_code(d).unwrap()) {
+                    legal += 1;
+                    assert!(accepted == c.reached(last));
+                    if accepted {
+                        winners += 1;
+                    }
+                } else {
+                    assert!(!accepted);
+                }
+            }
+        }
+    }
+    assert!(legal == 12288 && winners == 112);
+    assert!(!c.certified_corner(&[8,8]));
+    assert!(!c.certified_corner(&[8,8,8,8]));
+    assert!(!c.certified_corner(&[8,255,8]));
+    // Same goal and word, different geometry. Same geometry, different goal.
+    for text in [
+        "start 0 0 0\ngoal 1 0 1\nstone 0 3 0",
+        "start 0 0 0\nstone 1 0 1\ngoal 0 0 0",
+    ] {
+        assert!(!Course::parse(text).unwrap().certified_corner(&[8,8,8]));
+    }
+}
+
+#[test]
+fn ascent_depends_on_every_height() {
+    for (goal, lower) in [("0 1 2", 9), ("-2 1 0", 9), ("0 2 5", 18), ("4 2 4", 18)] {
+        let layout = format!("start 0 0 0\nstone 0 1 2\nstone 2 1 2\ngoal {goal}");
+        let c = Course::parse(&layout).unwrap();
+        assert!(c.ascent_lower() == lower);
+        let result = c.plan_grid(lower, lower as u64, |_, _| ()).unwrap();
+        assert!(result.lower == lower && result.best.unwrap().len() == lower);
+        assert!(result.steps == lower as u64 && result.refinement_steps == 0);
+        for extra in [
+            "stone 0 -1 -1",
+            "stone 3 3 3",
+            "stone 0 4 1",
+            "stone 0 319 9",
+        ] {
+            let outside = Course::parse(&format!("{layout}\n{extra}")).unwrap();
+            assert!(outside.ascent_lower() == 0);
+        }
+    }
+}
+
+// Exercise the full collision loop to the first attainable tick. Branch on
+// jump timing on the ground and on two different steering inputs in air.
+// This is exhaustive only for that subset. AnTT covers every vertical move.
+fn first_ascent(c: &Course, p: Player, yaw: u8, t: usize, end: usize) -> usize {
+    if c.reached(p) {
+        return t;
+    }
+    if t == end {
+        return end + 1;
+    }
+    let forward = 8 + (yaw + 1) % 8;
+    let other = if p.motion.grounded { 16 + yaw } else { yaw };
+    first_ascent(c, advance(c, p, forward), yaw, t + 1, end).min(first_ascent(
+        c,
+        advance(c, p, other),
+        yaw,
+        t + 1,
+        end,
+    ))
+}
+
+#[test]
+fn ascent_through_real_collisions() {
+    for (blocks, yaw, end) in [
+        ("goal 0 1 2", 0, 9),
+        ("stone 2 1 2\ngoal 4 2 4", 7, 18),
+        ("stone 0 4 1\ngoal 0 1 2", 0, 7),
+    ] {
+        let c = Course::parse(&format!("start 0 0 0\n{blocks}")).unwrap();
+        assert!(first_ascent(&c, SPAWN, yaw, 0, end) == end);
+        assert!(c.ascent_lower() == if end == 7 { 0 } else { end });
+    }
+}
+
+#[test]
+fn gap_requires_a_clear_axis_and_one_floor_height() {
+    for target in ["2 0 3", "3 0 2", "-3 0 1", "0 0 -3", "0 0 27"] {
+        let c = Course::parse(&format!("start 0 0 0\ngoal {target}")).unwrap();
+        assert!(c.gap_lower() == 12);
+    }
+    for extra in ["stone 1 0 0", "stone 5 0 -3", "stone -3 0 3"] {
+        let c = Course::parse(&format!("start 0 0 0\n{extra}\ngoal 2 0 3")).unwrap();
+        assert!(c.gap_lower() == 12);
+    }
+    for extra in [
+        "stone 0 0 1",
+        "stone 0 0 2",
+        "stone 0 0 -2",
+        "stone 1 3 0",
+        "stone 4 -1 3",
+    ] {
+        let c = Course::parse(&format!("start 0 0 0\n{extra}\ngoal 2 0 3")).unwrap();
+        assert!(c.gap_lower() == 0);
+    }
+    for target in ["2 0 2", "-2 0 -2", "0 1 3", "3 -1 0", "0 0 0"] {
+        let c = Course::parse(&format!("start 0 0 0\ngoal {target}")).unwrap();
+        assert!(c.gap_lower() == 0);
+    }
+}
+
+#[test]
+fn any_keys_fit_the_travel_table() {
+    let c = Course::parse("start 0 0 0\nstone 0 3 0\ngoal 0 1 1").unwrap();
+    let mut v = 0u16;
+    while v <= 400 {
+        for bits in 0..288u32 {
+            let keys = Keys {
+                ahead: (bits % 3) as i8 - 1,
+                strafe: (bits / 3 % 3) as i8 - 1,
+                sprint: bits / 9 % 2 == 1,
+                jump: bits / 18 % 2 == 1,
+            };
+            let ground = bits / 36 % 2 == 1;
+            if keys.jump && !ground {
+                continue;
+            }
+            let mut p = SPAWN;
+            p.motion.grounded = ground;
+            p.sprinting = bits / 72 % 2 == 1;
+            p.hard_wall = bits / 144 == 1;
+            p.motion.vx = v as f64 / 1000.0;
+            p.motion.vz = -p.motion.vx;
+            p.motion.vy = gravity(0.0);
+            let (distance, speed) = edge(v, ground, keys.jump);
+            for yaw in [0.0f32, 45.0, -61.3, 133.7] {
+                let q = hold(&c, p, yaw, keys).motion;
+                assert!((q.x - p.motion.x).abs() * 1000.0 <= distance as f64);
+                assert!((q.z - p.motion.z).abs() * 1000.0 <= distance as f64);
+                assert!(q.vx.abs().max(q.vz.abs()) * 1000.0 <= speed as f64);
+            }
+        }
+        v += 25;
+    }
+}

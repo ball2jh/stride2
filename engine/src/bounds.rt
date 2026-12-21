@@ -1,0 +1,11 @@
+#![dialect(Rust)]
+
+//! Limits no route can beat, under stated assumptions. The certificates cover
+//! special layouts. The grid search covers one restricted set of inputs. All
+//! of them assume the player starts at rest on the origin block.
+
+mod certificate;
+mod grid;
+pub(crate) mod reach;
+
+pub use grid::{GridPlan, MAX_TICKS};

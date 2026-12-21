@@ -1,0 +1,9 @@
+# Neo: winged landing right
+# Single neo with a wall beside the landing on the way in.
+# best 27 war45,war,war,warj0,war45,war,war,war,war,war0,war,war,war,war,war,wrj,war90,war,war,war,war,war,war,wr,war180,wr45,wr
+start 0 0 0
+goal 0 0 7
+fill 0 0 1  0 0 5
+fill 0 0 8  0 0 11
+fill 0 1 6  0 2 6
+fill -1 1 7  -1 2 7

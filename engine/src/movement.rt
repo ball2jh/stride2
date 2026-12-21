@@ -1,0 +1,278 @@
+#![dialect(Rust)]
+
+//! One client tick on a dry world. Any view angle, with forward, back, left,
+//! right, sprint and jump. Auto-jump and the sprint window are off. No sneaking,
+//! entities, effects, fluids or world border.
+use crate::rules::{
+    HALF, HEIGHT, STEP, EPS, TOL, FORWARD, DIAGONAL, damp, drive, floor_hit, gravity,
+    overlaps_face, resets, snap, clip_face, vertical_speed,
+};
+use crate::world::World;
+
+#[derive(Clone, Copy)]
+pub struct State {
+    pub x: f64,
+    pub y: f64,
+    pub z: f64,
+    pub vx: f64,
+    pub vy: f64,
+    pub vz: f64,
+    pub grounded: bool,
+}
+
+pub(crate) const START: State = State {
+    x: 0.5,
+    y: 1.0,
+    z: 0.5,
+    vx: 0.0,
+    vy: 0.0,
+    vz: 0.0,
+    grounded: true,
+};
+
+#[derive(Clone, Copy)]
+pub struct Player {
+    pub motion: State,
+    pub sprinting: bool,
+    pub hard_wall: bool,
+}
+
+pub const SPAWN: Player = Player {
+    motion: START,
+    sprinting: false,
+    hard_wall: false,
+};
+
+#[derive(Clone, Copy)]
+pub(crate) struct Direction {
+    pub(crate) x: f64,
+    pub(crate) z: f64,
+}
+
+impl Direction {
+    fn times(self, sign: i8) -> Self {
+        Self {
+            x: self.x * sign as f64,
+            z: self.z * sign as f64,
+        }
+    }
+}
+
+/// Movement keys during one tick. Opposite keys cancel in the client, so one
+/// signed field per axis covers them. Forward and left are positive.
+#[derive(Clone, Copy, PartialEq)]
+pub struct Keys {
+    pub ahead: i8,
+    pub strafe: i8,
+    pub sprint: bool,
+    pub jump: bool,
+}
+
+#[derive(Clone, Copy)]
+pub struct Input {
+    pub(crate) heading: Direction,
+    pub(crate) keys: Keys,
+}
+
+// The rotated thrust before scaling by speed. Two held keys use the smaller
+// component. A single key still carries the other axis's signed zero.
+struct Push {
+    main: Direction,
+    side: Direction,
+    both: bool,
+}
+
+impl Input {
+    // None when no direction key is held.
+    fn push(self) -> Option<Push> {
+        let k = self.keys;
+        let h = self.heading;
+        let left = Direction { x: h.z, z: -h.x };
+        if k.ahead != 0 {
+            let side = if k.strafe != 0 {
+                left.times(k.strafe)
+            } else {
+                left
+            };
+            return Some(Push {
+                main: h.times(k.ahead),
+                side,
+                both: k.strafe != 0,
+            });
+        }
+        if k.strafe != 0 {
+            return Some(Push {
+                main: left.times(k.strafe),
+                side: h,
+                both: false,
+            });
+        }
+        None
+    }
+}
+
+impl World {
+    /// One client tick. None if jump is pressed in the air.
+    pub fn tick(&self, player: Player, input: Input) -> Option<Player> {
+        let mut p = player.motion;
+        let ground = p.grounded;
+        let keys = input.keys;
+        if keys.jump && !ground {
+            return None;
+        }
+        // Sprint outlasts its key. Releasing forward or last tick's hard hit
+        // stops it, even while the key is held. It can restart in the air.
+        let sprint = keys.ahead > 0 && !player.hard_wall && (player.sprinting || keys.sprint);
+        if resets(p.vx, p.vz) {
+            p.vx = 0.0;
+            p.vz = 0.0;
+        }
+        p.vy = vertical_speed(p.vy, keys.jump);
+        let push = input.push();
+        let zero = Direction { x: 0.0, z: 0.0 };
+        let (main, side, both) = match &push {
+            Some(q) => (q.main, q.side, q.both),
+            None => (zero, zero, false),
+        };
+        let x = drive(p.vx, main.x, side.x, ground, sprint, both, keys.jump);
+        let z = drive(p.vz, main.z, side.z, ground, sprint, both, keys.jump);
+        let v = [x, p.vy, z];
+        let d = self.collide(p, v);
+        let moved = length2(d);
+        if moved > EPS || length2(v) - moved < EPS {
+            p.x += d[0];
+            p.y += d[1];
+            p.z += d[2];
+        }
+        let hit_x = (x - d[0]).abs() >= TOL;
+        let hit_z = (z - d[2]).abs() >= TOL;
+        let vertical = p.vy != d[1];
+        p.grounded = floor_hit(p.vy, d[1]);
+        p.vy = gravity(if vertical { 0.0 } else { p.vy });
+        p.vx = damp(if hit_x { -x * 0.0 } else { x }, ground);
+        p.vz = damp(if hit_z { -z * 0.0 } else { z }, ground);
+        Some(Player {
+            motion: p,
+            sprinting: sprint,
+            hard_wall: (hit_x || hit_z) && !minor(push, d),
+        })
+    }
+
+    fn collect(&self, body: Body, v: Vector, below: f64) -> Vec<Vector> {
+        // Integer cells strictly inside the swept box, X fastest.
+        let mut lo = [0i32; 3];
+        let mut hi = [0i32; 3];
+        for i in 0..3 {
+            let drop = if i == 1 { below } else { 0.0 };
+            lo[i] = (body.lo[i] + v[i].min(0.0) - drop).floor() as i32;
+            hi[i] = (body.hi[i] + v[i].max(0.0)).ceil() as i32;
+        }
+        let mut blocks = Vec::new();
+        for z in lo[2]..hi[2] {
+            for y in lo[1]..hi[1] {
+                for x in lo[0]..hi[0] {
+                    if self.contains(x, y, z) {
+                        blocks.push([x as f64, y as f64, z as f64]);
+                    }
+                }
+            }
+        }
+        blocks
+    }
+
+    fn collide(&self, p: State, v: Vector) -> Vector {
+        let mut body = Body {
+            lo: [p.x - HALF, p.y, p.z - HALF],
+            hi: [p.x + HALF, p.y + HEIGHT, p.z + HALF],
+        };
+        let d = body.resolve(v, &self.collect(body, v, 0.0));
+        let landed = floor_hit(v[1], d[1]);
+        if !(p.grounded || landed) || (v[0] == d[0] && v[2] == d[2]) {
+            return d;
+        }
+        // A grounded player can cross a gap by stepping back up to the
+        // original floor. Full cubes have at most one face in a 0.6 step.
+        if landed {
+            body.shift(1, d[1]);
+        }
+        let blocks = self.collect(body, [v[0], STEP, v[2]], if landed { 0.0 } else { TOL });
+        for b in &blocks {
+            for face in [b[1], b[1] + 1.0] {
+                let height = (face - body.lo[1]) as f32;
+                if height >= 0.0 && height <= 0.6 && height != d[1] as f32 {
+                    let mut up = body.resolve([v[0], height as f64, v[2]], &blocks);
+                    if horizontal2(up) > horizontal2(d) {
+                        up[1] -= p.y - body.lo[1];
+                        return up;
+                    }
+                    return d;
+                }
+            }
+        }
+        d
+    }
+}
+
+type Vector = [f64; 3];
+
+fn length2(v: Vector) -> f64 {
+    v[0] * v[0] + v[1] * v[1] + v[2] * v[2]
+}
+
+fn horizontal2(v: Vector) -> f64 {
+    v[0] * v[0] + v[2] * v[2]
+}
+
+fn minor(push: Option<Push>, d: Vector) -> bool {
+    let Some(Push { main, side, both }) = push else {
+        return false;
+    };
+    let f = if both { DIAGONAL } else { FORWARD };
+    let l = if both { f } else { 0.0 };
+    let x = f * main.x + l * side.x;
+    let z = f * main.z + l * side.z;
+    let m = horizontal2(d);
+    if m < TOL {
+        return false;
+    }
+    let cosine = (x * d[0] + z * d[2]) / ((x * x + z * z) * m).sqrt();
+    cosine <= 1.0 && cosine >= -1.0 && cosine.acos_nearest() < 0.13962633907794952
+}
+
+#[derive(Clone, Copy)]
+struct Body {
+    lo: Vector,
+    hi: Vector,
+}
+
+impl Body {
+    fn shift(&mut self, axis: usize, by: f64) {
+        self.lo[axis] += by;
+        self.hi[axis] += by;
+    }
+
+    fn resolve(mut self, mut d: Vector, blocks: &[Vector]) -> Vector {
+        let order = if d[0].abs() < d[2].abs() {
+            [1, 2, 0]
+        } else {
+            [1, 0, 2]
+        };
+        for i in order {
+            if d[i] == 0.0 {
+                continue;
+            }
+            for b in blocks {
+                d[i] = snap(d[i]);
+                if d[i] == 0.0 {
+                    break;
+                }
+                if !(0..3).all(|j| i == j || overlaps_face(self.lo[j], self.hi[j], b[j])) {
+                    continue;
+                }
+                d[i] = clip_face(self.lo[i], self.hi[i], b[i], d[i]);
+            }
+            self.shift(i, d[i]);
+        }
+        d
+    }
+}

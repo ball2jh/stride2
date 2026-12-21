@@ -1,0 +1,84 @@
+# Journey 10
+# About 20 platforms and 53 blocks from start to goal.
+# best 192 wrj90,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj99.13932,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj90,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj36.09434,war100.56651,war,war,war,war,war,war,war,war,war,war,wrj84.68013,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj158.73534,war84.01229,war,war,war,war,war,war,war,war,war,war,wrj131.9533,war176.9533,war,war,war,war,war,war,war,war,war,war,wrj124.50878,war169.50877,war,war,war,war,war,war,war,war,war,war,wrj153.5483,war-161.4517,war,war,war,war,war,war,war,war,war,war,wrj68.77882,war165.28769,war,war,war,war,war,war,war,war,war,war,wrj-169.7058,war-124.7058,war,war,war,war,war,war,war,war,war,war,wrj-180,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj121.823654,war166.82365,war,war,war,war,war,war,war,war,war,war,wrj129.66354,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj109.292465,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj90,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
+start 0 0 0
+goal -48 0 -22
+stone -48 0 -25
+fill -45 0 -25  -45 3 -25
+stone -41 0 -25
+stone -49 0 -22
+fill -45 0 -22  -44 0 -22
+fill -42 0 -22  -42 0 -21
+fill -37 0 -22  -37 3 -22
+stone -48 0 -21
+stone -45 0 -21
+stone -41 0 -21
+fill -39 0 -20  -38 0 -20
+stone -34 0 -20
+fill -48 0 -19  -48 3 -19
+fill -46 0 -19  -46 3 -19
+stone -39 0 -19
+stone -44 0 -18
+fill -41 0 -18  -41 3 -18
+fill -38 0 -18  -37 0 -18
+stone -37 0 -17
+fill -35 0 -17  -35 0 -16
+fill -32 0 -17  -32 3 -17
+fill -39 0 -16  -39 3 -16
+stone -36 0 -16
+stone -39 0 -14
+stone -31 0 -14
+fill -34 0 -13  -33 0 -13
+stone -37 0 -12
+stone -34 0 -12
+stone -29 0 -12
+fill -33 0 -11  -33 0 -10
+stone -34 0 -10
+stone -36 0 -8
+fill -28 0 -8  -28 3 -8
+fill -31 0 -7  -30 0 -7
+stone -34 0 -6
+stone -31 0 -6
+fill -28 0 -6  -28 3 -6
+fill -30 0 -5  -30 0 -4
+stone -29 0 -4
+fill -27 0 -4  -27 3 -4
+fill -28 0 -3  -28 0 -2
+stone -24 0 -3
+fill -10 0 -3  -10 3 -3
+fill -6 0 -3  -6 0 -1
+fill -2 0 -3  -2 3 -3
+stone -33 0 -2
+stone -29 0 -2
+fill -23 0 -1  -23 3 -1
+stone -20 0 -1
+fill -13 0 -1  -13 3 -1
+fill -9 0 -1  -9 0 0
+stone -5 0 -1
+fill -30 0 0  -30 3 0
+fill -27 0 0  -26 0 0
+fill -19 0 0  -19 3 0
+stone -15 0 0
+stone -10 0 0
+fill -2 0 0  -1 0 0
+fill -26 0 1  -24 0 1
+fill -12 0 1  -12 0 2
+stone -2 0 1
+stone -24 0 2
+fill -21 0 2  -20 0 2
+fill -16 0 2  -15 0 2
+stone -11 0 2
+fill -3 0 2  -3 3 2
+fill -27 0 3  -27 3 3
+stone -21 0 3
+fill -19 0 3  -18 0 3
+stone -15 0 3
+fill -6 0 3  -6 3 3
+stone -25 0 4
+stone -18 0 4
+fill -8 0 4  -8 3 4
+stone -10 0 5
+fill -21 0 6  -21 3 6
+stone -17 0 6
+stone -14 0 6
+fill -6 1 -3  -6 3 -3

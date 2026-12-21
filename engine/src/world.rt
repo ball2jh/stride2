@@ -1,0 +1,98 @@
+#![dialect(Rust)]
+
+//! Which cells are solid. New block shapes belong here.
+
+pub type Block = (i32, i32, i32);
+
+/// Full stone cubes. Everything else is air.
+pub struct World {
+    pub(crate) blocks: Vec<Block>,
+    pub(crate) bottom: i32,
+    pub(crate) grid: Grid,
+}
+
+// Occupancy of the bounding box. Worlds too sparse for that stay a list.
+pub(crate) struct Grid {
+    corner: Block,
+    size: [usize; 3],
+    pub(crate) cells: Vec<bool>,
+}
+
+const MAX_CELLS: usize = 1 << 25;
+
+impl Grid {
+    fn new(blocks: &[Block]) -> Self {
+        if blocks.is_empty() {
+            return Self {
+                corner: (0, 0, 0),
+                size: [0; 3],
+                cells: Vec::new(),
+            };
+        }
+        let mut lo = [i32::MAX; 3];
+        let mut hi = [i32::MIN; 3];
+        for &(x, y, z) in blocks {
+            for (i, v) in [x, y, z].into_iter().enumerate() {
+                lo[i] = lo[i].min(v);
+                hi[i] = hi[i].max(v);
+            }
+        }
+        let mut size = [0; 3];
+        for i in 0..3 {
+            size[i] = (hi[i] - lo[i]) as usize + 1;
+        }
+        let mut grid = Self {
+            corner: (lo[0], lo[1], lo[2]),
+            size,
+            cells: Vec::new(),
+        };
+        if size[0] <= MAX_CELLS
+            && size[2] <= MAX_CELLS / size[0]
+            && size[1] <= MAX_CELLS / size[0] / size[2]
+        {
+            grid.cells = vec![false; size[0] * size[1] * size[2]];
+            for &(x, y, z) in blocks {
+                let i = grid.index(x, y, z).unwrap();
+                grid.cells[i] = true;
+            }
+        }
+        grid
+    }
+
+    fn index(&self, x: i32, y: i32, z: i32) -> Option<usize> {
+        let (a, b, c) = self.corner;
+        if x < a || y < b || z < c {
+            return None;
+        }
+        let (x, y, z) = ((x - a) as usize, (y - b) as usize, (z - c) as usize);
+        let [w, h, d] = self.size;
+        if x >= w || y >= h || z >= d {
+            return None;
+        }
+        Some((z * h + y) * w + x)
+    }
+}
+
+impl World {
+    pub fn new(mut blocks: Vec<Block>) -> Self {
+        // Cursor3D visits X fastest. Even the order of snaps can matter.
+        blocks.sort_unstable_by_key(|&(x, y, z)| (z, y, x));
+        blocks.dedup();
+        let bottom = blocks.iter().map(|b| b.1).min().unwrap_or(0);
+        Self {
+            grid: Grid::new(&blocks),
+            blocks,
+            bottom,
+        }
+    }
+
+    pub fn contains(&self, x: i32, y: i32, z: i32) -> bool {
+        if self.grid.cells.is_empty() {
+            return self
+                .blocks
+                .binary_search_by_key(&(z, y, x), |&(x, y, z)| (z, y, x))
+                .is_ok();
+        }
+        self.grid.index(x, y, z).is_some_and(|i| self.grid.cells[i])
+    }
+}

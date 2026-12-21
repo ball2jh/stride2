@@ -17,6 +17,12 @@ or use `./stride bazel` for individual targets.
 - Keep the evidence straight. A proof establishes its stated contract.
   Independent vanilla replay tests the model. A search timeout says nothing
   about impossibility. State the assumptions behind a bound or record.
+- Keep the [module order](README.md#find-your-way-around). Movement rules have
+  one home, checked against Minecraft. Search may guess, but only a simulated
+  tick produces a route, and only bounds may rule one out.
+- Judge a planning idea with `./stride challenge` before and after. Keep it if
+  it helps, and delete it with its options if it does not. Confirm a finished
+  change on `heldout`. Add a challenge when something new breaks.
 - Let types, code, contracts and executable cases carry what they can.
   Explain surprising behavior and hard-won reasoning once, near its use.
   Remove obsolete explanations as freely as obsolete code.

@@ -1,0 +1,9 @@
+# Ceiling 1
+# A run under a low ceiling into jumps between ledges.
+# best 50 wrj-90,war-45,war,wrj-90,war0,war,wrj-45,war,war,wrj-90,war-45,war,wrj-90,war,war,war,war,war,war-45,war,war,wrj-90,war-45,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj,war0,war,war,war,war,wr,wr,wr,wr,wr,wr,wr,wr
+start 0 0 0
+goal 16 -2 3
+stone 13 -1 0
+fill 1 0 0  5 0 0
+stone 8 1 0
+fill 0 3 0  4 3 0

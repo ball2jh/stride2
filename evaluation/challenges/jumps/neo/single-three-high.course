@@ -1,0 +1,9 @@
+# Neo: single three high
+# Single neo under a ceiling three blocks above the floor.
+# best 26 war45,war,war0,warj,war45,war,war,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,wr,wr,wr,war180,wr45,wr
+start 0 0 0
+goal 0 0 7
+fill 0 0 1  0 0 5
+fill 0 0 8  0 0 11
+fill 0 1 6  0 2 6
+fill -3 4 3  3 4 9

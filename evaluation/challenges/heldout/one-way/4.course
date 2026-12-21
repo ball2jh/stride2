@@ -1,0 +1,18 @@
+# One-way 4
+# Dropping down looks direct but leaves no way back up.
+# best 89 wrj-18.434948,war26.56505,war,war,war,war,war,war,war,war,war,war,wrj-121.83608,war22.263529,war,war,war,war,war,war,war,war,war,war,wrj-47.512867,war-2.5128667,war,war,war,war,war,war,war,war,war,war,wrj3.1401129,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj-2.947625,war164.88898,war,war,war,war,war,war,war,war,war,war,wrj-32.843723,war93.59069,war,war,war,war,war,war,war,war,war,war,wrj54.526886,war99.526886,war,war,war,war,war,war,war,war,war,war,wr62.847534,wr64.36726,wr65.56746,wr66.54513,wr67.39516
+start 0 0 0
+goal 0 0 19
+fill -1 -3 8  1 -3 16
+fill -1 0 0  -1 0 4
+fill 1 0 0  1 0 4
+fill 0 0 1  0 0 4
+fill 2 0 4  6 0 4
+stone 6 0 7
+stone 6 0 10
+stone 6 0 13
+stone 6 0 16
+fill -1 0 18  1 0 18
+fill 3 0 18  6 0 19
+stone -1 0 19
+stone 1 0 19

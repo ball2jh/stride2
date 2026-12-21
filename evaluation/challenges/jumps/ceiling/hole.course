@@ -1,0 +1,15 @@
+# Ceiling: hole
+# Jump up through a one-block hole onto the floor above.
+# best 41 war45,war,war,war,war,wrj0,war45,war,war,war,war,wr90,wr,wr,warj-90,war135,war,war,war,war,war45,war,war,warj0,war90,war45,war,war,war,war,war,war,warj90,war0,war,war,war,war,wr,wr,wr
+start 0 0 0
+goal 0 4 6
+fill -3 0 0  -1 0 6
+fill 1 0 0  3 0 6
+fill 0 0 1  0 0 6
+stone 0 1 4
+stone 1 2 4
+stone 1 3 5
+fill -3 4 2  -1 4 7
+fill 2 4 2  3 4 7
+fill 1 4 6  1 4 7
+stone 0 4 7

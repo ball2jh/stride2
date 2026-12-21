@@ -1,0 +1,8 @@
+# Chain: 4 4 4
+# Three 4-block gaps in a row after a run-up. Speed must carry through each landing.
+# best 64 wrj,war45,war,war,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj0,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
+start 0 0 0
+goal 0 0 21
+fill 0 0 1  0 0 6
+stone 0 0 11
+stone 0 0 16

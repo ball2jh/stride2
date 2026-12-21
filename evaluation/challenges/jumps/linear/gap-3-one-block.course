@@ -1,0 +1,8 @@
+# Linear: gap 3 one block
+# Run, jump a 3-block gap and land on a single block.
+# best 38 wrj,war45,war,war,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,war,war,war,war,war,war,war,war,wrj0,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
+start 0 0 0
+goal 0 0 12
+fill -1 0 0  -1 0 8
+fill 1 0 0  1 0 8
+fill 0 0 1  0 0 8

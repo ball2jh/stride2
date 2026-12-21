@@ -1,0 +1,8 @@
+# Neo: triple lowered
+# Triple neo landing two blocks lower.
+# best 33 war45,war,war,war,war,warj0,war45,war,war,war,war,war0,war,war,war,war,war,war45,wrj0,war45,war,war,war,war,wr,wr,wr,wr,wr,wr,wr,wr,wr
+start 0 0 0
+goal 0 -2 9
+fill 0 -2 10  0 -2 13
+fill 0 0 1  0 0 5
+fill 0 1 6  0 2 8

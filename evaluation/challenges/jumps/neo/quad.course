@@ -1,0 +1,8 @@
+# Neo: quad
+# A wall four blocks long. No route is known.
+# best unknown
+start 0 0 0
+goal 0 0 10
+fill 0 0 1  0 0 5
+fill 0 0 11  0 0 14
+fill 0 1 6  0 2 9

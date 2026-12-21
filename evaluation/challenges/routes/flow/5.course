@@ -1,0 +1,44 @@
+# Flow 5
+# Stepping stones along a gentle curve.
+# best 144 war-135,war,war,war,war,war,war180,wrj,war-135,war,war,war,war,war180,war,war,war,war,war,wrj,war,war,war,war,war,war,war,war,war,war,war,wrj135,war180,war,war,war,war,war,war,war,war,war,war,wrj135,war180,war,war,war,war,war,war,war-135,war,war,war,wrj180,war-135,war,war,war,war,war,war,war,war-90,war,war,wrj180,war-135,war,war,war-90,war,war,war,war,war,war,war,wrj-135,war-90,war,war,war,war,war,war,war,war,war,war,wrj-135,war-90,war,war,war,war,war-135,war,war,war,war,war,wrj180,war-135,war,war,war,war,war,war,war,war-90,war,war,wrj180,war-135,war,war,war,war,war,war,war,war,war,war,wrj180,war-135,war,war,war,war,war,war,war,war,war,war,war,war180,war-135,war180,war135
+start 0 0 0
+goal -2 0 -44
+stone -2 0 -45
+stone -3 0 -44
+stone -2 0 -43
+fill -1 0 -42  -1 0 -40
+stone -2 0 -41
+stone 0 0 -41
+fill -2 0 -37  -1 0 -37
+stone -1 0 -36
+fill 0 0 -34  0 0 -33
+stone -1 0 -33
+fill -3 0 -30  -2 0 -30
+stone -3 0 -29
+fill -6 0 -28  -6 0 -26
+stone -7 0 -27
+fill -8 0 -24  -6 0 -24
+stone -7 0 -23
+fill -9 0 -21  -9 0 -20
+stone -10 0 -20
+stone -8 0 -20
+fill -9 0 -18  -9 0 -16
+stone -10 0 -17
+stone -8 0 -17
+fill -8 0 -15  -8 0 -13
+stone -9 0 -14
+stone -7 0 -14
+fill -4 0 -13  -4 0 -11
+stone -3 0 -12
+fill -1 0 -10  -1 0 -9
+stone -2 0 -9
+stone 0 0 -9
+fill 1 0 -8  1 0 -6
+stone 0 0 -7
+stone 2 0 -7
+fill 0 0 -4  0 0 -1
+stone -1 0 -3
+stone 1 0 -3
+stone -1 0 0
+stone 1 0 0
+stone 0 0 1

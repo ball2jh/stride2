@@ -1,0 +1,11 @@
+# Height: up 1 gap 4
+# A 4-block gap with a landing one block higher. No route is known with ordinary momentum.
+# best unknown
+start 0 0 0
+goal 0 1 13
+fill -1 0 0  -1 0 8
+fill 1 0 0  1 0 8
+fill 0 0 1  0 0 8
+fill -1 1 13  -1 1 17
+fill 1 1 13  1 1 17
+fill 0 1 14  0 1 17

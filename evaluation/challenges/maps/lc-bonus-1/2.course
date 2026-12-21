@@ -1,0 +1,175 @@
+# LC Bonus 1 2
+# Real map section. The start block is 4 33 16 in "LC Bonus 1".
+# Cut automatically, so it may not follow the intended path.
+# best 58 wrj-179.80698,war159.583,war,war,war,war,war,war,war,war,war,war,wrj109.58224,war154.58224,war,war,war,war,war,war,war,wr107.4782,wr107.27366,war90,war135,war,war,war,war,war,war,wr112.62753,wr113.41549,wrj113.892166,war158.89217,war,war,war,war,war,war,war,wr-135,wrj135,wr45,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr-90,wr,wr,wr-135
+start 0 0 0
+goal -12 -2 -6
+stone -11 -3 -7
+fill 4 -3 -7  4 -3 -6
+fill -14 -3 -6  -14 -3 -3
+fill 3 -3 -6  3 -3 -1
+stone 5 -3 -6
+fill -15 -3 -5  -15 -3 -1
+fill -12 -3 -5  -10 -3 -4
+fill -2 -3 -5  -2 -3 -3
+fill 1 -3 -5  1 -3 -3
+fill -16 -3 -4  -16 -2 -3
+fill -9 -3 -4  -8 -2 -4
+fill -4 -3 -4  -3 -3 -4
+fill -1 -3 -4  0 -3 -4
+fill 2 -3 -4  2 -3 0
+fill 4 -3 -4  5 -3 -2
+stone -13 -3 -3
+fill -10 -3 -3  -10 -3 1
+fill -8 -3 -3  -6 -3 -3
+fill -3 -3 -3  -3 -3 -2
+fill -1 -3 -3  -1 -2 -3
+fill -12 -3 -2  -11 -3 -1
+fill -9 -3 -2  -9 -2 -2
+fill -7 -3 -2  -4 -3 -1
+fill 0 -3 -2  0 0 -2
+fill -16 -3 -1  -16 -2 -1
+fill -14 -3 -1  -14 -2 0
+fill -2 -3 -1  -2 -3 0
+fill 1 -3 -1  1 -3 2
+fill 5 -3 -1  5 -3 0
+fill -13 -3 0  -13 -2 0
+fill -11 -3 0  -11 -1 0
+fill -9 -3 0  -8 -3 0
+fill -5 -3 0  -3 -3 0
+fill -1 -3 0  0 -3 0
+stone -9 -3 1
+fill -7 -3 1  -4 -3 1
+fill 0 -3 1  0 -3 3
+fill 3 -3 1  4 -3 4
+fill -7 -3 2  -6 -3 2
+fill -3 -3 2  -2 -3 2
+fill 2 -3 2  2 -3 4
+stone -6 -3 3
+stone -1 -3 3
+fill 5 -3 3  5 -3 4
+stone -12 -2 -7
+fill -14 -2 -6  -14 -2 -4
+fill -11 -2 -6  -11 -2 -4
+fill -15 -2 -5  -15 -2 -4
+fill -13 -2 -5  -13 -1 -4
+stone -8 -2 -5
+fill 2 -2 -5  5 -2 -5
+fill -10 -2 -4  -10 -2 0
+fill -7 -2 -4  -7 -2 -3
+fill -5 -2 -4  -5 -2 -2
+fill -2 -2 -4  -2 0 -4
+fill 1 -2 -4  1 -2 -2
+fill 4 -2 -4  5 -2 -4
+fill -17 -2 -3  -17 0 -3
+fill -12 -2 -3  -12 -1 -3
+fill -6 -2 -3  -6 -1 -1
+fill -4 -2 -3  -3 -2 -3
+stone 0 -2 -3
+fill 2 -2 -3  3 -1 -3
+fill 5 -2 -3  5 -2 -2
+fill -15 -2 -2  -13 -2 -2
+fill -11 -2 -2  -11 -1 -2
+stone -4 -2 -2
+fill -2 -2 -2  -2 0 -2
+fill 3 -2 -2  4 -1 -2
+stone -17 -2 -1
+stone -15 -2 -1
+fill -13 -2 -1  -12 -1 -1
+fill -9 -2 -1  -9 -2 0
+fill -3 -2 -1  -3 -1 -1
+fill -1 -2 -1  0 -2 -1
+fill 2 -2 -1  2 -2 0
+fill 4 -2 -1  4 -2 2
+fill -5 -2 0  -5 -2 2
+fill 0 -2 0  1 -1 0
+fill 3 -2 0  3 -2 1
+stone 5 -2 0
+fill -13 -2 1  -11 -2 1
+fill -4 -2 1  -1 -2 1
+stone 1 -2 1
+stone -11 -2 2
+fill 0 -2 2  0 -2 3
+stone 2 -2 2
+stone 1 -2 3
+stone 3 -2 3
+fill 5 -2 3  5 -1 3
+fill -13 -1 -7  -13 -1 -6
+fill -11 -1 -7  -11 -1 -6
+fill -14 -1 -6  -14 0 -6
+fill -10 -1 -6  -10 -1 -3
+stone -12 -1 -5
+fill -4 -1 -5  -4 -1 -3
+fill -16 -1 -4  -16 0 -4
+fill -5 -1 -4  -5 -1 -3
+stone -3 -1 -4
+stone -1 -1 -4
+fill 2 -1 -4  4 -1 -4
+fill -15 -1 -3  -14 -1 -2
+fill -11 -1 -3  -11 2 -3
+stone -9 -1 -3
+fill -2 -1 -3  -2 0 -3
+fill -16 -1 -2  -16 0 -2
+fill -3 -1 -2  -3 0 -2
+fill -10 -1 -1  -10 -1 0
+fill -5 -1 -1  -4 0 -1
+fill -1 -1 -1  -1 0 -1
+fill 1 -1 -1  3 -1 -1
+stone -12 -1 0
+fill -5 -1 0  -5 1 0
+fill -3 -1 0  -2 -1 0
+stone -11 -1 1
+fill -4 -1 1  -3 1 1
+stone -1 -1 1
+fill 4 -1 1  5 -1 2
+fill -3 -1 2  -3 -1 4
+fill 1 -1 2  1 0 2
+stone -2 -1 3
+fill 0 -1 3  0 0 4
+fill -11 0 -6  -11 0 -4
+fill -15 0 -5  -14 0 -4
+stone -10 0 -5
+fill -12 0 -4  -12 2 -4
+fill -4 0 -4  -4 0 -2
+fill -15 0 -3  -15 0 -2
+fill -13 0 -3  -13 2 -3
+fill -10 0 -3  -10 0 -1
+fill -3 0 -3  -3 1 -3
+fill -1 0 -3  -1 0 -2
+fill -12 0 -2  -12 2 -2
+fill -6 0 -2  -5 0 -2
+fill -14 0 -1  -13 0 -1
+stone -11 0 -1
+fill -2 0 -1  -2 0 2
+stone 0 0 -1
+stone 2 0 -1
+stone -14 0 0
+stone -4 0 0
+fill -1 0 0  -1 2 0
+stone 1 0 0
+stone -5 0 1
+fill -1 0 2  0 0 2
+stone 5 0 2
+fill -12 1 -5  -11 1 -5
+stone -15 1 -4
+stone -13 1 -4
+stone -11 1 -4
+stone -16 1 -3
+fill -14 1 -3  -14 1 -1
+fill -4 1 -3  -4 1 -1
+stone -15 1 -2
+stone -13 1 -2
+stone -11 1 -2
+stone -5 1 -2
+stone -12 1 -1
+fill -2 1 -1  -2 1 1
+stone -13 1 0
+stone -3 1 0
+fill -1 1 1  -1 1 2
+stone -4 1 2
+stone -13 2 -5
+stone -14 2 -4
+stone -12 2 -3
+stone -13 2 -1
+fill -4 2 0  -4 2 1
+stone -13 3 -4

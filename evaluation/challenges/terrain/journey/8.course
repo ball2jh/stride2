@@ -1,0 +1,45 @@
+# Journey 8
+# About 20 platforms and 51 blocks from start to goal.
+# best 167 wrj-45,war-0.00000085377366,war,war,war,war,war,war,war,war,war,war,wrj-45,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj,war-0.00000085377366,war,war,war,war,war,war,war,war,war,war,wrj-45,war-0.00000085377366,war,war,war,war,war,war,war,war,war,war,wrj-34.74758,war23.06054,war,war,war,war,war,war,war,war,war,war,wrj-7.0873322,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj19.907495,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj3.5173182,war48.51732,war,war,war,war,war,war,war,war,war,war,wrj35.881027,war80.88103,war,war,war,war,war,war,war,war,war,war,wrj19.437431,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj9.113536,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj0,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj-29.995842,war15.004158,war,war,war,war,war,war,war,war,war,war,war0,war,wr-34.103146,wr-33.979103,war0,war-45,wr-29.565954,wr-27.05181,wr-25.20921,wr-23.764524,wr-22.520493
+start 0 0 0
+goal 12 0 50
+fill 1 0 2  2 0 2
+stone 1 0 3
+fill 3 0 4  4 0 4
+stone 4 0 5
+fill 5 0 6  6 0 6
+stone 6 0 7
+fill 8 0 7  8 0 8
+stone 7 0 8
+fill 11 0 10  12 0 10
+stone 11 0 11
+fill 12 0 12  13 0 12
+stone 12 0 13
+fill 14 0 15  15 0 15
+stone 14 0 16
+fill 15 0 18  16 0 18
+stone 15 0 19
+fill 15 0 21  16 0 21
+stone 15 0 22
+fill 13 0 23  14 0 23
+stone 14 0 24
+fill 13 0 25  13 0 26
+stone 14 0 26
+fill 12 0 28  12 0 29
+stone 11 0 29
+fill 10 0 30  10 0 31
+stone 11 0 31
+fill 9 0 34  10 0 34
+fill 7 0 35  7 0 36
+stone 9 0 35
+stone 8 0 36
+fill 7 0 38  7 0 39
+stone 8 0 39
+fill 7 0 41  7 0 42
+stone 8 0 42
+fill 7 0 45  8 0 45
+stone 8 0 46
+fill 10 0 47  10 0 48
+stone 9 0 48
+stone 12 0 49
+stone 13 0 50

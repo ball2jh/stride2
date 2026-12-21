@@ -1,0 +1,10 @@
+# Chain: stairs up
+# Climb six single blocks, each two forward and one up.
+# best 54 wrj,war45,war,war,war,war,war,war,war,wrj0,wr45,wr,wr,wr,wr,wr,wr,wr,warj-90,wr90,war45,war,war,war,war,war,war,wrj0,war45,war,war,war,war,war,war,war,wrj,wr-90,wr,wr,wr,wr,wr,wr,wr,wrj0,wr90,wr,wr,wr,wr,wr,wr,wr
+start 0 0 0
+goal 0 6 12
+stone 0 1 2
+stone 0 2 4
+stone 0 3 6
+stone 0 4 8
+stone 0 5 10

@@ -1,0 +1,29 @@
+# Pillars 4
+# An open floor crowded with posts and walls.
+# best 85 wrj-9.466193,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj-23.539951,war21.460049,war,war,war,war,war,war,war,war,war,war,wrj5.2084503,war50.20845,war,war,war,war,war,war,war,war,war,war,wrj6.4076276,war51.407627,war,war,war,war,war,war,war,war,war,war,wrj12.735899,war57.735897,war,war,war,war,war,war,war,war,war,war,wrj5.5576243,war50.557625,war,war,war,war,war,war,war,war,war,war,wrj7.8833685,war52.88337,war,war,war,war,war,war,war,war,war,war,wr14.55619
+start 0 0 0
+goal 0 0 29
+fill -8 0 -1  8 0 -1
+fill -8 0 0  -1 0 29
+fill 1 0 0  8 0 29
+fill 0 0 1  0 0 28
+fill -1 1 3  -1 3 3
+fill 6 1 3  6 3 5
+fill 3 1 4  5 3 4
+fill -2 1 5  0 3 5
+fill 4 1 5  5 3 5
+fill 7 1 5  8 3 5
+fill 3 1 7  6 3 7
+fill 8 1 8  8 3 8
+fill -5 1 9  -4 3 9
+fill 5 1 11  8 3 11
+fill -8 1 15  -8 3 15
+fill 5 1 15  8 3 15
+fill -8 1 18  -8 3 18
+fill 0 1 21  0 3 21
+fill -1 1 22  -1 3 22
+fill 4 1 22  4 3 22
+fill 7 1 22  7 3 22
+fill -6 1 24  -3 3 24
+fill 5 1 24  5 3 27
+fill 4 1 25  4 3 27

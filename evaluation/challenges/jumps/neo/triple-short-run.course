@@ -1,0 +1,8 @@
+# Neo: triple short run
+# Triple neo with a two-block runway, starting on its edge.
+# best 47 wr0,wr0,s269.9415,w89.94153,w89.94153,w89.94153,w41.98793,w-74.46592,wj-174,w-174,w-174,w-174,w-174,w-174,w-174,w-174,w-174,w-174,w-174,w-174,w-174,w-174,w-174,wdrj-2.800003,war40.89999,war40.89999,war40.89999,war40.89999,war40.89999,war40.89999,war40.89999,war40.89999,war40.89999,war40.89999,war40.89999,wrj-0.000147701,wdr-45,wdr-45,wdr-45,wdr-45,wdr-45,wdr-45,wdr-45,wdr-45,wdr-48.77265,wdr-50,wdr-50
+start 0 0 0
+goal 0 0 4
+stone 0 0 -1
+fill 0 0 5  0 0 8
+fill 0 1 1  0 2 3

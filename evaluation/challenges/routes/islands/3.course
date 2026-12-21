@@ -1,0 +1,15 @@
+# Islands 3
+# Small islands at changing heights, with decoys.
+# best 86 war90,war,war,war,war,war,wrj45,war90,war,war,war,war,war,war,war,war,war,war,war45,war,war,warj0,war,war,war,war,war,war,war,war,war,war,war,war45,war,war,war,war,wrj0,war45,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,war,war,war,war,war,war,wrj-45,war90,war,war,war,war,war45,war,war,war,war,war,wrj0,war45,war,war,war,war,wr0,wr,wr
+start 0 0 0
+goal -1 1 25
+fill -5 0 4  -4 0 5
+stone 0 0 6
+fill -2 0 8  0 0 9
+stone 3 0 10
+fill -3 0 13  -1 0 15
+fill -2 0 18  0 0 20
+fill -2 1 24  0 1 24
+fill -2 1 25  -2 1 26
+fill 0 1 25  0 1 26
+stone -1 1 26

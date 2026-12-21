@@ -1,0 +1,210 @@
+#![dialect(Rust)]
+
+//! Angular proposals only. All of them still go through the chosen steering,
+//! velocity resets, collisions and the actual goal test in the event search.
+//!
+//! With a free view angle, a push is just a length and a direction, so back
+//! and right add nothing here. Shorter pushes are legal and replayable, but
+//! proposing softer takeoffs, walking or coasting on every step spreads the
+//! budget. It lost more challenge courses than it gained. A neo with a
+//! two-block runway does need a walking setup, which this search misses.
+use crate::course::Course;
+use crate::movement::{Keys, Player, State};
+use crate::rules::{gravity, AIR_DRAG, LAUNCH_DRAG, RUN, FORWARD, FLY_RUN, DIAGONAL};
+
+#[derive(Clone, Copy)]
+pub(super) struct Aim {
+    pub yaw: f64,
+    pub keys: Keys,
+    /// View and keys after takeoff, held until the flight ends.
+    pub air: Option<(f64, Keys)>,
+}
+
+fn sprint(left: bool, jump: bool) -> Keys {
+    Keys {
+        ahead: 1,
+        strafe: left as i8,
+        sprint: true,
+        jump,
+    }
+}
+
+fn jump(yaw: f64, air: f64, left: bool) -> Aim {
+    Aim {
+        yaw,
+        keys: sprint(false, true),
+        air: Some((air, sprint(left, false))),
+    }
+}
+
+// Immediately before the twelfth move, the footprint must already
+// overlap the floor. Without clipping or resets, the first eleven moves
+// displace us by beta * incoming_velocity + a * launch_unit + b * air_unit.
+// The two freely chosen directions trace an annulus about the shifted origin.
+fn flight() -> (f64, f64, f64) {
+    let mut sum = 0.0;
+    let mut air = 0.0;
+    for _ in 0..10 {
+        sum = 1.0 + AIR_DRAG * sum;
+        air += sum;
+    }
+    let beta = 1.0 + LAUNCH_DRAG * sum;
+    (
+        beta,
+        beta * (0.2 + RUN * FORWARD),
+        air * FLY_RUN * DIAGONAL * 2.0f64.sqrt(),
+    )
+}
+
+fn landing(aims: &mut Vec<Aim>, x: f64, z: f64, a: f64, b: f64) {
+    // Aim just inside the nearest corner/edge first. This also gives a
+    // useful constant heading when a small lateral miss prevents landing.
+    let near_x = x - x.clamp(-0.7999, 0.7999);
+    let near_z = z - z.clamp(-0.7999, 0.7999);
+    let d = (near_x * near_x + near_z * near_z).sqrt();
+    if d > a + b + 0.04 {
+        return;
+    }
+    if d > 0.001 {
+        let yaw = -near_x.atan2(near_z).to_degrees();
+        aims.push(jump(yaw, yaw, false));
+    }
+    for (dx, dz) in [(x, z), (near_x, near_z)] {
+        let length = (dx * dx + dz * dz).sqrt();
+        if length < 0.001 {
+            continue;
+        }
+        let r = length.clamp(a - b, a + b);
+        let yaw = -dx.atan2(dz).to_degrees();
+        // Law of cosines, both bends. Forward-left rotates the air
+        // acceleration 45 degrees away from the camera's forward axis.
+        let launch = ((r * r + a * a - b * b) / (2.0 * a * r))
+            .clamp(-1.0, 1.0)
+            .acos()
+            .to_degrees();
+        let air = ((r * r + b * b - a * a) / (2.0 * b * r))
+            .clamp(-1.0, 1.0)
+            .acos()
+            .to_degrees();
+        aims.push(jump(yaw + launch, yaw + 45.0 - air, true));
+        if launch != 0.0 || air != 0.0 {
+            aims.push(jump(yaw - launch, yaw + 45.0 + air, true));
+        }
+    }
+}
+
+// Already in the air. Hold one heading and come down on a block at any height.
+// The footprint must overlap it before the move that reaches its top.
+fn descent(aims: &mut Vec<Aim>, p: State, x: f64, top: f64, z: f64) {
+    let (mut y, mut vy) = (p.y, p.vy);
+    let (mut carry, mut pull, mut sum) = (0.0, 0.0, 0.0);
+    // Falls beyond this many ticks have time for another decision.
+    for _ in 0..40 {
+        y += vy;
+        if vy < 0.0 && y < top {
+            if y - vy < top {
+                return;
+            }
+            let dx = x - p.x - carry * p.vx;
+            let dz = z - p.z - carry * p.vz;
+            // Head for the center or the nearest edge. Full thrust covers a
+            // fixed distance, so accept only a heading that really lands.
+            let near = |v: f64| v - v.clamp(-0.7999, 0.7999);
+            for (ax, az) in [(dx, dz), (near(dx), near(dz))] {
+                let length = (ax * ax + az * az).sqrt();
+                if length < 0.001 {
+                    continue;
+                }
+                let (ux, uz) = (ax / length, az / length);
+                if (dx - pull * ux).abs() < 0.8 && (dz - pull * uz).abs() < 0.8 {
+                    let yaw = -ux.atan2(uz).to_degrees();
+                    aims.push(Aim {
+                        yaw: yaw + 45.0,
+                        keys: sprint(true, false),
+                        air: None,
+                    });
+                }
+            }
+            return;
+        }
+        vy = gravity(vy);
+        // Distance from one unit of speed, then from thrust on every tick.
+        sum = 1.0 + AIR_DRAG * sum;
+        carry = sum;
+        pull += sum * FLY_RUN * DIAGONAL * 2.0f64.sqrt();
+    }
+}
+
+pub(super) fn choices(course: &Course, player: Player, probe: bool) -> Vec<Aim> {
+    let mut aims = Vec::new();
+    let p = player.motion;
+    let (gx, _, gz) = course.goal;
+    let dx = gx as f64 + 0.5 - p.x;
+    let dz = gz as f64 + 0.5 - p.z;
+    let yaw = -dx.atan2(dz).to_degrees();
+    if p.grounded {
+        let (beta, a, b) = flight();
+        let cx = p.x + beta * p.vx;
+        let cz = p.z + beta * p.vz;
+        if course.goal.1 as f64 + 1.0 == p.y {
+            landing(&mut aims, gx as f64 + 0.5 - cx, gz as f64 + 0.5 - cz, a, b);
+        }
+        aims.push(jump(yaw, yaw + 45.0, true));
+        for &(x, y, z) in &course.world.blocks {
+            if y as f64 + 1.0 == p.y && (x, y, z) != course.goal {
+                landing(&mut aims, x as f64 + 0.5 - cx, z as f64 + 0.5 - cz, a, b);
+            }
+        }
+    }
+    if !p.grounded {
+        for &(x, y, z) in &course.world.blocks {
+            let (x, z) = (x as f64 + 0.5, z as f64 + 0.5);
+            if (x - p.x).abs() < 8.0 && (z - p.z).abs() < 8.0 {
+                descent(&mut aims, p, x, y as f64 + 1.0, z);
+            }
+        }
+    }
+    if probe {
+        return aims;
+    }
+    aims.push(Aim {
+        yaw,
+        keys: sprint(false, false),
+        air: None,
+    });
+    // Preserve the event planner's run-ups and separate takeoff decisions.
+    // Coarse targets here must obey the same steering rules as every other aim.
+    for code in 0..if p.grounded { 32 } else { 16 } {
+        aims.push(Aim {
+            yaw: (code % 8) as f64 * 45.0,
+            keys: sprint(code & 8 != 0, code >= 16),
+            air: None,
+        });
+    }
+    aims
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{flight, landing, Keys};
+
+    #[test]
+    fn both_bends_reach_the_requested_center() {
+        let (_, a, b) = flight();
+        let mut aims = Vec::new();
+        landing(&mut aims, 1.0, -2.0, a, b);
+        let mut bends = 0;
+        for aim in aims {
+            if let Some((air, Keys { strafe: 1, .. })) = aim.air {
+                let (sx, cz) = (-aim.yaw).to_radians().sin_cos();
+                let (tx, dz) = (45.0 - air).to_radians().sin_cos();
+                let x = a * sx + b * tx;
+                let z = a * cz + b * dz;
+                if (x - 1.0).abs() < 1e-10 && (z + 2.0).abs() < 1e-10 {
+                    bends += 1;
+                }
+            }
+        }
+        assert!(bends == 2);
+    }
+}

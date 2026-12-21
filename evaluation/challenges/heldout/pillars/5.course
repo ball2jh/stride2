@@ -1,0 +1,38 @@
+# Pillars 5
+# An open floor crowded with posts and walls.
+# best 105 wrj-5.196777,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr-45,wr-90,wrj-61.63459,war59.886307,war,war,war,war,war,war,war,war,war,war,wrj50.210625,war55.213863,war,war,war,war,war,war,war,war,war,war,wrj22.188747,war67.18874,war,war,war,war,war,war,war,war,war,war,wrj15.011363,war60.011364,war,war,war,war,war,war,war,war,war,war,wrj14.476995,war59.476997,war,war,war,war,war,war,war,war,war,war,wrj10.118675,war55.118675,war,war,war,war,war,war,war,war,war,war,wrj15.791725,war60.791725,war,war,war,war,war,war,war,war,war,war,wr17.96437,war45,war,war,war,war90,wr34.36193
+start 0 0 0
+goal -6 0 32
+fill -8 0 -1  8 0 -1
+fill -8 0 0  -1 0 31
+fill 1 0 0  8 0 32
+fill 0 0 1  0 0 32
+fill -8 0 32  -7 0 32
+fill -5 0 32  -1 0 32
+fill -3 1 2  -3 3 5
+fill 1 1 2  2 3 2
+fill -2 1 3  -2 3 6
+fill -1 1 4  0 3 4
+fill 3 1 4  3 3 5
+fill -6 1 5  -4 3 5
+fill 4 1 6  4 3 7
+fill 7 1 6  8 3 6
+fill -4 1 7  -4 3 7
+fill 2 1 8  2 3 8
+fill 8 1 11  8 3 14
+fill 3 1 12  3 3 12
+fill 7 1 12  7 3 13
+fill -8 1 13  -4 3 13
+fill 5 1 13  6 3 13
+fill 1 1 14  2 3 14
+fill 5 1 14  5 3 23
+fill 2 1 15  2 3 15
+fill -4 1 18  -4 3 19
+fill -1 1 18  -1 3 18
+fill -8 1 19  -8 3 19
+fill 6 1 20  8 3 20
+fill 1 1 22  1 3 23
+fill 3 1 25  3 3 28
+fill 2 1 27  2 3 27
+fill 7 1 27  7 3 30
+fill -6 1 30  -6 3 30

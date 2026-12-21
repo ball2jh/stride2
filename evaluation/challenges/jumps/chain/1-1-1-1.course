@@ -1,0 +1,8 @@
+# Chain: 1 1 1 1
+# Four short hops between single blocks.
+# best 25 wrj,war45,war,war,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,war,war,war,war,war,war,wr0
+start 0 0 0
+goal 0 0 8
+stone 0 0 2
+stone 0 0 4
+stone 0 0 6

@@ -1,13 +1,14 @@
 #![dialect(Rust)]
 
 //! Maximize exit velocity after consecutive sprint jumps.
-use super::{
-    Heading, State, START, HALF, EPS, MIN_SPEED, AIR_THRUST, AIR_DRAG, overlaps_face, accelerate,
-    drag, snap, spans, step,
-};
+use crate::movement::{State, START};
+use crate::rules::{AIR_DRAG, EPS, HALF, MIN_SPEED, drag, overlaps_face, snap, spans};
 
 mod dual;
+mod flight;
 
+pub use flight::{Heading, sprint_jump, sprint_route};
+use flight::{AIR_THRUST, accelerate, step};
 use dual::Envelope;
 pub use dual::price_bound;
 
@@ -621,3 +622,6 @@ pub fn search(
     }
     Ok(search.report)
 }
+
+#[cfg(test)]
+mod tests;

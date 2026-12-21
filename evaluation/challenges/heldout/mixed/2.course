@@ -1,0 +1,13 @@
+# Mixed 2
+# Walking and jumping over stones of mixed spacing.
+# best 84 war-90,war,war,war,war-45,war,war,war-90,wrj-135,war-90,war,war,war-45,war,war,war,war,war,war,war,wrj-90,war-45,war,war,war,war,war,war,war,war,war,war,wrj-90,war-45,war,war,war-90,war,war,war,war,war,war,war,war,war,war-135,war,wrj180,war-135,war,war,war,war,war,war,war,war,war,war,wrj180,war-135,war,war,war,war,war,war,war,war,war,war,wrj180,war-135,war,war,war,war,war,war,war,war,war,war
+start 0 0 0
+goal 13 0 -17
+fill 13 0 -13  14 0 -12
+fill 13 0 -8  14 0 -8
+stone 14 0 -7
+fill 14 0 -4  14 0 -3
+fill 3 0 -3  4 0 -3
+fill 7 0 -3  9 0 -3
+stone 13 0 -3
+stone 1 0 -1

@@ -1,0 +1,1154 @@
+# Natural terrain 10
+# A 64 by 64 patch of a generated Minecraft world, 17 blocks from lowest to highest.
+# best 247 wrj-45,war0,war,war,war,war,war,war,war,war,war,war,wrj-45,war0,war,war,war,war,war,war,war,war,war,war,wrj-45,war0,war,war,war,war,war,war,war,war,war,war,wrj-45,war0,war,war,war,war,war,war,war,war,war,war,wrj-45,war0,war,war,war,war,war,war,war,war,war,war,wrj-45,war0,war,war,war,war,war,war,war,war,war,war,wrj-45,war0,war,war,war,war,war,wrj-45,war0,war,war,war,war,war,war,war,wrj-45,war0,war,war,war,war,war,war,war,wrj-45,war0,war,war,war,war,war,war,war,wrj-45,war0,war,war,war,war,war,war,war,war,war,war,wrj-45,war0,war,war,war,war,war,war,war,war,war,war,war,war,wrj-45,war0,war,war,war,war,war,war,war,war,war,war,wrj-45,war0,war,war,war,war,war,war,war,war,war,war,wrj-45,war0,war,war,war,war,war,war,war,wrj-45,war0,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj-45,war0,war,war,war,war,war,war,war,war,war,war,wrj-45,war0,war,war,war,war,war,war,war,war,war,war,wrj-45,war0,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj-45,war0,war,war,war,war,war,war,war,war,war,war,war,war,wrj-45,war0,war,war,war,war,war,war,war,war,war,war
+start 0 0 0
+goal 57 -2 57
+fill -3 -6 -3  33 -6 60
+fill 37 -6 -3  60 -6 11
+fill 34 -6 -1  34 -6 60
+fill 36 -6 -1  36 -6 60
+fill 35 -6 0  35 -6 60
+fill 37 -6 12  52 -6 60
+fill 57 -6 12  60 -6 12
+fill 59 -6 13  60 -5 13
+fill 60 -6 14  60 8 15
+fill 53 -6 15  53 -6 60
+fill 54 -6 16  54 -6 60
+fill 55 -6 17  55 -6 60
+fill 56 -6 19  56 -6 60
+fill 57 -6 20  57 -6 60
+fill 58 -6 21  58 -6 60
+fill 59 -6 23  59 -6 60
+fill 60 -6 24  60 -2 60
+fill -3 -5 -3  33 0 -3
+fill 38 -5 -3  60 7 -3
+fill -3 -5 -2  -3 -1 60
+fill 33 -5 -2  33 -4 -1
+fill 38 -5 -2  38 -5 1
+fill 60 -5 -2  60 8 12
+fill 34 -5 0  34 -4 0
+fill 37 -5 0  37 -5 1
+fill 39 -5 0  39 -5 1
+fill 35 -5 1  36 -5 1
+fill 49 -5 10  55 -5 10
+fill 49 -5 11  50 -5 12
+fill 56 -5 11  57 -5 11
+stone 58 -5 12
+stone 50 -5 13
+stone 51 -5 14
+stone 59 -5 14
+fill 52 -5 15  52 -3 15
+fill 53 -5 16  53 -4 16
+fill 60 -5 16  60 8 16
+fill 54 -5 17  55 -5 17
+stone 56 -5 18
+fill 57 -5 19  58 -5 19
+fill 58 -5 20  59 -5 20
+fill 59 -5 21  60 -5 22
+fill 60 -5 23  60 8 23
+fill -2 -5 60  59 -3 60
+fill 34 -4 -3  34 8 -3
+fill 37 -4 -3  37 8 -3
+fill 38 -4 -2  38 -2 -2
+stone 39 -4 -1
+fill 35 -4 0  35 -3 0
+fill 40 -4 0  41 -4 3
+stone 36 -4 1
+fill 42 -4 1  42 -4 3
+fill 37 -4 2  39 -4 2
+stone 43 -4 3
+fill 46 -4 7  47 -4 10
+fill 48 -4 8  48 -4 12
+fill 49 -4 9  53 -4 9
+fill 54 -4 10  55 -4 10
+stone 56 -4 11
+stone 57 -4 12
+stone 49 -4 13
+fill 58 -4 13  58 -4 18
+fill 60 -4 13  60 8 13
+fill 50 -4 14  50 -2 14
+stone 51 -4 15
+fill 59 -4 15  59 -4 19
+stone 54 -4 16
+fill 55 -4 17  57 -4 17
+fill 60 -4 17  60 8 22
+stone 57 -4 18
+fill 35 -3 -3  36 -3 -2
+fill 34 -3 -2  34 -3 -1
+fill 37 -3 -2  37 -2 -2
+fill 39 -3 -2  39 -2 -2
+stone 35 -3 -1
+fill 40 -3 -1  41 -2 -1
+fill 42 -3 0  42 -1 0
+stone 35 -3 1
+fill 43 -3 1  43 -3 2
+stone 36 -3 2
+fill 44 -3 2  44 -3 7
+fill 37 -3 3  39 -3 3
+fill 45 -3 3  45 -3 10
+fill 40 -3 4  43 -3 4
+fill 46 -3 4  46 -3 6
+fill 42 -3 5  43 -3 5
+fill 47 -3 5  47 -3 6
+fill 48 -3 6  48 -3 7
+fill 49 -3 8  51 -3 8
+fill 52 -3 9  53 -3 9
+stone 54 -3 10
+fill 46 -3 11  48 -3 11
+fill 55 -3 11  55 -3 12
+fill 48 -3 12  48 -3 13
+fill 56 -3 12  56 -3 16
+fill 57 -3 13  57 -3 16
+stone 49 -3 14
+fill 51 -3 14  51 -2 14
+fill 53 -3 15  55 -3 15
+stone 55 -3 16
+fill 36 -3 53  38 -3 59
+fill 39 -3 54  40 -3 59
+fill 41 -3 55  46 -3 59
+fill 35 -3 56  35 -3 57
+fill 47 -3 56  52 -3 59
+fill 53 -3 57  53 -3 59
+fill 54 -3 58  54 -3 59
+fill 55 -3 59  56 -3 59
+fill 35 -2 -3  36 8 -3
+fill 36 -2 -1  36 -2 1
+fill 43 -2 0  43 -1 0
+fill 44 -2 1  44 -1 1
+stone 37 -2 2
+fill 45 -2 2  45 -1 2
+stone 38 -2 3
+fill 46 -2 3  46 -1 3
+fill 39 -2 4  40 -2 4
+fill 47 -2 4  47 -1 4
+fill 41 -2 5  41 -1 5
+fill 48 -2 5  48 -1 5
+fill 42 -2 6  43 -2 6
+fill 49 -2 6  49 -2 7
+fill 43 -2 7  43 -1 7
+fill 44 -2 8  44 -1 9
+fill 50 -2 8  50 -1 9
+fill 51 -2 9  52 -2 9
+fill 45 -2 10  45 -2 11
+fill 53 -2 10  53 -2 14
+fill 54 -2 11  54 -2 14
+fill 46 -2 12  48 -2 12
+stone 49 -2 13
+fill 52 -2 13  52 -2 14
+fill 55 -2 13  55 -2 14
+fill 33 -2 48  37 -2 52
+fill 38 -2 49  38 -2 52
+fill 32 -2 50  32 -2 57
+fill 39 -2 50  39 -2 53
+fill 40 -2 51  42 -2 53
+fill 53 -2 51  56 -2 56
+fill 43 -2 52  52 -2 54
+fill 57 -2 52  59 -2 56
+fill 33 -2 53  35 -2 55
+fill 41 -2 54  42 -2 54
+fill 47 -2 55  52 -2 55
+fill 33 -2 56  34 -2 60
+fill 54 -2 57  56 -2 57
+fill 58 -2 57  59 -2 60
+fill 35 -2 58  35 -2 60
+fill 55 -2 58  57 -2 58
+stone 57 -2 59
+fill -2 -2 60  32 -1 60
+fill 37 -1 -1  39 -1 1
+fill 40 -1 0  41 -1 0
+fill 38 -1 2  39 -1 2
+stone 39 -1 3
+stone 40 -1 4
+stone 42 -1 6
+stone 48 -1 6
+stone 49 -1 7
+stone 45 -1 10
+fill 50 -1 10  52 -1 12
+stone 46 -1 11
+fill 49 -1 11  49 -1 12
+fill -2 -1 12  1 -1 14
+fill 47 -1 12  48 -1 12
+fill 50 -1 13  51 -1 13
+fill -1 -1 15  2 -1 17
+fill -2 -1 16  -2 -1 39
+fill -1 -1 18  1 -1 18
+fill -1 -1 19  0 -1 19
+fill -1 -1 20  -1 -1 22
+fill 60 -1 24  60 -1 51
+fill -1 -1 29  -1 -1 39
+fill 0 -1 31  1 -1 38
+fill 2 -1 34  2 -1 37
+stone 0 -1 39
+fill 37 -1 43  37 -1 47
+fill 33 -1 44  36 -1 47
+fill 32 -1 45  32 -1 49
+fill 38 -1 45  38 -1 48
+fill 31 -1 47  31 -1 59
+fill 39 -1 47  39 -1 49
+fill 40 -1 48  41 -1 50
+fill 53 -1 48  53 -1 50
+fill 30 -1 49  30 -1 59
+fill 42 -1 49  44 -1 50
+fill 51 -1 49  52 -1 51
+fill 54 -1 49  59 -1 50
+fill 45 -1 50  50 -1 51
+fill 43 -1 51  44 -1 51
+fill 57 -1 51  59 -1 51
+fill 25 -1 52  25 -1 54
+stone 26 -1 53
+fill 60 -1 55  60 -1 57
+fill 29 -1 56  29 -1 59
+stone 28 -1 57
+fill 32 -1 58  32 -1 59
+stone 33 -1 60
+fill -3 0 -2  17 0 -1
+fill 18 0 -1  18 0 19
+fill -3 0 0  -1 0 10
+fill 1 0 0  17 0 11
+fill 0 0 1  0 0 5
+fill 19 0 1  21 0 14
+fill 40 0 1  43 0 2
+stone 44 0 2
+fill 40 0 3  41 0 3
+stone 45 0 3
+fill 41 0 4  42 0 4
+stone 46 0 4
+fill 42 0 5  43 0 5
+fill 47 0 5  47 0 6
+fill 22 0 6  22 0 13
+fill 43 0 6  44 0 6
+fill 0 0 7  0 0 9
+stone 44 0 7
+fill 48 0 7  48 0 11
+fill 45 0 8  45 0 9
+fill 49 0 8  49 0 10
+fill 46 0 9  46 0 10
+fill 47 0 10  47 0 11
+fill -2 0 11  0 0 11
+fill 2 0 12  17 0 13
+fill 2 0 14  8 0 14
+fill 10 0 14  17 0 20
+fill -2 0 15  -2 1 15
+fill 3 0 15  9 0 20
+fill 19 0 15  20 0 15
+stone 19 0 16
+fill 2 0 18  2 0 25
+fill 1 0 19  1 0 24
+fill 0 0 20  0 0 25
+fill 3 0 21  5 0 25
+fill 7 0 21  15 0 23
+fill 17 0 21  17 0 22
+fill 6 0 22  6 0 42
+stone 16 0 22
+fill -1 0 23  -1 0 28
+fill 7 0 24  14 0 25
+fill 60 0 24  60 0 48
+fill 4 0 26  4 0 60
+fill 7 0 26  13 0 26
+fill 0 0 27  3 0 30
+fill 5 0 27  5 0 50
+fill 7 0 27  12 0 27
+fill 8 0 28  10 0 34
+fill 7 0 29  7 0 60
+fill 2 0 31  3 0 33
+fill 11 0 31  11 0 60
+fill 24 0 31  29 0 40
+fill 23 0 32  23 0 60
+fill 12 0 33  12 0 41
+fill 22 0 33  22 0 54
+fill 30 0 33  30 0 39
+fill 3 0 34  3 0 37
+fill 13 0 34  14 0 35
+fill 21 0 34  21 0 60
+fill 8 0 35  8 0 47
+fill 10 0 35  10 0 60
+fill 15 0 35  20 0 42
+fill -3 0 36  -3 4 36
+fill 9 0 36  9 0 60
+fill 14 0 36  14 0 60
+fill 13 0 37  13 0 60
+fill 2 0 38  2 0 60
+fill 1 0 39  1 0 54
+fill 3 0 39  3 0 60
+fill -3 0 40  0 0 60
+fill 24 0 41  28 0 51
+fill 35 0 41  39 0 42
+fill 44 0 41  45 0 41
+fill 29 0 42  34 0 43
+fill 40 0 42  40 0 47
+stone 45 0 42
+fill 12 0 43  12 0 56
+fill 15 0 43  16 0 60
+fill 18 0 43  20 0 53
+fill 35 0 43  36 0 43
+fill 38 0 43  39 0 44
+fill 6 0 44  6 0 60
+fill 17 0 44  17 0 60
+fill 29 0 44  32 0 44
+fill 29 0 45  31 0 46
+fill 39 0 45  39 0 46
+fill 41 0 46  45 0 47
+fill 29 0 47  30 0 48
+fill 46 0 47  48 0 49
+fill 50 0 47  54 0 47
+fill 42 0 48  45 0 48
+fill 49 0 48  52 0 48
+fill 54 0 48  59 0 48
+fill 8 0 49  8 0 60
+fill 29 0 49  29 0 55
+stone 45 0 49
+fill 49 0 49  50 0 49
+fill 5 0 52  5 0 60
+fill 24 0 52  24 0 60
+fill 26 0 52  28 0 52
+fill 27 0 53  28 0 56
+fill 18 0 54  18 0 60
+fill 20 0 54  20 0 60
+fill 26 0 54  26 0 60
+fill 19 0 55  19 0 60
+fill 25 0 55  25 0 60
+fill 1 0 56  1 0 60
+fill 22 0 56  22 0 60
+fill 27 0 57  27 0 60
+fill 12 0 58  12 0 60
+fill 28 0 58  28 0 60
+stone 29 0 60
+fill 18 1 -3  33 1 -3
+stone 18 1 -2
+fill 19 1 -1  19 1 0
+fill 20 1 0  21 1 0
+fill 22 1 1  22 1 5
+fill 42 1 3  44 1 3
+fill 43 1 4  45 1 4
+fill 44 1 5  46 1 5
+fill 0 1 6  0 3 6
+fill 23 1 6  23 1 13
+fill 45 1 6  46 1 7
+fill 47 1 7  47 1 9
+stone 46 1 8
+fill 0 1 10  0 2 10
+fill 9 1 14  9 4 14
+stone 22 1 14
+stone 21 1 15
+stone 20 1 16
+fill 19 1 17  19 1 19
+stone 1 1 19
+fill 18 1 20  18 1 22
+fill 6 1 21  6 3 21
+fill 16 1 21  16 3 21
+fill 16 1 23  17 1 24
+fill 15 1 24  15 1 27
+fill 60 1 24  60 2 47
+fill 1 1 25  1 1 26
+stone 16 1 25
+fill -1 1 26  0 1 26
+fill 2 1 26  3 1 26
+stone 5 1 26
+fill 14 1 26  14 1 28
+fill -3 1 27  -3 2 31
+fill 13 1 27  13 1 33
+fill -2 1 28  -2 2 30
+stone 7 1 28
+fill 11 1 28  12 1 30
+fill 24 1 29  26 1 30
+fill 14 1 30  14 1 33
+fill 22 1 30  23 1 31
+fill 27 1 30  29 1 30
+fill 12 1 31  12 1 32
+fill 15 1 31  15 1 34
+fill 20 1 31  21 1 33
+fill 30 1 31  30 1 32
+fill 16 1 32  16 1 34
+fill 18 1 32  19 1 34
+stone 22 1 32
+fill 31 1 32  31 1 41
+fill 2 1 33  2 2 33
+fill 17 1 33  17 1 34
+fill 32 1 33  32 1 35
+fill -3 1 34  -2 1 35
+stone 20 1 34
+fill -1 1 35  -1 2 38
+fill 9 1 35  9 4 35
+fill -2 1 36  -2 1 38
+fill 13 1 36  13 2 36
+fill -3 1 37  -3 2 38
+stone 3 1 38
+fill 32 1 38  32 1 41
+fill 30 1 40  30 1 41
+fill 33 1 40  45 1 40
+stone 29 1 41
+fill 33 1 41  34 1 41
+fill 40 1 41  43 1 41
+fill 46 1 41  46 1 46
+stone 12 1 42
+fill 41 1 42  44 1 45
+stone 6 1 43
+fill 17 1 43  17 3 43
+fill 45 1 43  45 1 45
+fill 47 1 45  47 1 46
+fill 48 1 46  54 1 46
+stone 49 1 47
+fill 55 1 47  59 1 47
+fill 8 1 48  8 3 48
+fill 5 1 51  5 2 51
+fill 19 1 54  19 3 54
+stone 1 1 55
+fill 22 1 55  22 2 55
+fill 12 1 57  12 2 57
+fill 19 2 -3  33 2 -3
+fill 19 2 -2  20 2 -2
+fill 20 2 -1  21 2 -1
+stone 21 2 0
+fill 22 2 1  22 2 2
+fill 23 2 3  23 2 6
+fill -3 2 4  -3 3 8
+fill -2 2 5  -2 2 8
+fill 24 2 6  24 2 13
+stone 25 2 9
+fill -3 2 13  0 2 14
+fill 23 2 13  23 2 14
+fill -3 2 15  -3 3 17
+fill -1 2 15  0 2 21
+fill 22 2 15  22 2 16
+fill -2 2 16  -2 2 17
+fill 21 2 16  21 2 17
+fill 1 2 17  3 2 18
+fill 20 2 17  20 2 19
+fill 2 2 19  3 2 21
+fill 1 2 20  1 2 21
+fill 19 2 20  19 2 31
+fill 0 2 23  2 2 24
+fill 18 2 23  18 2 31
+fill -1 2 24  -1 2 27
+fill 3 2 24  3 3 25
+stone 0 2 25
+fill 2 2 25  2 2 27
+fill 17 2 25  17 2 32
+fill 20 2 25  20 2 30
+fill 6 2 26  8 2 27
+fill 16 2 26  16 2 27
+fill 21 2 26  25 2 28
+fill 0 2 27  1 3 27
+fill 3 2 27  3 3 27
+fill 5 2 27  5 3 30
+fill 9 2 27  9 2 30
+fill 26 2 27  26 2 28
+fill 6 2 28  6 2 30
+fill 8 2 28  8 2 30
+fill 15 2 28  15 2 30
+fill 27 2 28  29 2 29
+fill 7 2 29  7 2 30
+stone 14 2 29
+fill 16 2 29  16 2 31
+fill 21 2 29  23 2 29
+fill 30 2 29  30 2 30
+stone 21 2 30
+fill 31 2 30  31 2 31
+stone -2 2 31
+fill 32 2 31  32 2 32
+fill 33 2 32  33 2 39
+fill 34 2 33  34 2 34
+fill -3 2 34  -2 2 34
+fill -3 2 35  -3 4 35
+fill 1 2 36  5 2 37
+fill 32 2 36  32 2 37
+stone -2 2 38
+fill 1 2 38  2 2 40
+fill 4 2 38  5 2 39
+fill 34 2 38  35 2 39
+fill 40 2 38  45 2 39
+fill 3 2 39  3 2 40
+fill 36 2 39  39 2 39
+fill 46 2 39  46 2 40
+fill 4 2 40  4 3 44
+fill 10 2 40  13 2 41
+fill 5 2 41  8 2 42
+fill 14 2 41  14 3 43
+fill 47 2 41  47 2 44
+fill 10 2 42  11 2 43
+fill 13 2 42  13 2 44
+fill 5 2 43  5 2 45
+fill 7 2 43  8 2 44
+fill 12 2 43  12 2 44
+fill 48 2 43  48 2 45
+fill 6 2 44  6 2 45
+fill 11 2 44  11 3 44
+fill 49 2 44  49 2 45
+fill 7 2 45  7 3 45
+fill 50 2 45  53 2 45
+fill 54 2 46  57 2 46
+fill 58 2 47  59 2 47
+fill -1 2 53  2 2 54
+fill 3 2 54  3 3 56
+fill -1 2 55  0 2 57
+fill 2 2 55  2 2 57
+fill 1 2 56  1 2 57
+fill -3 2 58  -3 3 60
+fill 8 2 60  12 3 60
+fill 16 2 60  20 2 60
+fill 20 3 -3  33 3 -3
+stone 21 3 -2
+fill 22 3 -1  22 3 0
+fill 23 3 1  23 3 2
+fill 24 3 3  24 3 5
+fill -2 3 4  -2 3 7
+fill 25 3 5  25 3 8
+fill -1 3 8  1 3 9
+fill -2 3 9  -2 3 13
+fill 2 3 9  2 4 12
+stone 26 3 9
+fill -1 3 10  -1 3 13
+fill 1 3 10  1 3 12
+fill 25 3 10  25 3 13
+fill 0 3 11  0 3 12
+fill -3 3 13  -3 3 14
+fill 0 3 14  0 3 18
+fill 24 3 14  24 3 15
+fill 23 3 15  23 3 16
+fill -1 3 16  -1 3 21
+stone -2 3 17
+fill 1 3 17  3 3 17
+fill 22 3 17  22 3 19
+fill 2 3 18  3 3 18
+fill 21 3 18  21 3 20
+fill 3 3 19  3 3 21
+fill 0 3 20  0 3 21
+fill 2 3 20  2 3 21
+fill 20 3 20  20 3 24
+stone 1 3 21
+fill 21 3 22  21 3 25
+fill -1 3 23  3 3 23
+fill 22 3 23  23 3 25
+fill -1 3 24  -1 3 26
+fill 24 3 24  25 3 25
+fill 60 3 24  60 3 46
+fill 26 3 25  27 3 26
+stone 3 3 26
+fill 6 3 26  9 3 26
+fill 28 3 26  29 3 27
+stone 2 3 27
+fill 9 3 27  9 3 29
+stone 27 3 27
+fill 30 3 27  30 3 28
+fill -3 3 28  -3 3 29
+fill 16 3 28  16 5 28
+fill 31 3 28  31 3 29
+fill 32 3 29  32 3 30
+fill 6 3 30  8 3 30
+fill 33 3 30  33 3 31
+fill 0 3 31  4 3 32
+fill 34 3 31  34 3 32
+fill 35 3 32  36 3 36
+fill 0 3 33  1 3 34
+fill 3 3 33  4 3 36
+fill 37 3 33  38 3 34
+fill 2 3 34  2 3 36
+fill 11 3 34  15 3 35
+fill 39 3 34  41 3 37
+fill -2 3 35  -2 3 37
+fill 1 3 35  1 4 35
+fill 34 3 35  34 3 37
+fill 42 3 35  42 3 37
+fill 5 3 36  5 3 42
+fill 11 3 36  12 3 38
+fill 14 3 36  15 3 38
+fill 43 3 36  45 3 37
+fill -3 3 37  -3 4 37
+fill 1 3 37  1 3 40
+fill 13 3 37  13 3 38
+stone 35 3 37
+fill 46 3 37  46 3 38
+fill 36 3 38  39 3 38
+fill 2 3 39  2 3 40
+stone 4 3 39
+fill 47 3 39  47 3 40
+stone 3 3 40
+fill 11 3 40  13 3 40
+fill 48 3 40  48 3 42
+fill 6 3 41  7 3 41
+fill 10 3 41  10 3 43
+stone 13 3 41
+fill 49 3 41  49 3 43
+fill 8 3 42  8 3 45
+fill 13 3 43  13 3 44
+fill 50 3 43  51 3 44
+fill 5 3 44  5 3 45
+stone 7 3 44
+stone 12 3 44
+stone 14 3 44
+fill 52 3 44  53 3 44
+stone 4 3 45
+stone 6 3 45
+fill 54 3 45  55 3 45
+fill 56 3 46  59 3 46
+fill 3 3 49  6 3 50
+fill 7 3 50  7 3 52
+fill 3 3 51  4 3 53
+fill 6 3 51  6 3 53
+fill 5 3 52  5 3 53
+fill -1 3 53  2 3 53
+fill 21 3 53  23 3 54
+fill -1 3 54  0 3 54
+fill 20 3 54  20 3 57
+fill 24 3 54  24 3 57
+fill -1 3 55  -1 3 57
+fill 11 3 55  14 3 56
+fill 21 3 55  21 3 57
+fill 23 3 55  23 3 57
+fill 10 3 56  10 4 58
+fill 22 3 56  22 3 57
+stone -3 3 57
+fill 0 3 57  2 3 57
+fill 11 3 57  11 3 59
+fill 13 3 57  14 3 59
+fill 12 3 58  12 3 59
+fill 17 3 60  19 3 60
+fill 21 4 -3  33 4 -3
+stone 22 4 -2
+fill 23 4 -1  23 4 0
+fill 24 4 0  24 4 2
+fill 25 4 2  25 4 4
+fill -1 4 4  1 4 5
+fill -3 4 5  -2 4 5
+fill 2 4 5  2 5 7
+fill 26 4 5  26 4 8
+fill -3 4 6  -3 4 7
+fill -1 4 6  -1 4 7
+fill 1 4 6  1 4 8
+stone 0 4 7
+fill -2 4 8  -2 4 11
+fill 27 4 8  27 4 11
+fill 26 4 10  26 4 14
+fill 1 4 11  1 4 12
+fill -1 4 12  0 4 12
+fill -2 4 14  -1 4 14
+fill 25 4 14  25 4 16
+fill -3 4 15  -3 5 15
+fill -1 4 15  -1 5 15
+fill -2 4 16  -2 5 16
+fill 24 4 16  24 4 23
+fill 23 4 17  23 4 22
+fill 1 4 18  1 5 18
+fill 0 4 19  0 5 19
+fill 2 4 19  2 5 19
+fill 5 4 19  8 4 20
+fill 14 4 19  18 4 20
+fill 25 4 19  25 4 23
+fill 1 4 20  1 5 20
+fill 4 4 20  4 5 22
+fill 22 4 20  22 4 22
+fill 5 4 21  5 4 23
+fill 7 4 21  8 4 23
+fill 14 4 21  15 4 23
+fill 17 4 21  18 4 23
+stone 21 4 21
+fill 6 4 22  6 4 23
+fill 16 4 22  16 4 23
+fill 26 4 22  26 4 24
+fill 27 4 23  27 4 24
+fill 0 4 24  2 4 24
+fill 28 4 24  28 4 25
+fill 60 4 24  60 4 45
+fill 0 4 25  0 4 26
+fill 2 4 25  2 4 26
+fill 29 4 25  30 4 25
+fill 1 4 26  1 5 26
+fill 30 4 26  31 4 26
+fill 6 4 27  8 4 27
+fill 31 4 27  32 4 27
+fill 6 4 28  6 4 29
+fill 8 4 28  8 4 29
+fill 32 4 28  34 4 28
+stone -3 4 29
+fill 7 4 29  7 5 29
+fill 33 4 29  35 4 29
+fill 34 4 30  37 4 30
+fill 1 4 31  4 4 31
+fill 35 4 31  41 4 31
+fill 0 4 32  0 4 34
+fill 3 4 32  4 4 32
+fill 37 4 32  41 4 32
+fill 4 4 33  4 4 34
+fill 39 4 33  42 4 33
+stone 1 4 34
+fill 12 4 34  15 4 34
+fill 42 4 34  44 4 34
+fill 2 4 35  3 4 35
+fill 11 4 35  11 4 37
+fill 14 4 35  15 4 35
+fill 37 4 35  38 4 37
+fill 43 4 35  45 4 35
+stone -2 4 36
+fill 15 4 36  15 4 37
+stone 46 4 36
+fill 2 4 37  4 4 37
+fill 14 4 37  14 4 38
+stone 36 4 37
+fill 47 4 37  47 4 38
+fill 2 4 38  2 5 38
+fill 4 4 38  4 5 38
+fill 12 4 38  13 4 38
+fill 48 4 38  48 4 39
+fill 3 4 39  3 5 39
+fill 49 4 39  49 4 40
+fill 50 4 40  50 4 42
+fill 11 4 41  12 4 41
+fill 16 4 41  18 4 42
+fill 51 4 41  51 4 42
+fill 6 4 42  7 4 42
+fill 11 4 42  11 4 43
+fill 13 4 42  13 5 42
+fill 15 4 42  15 5 44
+fill 19 4 42  19 5 44
+fill 52 4 42  52 4 43
+fill 5 4 43  5 5 43
+fill 7 4 43  7 5 43
+fill 12 4 43  12 5 43
+fill 16 4 43  16 4 45
+fill 18 4 43  18 4 45
+fill 53 4 43  54 4 43
+fill 6 4 44  6 5 44
+fill 17 4 44  17 4 45
+fill 54 4 44  56 4 44
+fill 56 4 45  59 4 45
+fill 6 4 46  9 4 47
+fill 10 4 47  10 5 49
+fill 6 4 48  7 4 48
+fill 9 4 48  9 4 50
+fill 4 4 49  5 4 49
+fill 7 4 49  8 4 49
+fill 3 4 50  3 4 53
+fill 8 4 50  8 5 50
+fill -3 4 51  -3 4 54
+fill 7 4 51  7 4 53
+fill 4 4 52  4 4 53
+fill 17 4 52  21 4 52
+fill 5 4 53  6 4 53
+fill 17 4 53  20 4 53
+fill 22 4 53  23 4 53
+fill 1 4 54  2 4 54
+fill 17 4 54  18 4 55
+fill 23 4 54  24 4 54
+fill 0 4 55  0 4 56
+fill 2 4 55  2 4 56
+fill 11 4 55  14 4 55
+fill 19 4 55  19 4 56
+fill 24 4 55  24 4 56
+fill 1 4 56  1 5 56
+stone 11 4 56
+fill 14 4 56  14 4 58
+fill 18 4 56  18 5 56
+fill 20 4 57  23 4 57
+fill 11 4 59  13 4 59
+fill 23 4 60  27 4 60
+fill 22 5 -3  33 5 -3
+fill 23 5 -2  24 5 -2
+stone 24 5 -1
+fill 25 5 0  25 5 1
+fill 26 5 1  26 5 4
+fill 27 5 3  27 5 7
+fill -1 5 4  1 5 4
+fill -2 5 5  -1 5 5
+fill -3 5 6  -2 5 6
+fill 28 5 6  28 5 13
+stone -2 5 7
+fill 1 5 7  1 5 10
+fill -1 5 8  0 5 8
+stone 2 5 8
+fill 29 5 8  29 5 10
+fill -1 5 9  -1 5 11
+fill 0 5 11  0 6 11
+fill 7 5 12  11 5 13
+fill 27 5 12  27 5 15
+fill -2 5 14  -2 5 15
+fill 7 5 14  8 5 15
+fill 10 5 14  11 5 15
+fill 9 5 15  9 5 16
+fill 26 5 15  26 5 21
+fill 8 5 16  8 6 16
+fill 10 5 16  10 6 16
+fill 25 5 17  25 5 18
+stone 1 5 19
+fill 5 5 19  8 5 19
+fill 14 5 19  18 5 19
+fill 27 5 19  27 5 22
+stone 5 5 20
+fill 7 5 20  8 5 20
+fill 14 5 20  15 5 20
+fill 18 5 20  18 5 23
+fill 8 5 21  8 5 23
+fill 14 5 21  14 5 23
+fill 17 5 22  17 5 23
+fill 28 5 22  29 5 23
+fill 5 5 23  7 5 23
+fill 15 5 23  16 5 23
+fill 30 5 23  31 5 24
+fill 1 5 24  1 5 25
+stone 29 5 24
+fill 32 5 24  32 5 26
+fill 60 5 24  60 5 44
+stone 0 5 25
+stone 2 5 25
+stone 31 5 25
+fill 33 5 25  41 5 27
+fill 7 5 27  7 5 28
+stone 6 5 28
+stone 8 5 28
+fill 35 5 28  41 5 28
+fill 36 5 29  41 5 29
+fill 38 5 30  42 5 30
+fill 42 5 31  43 5 32
+fill 1 5 32  2 5 32
+fill 44 5 32  44 5 33
+fill 1 5 33  1 6 33
+fill 3 5 33  3 5 34
+fill 8 5 33  11 5 34
+stone 43 5 33
+fill 45 5 33  45 5 34
+fill 2 5 34  2 6 34
+fill 7 5 34  7 6 37
+fill 46 5 34  46 5 35
+fill 8 5 35  8 5 37
+fill 10 5 35  10 5 37
+fill 12 5 35  13 5 35
+fill 47 5 35  47 5 36
+fill 9 5 36  9 5 37
+fill 14 5 36  14 6 36
+fill 48 5 36  48 5 37
+fill 3 5 37  3 5 38
+fill 11 5 37  13 5 37
+fill 49 5 37  49 5 38
+fill 50 5 38  50 5 39
+fill 51 5 39  51 5 40
+fill 52 5 40  52 5 41
+fill 12 5 41  12 5 42
+fill 15 5 41  18 5 41
+fill 53 5 41  54 5 42
+fill 6 5 42  6 5 43
+stone 11 5 42
+stone 18 5 42
+fill 55 5 42  59 5 43
+fill 16 5 44  16 5 45
+fill 57 5 44  59 5 44
+stone 15 5 45
+fill 17 5 45  18 5 45
+fill 6 5 46  10 5 46
+fill 6 5 47  6 5 52
+fill 9 5 49  9 5 50
+fill 4 5 50  5 5 50
+stone 7 5 50
+fill 4 5 51  4 6 51
+fill -3 5 52  -3 5 55
+fill 5 5 52  5 6 52
+fill 18 5 52  20 5 52
+fill 17 5 53  17 5 55
+fill 20 5 53  21 5 53
+fill 1 5 54  1 5 55
+fill 21 5 54  22 5 54
+stone 0 5 55
+stone 2 5 55
+stone 18 5 55
+fill 23 5 55  23 5 56
+fill 12 5 56  13 5 56
+fill 19 5 56  22 5 56
+fill 11 5 57  11 5 58
+fill 13 5 57  13 5 58
+fill 12 5 58  12 6 58
+fill 24 5 60  27 5 60
+fill 24 6 -3  33 6 -3
+fill 25 6 -2  26 6 -1
+fill 26 6 0  27 6 0
+fill 27 6 1  28 6 2
+fill 28 6 3  29 6 5
+fill 0 6 5  1 6 5
+fill 30 6 5  30 6 15
+fill -1 6 6  -1 6 7
+fill 1 6 6  1 7 6
+fill 29 6 6  29 6 7
+fill 0 6 7  0 7 7
+fill 31 6 8  31 6 11
+fill 0 6 9  0 6 10
+stone -1 6 10
+stone 1 6 10
+fill 29 6 11  29 6 16
+fill 8 6 12  11 6 12
+fill 7 6 13  8 6 13
+fill 11 6 13  11 6 16
+fill 7 6 14  7 6 15
+fill 28 6 14  28 6 21
+stone 10 6 15
+stone 9 6 16
+fill 27 6 16  27 6 18
+fill 29 6 18  29 6 21
+fill 30 6 19  30 6 22
+fill 6 6 20  6 7 20
+fill 16 6 20  17 6 20
+fill 31 6 20  32 6 22
+fill 5 6 21  5 6 22
+fill 7 6 21  7 6 22
+fill 15 6 21  15 6 22
+fill 17 6 21  17 7 21
+fill 33 6 21  41 6 24
+fill 6 6 22  6 7 22
+fill 16 6 22  16 7 22
+fill 42 6 22  42 6 29
+stone 32 6 23
+fill 43 6 24  43 6 30
+fill 60 6 24  60 6 41
+fill 15 6 26  18 6 27
+fill 14 6 27  14 7 30
+fill 15 6 28  15 6 30
+fill 17 6 28  18 6 30
+fill 16 6 29  16 6 30
+fill 44 6 29  44 6 31
+fill 45 6 30  45 6 32
+fill 46 6 31  46 6 33
+fill 2 6 32  2 6 33
+stone 3 6 33
+fill 8 6 33  10 6 33
+fill 47 6 33  47 6 34
+fill 10 6 34  11 6 34
+fill 48 6 34  48 6 35
+fill 11 6 35  11 6 37
+fill 13 6 35  13 6 37
+fill 49 6 35  49 6 36
+fill 8 6 36  8 6 37
+fill 10 6 36  10 6 37
+stone 12 6 36
+fill 50 6 36  51 6 37
+stone 9 6 37
+fill 52 6 37  52 6 39
+fill 57 6 37  57 6 41
+stone 51 6 38
+fill 53 6 38  56 6 40
+fill 58 6 38  58 6 41
+fill 59 6 39  59 6 41
+fill 55 6 41  56 6 41
+fill 16 6 42  17 6 42
+fill 16 6 43  16 7 43
+fill 18 6 43  18 6 44
+fill 17 6 44  17 7 44
+fill 7 6 47  9 6 47
+fill 7 6 48  7 6 49
+fill 9 6 48  9 7 48
+fill 8 6 49  8 7 49
+fill 5 6 50  5 6 51
+stone 6 6 51
+fill 18 6 53  19 6 53
+fill 18 6 54  18 7 54
+fill 20 6 54  20 6 55
+fill 22 6 54  22 6 56
+fill 19 6 55  19 7 55
+stone 21 6 55
+stone 23 6 55
+fill 12 6 56  12 6 57
+stone 11 6 57
+stone 13 6 57
+fill 26 7 -3  33 7 -3
+fill 27 7 -2  29 7 -1
+fill 30 7 -1  30 7 4
+fill 28 7 0  29 7 0
+fill 31 7 0  31 7 7
+fill 29 7 1  29 7 2
+fill 32 7 1  33 7 4
+fill 0 7 5  0 7 6
+fill 32 7 5  32 7 19
+fill 34 7 5  34 7 20
+stone -1 7 6
+fill 33 7 6  33 7 20
+fill 35 7 10  35 7 20
+fill 31 7 12  31 7 19
+fill 9 7 13  10 7 13
+fill 8 7 14  8 7 15
+fill 10 7 14  10 8 14
+fill 36 7 14  36 7 20
+fill 9 7 15  9 8 15
+fill 30 7 16  30 7 18
+fill 37 7 16  37 7 20
+stone 29 7 17
+fill 38 7 17  41 7 20
+fill 42 7 18  42 7 21
+fill 43 7 19  44 7 23
+fill 16 7 20  16 7 21
+fill 45 7 20  46 7 29
+fill 5 7 21  7 7 21
+stone 15 7 21
+fill 47 7 21  47 7 32
+fill 44 7 24  44 7 28
+fill 60 7 24  60 7 38
+fill 15 7 26  17 7 26
+fill 17 7 27  18 7 27
+fill 18 7 28  18 7 29
+fill 15 7 29  15 7 30
+fill 16 7 30  17 7 30
+stone 46 7 30
+fill 48 7 31  48 7 33
+fill 49 7 32  49 7 34
+fill 50 7 33  50 7 35
+fill 8 7 34  9 7 34
+fill 51 7 34  51 7 35
+fill 8 7 35  8 8 35
+fill 10 7 35  10 8 35
+fill 52 7 35  52 7 36
+fill 55 7 35  58 7 36
+fill 9 7 36  9 8 36
+fill 53 7 36  54 7 37
+fill 59 7 36  59 7 38
+fill 55 7 37  56 7 37
+stone 58 7 37
+fill 17 7 42  17 7 43
+stone 18 7 43
+fill 8 7 47  8 7 48
+stone 7 7 48
+fill 19 7 53  19 7 54
+stone 20 7 54
+fill 29 8 -3  33 8 -3
+fill 38 8 -3  52 8 -3
+fill 54 8 -3  60 8 -3
+fill 30 8 -2  39 8 -2
+fill 44 8 -2  59 8 -2
+fill 31 8 -1  39 8 -1
+fill 45 8 -1  58 8 -1
+fill 32 8 0  38 8 0
+fill 45 8 0  57 8 0
+fill 34 8 1  38 8 4
+fill 46 8 1  55 8 1
+fill 48 8 2  51 8 2
+fill 33 8 5  33 10 5
+fill 35 8 5  38 8 9
+fill 39 8 9  39 8 16
+fill 57 8 9  59 8 22
+fill 36 8 10  38 8 13
+fill 56 8 10  56 8 22
+fill 40 8 11  40 8 16
+fill 41 8 12  42 8 16
+fill 53 8 12  55 8 23
+fill 9 8 13  9 8 14
+fill 43 8 13  47 8 18
+fill 50 8 13  52 8 25
+stone 8 8 14
+fill 37 8 14  38 8 15
+fill 48 8 14  49 8 30
+stone 38 8 16
+stone 42 8 17
+fill 45 8 19  47 8 19
+stone 47 8 20
+fill 58 8 23  59 8 23
+fill 59 8 24  60 8 24
+fill 60 8 25  60 8 35
+fill 50 8 26  51 8 28
+fill 15 8 27  16 8 27
+fill 15 8 28  15 9 28
+fill 17 8 28  17 8 29
+fill 16 8 29  16 9 29
+fill 50 8 29  50 8 32
+fill 51 8 30  51 8 33
+stone 49 8 31
+fill 58 8 31  59 8 34
+fill 52 8 32  52 8 34
+fill 56 8 32  57 8 34
+fill 54 8 33  55 8 34
+fill 9 8 34  9 8 35
+fill 53 8 34  53 8 35
+stone 54 8 35
+stone 59 8 35
+fill 41 9 -3  41 9 -2
+fill 60 9 -3  60 9 8
+fill 40 9 -2  40 9 0
+fill 42 9 -2  43 9 -1
+fill 44 9 -1  44 9 1
+stone 59 9 -1
+fill 39 9 0  39 9 8
+stone 43 9 0
+stone 58 9 0
+fill 45 9 1  45 9 2
+fill 56 9 1  57 9 1
+fill 46 9 2  47 9 3
+fill 52 9 2  55 9 2
+fill 48 9 3  51 9 3
+fill 57 9 8  59 9 8
+fill 40 9 9  40 9 10
+fill 55 9 9  56 9 9
+fill 41 9 10  41 9 11
+fill 54 9 10  55 9 11
+fill 42 9 11  43 9 11
+fill 52 9 11  53 9 11
+fill 43 9 12  47 9 12
+fill 50 9 12  52 9 12
+fill 48 9 13  49 9 13
+fill 56 9 23  57 9 28
+fill 53 9 24  55 9 26
+fill 58 9 24  58 9 30
+fill 59 9 25  60 9 30
+fill 52 9 26  52 9 31
+fill 16 9 27  16 9 28
+stone 55 9 27
+stone 17 9 28
+stone 51 9 29
+fill 57 9 29  57 9 31
+fill 55 9 30  56 9 31
+fill 53 9 31  54 9 32
+stone 55 9 32
+stone 53 9 33
+fill 41 10 -1  41 10 1
+fill 60 10 -1  60 10 7
+fill 42 10 0  42 10 2
+fill 59 10 0  59 10 1
+fill 40 10 1  40 10 4
+fill 43 10 1  43 10 3
+fill 58 10 1  58 10 2
+fill 44 10 2  44 10 4
+fill 56 10 2  57 10 2
+fill 45 10 3  45 10 5
+fill 52 10 3  55 10 3
+fill 46 10 4  52 10 4
+stone 39 10 5
+fill 46 10 5  50 10 5
+fill 40 10 6  40 10 8
+fill 56 10 7  59 10 7
+fill 41 10 8  41 10 9
+fill 54 10 8  56 10 8
+fill 42 10 9  42 10 10
+fill 53 10 9  54 10 9
+stone 43 10 10
+fill 51 10 10  53 10 10
+fill 44 10 11  51 10 11
+fill 48 10 12  49 10 12
+fill 53 10 27  54 10 30
+fill 55 10 28  55 10 29
+stone 56 10 29
+fill 41 11 2  41 11 7
+fill 59 11 2  60 11 4
+fill 31 11 3  35 11 4
+fill 42 11 3  42 11 8
+fill 56 11 3  58 11 4
+fill 43 11 4  43 11 9
+fill 53 11 4  55 11 4
+fill 31 11 5  32 11 7
+fill 34 11 5  35 11 7
+stone 40 11 5
+fill 44 11 5  44 11 10
+fill 51 11 5  54 11 7
+fill 60 11 5  60 11 6
+fill 33 11 6  33 11 7
+fill 45 11 6  50 11 8
+fill 55 11 6  59 11 6
+stone 55 11 7
+fill 51 11 8  53 11 8
+fill 45 11 9  45 11 10
+fill 50 11 9  52 11 9
+fill 46 11 10  50 11 10
+fill 31 12 3  35 12 3
+fill 31 12 4  32 12 4
+fill 34 12 4  35 12 4
+fill 31 12 5  31 12 6
+fill 35 12 5  35 12 6
+fill 55 12 5  59 12 5
+fill 32 12 6  32 12 7
+fill 33 12 7  34 12 7
+fill 46 12 9  49 12 9
+fill 33 13 4  33 14 4
+fill 32 13 5  32 14 5
+fill 34 13 5  34 13 6
+fill 33 13 6  33 14 6
+fill 33 14 5  34 14 5

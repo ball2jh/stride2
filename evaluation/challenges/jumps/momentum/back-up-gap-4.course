@@ -1,0 +1,11 @@
+# Momentum: back up gap 4
+# Start at the edge of a 4-block gap. Back up first to build speed.
+# best 17 war45,war,war,war,war,wrj0,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
+start 0 0 0
+goal 0 0 5
+fill -1 0 -6  1 0 -1
+stone -1 0 0
+stone 1 0 0
+fill -1 0 5  -1 0 9
+fill 1 0 5  1 0 9
+fill 0 0 6  0 0 9

@@ -1,0 +1,13 @@
+# Chicane 2
+# Stepping stones that swing left and right.
+# best 52 war180,war,war,war,wrj135,war180,war,war,war-135,war135,war180,war135,war180,war,war,war135,warj,war,war,war,war,war,war,war,war,war,war,war,wrj90,war135,war,war,war180,war,war,war,war,war,war,war,wrj135,war180,war,war,war,war,war,war,war,war,war,war
+start 0 0 0
+goal -13 0 -8
+stone -3 0 -9
+stone -6 0 -8
+stone -2 0 -6
+stone -11 0 -5
+stone -7 0 -5
+stone -11 0 -2
+stone -9 0 -2
+stone -2 0 -2

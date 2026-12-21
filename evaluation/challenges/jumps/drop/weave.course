@@ -1,0 +1,9 @@
+# Drop: weave
+# Steer between two offset ledges on the way down.
+# best 29 war180,war,wr-45,warj135,war180,war,war,war,war,war45,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war
+start 0 0 0
+goal -3 -13 2
+fill -4 -13 2  -4 -13 3
+stone -3 -13 3
+fill -1 -9 1  4 -9 4
+fill -3 -4 1  1 -4 3

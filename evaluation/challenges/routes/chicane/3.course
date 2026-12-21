@@ -1,0 +1,15 @@
+# Chicane 3
+# Stepping stones that swing left and right.
+# best 73 wrj-90,war-45,war,war,war,war,war,war,war,war-90,war,war,wrj,war-45,war,war,war,war,war,war,war,war0,war,war,war-45,warj,war0,war,war,war,war,war,war,war,war,war,war,warj45,war,war,war,war,war,war,war,war,war,war,war,warj0,war,war,war,war,war,war,war,war,war,war,war,wrj-90,war-45,war,war,war,war,war,war,war,war,war,war
+start 0 0 0
+goal 16 0 10
+stone 6 0 -1
+stone 10 0 -1
+stone 3 0 0
+stone 11 0 2
+stone 10 0 5
+stone 17 0 6
+stone 14 0 8
+stone 18 0 8
+stone 10 0 9
+stone 12 0 9

@@ -1,0 +1,10 @@
+# Neo: chain
+# Two single neos in a row.
+# best 40 war45,war,wrj0,war90,war,war,war,war,war45,war,war,war,war,war,war90,war45,wrj0,war45,war,war,war,war,war0,war,war,war,war,war,warj45,war,war,war,war,war,wr-45,wr,wr,wr,wr-135,wr
+start 0 0 0
+goal 0 0 11
+fill 0 0 1  0 0 5
+fill 0 0 7  0 0 9
+fill 0 0 12  0 0 13
+fill 0 1 6  0 2 6
+fill 0 1 10  0 2 10

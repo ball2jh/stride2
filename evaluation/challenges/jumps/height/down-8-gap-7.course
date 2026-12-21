@@ -1,0 +1,11 @@
+# Height: down 8 gap 7
+# Run and jump a 7-block gap to a landing 8 lower.
+# best 52 wrj,war45,war,war,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war
+start 0 0 0
+goal 0 -8 16
+fill -1 -8 16  -1 -8 20
+fill 1 -8 16  1 -8 20
+fill 0 -8 17  0 -8 20
+fill -1 0 0  -1 0 8
+fill 1 0 0  1 0 8
+fill 0 0 1  0 0 8

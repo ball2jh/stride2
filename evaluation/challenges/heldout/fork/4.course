@@ -1,0 +1,23 @@
+# Fork 4
+# A tempting line of stones toward the goal is a dead end.
+# best 156 wrj45,war90,war,war,war,war,war,war,war,war,war,war,wrj45,war90,war,war,war,war,war,war,war,war,war,war,wrj80.21883,war80.570244,war,war,war,war,war,war,war,war,war,war,wrj43.10606,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj6.558288,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj-3.1878378,war-97.76046,war,war,war,war,war,war,war,war,war,war,wrj-49.239212,war-4.2392144,war,war,war,war,war,war,war,war,war,war,wrj-42.554924,war2.4450762,war,war,war,war,war,war,war,war,war,war,wrj-59.42801,war-14.428008,war,war,war,war,war,war,war,war,war,war,wrj-7.8954177,war3.9413931,war,war,war,war,war,war,war,war,war,war,wrj-90,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj-93.831406,war-48.8314,war,war,war,war,war,war,war,war,war,war,wrj-90,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
+start 0 0 0
+goal 11 0 27
+stone -2 0 2
+stone 1 0 3
+stone -5 0 5
+stone 2 0 6
+stone -8 0 7
+stone 3 0 8
+stone -11 0 10
+stone 5 0 11
+stone -13 0 13
+stone 6 0 14
+stone -12 0 16
+stone 7 0 17
+stone -9 0 18
+stone -6 0 21
+stone -3 0 23
+stone 0 0 27
+stone 7 0 27
+stone 3 0 28

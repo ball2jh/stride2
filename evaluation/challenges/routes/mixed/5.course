@@ -1,0 +1,24 @@
+# Mixed 5
+# Walking and jumping over stones of mixed spacing.
+# best 156 war180,war,war,wrj135,war180,war,war,war,war,war,war,war,war,war,war,wrj135,war180,war,war,war,war,war135,war,war,war,war,war,war180,war135,war,war,war,war,war,wrj,war180,war,war,war,war,war135,war,war,war,war,war,war180,wrj135,war,war,war,war,war,war,war,war,war,war,war,war-45,wrj135,war180,war,war,war,war,war,war,war,war-135,war,war,wrj135,war180,war,war,war,war,war,war,war,war,war,war,wrj135,war180,war,war,war,war,war,war,war,war-135,war,war,wrj180,war-135,war,war,war,war,war,war,war,war-90,war,war,wrj180,war-135,war,war,war,war,war,war,war,war180,war,war,wrj,war135,war,war,war,war,war,war,war,war,war,war,wrj90,war135,war,war,war,war,war,war,war,war,war,war,wrj90,war135,war,war,war,war,war,war,war,war,war,war
+start 0 0 0
+goal -33 0 -29
+fill -29 0 -30  -28 0 -29
+fill -24 0 -29  -23 0 -29
+stone -24 0 -28
+stone -23 0 -25
+fill -24 0 -24  -24 0 -23
+fill -23 0 -23  -23 0 -22
+fill -24 0 -19  -24 0 -18
+stone -23 0 -18
+fill -21 0 -14  -20 0 -14
+fill -21 0 -11  -20 0 -11
+fill -16 0 -11  -15 0 -10
+stone -20 0 -10
+fill -12 0 -7  -11 0 -7
+fill -7 0 -7  -7 0 -6
+stone -11 0 -6
+stone -6 0 -6
+fill -3 0 -4  -3 0 -3
+stone -4 0 -3
+stone -2 0 -3

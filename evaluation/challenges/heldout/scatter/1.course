@@ -1,0 +1,24 @@
+# Scatter 1
+# Random stones with no planned route.
+# best 55 warj,war45,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,war,war,war,war,war,war,war,war,war90,wrj70.20815,war115.20815,war,war,war,war,war,war,war,war,war,war,wr21.855774,war90,war,wr17.43622,wr16.571896,wrj16.049696,war61.049698,war,war,war,war,war,war,war,war,war,war,war45,wr10.90085
+start 0 0 0
+goal -5 0 15
+stone 5 -1 -1
+stone -6 -1 9
+stone -3 -1 10
+stone 4 -1 12
+fill -1 0 -2  0 0 -2
+stone 5 0 -2
+stone 1 0 7
+stone 4 0 7
+stone -3 0 9
+stone 3 0 10
+stone -5 0 11
+stone -6 0 12
+stone 5 0 12
+fill -4 0 14  -3 0 14
+stone -7 1 0
+stone -4 1 1
+stone 1 1 1
+stone 3 1 7
+stone 0 1 13

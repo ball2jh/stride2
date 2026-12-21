@@ -1,0 +1,10 @@
+# Chain: stairs down
+# Descend six single blocks with 3-block gaps.
+# best 86 war45,war,wrj0,war45,war,war,war,war,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,wr135,wr,wr,wr,wr,wr,wr,wr,wrj0,war45,war,war,war,war,war0,war,war,war,war,war,war,war,wrj,war45,war,war,war,war,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,wr90,wr,wr,wr,wr,wr,wr,wr
+start 0 0 0
+goal 0 -6 24
+stone 0 -5 20
+stone 0 -4 16
+stone 0 -3 12
+stone 0 -2 8
+stone 0 -1 4

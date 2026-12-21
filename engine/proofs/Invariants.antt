@@ -1,16 +1,16 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
 
-from Rattle.motion.crate.given use course-certificate-layered-given, course-certificate-bank_rows-given
+from Rattle.motion.crate.given use bounds-certificate-layered-given, bounds-certificate-bank_rows-given
 from Rattle.motion.specs.Ascent use Layers
 from Rattle.motion.specs.Gap use Rows
 
-abbrev pub course-certificate-layered {𝓁} : course-certificate-layered-given {𝓁, _}
-course-certificate-layered = record {
+abbrev pub bounds-certificate-layered {𝓁} : bounds-certificate-layered-given {𝓁, _}
+bounds-certificate-layered = record {
     loop-block = λ now. Layers now.block-iterator → Layers now.blocks.now;
 }
 
-abbrev pub course-certificate-bank_rows {𝓁} : course-certificate-bank_rows-given {𝓁, _}
-course-certificate-bank_rows = record {
+abbrev pub bounds-certificate-bank_rows {𝓁} : bounds-certificate-bank_rows-given {𝓁, _}
+bounds-certificate-bank_rows = record {
     loop-block = λ now. Rows now.x_axis now.block-iterator → Rows now.x_axis now.blocks.now;
 }

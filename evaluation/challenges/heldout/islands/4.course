@@ -1,0 +1,16 @@
+# Islands 4
+# Small islands at changing heights, with decoys.
+# best 197 wr45,wr,wr,war90,war,war,wrj54.19119,war77.14083,war,war,war,war,war,war,war,war,war,war,wr0,wrj-1.7783612,war60.256752,war,war,war,war,war,war,war,war,war,war,war45,war90,war,wr0,wr45,wr0,war45,war,war,wrj0,war90,war,war,war,war,war,war,war,wrj75.84761,war16.989807,war,war,war,war,war,war,war,war,war,war,wrj-9.965989,war35.03401,war,war,war,war,war,war,war,war,war,war,war,war,wr-45,war0,war,wrj-41.80912,war3.1908796,war,war,war,war,war,war,war,war,war,war,wrj-26.080952,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,war90,war135,war45,war,wrj-13.469098,war63.93742,war,war,war,war,war,war,war,war,war,war,wr90,wrj0,war-135,war,war,war,war,war,war,war,war,war,war,war135,war,wrj90,war,war,war,war,war,war,war,war,war,war,war,war,wr,wr135,wr-180,warj0,war-135,war,war,war,war,war,war,war,war,war,war,wrj,war90,war,war,war,war,war,war,war,war,war,war,wrj-90,war45,war,war,war,war,war,war,war,war,war,war,wrj-20.62396,war13.132334,war,war,war,war,war,war,war,war,war,war
+start 0 0 0
+goal -3 0 38
+stone -4 0 4
+stone -8 0 5
+fill -6 0 8  -5 0 9
+stone -2 0 19
+stone -6 0 20
+stone -3 0 24
+fill -1 0 27  1 0 29
+stone 4 0 29
+stone -2 0 32
+stone -6 0 33
+fill -7 1 13  -6 1 15

@@ -1,0 +1,18 @@
+# Edge 5
+# Stepping stones that force landings on block edges.
+# best 155 war-135,war,war,war,war,war,war,war,warj180,war,war,war,war,war,war,war,war,war,war,war,warj,war-135,war,war,war,war,war,war,war,war,war,war,wrj135,war180,war,war,war,war,war,war,war-135,war,war,war,warj180,war-135,war,war,war,war,war,war,war,war,war,war,warj180,war,war,war,war,war,war,war,war,war,war,war,wrj135,war180,war,war,war,war,war,war,war,war,war,war,wrj135,war180,war,war,war,war,war,war,war,war,war,war,war,war,war-135,wrj135,war180,war,war,war,war,war,war,war,war,war,war,wrj135,war180,war,war,war,war,war,war,war,war,war,war,wrj90,war180,war,war,war,war,war,war,war,war,war,war,warj135,war180,war,war,war,war,war,war,war,war,war,war,wrj45,war-135,war,war,war,war,war,war,war,war,war,war
+start 0 0 0
+goal -28 0 -38
+stone -25 0 -36
+stone -23 0 -35
+stone -18 0 -33
+stone -16 0 -30
+stone -14 0 -27
+stone -12 0 -25
+stone -9 0 -23
+stone -7 0 -20
+stone -6 0 -16
+stone -4 0 -12
+stone -3 0 -9
+stone -1 0 -5
+stone 0 0 -2

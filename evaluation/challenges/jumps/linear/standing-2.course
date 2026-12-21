@@ -1,0 +1,8 @@
+# Linear: standing 2
+# Jump a 2-block gap from a single block with no run-up.
+# best 12 wrj,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
+start 0 0 0
+goal 0 0 3
+fill -1 0 3  -1 0 6
+fill 1 0 3  1 0 6
+fill 0 0 4  0 0 6

@@ -1,0 +1,12 @@
+# Mixed 6
+# Walking and jumping over stones of mixed spacing.
+# best 53 war45,war,war,war,war,wrj0,war90,war45,war90,war45,war90,war,war,war,war45,war90,war,wrj45,war90,war,war,war,war,war,war,war,war,war,war,wrj45,war90,war,war,war,war,war,war,war,war45,war90,war,wrj0,war45,war,war,war,war,war,war,war,war,war,war
+start 0 0 0
+goal -7 0 15
+stone 0 0 1
+fill 0 0 4  0 0 5
+stone -1 0 5
+fill -3 0 7  -3 0 8
+stone -4 0 8
+fill -6 0 10  -6 0 11
+stone -7 0 11

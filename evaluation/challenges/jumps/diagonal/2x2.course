@@ -1,0 +1,11 @@
+# Diagonal: 2x2
+# Diagonal jump, 2 blocks across and 2 forward.
+# best 35 war,war,war,war,war,war,war,war,war,war,war,wrj-45,war0,war,war,war,war,war,war,war,war,war,war,wrj-45,war0,war,war,war,war,war,war,war,war,war,war
+start 0 0 0
+goal 8 0 8
+fill -3 0 -3  5 0 -1
+fill -3 0 0  -1 0 5
+fill 1 0 0  5 0 5
+fill 0 0 1  0 0 5
+fill 9 0 8  11 0 11
+fill 8 0 9  8 0 11

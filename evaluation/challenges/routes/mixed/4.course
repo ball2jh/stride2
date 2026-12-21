@@ -1,0 +1,20 @@
+# Mixed 4
+# Walking and jumping over stones of mixed spacing.
+# best 137 war45,war,war,war,war,wrj0,war45,war,war,war,war,war,war,war,war-45,war,war,warj45,war,war,war,war,war,war,war,war,war,war,war,warj0,war45,war,war,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,war,war,war,war,war,war,wrj0,war90,war,war,war,war,war,war,war,war,war,war,warj45,war90,war,war,war,war,war,war,war,war,war,war,warj45,war,war,war,war,war,war,war,war,war,war,war,wrj-45,war45,war,war,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,war,war,war90,war,war,war,wrj45,war90,war,war,war,war,war,war,war,war,war,war
+start 0 0 0
+goal -6 0 43
+stone 0 0 1
+fill 0 0 5  1 0 7
+fill 0 0 10  0 0 11
+stone 1 0 11
+fill 1 0 15  1 0 16
+stone 0 0 16
+fill 0 0 20  1 0 21
+stone -2 0 23
+stone -3 0 24
+fill -6 0 26  -5 0 27
+stone -3 0 30
+fill -3 0 34  -2 0 35
+stone -3 0 36
+fill -3 0 40  -3 0 41
+stone -4 0 41

@@ -1,137 +1,88 @@
 #![dialect(Rust)]
 
-//! Static full stone cubes. Hold forward and sprint, optionally left.
-//! Jump may be pressed on grounded ticks only. Auto-jump and sprint window
-//! are off. No entities, effects, sneak, fluids or world border.
-use super::{
-    State, Heading, START, HALF, EPS, MIN_SPEED, LAUNCH_SPEED, spans, overlaps, overlaps_face,
-    clip_face, snap, gravity, resets, damp,
-};
-use core::num::MaybeNan;
-
-mod aim;
-mod certificate;
-mod mouse;
-mod reach;
-mod search;
-
-pub use mouse::{Mouse, MouseInput};
-pub use search::{Plan, MousePlan, MAX_TICKS};
-
-ghost { from RattleIeee.Float use binary64, canonicalize };
-ghost { from RattleIeee.Compare use lt as float_lt };
-ghost { from RattleIeee.Bits use of_bits };
-
-type Block = (i32, i32, i32);
-const HEIGHT: f64 = 1.8f32 as f64;
-const STEP: f64 = 0.6f32 as f64;
-const TOL: f64 = 1e-5f32 as f64;
-const RUN: f64 = LAUNCH_SPEED as f64;
-const WALK: f64 = 0.1f32 as f64;
-const FLY_RUN: f64 = 0.025999999f32 as f64;
-const FLY_WALK: f64 = 0.02f32 as f64;
-const FORWARD: f64 = 0.98f32 as f64;
-const DIAGONAL: f64 = 0.7071067094802856;
+//! A world with a goal block, read from a course file. The file's start marks
+//! the origin. Searches may begin from any player state.
+use crate::movement::Player;
+use crate::rules::spans;
+use crate::world::{Block, World};
 
 pub struct Course {
-    blocks: Vec<Block>,
-    goal: Block,
-    bottom: i32,
+    pub world: World,
+    pub(crate) goal: Block,
 }
 
-#[derive(Clone, Copy)]
-pub struct Player {
-    pub motion: State,
-    pub sprinting: bool,
-    pub hard_wall: bool,
-}
+const MAX_BLOCKS: usize = 1 << 20;
 
-pub const SPAWN: Player = Player {
-    motion: START,
-    sprinting: false,
-    hard_wall: false,
-};
-
-#[derive(Clone, Copy)]
-struct Direction {
-    x: f64,
-    z: f64,
-}
-
-#[derive(Clone, Copy)]
-pub struct Input {
-    heading: Direction,
-    pub left: bool,
-    pub jump: bool,
-}
-
-impl Input {
-    pub fn from_code(code: u8) -> Option<Self> {
-        if code >= 32 {
-            return None;
-        }
-        let yaw = [0, 45, 90, 135, 180, -135, -90, -45][(code % 8) as usize];
-        let h = Heading::at(yaw)?;
-        Some(Self {
-            heading: Direction { x: h.x, z: h.z },
-            left: code & 8 != 0,
-            jump: code >= 16,
-        })
+fn coordinates<'a, I: Iterator<Item = &'a str>>(words: &mut I) -> Result<Block, &'static str> {
+    let mut xyz = [0i32; 3];
+    for value in &mut xyz {
+        *value = words
+            .next()
+            .ok_or("Expected x y z.")?
+            .parse()
+            .map_err(|_| "Invalid coordinate.")?;
     }
+    let [x, y, z] = xyz;
+    if !(-64..=319).contains(&y)
+        || !(-29000000..=29000000).contains(&x)
+        || !(-29000000..=29000000).contains(&z)
+    {
+        return Err("Expected coordinates within the world.");
+    }
+    Ok((x, y, z))
 }
 
 impl Course {
+    pub fn new(world: World, goal: Block) -> Self {
+        Self { world, goal }
+    }
+
     pub fn parse(text: &str) -> Result<Self, &'static str> {
         let mut blocks = Vec::new();
         let mut start = false;
         let mut goal = None;
-        let mut bottom = 0;
         for line in text.lines() {
             let mut words = line.split('#').next().unwrap().split_whitespace();
             let Some(kind) = words.next() else {
                 continue;
             };
-            let mut xyz = [0i32; 3];
-            for value in &mut xyz {
-                *value = words
-                    .next()
-                    .ok_or("Expected x y z.")?
-                    .parse()
-                    .map_err(|_| "Invalid coordinate.")?;
-            }
-            let [x, y, z] = xyz;
-            if words.next().is_some()
-                || !(-64..=319).contains(&y)
-                || !(-29000000..=29000000).contains(&x)
-                || !(-29000000..=29000000).contains(&z)
-            {
-                return Err("Expected three coordinates within the world.");
+            let corner = coordinates(&mut words)?;
+            let (x, y, z) = corner;
+            let far = if kind == "fill" {
+                coordinates(&mut words)?
+            } else {
+                corner
+            };
+            if words.next().is_some() {
+                return Err("Too many coordinates.");
             }
             match kind {
                 "start" if !start && (x, y, z) == (0, 0, 0) => start = true,
                 "goal" if goal.is_none() => goal = Some((x, y, z)),
-                "stone" => (),
-                _ => return Err("Expected one start 0 0 0, stones and one goal."),
+                "stone" | "fill" => (),
+                _ => return Err("Expected one start 0 0 0, stone or fill lines and one goal."),
             }
-            if x == 0 && z == 0 && (y == 1 || y == 2) {
-                return Err("Obstructed spawn.");
+            for z in z.min(far.2)..=z.max(far.2) {
+                for y in y.min(far.1)..=y.max(far.1) {
+                    for x in x.min(far.0)..=x.max(far.0) {
+                        if x == 0 && z == 0 && (y == 1 || y == 2) {
+                            return Err("Obstructed spawn.");
+                        }
+                        if blocks.len() == MAX_BLOCKS {
+                            return Err("Too many blocks.");
+                        }
+                        blocks.push((x, y, z));
+                    }
+                }
             }
-            bottom = bottom.min(y);
-            blocks.push((x, y, z));
         }
         if !start {
             return Err("Missing start 0 0 0.");
         }
-        // Cursor3D visits X fastest. Even the order of snaps can matter.
-        blocks.sort_unstable_by_key(|&(x, y, z)| (z, y, x));
-        blocks.dedup();
-        Ok(Self {
-            blocks,
-            goal: goal.ok_or("Missing goal.")?,
-            bottom,
-        })
+        Ok(Self::new(World::new(blocks), goal.ok_or("Missing goal.")?))
     }
 
+    /// On the ground at the goal's top height, with the footprint over it.
     pub fn reached(&self, player: Player) -> bool {
         let (x, y, z) = self.goal;
         let p = player.motion;
@@ -140,199 +91,4 @@ impl Course {
             && spans(p.x, 0.0, x as f64)
             && spans(p.z, 0.0, z as f64)
     }
-
-    pub fn tick(&self, player: Player, input: Input) -> Option<Player> {
-        let mut p = player.motion;
-        let ground = p.grounded;
-        if input.jump && !ground {
-            return None;
-        }
-        // With forward and sprint held, only last tick's hard hit stops sprint.
-        let sprint = !player.hard_wall;
-        if resets(p.vx, p.vz) {
-            p.vx = 0.0;
-            p.vz = 0.0;
-        }
-        p.vy = vertical_speed(p.vy, input.jump);
-        let h = input.heading;
-        let x = drive(p.vx, h.x, h.z, ground, sprint, input.left, input.jump);
-        let z = drive(p.vz, h.z, -h.x, ground, sprint, input.left, input.jump);
-        let v = [x, p.vy, z];
-        let d = self.collide(p, v);
-        let moved = length2(d);
-        if moved > EPS || length2(v) - moved < EPS {
-            p.x += d[0];
-            p.y += d[1];
-            p.z += d[2];
-        }
-        let hit_x = (x - d[0]).abs() >= TOL;
-        let hit_z = (z - d[2]).abs() >= TOL;
-        let vertical = p.vy != d[1];
-        p.grounded = floor_hit(p.vy, d[1]);
-        p.vy = gravity(if vertical { 0.0 } else { p.vy });
-        p.vx = damp(if hit_x { -x * 0.0 } else { x }, ground);
-        p.vz = damp(if hit_z { -z * 0.0 } else { z }, ground);
-        Some(Player {
-            motion: p,
-            sprinting: sprint,
-            hard_wall: (hit_x || hit_z) && !minor(input, d),
-        })
-    }
-
-    fn collect(&self, body: Body, v: Vector, below: f64) -> Vec<Vector> {
-        let mut blocks = Vec::new();
-        for &(x, y, z) in &self.blocks {
-            let b = [x as f64, y as f64, z as f64];
-            if (0..3).all(|i| overlaps(
-                body.lo[i] + v[i].min(0.0) - if i == 1 { below } else { 0.0 },
-                body.hi[i] + v[i].max(0.0),
-                b[i],
-                b[i] + 1.0,
-            )) {
-                blocks.push(b);
-            }
-        }
-        blocks
-    }
-
-    fn collide(&self, p: State, v: Vector) -> Vector {
-        let mut body = Body {
-            lo: [p.x - HALF, p.y, p.z - HALF],
-            hi: [p.x + HALF, p.y + HEIGHT, p.z + HALF],
-        };
-        let d = body.resolve(v, &self.collect(body, v, 0.0));
-        let landed = floor_hit(v[1], d[1]);
-        if !(p.grounded || landed) || (v[0] == d[0] && v[2] == d[2]) {
-            return d;
-        }
-        // A grounded player can cross a gap by stepping back up to the
-        // original floor. Full cubes have at most one face in a 0.6 step.
-        if landed {
-            body.shift(1, d[1]);
-        }
-        let blocks = self.collect(body, [v[0], STEP, v[2]], if landed { 0.0 } else { TOL });
-        for b in &blocks {
-            for face in [b[1], b[1] + 1.0] {
-                let height = (face - body.lo[1]) as f32;
-                if height >= 0.0 && height <= 0.6 && height != d[1] as f32 {
-                    let mut up = body.resolve([v[0], height as f64, v[2]], &blocks);
-                    if horizontal2(up) > horizontal2(d) {
-                        up[1] -= p.y - body.lo[1];
-                        return up;
-                    }
-                    return d;
-                }
-            }
-        }
-        d
-    }
 }
-
-const JUMP: f64 = 0.42f32 as f64;
-
-#[total]
-fn vertical_speed(vy: f64, jump: bool) -> f64
-    ensures { result ≡ specs.vertical vy jump }
-{
-    let v = if vy.abs() < MIN_SPEED { 0.0 } else { vy };
-    if jump && v < JUMP { JUMP } else { v }
-}
-
-#[total]
-fn floor_hit(vy: f64, dy: f64) -> bool
-    ensures { result ≡ specs.floor_hit vy dy }
-    ensures falling { result ≡ true → float_lt vy (of_bits binary64 0) ≡ true }
-{
-    vy < 0.0 && vy != dy
-}
-
-#[total]
-fn drive(v: f64, forward: f64, side: f64, ground: bool, sprint: bool, left: bool, jump: bool) -> f64
-    ensures {
-        canonicalize result ≡ specs.drive (canonicalize v) (canonicalize forward)
-        (canonicalize side) ground sprint left jump
-    }
-{
-    let speed = if ground {
-        if sprint { RUN } else { WALK }
-    } else if sprint {
-        FLY_RUN
-    } else {
-        FLY_WALK
-    };
-    let component = if left { DIAGONAL } else { FORWARD };
-    let a = MaybeNan::new(component) * MaybeNan::new(speed);
-    let forward = MaybeNan::new(forward);
-    let mut velocity = MaybeNan::new(v);
-    if jump && sprint {
-        velocity = velocity + forward * MaybeNan::new(0.2f64);
-    }
-    let lateral = if left { a } else { MaybeNan::new(0.0f64) };
-    let thrust = a * forward + lateral * MaybeNan::new(side);
-    f64::from_bits((velocity + thrust).to_bits())
-}
-
-type Vector = [f64; 3];
-
-fn length2(v: Vector) -> f64 {
-    v[0] * v[0] + v[1] * v[1] + v[2] * v[2]
-}
-
-fn horizontal2(v: Vector) -> f64 {
-    v[0] * v[0] + v[2] * v[2]
-}
-
-fn minor(input: Input, d: Vector) -> bool {
-    let h = input.heading;
-    let f = if input.left { DIAGONAL } else { FORWARD };
-    let l = if input.left { f } else { 0.0 };
-    let x = f * h.x + l * h.z;
-    let z = f * h.z - l * h.x;
-    let m = horizontal2(d);
-    if m < TOL {
-        return false;
-    }
-    let cosine = (x * d[0] + z * d[2]) / ((x * x + z * z) * m).sqrt();
-    cosine <= 1.0 && cosine >= -1.0 && cosine.acos_nearest() < 0.13962633907794952
-}
-
-#[derive(Clone, Copy)]
-struct Body {
-    lo: Vector,
-    hi: Vector,
-}
-
-impl Body {
-    fn shift(&mut self, axis: usize, by: f64) {
-        self.lo[axis] += by;
-        self.hi[axis] += by;
-    }
-
-    fn resolve(mut self, mut d: Vector, blocks: &[Vector]) -> Vector {
-        let order = if d[0].abs() < d[2].abs() {
-            [1, 2, 0]
-        } else {
-            [1, 0, 2]
-        };
-        for i in order {
-            if d[i] == 0.0 {
-                continue;
-            }
-            for b in blocks {
-                d[i] = snap(d[i]);
-                if d[i] == 0.0 {
-                    break;
-                }
-                if !(0..3).all(|j| i == j || overlaps_face(self.lo[j], self.hi[j], b[j])) {
-                    continue;
-                }
-                d[i] = clip_face(self.lo[i], self.hi[i], b[i], d[i]);
-            }
-            self.shift(i, d[i]);
-        }
-        d
-    }
-}
-
-#[cfg(test)]
-mod tests;

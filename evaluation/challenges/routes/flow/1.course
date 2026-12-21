@@ -1,0 +1,27 @@
+# Flow 1
+# Stepping stones along a gentle curve.
+# best 65 wrj71.56505,war116.56505,war,war,war,war,war,war,war,war,war,war,wrj56.375652,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj70.44484,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj82.32516,war127.32516,war,war,war,war,war,war,war,war,war,war,wrj90,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,war135,war,wr79.99511,wr78.74819,war135
+start 0 0 0
+goal -21 0 6
+fill -4 0 0  -1 0 0
+stone 1 0 0
+fill -6 0 1  -6 0 3
+stone -3 0 1
+stone 0 0 1
+stone -7 0 2
+stone -5 0 2
+fill -18 0 3  -18 0 5
+stone -19 0 4
+stone -17 0 4
+fill -15 0 4  -15 0 6
+fill -9 0 4  -9 0 6
+stone -21 0 5
+stone -16 0 5
+fill -14 0 5  -13 0 6
+stone -10 0 5
+stone -8 0 5
+stone -22 0 6
+stone -20 0 6
+stone -12 0 6
+stone -21 0 7
+stone -13 0 7

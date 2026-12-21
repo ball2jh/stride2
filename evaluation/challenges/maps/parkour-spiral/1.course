@@ -1,0 +1,88 @@
+# Parkour Spiral 1
+# Real map section. The start block is -8 231 47 in "Parkour Spiral".
+# Cut automatically, so it may not follow the intended path.
+# best 72 wrj108.43495,war153.43495,war,war,war,war,war,war,war,war,war,war,wrj123.624344,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj130.72168,war175.72168,war,war,war,war,war,war,war,war,war,war,wrj131.85603,war176.85603,war,war,war,war,war,war,war,war,war,war,war,war,wrj116.95495,war161.95494,war,war,war,war,war,war,war,wrj128.48848,war173.48848,war,war,war,war,war,war,war,war135,war,war,war
+start 0 0 0
+goal -18 1 -13
+fill -26 -1 -16  -21 -1 -16
+fill -25 -1 -15  -21 -1 -15
+fill -26 -1 -14  -22 -1 -11
+fill -21 -1 -13  -21 -1 -10
+fill -17 -1 -13  -17 -1 -5
+fill -20 -1 -12  -18 -1 -12
+fill -19 -1 -11  -18 -1 -10
+fill -16 -1 -11  -15 -1 -11
+fill -25 -1 -10  -22 -1 -10
+fill -15 -1 -10  -13 -1 -7
+fill -24 -1 -9  -22 -1 -9
+stone -20 -1 -9
+fill -18 -1 -9  -18 -1 -7
+fill -16 -1 -9  -16 -1 -7
+stone -12 -1 -8
+stone -20 -1 -7
+fill -11 -1 -7  -7 -1 -7
+fill -19 -1 -6  -19 0 -6
+stone -15 -1 -6
+fill -13 -1 -6  -12 -1 -5
+fill -10 -1 -6  -7 -1 -4
+fill -1 -1 -6  -1 -1 0
+fill -18 -1 -5  -18 0 -5
+fill -16 -1 -5  -16 0 -5
+stone -14 -1 -5
+fill -11 -1 -5  -11 -1 -4
+stone -6 -1 -5
+fill 0 -1 -5  1 -1 -2
+fill -5 -1 -4  -4 -1 -4
+fill -2 -1 -4  -2 -1 1
+fill 2 -1 -4  3 -1 -3
+stone -13 -1 -3
+stone -10 -1 -3
+fill -7 -1 -3  -5 -1 -2
+fill -3 -1 -3  -3 -1 1
+fill -4 -1 -2  -4 -1 0
+fill 2 -1 -2  2 0 -2
+stone -8 -1 -1
+fill -6 -1 -1  -5 -1 -1
+fill 0 -1 -1  0 -1 1
+fill 3 -1 -1  3 -1 2
+stone -7 -1 0
+fill 1 -1 0  2 -1 2
+stone -5 -1 1
+stone 1 -1 3
+stone -25 0 -16
+fill -24 0 -15  -22 0 -15
+fill -26 0 -14  -23 0 -14
+fill -26 0 -13  -25 0 -13
+fill -18 0 -13  -17 0 -13
+fill -25 0 -12  -21 0 -12
+stone -19 0 -12
+stone -25 0 -11
+fill -23 0 -11  -22 0 -10
+fill -18 0 -11  -17 0 -11
+stone -24 0 -10
+fill -17 0 -10  -14 0 -10
+fill -15 0 -9  -15 0 -8
+stone -14 0 -8
+fill -17 0 -7  -17 0 -6
+fill -9 0 -7  -9 0 -5
+stone -18 0 -6
+fill -10 0 -6  -10 0 -4
+stone -8 0 -6
+stone -11 0 -5
+fill 0 0 -5  0 0 -4
+stone -1 0 -4
+stone 1 0 -4
+fill -6 0 -3  -6 0 -2
+stone 3 0 -3
+stone -5 0 -2
+stone -1 0 -2
+fill -3 0 -1  -3 0 0
+fill -2 0 0  -2 0 1
+stone 3 0 0
+fill 1 0 1  1 0 2
+stone -17 1 -14
+stone -16 1 -13
+fill -23 1 -12  -23 1 -11
+stone -17 1 -12
+stone -17 1 -6
+stone -17 2 -13

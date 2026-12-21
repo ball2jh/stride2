@@ -1,0 +1,14 @@
+# CCPK Gray 3
+# Real map section. The start block is 89535 49 5374 in "CCPK Gray".
+# Cut automatically, so it may not follow the intended path.
+# best 84 war-180,war,war,wrj168.88704,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj59.22684,war-140.62444,war,war,war,war,war,war,war,war,war,war,wrj152.63936,war-162.36064,war,war,war,war,war,war,war,war,war,war,war-180,war,war,war,war-135,wrj100.07391,war145.07391,war,war,war,war,war,war,war,war,war,war,war,war,wrj95.06036,war140.06036,war,war,war,war,war,war,war,war,war,war,warj90,wr135,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
+start 0 0 0
+goal -17 -2 -12
+fill -18 -2 -13  -17 -2 -13
+stone -18 -2 -12
+fill -9 -1 -13  -8 -1 -12
+fill -14 -1 -12  -13 -1 -11
+fill -5 0 -10  -4 0 -9
+fill -3 0 -5  -2 0 -4
+fill 1 0 0  1 0 1
+stone 0 0 1

@@ -1,0 +1,7 @@
+# Neo: double one block
+# Double neo onto a single block.
+# best 30 war45,war,war,war,war,warj0,war45,war,war,war,war,war0,war,war,war,war,war,war45,wrj0,war45,war,war,war,war,wr90,wr,wr,wr,wr,wr
+start 0 0 0
+goal 0 0 8
+fill 0 0 1  0 0 5
+fill 0 1 6  0 2 7

@@ -1,0 +1,15 @@
+# Trap 2
+# A direct line of stones leads nowhere near the real route.
+# best 31 war135,war,war,war,war,wrj90,war135,war,war,war,war,war,war,war,war,war,war,wrj90,war135,war,war,war,war,war,war,war,war,war,war,war,wr90
+start 0 0 0
+goal -10 0 0
+stone -8 0 0
+stone -5 0 0
+stone 0 0 3
+stone -11 0 4
+stone 0 0 6
+stone -10 0 8
+stone 0 0 11
+stone -9 0 12
+stone -2 0 13
+stone -5 0 14

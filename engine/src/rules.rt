@@ -1,0 +1,173 @@
+#![dialect(Rust)]
+
+//! Scalar movement rules of Java Edition 26.4.1, with their exact rounding.
+//! The specs state each formula once and the contracts tie this code to it.
+use core::num::MaybeNan;
+
+ghost { from RattleIeee.Compare use lt as float_lt };
+ghost { from RattleIeee.Float use binary64, canonicalize };
+ghost { from RattleIeee.Bits use of_bits };
+ghost { from Rattle.core.specs.Numbers.F64 use abs };
+
+pub(crate) const HALF: f64 = 0.30000001192092896;
+pub(crate) const HEIGHT: f64 = 1.8f32 as f64;
+pub(crate) const STEP: f64 = 0.6f32 as f64;
+pub(crate) const EPS: f64 = 1.0e-7;
+pub(crate) const MIN_SPEED: f64 = 0.003;
+pub(crate) const TOL: f64 = 1e-5f32 as f64;
+pub(crate) const AIR_DRAG: f64 = 0.91f32 as f64;
+pub(crate) const LAUNCH_DRAG: f64 = (0.6f32 * 0.91f32) as f64;
+pub(crate) const LAUNCH_SPEED: f32 = (0.1f32 as f64 * (1.0 + 0.3f32 as f64)) as f32;
+pub(crate) const RUN: f64 = LAUNCH_SPEED as f64;
+pub(crate) const WALK: f64 = 0.1f32 as f64;
+pub(crate) const FLY_RUN: f64 = 0.025999999f32 as f64;
+pub(crate) const FLY_WALK: f64 = 0.02f32 as f64;
+pub(crate) const FORWARD: f64 = 0.98f32 as f64;
+pub(crate) const DIAGONAL: f64 = 0.7071067094802856;
+pub(crate) const JUMP: f64 = 0.42f32 as f64;
+
+// Gravity is binary64. Vertical drag is widened binary32. The contract
+// fixes both bit patterns and the rounding between subtraction and scaling.
+#[total]
+pub(crate) fn gravity(vy: f64) -> f64
+    ensures { canonicalize result ≡ specs.gravity (canonicalize vy) }
+{
+    let falling = MaybeNan::new(vy) - MaybeNan::new(0.08f64);
+    let dragged = falling * MaybeNan::new(0.9800000190734863f64);
+    f64::from_bits(dragged.to_bits())
+}
+
+#[total]
+pub(crate) fn drag(launch: bool) -> f64
+    ensures { result ≡ specs.drag launch }
+{
+    if launch { LAUNCH_DRAG } else { AIR_DRAG }
+}
+
+#[total]
+pub(crate) fn resets(vx: f64, vz: f64) -> bool
+    ensures { result ≡ specs.resets (canonicalize vx) (canonicalize vz) }
+{
+    let x = MaybeNan::new(vx);
+    let z = MaybeNan::new(vz);
+    x * x + z * z < MaybeNan::new(MIN_SPEED * MIN_SPEED)
+}
+
+#[total]
+pub(crate) fn damp(speed: f64, launch: bool) -> f64
+    ensures { canonicalize result ≡ specs.damp (canonicalize speed) launch }
+{
+    let slowed = MaybeNan::new(speed) * MaybeNan::new(drag(launch));
+    f64::from_bits(slowed.to_bits())
+}
+
+#[total]
+pub(crate) fn vertical_speed(vy: f64, jump: bool) -> f64
+    ensures { result ≡ specs.vertical vy jump }
+{
+    let v = if vy.abs() < MIN_SPEED { 0.0 } else { vy };
+    if jump && v < JUMP { JUMP } else { v }
+}
+
+#[total]
+pub(crate) fn floor_hit(vy: f64, dy: f64) -> bool
+    ensures { result ≡ specs.floor_hit vy dy }
+    ensures falling { result ≡ true → float_lt vy (of_bits binary64 0) ≡ true }
+{
+    vy < 0.0 && vy != dy
+}
+
+#[total]
+pub(crate) fn drive(
+    v: f64,
+    forward: f64,
+    side: f64,
+    ground: bool,
+    sprint: bool,
+    left: bool,
+    jump: bool,
+) -> f64
+    ensures {
+        canonicalize result ≡ specs.drive (canonicalize v) (canonicalize forward)
+        (canonicalize side) ground sprint left jump
+    }
+{
+    let speed = if ground {
+        if sprint { RUN } else { WALK }
+    } else if sprint {
+        FLY_RUN
+    } else {
+        FLY_WALK
+    };
+    let component = if left { DIAGONAL } else { FORWARD };
+    let a = MaybeNan::new(component) * MaybeNan::new(speed);
+    let forward = MaybeNan::new(forward);
+    let mut velocity = MaybeNan::new(v);
+    if jump && sprint {
+        velocity = velocity + forward * MaybeNan::new(0.2f64);
+    }
+    let lateral = if left { a } else { MaybeNan::new(0.0f64) };
+    let thrust = a * forward + lateral * MaybeNan::new(side);
+    f64::from_bits((velocity + thrust).to_bits())
+}
+
+// Shapes.collide only snaps small displacements when there is a collider.
+// The velocity itself survives this test.
+#[total]
+pub(crate) fn snap(v: f64) -> f64
+    ensures { result ≡ cond (float_lt (abs v) (of_bits binary64 4502148214488346440)) (of_bits binary64 0) v }
+{
+    if v.abs() < EPS { 0.0 } else { v }
+}
+
+#[total]
+pub(crate) fn overlaps(lo: f64, hi: f64, left: f64, right: f64) -> bool
+    ensures { result ≡ cond (float_lt lo right) (float_lt left hi) false }
+{
+    lo < right && left < hi
+}
+
+#[total]
+pub(crate) fn overlaps_face(lo: f64, hi: f64, block: f64) -> bool
+    ensures { result ≡ specs.spans (canonicalize lo) (canonicalize hi) (canonicalize block) }
+{
+    let b = MaybeNan::new(block);
+    let eps = MaybeNan::new(EPS);
+    MaybeNan::new(lo) + eps < b + MaybeNan::new(1.0f64) && MaybeNan::new(hi) - eps >= b
+}
+
+// VoxelShape.findIndex includes its lower face and excludes its upper face.
+pub(crate) fn spans(center: f64, moved: f64, block: f64) -> bool {
+    overlaps_face(center - HALF + moved, center + HALF + moved, block)
+}
+
+#[total]
+pub(crate) fn clip_face(lo: f64, hi: f64, block: f64, delta: f64) -> f64
+    ensures {
+        canonicalize result ≡ specs.clip (canonicalize lo) (canonicalize hi)
+            (canonicalize block) (canonicalize delta)
+    }
+{
+    let b = MaybeNan::new(block);
+    let eps = MaybeNan::new(EPS);
+    let lo = MaybeNan::new(lo);
+    let hi = MaybeNan::new(hi);
+    let d = MaybeNan::new(delta);
+    if delta > 0.0 {
+        if hi - eps < b {
+            let gap = b - hi;
+            if gap >= MaybeNan::new(-EPS) && gap < d {
+                return f64::from_bits(gap.to_bits());
+            }
+        }
+    } else if delta < 0.0 {
+        let far = b + MaybeNan::new(1.0f64);
+        if lo + eps >= far {
+            let gap = far - lo;
+            if gap <= eps && d < gap {
+                return f64::from_bits(gap.to_bits());
+            }
+        }
+    }
+    delta
+}

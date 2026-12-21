@@ -1,0 +1,5 @@
+# Drop: 3 one block
+# Step off and land on a single block three below.
+# best 14 war45,war,war,war,war0,wr4.8756156,wr,wr,wr,wr,wr,wr,wr,wr
+start 0 0 0
+goal 0 -3 2

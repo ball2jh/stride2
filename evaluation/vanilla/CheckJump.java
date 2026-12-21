@@ -20,6 +20,7 @@ public final class CheckJump {
         String version = SharedConstants.getCurrentVersion().name();
         if (!version.equals(args[2])) throw new AssertionError("Unexpected Minecraft " + version);
         CheckCourse.run(args[3], java.nio.file.Path.of(args[4]));
+        CheckCourse.runChallenges(args[3], java.nio.file.Path.of(args[5]));
 
         // Grazing a face on tick 12 can change the displacement by less than 1e-7.
         var a = new Stone(1, 2);

@@ -1,0 +1,8 @@
+# Impact 1
+# A wall must be hit or avoided to turn onto the next ledge.
+# best 17 wrj-80.533806,wr,wr,wr,wr,wr,wr-63.517246,wr-59.94623,wr-55.468533,wr-49.78854,war0,wr,wr45,wr,wr,wr,wr
+start 0 0 0
+goal 3 -3 1
+stone 3 -4 0
+fill 4 -3 0  4 0 0
+fill 0 -3 1  2 2 1

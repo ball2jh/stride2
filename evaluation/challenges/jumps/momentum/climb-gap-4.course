@@ -1,0 +1,14 @@
+# Momentum: climb gap 4
+# Climb three steps, then jump a 4-block gap from the top.
+# best 42 war45,war,wrj0,war45,war,war,war,war,war,war,war,wrj0,wr90,wr,wr,wr,wr,war45,war,war,wrj0,war45,war,war,war,war,war,war,war,war,wrj0,war,war,war,war,war,wr,wr,wr,wr,wr,wr
+start 0 0 0
+goal 0 3 13
+fill -1 0 0  -1 0 2
+fill 1 0 0  1 0 2
+fill 0 0 1  0 0 2
+fill -1 1 3  1 1 4
+fill -1 2 5  1 2 6
+fill -1 3 7  1 3 8
+fill -1 3 13  -1 3 16
+fill 1 3 13  1 3 16
+fill 0 3 14  0 3 16

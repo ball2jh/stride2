@@ -1,0 +1,15 @@
+# Hairpin 3
+# Stepping stones that double back on themselves.
+# best 122 war,war,war,war45,war,war,war,war,war,wrj0,war45,war,war,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,war,war,war,war,war,war,wrj-45,war0,war,war,war,war,war,war,war,war-45,war,war,wrj-90,war,war,war,war,war,war,war,war,war,war,war,wrj180,war-90,war,war,war,war,war,war,war,war,war,war,war-135,war,war,war,war,wrj180,war-135,war,war,war,war,war,war,war,war,war,war,wrj135,war-135,war,war,war,war,war,war,war,war,war,war,wrj180,war-135,war,war,war,war,war,war,war,war,war,war
+start 0 0 0
+goal 7 0 1
+stone 1 0 2
+stone 7 0 5
+stone 1 0 6
+stone 8 0 9
+stone 1 0 10
+stone 9 0 13
+stone 0 0 14
+stone 8 0 15
+stone 2 0 18
+stone 5 0 18

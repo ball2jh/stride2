@@ -1,0 +1,8 @@
+# Chain: 3 3 3 3
+# Four 3-block gaps between single blocks.
+# best 50 war45,war,wrj0,war45,war,war,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,war,war,war,war,war,war,wrj0,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
+start 0 0 0
+goal 0 0 16
+stone 0 0 4
+stone 0 0 8
+stone 0 0 12

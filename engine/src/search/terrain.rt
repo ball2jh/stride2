@@ -1,0 +1,220 @@
+#![dialect(Rust)]
+
+//! Estimated travel cost to the goal around walls and across gaps. This only
+//! orders the search. Every candidate route still runs through the simulator.
+use crate::course::Course;
+use crate::movement::State;
+use crate::world::{Block, World};
+use std::cell::RefCell;
+use std::collections::{BTreeSet, HashMap};
+
+const REACH: i32 = 8;
+// Walls to cross outrank any detour when choosing a way to the goal. A maze
+// has a way around. A neo does not, so its crossing must then cost little.
+const WALL: f64 = 100000.0;
+const CROSSING: f64 = 30.0;
+const STRANDED: f64 = 2000.0;
+
+fn charge(key: f64) -> f64 {
+    let walls = (key / WALL).floor();
+    key - walls * WALL + CROSSING * walls
+}
+
+pub(crate) struct Terrain {
+    // Heights of standable blocks and their costs, by column.
+    columns: HashMap<(i32, i32), Vec<(i32, f64)>>,
+    weight: f64,
+    nearest: RefCell<HashMap<Block, Option<(Block, f64)>>>,
+}
+
+fn vertical(from: f64, to: f64) -> f64 {
+    5.0 * (to - from).max(0.0) + 1.2 * (from - to).max(0.0)
+}
+
+impl World {
+    // Sample the line between two columns at body height.
+    fn blocked(&self, x0: f64, z0: f64, x1: f64, z1: f64, y: i32) -> bool {
+        let (dx, dz) = (x1 - x0, z1 - z0);
+        let n = (2.0 * dx.abs().max(dz.abs())).ceil() as i32;
+        for i in 1..n {
+            let t = i as f64 / n as f64;
+            let x = (x0 + t * dx).floor() as i32;
+            let z = (z0 + t * dz).floor() as i32;
+            if self.contains(x, y + 1, z) || self.contains(x, y + 2, z) {
+                return true;
+            }
+        }
+        false
+    }
+
+    // A generous jump from one standing block to another.
+    fn hop(&self, a: Block, b: Block, weight: f64) -> Option<f64> {
+        let dx = (a.0 - b.0) as f64;
+        let dz = (a.2 - b.2) as f64;
+        let rise = b.1 - a.1;
+        let gx = (dx.abs() - 1.0).max(0.0);
+        let gz = (dz.abs() - 1.0).max(0.0);
+        let gap = (gx * gx + gz * gz).sqrt();
+        let limit = if rise > 0 {
+            3.4
+        } else {
+            4.3 + 0.4 * (-rise) as f64
+        };
+        if rise > 1 || gap > limit {
+            return None;
+        }
+        let length = (dx * dx + dz * dz).sqrt();
+        let stretch = (length - 4.2 + 0.4 * rise as f64).max(0.0);
+        let mut cost = weight * length + vertical(a.1 as f64, b.1 as f64);
+        if gap > 0.0 {
+            cost += 2.0 + 14.0 * stretch * stretch;
+        }
+        let y = a.1.max(b.1);
+        let center = |v: i32| v as f64 + 0.5;
+        if self.blocked(center(a.0), center(a.2), center(b.0), center(b.2), y) {
+            cost += WALL;
+        }
+        Some(cost)
+    }
+}
+
+impl Terrain {
+    pub(crate) fn new(course: &Course, weight: f64) -> Self {
+        let mut columns = HashMap::new();
+        for &(x, y, z) in &course.world.blocks {
+            if !course.world.contains(x, y + 1, z) && !course.world.contains(x, y + 2, z) {
+                columns
+                    .entry((x, z))
+                    .or_insert_with(Vec::new)
+                    .push((y, f64::INFINITY));
+            }
+        }
+        let mut queue = BTreeSet::new();
+        let mut open = |columns: &mut HashMap<(i32, i32), Vec<(i32, f64)>>, b: Block, cost: f64| {
+            let Some(column) = columns.get_mut(&(b.0, b.2)) else {
+                return
+            };
+            for (y, old) in column.iter_mut() {
+                if *y == b.1 && cost < *old {
+                    *old = cost;
+                    queue.insert(((1000.0 * cost) as u64, b));
+                    return;
+                }
+            }
+        };
+        open(&mut columns, course.goal, 0.0);
+        drop(open);
+        while let Some((key, b)) = queue.pop_first() {
+            let cost = columns[&(b.0, b.2)].iter().find(|c| c.0 == b.1).unwrap().1;
+            if key != (1000.0 * cost) as u64 {
+                continue;
+            }
+            for dx in -REACH..=REACH {
+                for dz in -REACH..=REACH {
+                    let Some(column) = columns.get_mut(&(b.0 + dx, b.2 + dz)) else {
+                        continue;
+                    };
+                    for (y, old) in column.iter_mut() {
+                        let a = (b.0 + dx, *y, b.2 + dz);
+                        if a == b || cost >= *old {
+                            continue;
+                        }
+                        if let Some(step) = course.world.hop(a, b, weight) {
+                            if cost + step < *old {
+                                *old = cost + step;
+                                queue.insert(((1000.0 * *old) as u64, a));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        // Drops beyond the hop radius still deserve a rough estimate.
+        let (gx, gy, gz) = course.goal;
+        for (&(x, z), column) in columns.iter_mut() {
+            for (y, cost) in column.iter_mut() {
+                if *cost == f64::INFINITY {
+                    let (dx, dz) = ((x - gx) as f64, (z - gz) as f64);
+                    *cost = STRANDED
+                        + weight * (dx * dx + dz * dz).sqrt()
+                        + vertical(*y as f64, gy as f64);
+                }
+            }
+        }
+        Self {
+            columns,
+            weight,
+            nearest: RefCell::new(HashMap::new()),
+        }
+    }
+
+    fn cost(&self, b: Block) -> f64 {
+        self.columns[&(b.0, b.2)]
+            .iter()
+            .find(|c| c.0 == b.1)
+            .unwrap()
+            .1
+    }
+
+    // The best standing block to head for from this cell.
+    fn choose(&self, course: &Course, cell: Block) -> Option<(Block, f64)> {
+        let (x, y, z) = cell;
+        let (cx, cz) = (x as f64 + 0.5, z as f64 + 0.5);
+        let mut best = None;
+        let mut least = f64::INFINITY;
+        for dx in -5..=5 {
+            for dz in -5..=5 {
+                let Some(column) = self.columns.get(&(x + dx, z + dz)) else {
+                    continue;
+                };
+                for &(top, cost) in column {
+                    // The feet are inside cell y, so a landing is lower.
+                    if top >= y + 1 {
+                        continue;
+                    }
+                    let (bx, bz) = (cx + dx as f64, cz + dz as f64);
+                    // Break ties toward the farther block for a smooth slope.
+                    let mut wall = 0.0;
+                    let mut total = cost
+                        + (self.weight - 0.01) * ((dx * dx + dz * dz) as f64).sqrt()
+                        + vertical(y as f64, (top + 1) as f64);
+                    if (dx != 0 || dz != 0)
+                        && course.world.blocked(cx, cz, bx, bz, top.max(y - 1))
+                    {
+                        wall = WALL;
+                        total += WALL;
+                    }
+                    if total < least {
+                        least = total;
+                        best = Some(((x + dx, top, z + dz), wall));
+                    }
+                }
+            }
+        }
+        best
+    }
+
+    // Judge where the player is heading. Otherwise running speed carries it
+    // away from the block underfoot and looks like a loss.
+    pub(crate) fn estimate(&self, course: &Course, p: State) -> f64 {
+        let x = p.x + 2.0 * p.vx;
+        let z = p.z + 2.0 * p.vz;
+        let cell = (x.floor() as i32, p.y.floor() as i32, z.floor() as i32);
+        let known = self.nearest.borrow().get(&cell).copied();
+        let target = match known {
+            Some(b) => b,
+            None => {
+                let b = self.choose(course, cell);
+                self.nearest.borrow_mut().insert(cell, b);
+                b
+            }
+        };
+        let (b, base) = match target {
+            Some((b, wall)) => (b, charge(self.cost(b) + wall)),
+            None => (course.goal, STRANDED),
+        };
+        let dx = b.0 as f64 + 0.5 - x;
+        let dz = b.2 as f64 + 0.5 - z;
+        base + self.weight * (dx * dx + dz * dz).sqrt() + vertical(p.y, b.1 as f64 + 1.0)
+    }
+}

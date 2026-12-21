@@ -1,0 +1,11 @@
+# Height: down 1 gap 4
+# Run and jump a 4-block gap to a landing 1 lower.
+# best 40 war45,war,wrj0,war45,war,war,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,wr0,wr,wr,wr,wr,wr,wr,wr
+start 0 0 0
+goal 0 -1 13
+fill -1 -1 13  -1 -1 17
+fill 1 -1 13  1 -1 17
+fill 0 -1 14  0 -1 17
+fill -1 0 0  -1 0 8
+fill 1 0 0  1 0 8
+fill 0 0 1  0 0 8

@@ -1,0 +1,32 @@
+# Scatter 2
+# Random stones with no planned route.
+# best 153 wr-180,wr,war-90,wr-180,wrj-135,war-45,war,war,war,war,war,war,war,wrj-90,war-45,war,war,war,war,war,war,war,war,war,war,war,war,war135,wr-180,war90,war,war45,war,war,wrj0,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj86.6059,war36.527016,war,war,war,war,war,war,war,war,war,war,wr5.141173,wr5.0914693,wrj-25.098919,war56.627842,war,war,war,war,war,war,war,war,war,war,wrj-90,war135,war,war,war,war,war,war,war,war,war,war,war,war,wrj71.36685,war116.36685,war,war,war,war,war,war,war,war,war,war,war0,war,war,war,war,wr-4.969981,wrj-4.6299195,war40.37008,war,war,war,war,war,war,war,war0,war,war-45,war,war0,war-45,war,wrj4.3766346,war49.376637,war,war,war,war,war,war,war,war,war,war,war,war,wr10.995057,wrj11.451567,war56.451565,war,war,war,war,war,war,war,war,war,war,wr14.706009,wr15.266122,war45,war135,war45,wr11.527579
+start 0 0 0
+goal 3 0 26
+stone 7 -1 4
+stone -6 -1 7
+stone -4 -1 10
+stone 7 0 -3
+stone 6 0 2
+stone 5 0 4
+stone -5 0 7
+stone 0 0 9
+stone 6 0 9
+stone 1 0 11
+stone -3 0 13
+stone -4 0 16
+stone 3 0 18
+stone 5 0 19
+stone 0 0 24
+stone 3 0 24
+fill 6 0 24  7 0 24
+stone 1 1 -2
+stone 7 1 5
+stone -3 1 7
+stone 0 1 7
+stone 3 1 15
+stone -2 1 16
+stone -3 1 17
+stone 0 1 18
+stone -7 1 25
+stone 7 1 25

@@ -1,0 +1,13 @@
+# Edge 2
+# Stepping stones that force landings on block edges.
+# best 108 wrj-135,war-90,war,war,war,war,war-45,war,war,war,war,war,wrj-90,war-45,war,war,war,war,war-90,war,war,war,war,war,wrj-45,war0,war,war,war,war,war,war,war,war45,war,war,wrj-45,war0,war,war,war,war,war-45,war,war,war,war,war,wrj-135,war-45,war,war,war,war,war,war,war,war,war,war,wrj-90,war-45,war,war,war,war,war0,war,war,war,war,war,wrj-45,war0,war,war,war,war,war-45,war,war,war,war,war,wrj-90,war-45,war,war,war,war,war-90,war,war,war,war,war,wrj-135,war45,war,war,war,war,war,war,war,war,war,war
+start 0 0 0
+goal 30 0 3
+stone 5 0 -3
+stone 2 0 -2
+stone 9 0 -1
+stone 11 0 1
+stone 16 0 1
+stone 20 0 2
+stone 23 0 4
+stone 26 0 4

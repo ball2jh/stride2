@@ -1,0 +1,17 @@
+# Edge 4
+# Stepping stones that force landings on block edges.
+# best 144 war135,war,war180,war,war90,war135,war,war,war,war,war,wrj90,war135,war,war,war,war,war,war,war,war,war,war,wrj90,war135,war,war,war,war,war,war,war,war,war,war,war,war90,war,war,warj,war,war,war,war,war,war,war,war,war,war,war,wrj45,war135,war,war,war,war,war,war,war,war,war,war,wrj90,war135,war,war,war,war,war,war,war,war180,war,war,wrj135,war180,war,war,war135,war,war,war,war,war,war,war,war,war180,war,war,war,war135,war,war,war,wrj90,war135,war,war,war180,war,war,war,war,war,war,war,wrj135,war180,war,war,war,war,war,war,war,war,war,war,wrj135,war,war,war,war,war,war,war,war,war,war,war,wrj90,war135,war,war,war,war,war,war,war,war,war,war
+start 0 0 0
+goal -42 0 -4
+stone -38 0 -4
+stone -35 0 -1
+stone -10 0 -1
+stone -5 0 -1
+stone -2 0 -1
+stone -12 0 0
+stone -32 0 1
+stone -28 0 1
+stone -26 0 2
+stone -15 0 2
+stone -18 0 4
+stone -22 0 5

@@ -17,28 +17,21 @@ final class CheckCourse {
         var random = new Random(2641);
         var mouseRandom = new Random(3007);
         int mouseTicks = 0, mouseRoutes = 0;
+        var exactRandom = new Random(5113);
+        int exactTicks = 0, exactRoutes = 0;
         try (var files = Files.list(directory)) {
             for (var file : files.filter(p -> p.toString().endsWith(".course")).sorted().toList()) {
-                var stones = new ArrayList<Stone>();
-                Stone goal = null;
-                for (String line : Files.readAllLines(file)) {
-                    String text = line.split("#", 2)[0].trim();
-                    if (text.isEmpty()) continue;
-                    String[] parts = text.split("\\s+");
-                    var b = new Stone(Integer.parseInt(parts[1]), Integer.parseInt(parts[2]), Integer.parseInt(parts[3]));
-                    stones.add(b);
-                    if (parts[0].equals("goal")) goal = b;
-                }
-                if (goal == null) throw new AssertionError(file);
-                var world = JumpWorld.create(stones);
+                var layout = Layout.read(file);
+                var goal = layout.goal();
+                var world = JumpWorld.create(layout.stones());
                 if (file.getFileName().toString().equals("corner.course")) {
                     checkCorner(binary, file, world, goal);
                 }
                 int best = Integer.MAX_VALUE;
-                for (String line : output(binary, file.toString(), "--limit", "100000")) {
+                for (String line : output(binary, file.toString(), "--grid", "--limit", "100000")) {
                     if (!line.startsWith("route ")) continue;
                     String[] fields = line.split(" ", -1);
-                    String word = fields[5];
+                    String word = fields[6];
                     if (word.length() != Integer.parseInt(fields[1]) || word.length() >= best) throw new AssertionError(line);
                     best = word.length();
                     compare(binary, file, world, goal, word, true);
@@ -46,6 +39,42 @@ final class CheckCourse {
                     routes++;
                 }
                 if (best == Integer.MAX_VALUE) throw new AssertionError("No route for " + file);
+
+                int least = Integer.MAX_VALUE;
+                for (String line : output(binary, file.toString())) {
+                    if (!line.startsWith("route ")) continue;
+                    String[] fields = line.split(" ");
+                    int length = compareExact(binary, file, world, goal, fields[5], true);
+                    if (length != Integer.parseInt(fields[1]) || length >= least) throw new AssertionError(line);
+                    least = length;
+                    exactTicks += length;
+                    exactRoutes++;
+                }
+                if (least == Integer.MAX_VALUE) throw new AssertionError("No exact route for " + file);
+
+                // Every legal key set, mostly in motion and often into walls.
+                // Hold some choices so sprint, walking and coasting all build up.
+                for (int trial = 0; trial < 24; trial++) {
+                    var player = world.spawn();
+                    var actions = new ArrayList<String>();
+                    String held = "";
+                    float yaw = 0;
+                    for (int t = 0; t < 60; t++) {
+                        if (t == 0 || exactRandom.nextInt(3) == 0) {
+                            held = List.of("", "w", "s").get(exactRandom.nextInt(3))
+                                    + List.of("", "a", "d").get(exactRandom.nextInt(3))
+                                    + (exactRandom.nextBoolean() ? "r" : "");
+                        }
+                        if (exactRandom.nextInt(4) == 0) {
+                            yaw = exactRandom.nextInt(4) == 0 ? 90 * exactRandom.nextInt(-4, 5)
+                                    : exactRandom.nextFloat() * 720 - 360;
+                        }
+                        String keys = held + (player.onGround() && exactRandom.nextInt(3) == 0 ? "j" : "");
+                        actions.add((keys.isEmpty() ? "x" : keys) + yaw);
+                        world.step(player, yaw, keys);
+                    }
+                    exactTicks += compareExact(binary, file, world, goal, String.join(",", actions), false);
+                }
 
                 int shortest = Integer.MAX_VALUE;
                 for (String line : output(binary, file.toString(), "--mouse", "0.5", "--max-dx", "1200")) {
@@ -67,15 +96,15 @@ final class CheckCourse {
                     for (int t = 0; t < 48; ++t) {
                         int dx = t < 5 ? 1200 : mouseRandom.nextInt(-1200, 1201);
                         boolean jump = run.player.onGround() && mouseRandom.nextBoolean();
-                        boolean left = mouseRandom.nextBoolean();
-                        actions.add((jump ? (left ? "b" : "j") : (left ? "l" : "f")) + dx);
-                        run.step(dx, jump, left);
+                        String keys = (mouseRandom.nextBoolean() ? "war" : "wr") + (jump ? "j" : "");
+                        actions.add(keys + dx);
+                        run.step(dx, keys);
                     }
                     mouseTicks += compareMouse(binary, file, world, goal, sensitivity, yaw, 1200,
                             String.join(",", actions), false);
                 }
                 if (file.getFileName().toString().equals("oblique.course")) {
-                    String word = "j-191" + ",f0".repeat(11);
+                    String word = "wrj-191" + ",wr".repeat(11);
                     mouseTicks += compareMouse(binary, file, world, goal, 0.5, 0, 200, word, true);
                     var evidence = output(binary, file.toString(), "--mouse", "0.5", "--max-dx", "200", "--verify", word);
                     if (!evidence.equals(List.of("conditional flat lower 12 replayed upper 12 gap 0"))) {
@@ -85,12 +114,12 @@ final class CheckCourse {
                 boolean bridge = file.getFileName().toString().equals("bridge.course");
                 if (bridge || file.getFileName().toString().equals("oblique.course")) {
                     mouseTicks += compareMouse(binary, file, world, goal, 0.5, 0, 213,
-                            "j-213" + ",f0".repeat(11), true);
+                            "wrj-213" + ",wr".repeat(11), true);
                     mouseTicks += compareMouse(binary, file, world, goal, 0.5, 0, 213,
-                            "f-213" + ",f0".repeat(10), bridge);
+                            "wr-213" + ",wr".repeat(10), bridge);
                 }
                 if (file.getFileName().toString().equals("step.course")) {
-                    mouseTicks += compareMouse(binary, file, world, goal, 0.5, 0, 300, "l300,l0,l0,l0,l0,l0", true);
+                    mouseTicks += compareMouse(binary, file, world, goal, 0.5, 0, 300, "war300,war,war,war,war,war", true);
                 }
 
                 // Deliberate misses exercise collisions a planner tries to avoid.
@@ -107,10 +136,54 @@ final class CheckCourse {
                 }
             }
         }
+        System.err.printf("Minecraft matched %d exact-angle routes and additional key traces (%d ticks)%n",
+                exactRoutes, exactTicks);
         System.err.printf("Minecraft matched %d mouse routes and additional camera traces (%d ticks)%n",
                 mouseRoutes, mouseTicks);
         if (routes == 0) throw new AssertionError("Missing course fixtures");
         System.err.printf("Minecraft matched %d course routes and additional input traces (%d ticks)%n", routes, ticks);
+    }
+
+    record Layout(List<Stone> stones, Stone goal, String route) {
+        static Layout read(Path file) throws Exception {
+            var stones = new ArrayList<Stone>();
+            Stone goal = null;
+            String route = null;
+            for (String line : Files.readAllLines(file)) {
+                if (line.startsWith("# best ") && !line.equals("# best unknown")) route = line.split(" ")[3];
+                String text = line.split("#", 2)[0].trim();
+                if (text.isEmpty()) continue;
+                String[] parts = text.split("\\s+");
+                int[] v = new int[parts.length - 1];
+                for (int i = 0; i < v.length; i++) v[i] = Integer.parseInt(parts[i + 1]);
+                int far = parts[0].equals("fill") ? 3 : 0;
+                for (int x = Math.min(v[0], v[far]); x <= Math.max(v[0], v[far]); x++) {
+                    for (int y = Math.min(v[1], v[far + 1]); y <= Math.max(v[1], v[far + 1]); y++) {
+                        for (int z = Math.min(v[2], v[far + 2]); z <= Math.max(v[2], v[far + 2]); z++) {
+                            stones.add(new Stone(x, y, z));
+                        }
+                    }
+                }
+                if (parts[0].equals("goal")) goal = stones.getLast();
+            }
+            if (goal == null) throw new AssertionError(file);
+            return new Layout(stones, goal, route);
+        }
+    }
+
+    // Replay every recorded challenge route, including full map sections.
+    static void runChallenges(String binary, Path directory) throws Exception {
+        int routes = 0, ticks = 0;
+        try (var files = Files.walk(directory)) {
+            for (var file : files.filter(p -> p.toString().endsWith(".course")).sorted().toList()) {
+                var layout = Layout.read(file);
+                if (layout.route() == null) continue;
+                ticks += compareExact(binary, file, JumpWorld.create(layout.stones()), layout.goal(), layout.route(), true);
+                routes++;
+            }
+        }
+        if (routes == 0) throw new AssertionError("Missing challenges");
+        System.err.printf("Minecraft matched %d recorded challenge routes (%d ticks)%n", routes, ticks);
     }
 
     private static void move(JumpWorld world, LocalPlayer player, int code) {
@@ -147,7 +220,7 @@ final class CheckCourse {
                     legal++;
                     if (!reached(player, goal)) continue;
                     String word = "" + Character.forDigit(a, 32) + Character.forDigit(b, 32) + Character.forDigit(c, 32);
-                    var evidence = output(binary, file.toString(), "--verify", word);
+                    var evidence = output(binary, file.toString(), "--grid", "--verify", word);
                     if (!evidence.equals(List.of("certified corner lower 3 upper 3 gap 0"))) throw new AssertionError(word);
                     compare(binary, file, world, goal, word, true);
                     winners++;
@@ -160,7 +233,7 @@ final class CheckCourse {
 
     private static void compare(String binary, Path file, JumpWorld world, Stone goal, String word, boolean winner)
             throws Exception {
-        var lines = output(binary, file.toString(), "--replay", word);
+        var lines = output(binary, file.toString(), "--grid", "--replay", word);
         if (lines.size() != word.length()) throw new AssertionError(lines);
         var p = world.spawn();
         for (int i = 0; i < word.length(); i++) {
@@ -177,11 +250,35 @@ final class CheckCourse {
         if (lines.size() != actions.length) throw new AssertionError(lines);
         var run = world.new MouseRun(sensitivity, yaw);
         for (int i = 0; i < actions.length; ++i) {
-            int mode = "fljb".indexOf(actions[i].charAt(0));
-            int dx = Integer.parseInt(actions[i].substring(1));
-            if (mode < 0 || dx < -cap || dx > cap) throw new AssertionError(actions[i]);
-            run.step(dx, mode >= 2, (mode & 1) != 0);
+            String keys = keys(actions[i]), count = actions[i].substring(keys.length());
+            int dx = count.isEmpty() ? 0 : Integer.parseInt(count);
+            if (dx < -cap || dx > cap) throw new AssertionError(actions[i]);
+            run.step(dx, keys);
             checkTick(file, goal, word, winner, lines, i, run.player, true);
+        }
+        return actions.length;
+    }
+
+    private static String keys(String token) {
+        int end = 0;
+        while (end < token.length() && "wasdrjx".indexOf(token.charAt(end)) >= 0) end++;
+        if (end == 0) throw new AssertionError(token);
+        return token.substring(0, end);
+    }
+
+    // A tick without a number keeps the last view angle, initially zero.
+    private static int compareExact(String binary, Path file, JumpWorld world, Stone goal,
+            String word, boolean winner) throws Exception {
+        var lines = output(binary, file.toString(), "--replay", word);
+        var actions = word.split(",");
+        if (lines.size() != actions.length) throw new AssertionError(lines);
+        var player = world.spawn();
+        float yaw = 0;
+        for (int i = 0; i < actions.length; ++i) {
+            String keys = keys(actions[i]), angle = actions[i].substring(keys.length());
+            if (!angle.isEmpty()) yaw = Float.parseFloat(angle);
+            world.step(player, yaw, keys);
+            checkTick(file, goal, word, winner, lines, i, player, true);
         }
         return actions.length;
     }

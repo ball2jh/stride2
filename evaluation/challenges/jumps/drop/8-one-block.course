@@ -1,0 +1,5 @@
+# Drop: 8 one block
+# Fall eight blocks onto a single block four away.
+# best 22 wrj,war45,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war
+start 0 0 0
+goal 0 -8 5

@@ -1,0 +1,12 @@
+# Ceiling: begins mid jump
+# The ceiling starts partway across a 3-block gap.
+# best 37 war45,war,wrj0,war45,war,war,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,wr0,wr,wr,wr,wr,wr
+start 0 0 0
+goal 0 0 12
+fill -1 0 0  -1 0 8
+fill 1 0 0  1 0 8
+fill 0 0 1  0 0 8
+fill -1 0 12  -1 0 16
+fill 1 0 12  1 0 16
+fill 0 0 13  0 0 16
+fill -2 4 10  2 4 14

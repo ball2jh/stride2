@@ -1,0 +1,13 @@
+# Trap 6
+# A direct line of stones leads nowhere near the real route.
+# best 29 war-180,war,war,war,wrj119.11107,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,war-180,wrj141.71509,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
+start 0 0 0
+goal -7 0 -6
+stone -6 0 -4
+stone -4 0 -3
+stone -9 0 -2
+stone -11 0 1
+stone -2 0 1
+stone -12 0 3
+stone -6 0 3
+stone -9 0 5

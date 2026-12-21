@@ -1,0 +1,20 @@
+# Fork 3
+# A tempting line of stones toward the goal is a dead end.
+# best 129 war180,war,war,war-135,war,war,war,war,war,wrj180,war-135,war,war,war,war,war,war,war,war,war,war,wrj180,war-135,war,war,war,war,war,war,war,war,war,war,wrj180,war-135,war,war,war,war,war,war,war,war,war,war,wrj135,war,war,war,war,war,war,war,war,war,war,war,wrj90,war135,war,war,war,war,war,war,war,war,war,war,warj90,war135,war,war,war,war,war,war,war,war,war,war,wrj90,war,war,war,war,war,war,war,war,war,war,war,warj45,war135,war,war,war,war,war,war,war,war,war,war,warj90,war,war,war,war,war,war,war,war,war,war,war,wrj0,war135,war,war,war,war,war,war,war,war,war,war
+start 0 0 0
+goal -24 0 -10
+stone -10 0 -17
+stone -6 0 -17
+stone -14 0 -16
+stone -2 0 -16
+stone -17 0 -14
+stone 0 0 -14
+stone -21 0 -13
+stone 0 0 -10
+stone -14 0 -6
+stone 0 0 -6
+stone -11 0 -5
+stone -8 0 -3
+stone -6 0 -2
+stone -1 0 -2
+stone -3 0 -1

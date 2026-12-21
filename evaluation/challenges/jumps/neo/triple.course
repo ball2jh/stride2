@@ -1,0 +1,8 @@
+# Neo: triple
+# Triple neo. Curve around a wall three blocks long.
+# best 36 war45,war,war,war,war,war,war,war,war,war,war0,war,warj90,war45,war,war,war,war,war,war,war,war,war,war,wrj-6.1120853,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
+start 0 0 0
+goal 0 0 9
+fill 0 0 1  0 0 5
+fill 0 0 10  0 0 13
+fill 0 1 6  0 2 8

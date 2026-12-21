@@ -1,7 +1,6 @@
 #![dialect(Rust)]
 
-use motion::Heading;
-use motion::landing::{price_bound, search, Method, YAWS};
+use motion::landing::{Heading, price_bound, search, Method, YAWS};
 use std::process::ExitCode;
 
 fn main() -> ExitCode {

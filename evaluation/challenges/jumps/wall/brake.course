@@ -1,0 +1,9 @@
+# Wall: brake
+# Land a 4-block gap onto one block right in front of a wall.
+# best 40 war45,war,war,war,wrj0,war45,war,war,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,war,war,war,war,war,war,warj0,war45,war,war,war,war,wr0,wr,wr,wr,wr,wr
+start 0 0 0
+goal 0 0 13
+fill -1 0 0  -1 0 8
+fill 1 0 0  1 0 8
+fill 0 0 1  0 0 8
+fill -1 1 14  1 3 14

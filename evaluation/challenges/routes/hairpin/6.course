@@ -1,0 +1,11 @@
+# Hairpin 6
+# Stepping stones that double back on themselves.
+# best 27 wrj-135,war-90,war-45,war-90,war,war-45,war,war,war,war0,war-45,war0,war,war,war,wrj-45,war0,war,war,war,war,war45,war,war,war,war,war
+start 0 0 0
+goal 6 0 2
+stone 7 0 -8
+stone 10 0 -7
+stone 4 0 -5
+stone 10 0 -4
+stone 2 0 -2
+stone 8 0 -1

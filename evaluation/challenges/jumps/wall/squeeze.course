@@ -1,0 +1,13 @@
+# Wall: squeeze
+# Jump diagonally through a one-block opening in a high wall.
+# best 24 wrj-5.196777,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj-40.74609,war53.50626,war,war,war,war,war,war,war,war,war,war
+start 0 0 0
+goal 2 0 7
+fill -1 0 -1  1 0 -1
+fill -1 0 0  -1 0 4
+fill 1 0 0  1 0 4
+fill 0 0 1  0 0 4
+fill 3 0 7  4 0 11
+fill 2 0 8  2 0 11
+fill -3 1 5  0 3 5
+fill 2 1 5  5 3 5

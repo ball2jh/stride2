@@ -1,0 +1,29 @@
+# Maze 6
+# A walled maze. Walls are too high to jump.
+# best 93 warj-90,war0,war,war,war,war,war,war,war,war,war,war,war,war,war,wr,wr-45,wr,war,war,war,wrj-90,war-135,war,war,war,war,war,war,war,war,war,war,war-90,wrj-135,war0,war,war,war,war,war,war,war,war,war,war,warj-45,war0,war,war,war,war,war,war45,war,war,war,war,wrj0,war45,war,war,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,wr0
+start 0 0 0
+goal 12 0 12
+fill -2 0 -2  14 0 -1
+fill -2 0 0  -1 0 14
+fill 1 0 0  14 0 11
+fill 0 0 1  0 0 14
+fill 1 0 12  11 0 14
+fill 13 0 12  14 3 14
+fill 12 0 13  12 3 14
+fill -2 1 -2  14 3 -2
+fill -2 1 -1  -2 3 14
+fill 4 1 -1  4 3 1
+fill 13 1 -1  14 3 11
+fill -1 1 1  1 3 1
+fill 7 1 1  10 3 1
+fill 1 1 2  1 3 4
+fill 7 1 2  7 3 4
+fill 10 1 2  10 3 10
+fill 2 1 4  6 3 4
+fill 1 1 7  4 3 7
+fill 7 1 7  7 3 10
+fill 1 1 8  1 3 10
+fill 4 1 8  4 3 14
+fill 8 1 10  9 3 10
+fill -1 1 13  3 3 14
+fill 5 1 13  11 3 14

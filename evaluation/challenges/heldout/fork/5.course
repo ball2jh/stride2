@@ -1,0 +1,58 @@
+# Fork 5
+# A tempting line of stones toward the goal is a dead end.
+# best 142 war,war,war,war,wrj-45,war,war,war0,war-45,war,war,war,war,war0,war-45,war,wrj,war,war0,war-45,war0,war-45,war0,war-45,war0,war-45,war0,war-45,wrj,war0,war,war,war,war,war,war,war-45,war,war,war,wrj-90,war-45,war,war,war,war,war,war,war,war-90,war,war,wrj,war,war,war,war,war,war,war,war,war,war,war,wrj-135,war-90,war,war,war,war,war-135,war,war,war,war,war,wrj180,war-135,war,war,war,war,war-90,war,war,war,war,war,wrj-135,war-90,war,war,war,war,war,war,war,war,war,war,wrj180,war-135,war,war,war-90,war,war,war,war,war,war,war,wrj180,war-135,war,war,war,war,war,war,war,war,war,war,wrj180,war-135,war,war,war,war,war,war,war,war180,war,war,war-135,war180,war,war,war,war135
+start 0 0 0
+goal 25 0 -18
+stone 26 0 -18
+stone 25 0 -17
+fill 26 0 -16  26 0 -14
+stone 25 0 -15
+stone 27 0 -15
+fill 17 0 -13  17 0 -12
+fill 15 0 -12  16 0 -11
+stone 18 0 -12
+stone 14 0 -11
+fill 27 0 -11  27 0 -7
+fill 12 0 -10  12 0 -8
+stone 15 0 -10
+stone 26 0 -10
+stone 11 0 -9
+stone 13 0 -9
+fill 10 0 -8  10 0 -6
+stone 9 0 -7
+stone 26 0 -7
+stone 28 0 -7
+fill 7 0 -6  7 0 -4
+fill 5 0 -5  5 0 -3
+stone 8 0 -5
+stone 4 0 -4
+stone 6 0 -4
+fill 25 0 -4  25 0 -2
+fill 2 0 -3  2 0 -2
+stone 24 0 -3
+stone 26 0 -3
+stone 1 0 -2
+stone 3 0 -2
+stone 0 0 -1
+stone -1 0 0
+stone 1 0 0
+fill 21 0 0  22 0 0
+stone 0 0 1
+fill 2 0 1  2 0 3
+stone 1 0 2
+stone 3 0 2
+fill 20 0 3  21 0 3
+fill 5 0 4  6 0 4
+fill 9 0 4  9 0 6
+stone 20 0 4
+stone 8 0 5
+stone 10 0 5
+fill 19 0 6  19 0 8
+fill 12 0 7  12 0 9
+stone 18 0 7
+stone 20 0 7
+stone 13 0 8
+fill 17 0 9  17 0 11
+fill 14 0 10  14 0 11
+stone 16 0 10
+stone 18 0 10

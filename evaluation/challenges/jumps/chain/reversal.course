@@ -1,0 +1,9 @@
+# Chain: reversal
+# Jump forward, then straight back past the start on a parallel line.
+# best 63 war45,war,wrj0,war45,war,war,war,war,war,war,war,war0,war,war,wrj-45,war0,war,war,war,war,war-45,war,war,war,war,war,war-90,wrj-135,war-90,war,war,war,war,war-135,war,war,war,war,war,wrj180,war-135,war,war,war,war,war,war,war,war,war,war,wrj180,war-135,war,war,war,war,war,war,war,war,war,war
+start 0 0 0
+goal 6 0 -4
+stone 6 0 0
+stone 0 0 4
+stone 6 0 4
+stone 3 0 7

@@ -1,0 +1,8 @@
+# Steps 2
+# Jumps between ledges at changing heights.
+# best 47 wrj-90,war-45,war,war,war,war,war,war,war,wrj,war0,war,war,war,war,war,war,war,warj-45,war,war,war,war,war,war,war,war,war,war,war,war,war,warj-135,war-90,war,war,war,war,war,war,war,war,war,war,war,war,war
+start 0 0 0
+goal 13 -1 0
+stone 2 1 0
+stone 8 1 3
+stone 4 2 2

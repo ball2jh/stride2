@@ -2,7 +2,9 @@ package com.nettarion.stride.oracle;
 
 import com.mojang.authlib.GameProfile;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import net.minecraft.client.Camera;
 import net.minecraft.client.KeyMapping;
@@ -56,7 +58,7 @@ import net.minecraft.world.phys.AABB;
 final class JumpWorld extends ClientLevel {
     private static final HolderLookup.Provider REGISTRIES = VanillaRegistries.createWorldLookup();
     private static final Options KEYS = keys();
-    private List<CheckJump.Stone> stones;
+    private Set<Long> stones;
     private WorldBorder border;
 
     private JumpWorld() {
@@ -66,7 +68,8 @@ final class JumpWorld extends ClientLevel {
 
     static JumpWorld create(List<CheckJump.Stone> stones) {
         var world = blank(JumpWorld.class);
-        world.stones = stones;
+        world.stones = new HashSet<>();
+        for (var b : stones) world.stones.add(BlockPos.asLong(b.x(), b.y(), b.z()));
         world.border = new WorldBorder();
         set(world, Level.class, "registryAccess", RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY));
         set(world, Level.class, "dimensionTypeRegistration",
@@ -122,16 +125,24 @@ final class JumpWorld extends ClientLevel {
     }
 
     void step(LocalPlayer player, int yaw, boolean jump, boolean left) {
-        player.setYRot(yaw);
-        player.setXRot(0);
-        keyboard(player, jump, left);
+        step(player, (float) yaw, (left ? "wa" : "w") + (jump ? "rj" : "r"));
     }
 
-    private void keyboard(LocalPlayer player, boolean jump, boolean left) {
-        KEYS.keyLeft.setDown(left);
-        KEYS.keyUp.setDown(true);
-        KEYS.keySprint.setDown(true);
-        KEYS.keyJump.setDown(jump);
+    // Hold exactly the named keys for one tick. Any view angle is legal.
+    void step(LocalPlayer player, float yaw, String held) {
+        player.setYRot(yaw);
+        player.setXRot(0);
+        keyboard(player, held);
+    }
+
+    private void keyboard(LocalPlayer player, String held) {
+        if (held.contains("j") && !player.onGround()) throw new AssertionError("Airborne jump");
+        KEYS.keyUp.setDown(held.contains("w"));
+        KEYS.keyDown.setDown(held.contains("s"));
+        KEYS.keyLeft.setDown(held.contains("a"));
+        KEYS.keyRight.setDown(held.contains("d"));
+        KEYS.keySprint.setDown(held.contains("r"));
+        KEYS.keyJump.setDown(held.contains("j"));
         tickNonPassenger(player);
     }
 
@@ -158,11 +169,10 @@ final class JumpWorld extends ClientLevel {
             turn.setAccessible(true);
         }
 
-        void step(int count, boolean jump, boolean left) throws ReflectiveOperationException {
-            if (jump && !player.onGround()) throw new AssertionError("Airborne jump");
+        void step(int count, String held) throws ReflectiveOperationException {
             dx.setDouble(handler, count);
             turn.invoke(handler, 0.05);
-            keyboard(player, jump, left);
+            keyboard(player, held);
         }
     }
 
@@ -188,9 +198,7 @@ final class JumpWorld extends ClientLevel {
 
     @Override public BlockState getBlockState(BlockPos pos) {
         if (pos.getX() == 0 && pos.getY() == 0 && pos.getZ() == 0) return Blocks.STONE.defaultBlockState();
-        for (var b : stones) {
-            if (b.x() == pos.getX() && b.y() == pos.getY() && b.z() == pos.getZ()) return Blocks.STONE.defaultBlockState();
-        }
+        if (stones.contains(pos.asLong())) return Blocks.STONE.defaultBlockState();
         return Blocks.AIR.defaultBlockState();
     }
 

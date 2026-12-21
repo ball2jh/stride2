@@ -1,0 +1,8 @@
+# Momentum: run 1 gap 3
+# Only 1 block of runway before a 3-block gap.
+# best 14 war45,war,wrj0,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
+start 0 0 0
+goal 0 0 4
+fill -1 0 4  -1 0 8
+fill 1 0 4  1 0 8
+fill 0 0 5  0 0 8

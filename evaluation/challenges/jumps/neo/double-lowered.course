@@ -1,0 +1,8 @@
+# Neo: double lowered
+# Double neo landing one block lower.
+# best 29 war45,war,war0,warj,war45,war,war,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,war90,war,war,war,war,wr,wr45,wr
+start 0 0 0
+goal 0 -1 8
+fill 0 -1 9  0 -1 12
+fill 0 0 1  0 0 5
+fill 0 1 6  0 2 7

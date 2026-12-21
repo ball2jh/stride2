@@ -1,0 +1,77 @@
+# LC Bonus 9 1
+# Real map section. The start block is 544 37 -1110 in "LC Bonus 9".
+# Cut automatically, so it may not follow the intended path.
+# best 94 wrj45,war90,war,war,war,war,war135,war,war,wrj90,war135,war,war,war,war,war,war,war,war,war,war,wrj90,war135,war,war,war,war,war,war,war,war,war,war,wrj90,war135,war,war,war,war,war,war,war,war,war,war,wrj90,war135,war,war,war,war,war180,war,war,war,war,war,wrj90,war135,war,war,war,war,war90,war,war,war,war,war,wrj,war135,war,war,war,war,war180,war,war,war,war,war,wrj90,war135,war,war,war,war,war90,war,war,war,war,war,wr0
+start 0 0 0
+goal -31 1 2
+stone -34 -1 -3
+fill 1 -1 -3  3 -1 3
+stone -34 -1 -1
+stone -34 -1 1
+stone -33 -1 2
+stone -31 -1 2
+stone -29 -1 2
+stone -27 -1 2
+stone -25 -1 2
+stone -23 -1 2
+stone -21 -1 2
+stone -19 -1 2
+stone -17 -1 2
+stone -15 -1 2
+stone -13 -1 2
+stone -11 -1 2
+stone -9 -1 2
+stone -7 -1 2
+stone -5 -1 2
+stone -3 -1 2
+stone -1 -1 2
+fill 1 0 -3  3 0 -3
+stone -34 0 -2
+stone 0 0 -2
+fill 3 0 -2  3 0 3
+fill 1 0 -1  1 1 -1
+stone -34 0 0
+fill 1 0 1  1 1 1
+fill -34 0 2  -34 1 2
+stone -32 0 2
+stone -30 0 2
+stone -28 0 2
+stone -26 0 2
+stone -24 0 2
+stone -22 0 2
+stone -20 0 2
+stone -18 0 2
+stone -16 0 2
+stone -14 0 2
+stone -12 0 2
+stone -10 0 2
+stone -8 0 2
+stone -6 0 2
+stone -4 0 2
+stone -2 0 2
+stone 0 0 2
+fill 1 0 3  2 1 3
+stone -34 1 -3
+fill 1 1 -3  2 1 -2
+stone -34 1 -1
+fill 2 1 -1  2 1 2
+stone 1 1 0
+stone -34 1 1
+stone -33 1 2
+stone -29 1 2
+stone -27 1 2
+stone -25 1 2
+stone -23 1 2
+stone -21 1 2
+stone -19 1 2
+stone -17 1 2
+stone -15 1 2
+stone -13 1 2
+stone -11 1 2
+stone -9 1 2
+stone -7 1 2
+stone -5 1 2
+stone -3 1 2
+stone -1 1 2
+stone 1 1 2
+fill 3 1 2  3 1 3

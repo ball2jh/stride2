@@ -1,0 +1,8 @@
+# Chain: square
+# Out, across, back and across again. The goal is level with the start but too far to jump.
+# best 26 war-45,war,wrj-90,war-45,war,war,war,war,war,war,war,war,war,war,wrj-90,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
+start 0 0 0
+goal 8 0 0
+stone 4 0 0
+stone 0 0 4
+stone 4 0 4

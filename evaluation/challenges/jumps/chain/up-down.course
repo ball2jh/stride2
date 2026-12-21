@@ -1,0 +1,9 @@
+# Chain: up down
+# Alternate one block up and one block down.
+# best 48 war45,war,wrj0,war45,war,war,war,war,war,war,war,warj0,war90,war,war,war,war,war45,war,war,war,war,war,war,war,warj0,war45,war,war,war,war,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,wr0,wr,wr
+start 0 0 0
+goal 0 1 15
+stone 0 0 6
+stone 0 0 12
+stone 0 1 3
+stone 0 1 9

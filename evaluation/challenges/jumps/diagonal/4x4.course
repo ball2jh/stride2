@@ -1,0 +1,11 @@
+# Diagonal: 4x4
+# A 4 by 4 diagonal gap. No route is known.
+# best unknown
+start 0 0 0
+goal 10 0 10
+fill -3 0 -3  5 0 -1
+fill -3 0 0  -1 0 5
+fill 1 0 0  5 0 5
+fill 0 0 1  0 0 5
+fill 11 0 10  13 0 13
+fill 10 0 11  10 0 13
