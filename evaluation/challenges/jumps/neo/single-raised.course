@@ -1,6 +1,6 @@
 # Neo: single raised
 # Single neo landing one block higher.
-# best 26 war45,war,war,war,war,wrj0,war,war,war,war,war,war,war,war,war,war,war,wrj18.056664,war63.056664,war,war,war,war,war,war,war
+# best 25 war-26.668561,war13.710938,war21.448241,war32.578262,wrj-3.215868,war40.110682,war40.994116,war43.242187,war43.945312,war43.945312,war44.648437,war45.351563,war46.054688,war45.351563,war46.054688,war46.054688,wrj2.2439805,war46.800703,war46.759847,war46.681686,war46.855923,war46.807233,war47.049693,war46.708628,war44.648437
 start 0 0 0
 goal 0 1 7
 fill 0 0 1  0 0 5

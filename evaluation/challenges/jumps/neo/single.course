@@ -1,6 +1,6 @@
 # Neo: single
 # Single neo. Jump out around a wall 1 block long and curve back to land behind it.
-# best 27 war45,war,war,warj0,war45,war,war,war,war,war0,war,war,war,war,war,wrj,war90,war,war,war,war,war,war,wr,war180,wr45,wr
+# best 26 war59.041216,war36.914062,wrj-30.143223,war39.726562,war38.320312,war37.705702,war38.339552,war38.701496,war38.363889,war38.511223,war36.210938,war37.617188,war38.320312,war37.617188,wrj6.2959649,war43.472829,war46.518097,war49.469309,war52.382947,war57.203185,war56.98926,war57.304687,war57.304687,war56.601562,war56.601562,war-44.648437
 start 0 0 0
 goal 0 0 7
 fill 0 0 1  0 0 5

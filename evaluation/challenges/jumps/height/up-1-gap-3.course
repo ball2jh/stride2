@@ -1,6 +1,6 @@
 # Height: up 1 gap 3
 # Run, jump a 3-block gap and land one block higher.
-# best 39 wrj,war45,war,war,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,war,war,war
+# best 37 war44.648438,war44.648437,war44.648438,war44.648438,wrj0.3515625,war44.648437,war45.351563,war45.351563,war45.351563,war45.351563,war45.351563,war45.351563,war45.351563,war45.351563,war44.648437,war45.351563,wrj-0.3515625,war45.351563,war45.351563,war45.351563,war45.351563,war45.351563,war45.351563,war45.351563,war45.351563,war45.351563,war45.351563,war44.648437,wrj-0.3515625,war44.648437,war45.351563,war44.648437,war44.648437,war44.648437,war44.648437,war45.351563,war-134.64844
 start 0 0 0
 goal 0 1 12
 fill -1 0 0  -1 0 8

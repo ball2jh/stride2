@@ -1,6 +1,6 @@
 # Neo: single forced left
 # Single neo with one side blocked, so only one hand works.
-# best 27 war45,war,war,wrj0,war90,war,war,war,war,war45,war,war,war,war,war,warj,war0,war,war,war,war,wr-45,wr,wr,wr,wr-135,wr
+# best 26 war30.939472,war53.085938,wrj30.118418,war50.273438,war52.257021,war52.227122,war50.840357,war51.506413,war51.679688,war51.614645,war53.789063,war53.085937,war51.679688,war52.382812,wrj-6.3129544,war46.464112,war43.365164,war40.570093,war37.621516,war33.071637,war32.881439,war32.695313,war32.695313,war33.398437,war33.398437,war134.64844
 start 0 0 0
 goal 0 0 7
 fill 0 0 1  0 0 5

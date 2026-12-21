@@ -1,6 +1,6 @@
 # Wall: brake turn
 # Land against a wall, then jump sideways to the goal.
-# best 39 wrj-5.196777,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj-22.260191,war22.739809,war,war,war,war,war,war,war,war,war,war,wr-25.481,wrj-29.009432,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr-22.821198,wr-21.642244
+# best 38 wrj-14.873412,war29.882812,war29.882812,war29.179688,war29.179688,war29.179688,war29.179688,war29.179688,war29.179688,war29.179688,war29.179688,war29.179688,wrj-15.325947,war28.476563,war28.476563,war28.476563,war27.773437,war27.773437,war26.828098,war27.214158,war26.367188,war25.664063,war24.960937,war24.257812,wrj-21.546131,war24.257812,war24.257812,war24.257812,war24.257812,war24.242493,war24.257812,war24.257812,war24.257812,war24.257812,war24.257812,war45.351563,war45.351562,war44.648438
 start 0 0 0
 goal 4 0 12
 fill -1 0 0  -1 0 8

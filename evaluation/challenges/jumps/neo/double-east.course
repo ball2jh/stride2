@@ -1,6 +1,6 @@
 # Neo: double east
 # Double neo. Jump out around a wall 2 blocks long and curve back to land behind it.
-# best 30 war-45,war,war,war,war,warj-90,war-45,war,war,war,war,war-90,war,war,war,war,war,war-45,wrj-90,war-45,war,war,war,war,wr0,wr,wr,wr,wr,wr
+# best 28 war-32.695312,war-32.695312,war-33.398438,war-33.398438,wrj-79.813193,war-34.898765,war-34.578729,war-35.507813,war-35.507813,war-36.210938,war-37.307278,war-37.598989,war-38.222187,war-38.914413,war-40.429688,war-42.539063,wrj-90.610362,war-48.26845,war-51.844268,war-50.976563,war-51.598158,war-51.991759,war-51.540392,war-50.944993,war-51.371605,war-50.820109,war-51.634216,war-134.64844
 start 0 0 0
 goal 8 0 0
 fill 1 0 0  5 0 0

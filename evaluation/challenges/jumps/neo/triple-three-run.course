@@ -1,6 +1,6 @@
 # Neo: triple three run
 # Triple neo with a three-block runway.
-# best 31 wr-180,wr,wr,wr90,wr-135,war90,wr,wrj0,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj-3.1139526,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
+# best 26 war-122.89039,war-79.101562,wrj-21.804975,war40.37211,war43.358391,war45.047425,war45.027713,war46.615126,war45.795408,war46.618585,war46.907951,war47.635491,war47.57673,war47.460938,wrj3.0310034,war48.149384,war48.164063,war48.899987,war48.819515,war49.606221,war49.699352,war50.381295,war50.890499,war52.270725,war51.841478,war-44.506444
 start 0 0 0
 goal 0 0 6
 fill 0 0 1  0 0 2

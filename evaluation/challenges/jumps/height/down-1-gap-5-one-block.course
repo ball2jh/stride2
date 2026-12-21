@@ -1,6 +1,6 @@
 # Height: down 1 gap 5 one block
 # Jump a 5-block gap onto a single block one lower.
-# best 45 wrj,war45,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,wr0,wr,wr,wr,wr,wr,wr,wr
+# best 43 war44.648438,war45.351563,war45.351562,war44.648438,war44.648438,wrj0.3515625,war44.648437,war44.648437,war44.648437,war44.648437,war44.648437,war44.648437,war44.648437,war44.648437,war44.648437,war44.648437,war45.351563,wrj0.3515625,war44.648437,war44.648437,war44.648437,war44.648437,war44.648437,war44.648437,war44.648437,war45.351563,war45.351563,war44.648437,war45.351563,wrj-0.3515625,war44.648437,war44.648437,war44.648437,war45.351563,war45.351563,war45.351563,war45.351563,war45.351563,war45.351563,war45.351563,war45.351563,war45.351563,war224.64844
 start 0 0 0
 goal 0 -1 14
 fill -1 0 0  -1 0 8

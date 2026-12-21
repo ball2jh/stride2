@@ -1,6 +1,6 @@
 # Neo: triple lowered
 # Triple neo landing two blocks lower.
-# best 33 war45,war,war,war,war,warj0,war45,war,war,war,war,war0,war,war,war,war,war,war45,wrj0,war45,war,war,war,war,wr,wr,wr,wr,wr,wr,wr,wr,wr
+# best 31 war32.695312,war33.398437,war33.398437,war34.071265,wrj-10.411103,war34.695506,war34.710285,war35.124532,war35.409297,war36.210938,war37.094715,war37.617188,war38.320312,war39.559558,war41.132813,war42.539062,wrj0.53296894,war47.460938,war49.570312,war50.175562,war49.570312,war50.073254,war50.455871,war50.081887,war50.43429,war50.346236,war50.249674,war50.189403,war50.310824,war50.273437,war20.039062
 start 0 0 0
 goal 0 -2 9
 fill 0 -2 10  0 -2 13

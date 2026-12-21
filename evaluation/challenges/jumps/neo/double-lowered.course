@@ -1,6 +1,6 @@
 # Neo: double lowered
 # Double neo landing one block lower.
-# best 29 war45,war,war0,warj,war45,war,war,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,war90,war,war,war,war,wr,wr45,wr
+# best 28 war32.695312,war33.398437,wrj-11.591824,war33.398437,war33.933032,war34.023272,war34.894087,war34.962437,war35.792751,war36.210938,war36.914063,war37.617188,war39.023437,war40.429688,wrj-1.4223579,war45.296353,war46.748399,war49.26553,war52.640077,war53.110019,war52.382812,war53.176724,war52.929124,war53.207418,war53.255743,war52.896539,war76.84251,war-43.415563
 start 0 0 0
 goal 0 -1 8
 fill 0 -1 9  0 -1 12

@@ -23,6 +23,16 @@ fn a_step_can_stay_grounded_entirely_over_void() {
 }
 
 #[test]
+fn a_jump_can_start_beyond_the_edge() {
+    // The floor ends at z = 2, so it holds a player up to z = 2.3.
+    let c = Course::parse("start 0 0 0\nstone 0 0 1\ngoal 0 0 9").unwrap();
+    let p = run(&c, SPAWN, "war45,war,war,war,war,war,war,war,war");
+    assert!(p.motion.grounded && p.motion.z > 2.5);
+    assert!(run(&c, p, "wrj").motion.y > 1.4);
+    assert!(run(&c, p, "war45").motion.y < 1.0);
+}
+
+#[test]
 fn turning_the_world_can_break_a_jump() {
     // Axis order depends on speed and X wins a tie, so this is no symmetry.
     let a = Course::parse("start 0 0 0\nstone 1 1 1\ngoal 2 0 0").unwrap();

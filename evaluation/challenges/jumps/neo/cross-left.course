@@ -1,6 +1,6 @@
 # Neo: cross left
 # Cross neo. Wrap around an outside corner to a landing at right angles.
-# best 31 war45,war,war,war,war,war,warj0,war45,war,war,war,war,war0,war,war,war,war,war,war,wrj-90,war0,war,war,war,war,wr-90,wr,wr,wr,wr,wr
+# best 28 war50.976563,war48.164063,war44.648438,war39.726563,wrj-10.552961,war29.882812,war26.367188,war22.851562,war18.632812,war14.414063,war9.4628649,war4.5703125,war-0.18824816,war-5.9765625,war-11.601562,war-17.226562,wrj-61.663341,war-17.420413,war-17.226562,war-16.523438,war-16.523438,war-16.523438,war-16.523438,war-16.523438,war-16.523438,war-16.523438,war-16.523438,war224.64844
 start 0 0 0
 goal 4 0 7
 fill 0 0 1  0 0 6

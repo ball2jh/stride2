@@ -1,6 +1,6 @@
 # Impact 3
 # A wall must be hit or avoided to turn onto the next ledge.
-# best 36 wr-135,wr,wr,war-45,war,war,warj,wr,wr,wr,wr,wr,war45,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,wr0,wr,wr,wr,wr,wr,wr,wr,wr
+# best 35 war-96.436255,war-82.617188,war-70.601661,war-53.131228,war-41.347421,war-34.804687,wrj-69.262456,war-15.117188,war-7.8298396,war1.0546875,war10.195312,war20.039062,war29.882812,war37.617188,war48.867187,war48.867188,wrj5.4092613,war48.867187,war48.341209,war48.867187,war48.164063,war48.164063,war48.164063,war48.164063,war48.225401,war48.103393,war47.97011,war48.376017,war48.164063,war48.164063,war48.164063,war48.164063,war48.164063,war48.164063,war134.64844
 start 0 0 0
 goal 3 -4 7
 stone 3 -4 3

@@ -11,11 +11,18 @@ tag `landing-study`. Paths below starting `scratch:` refer to that branch.
 
 ## Movement
 
-The first four are pinned in [findings.rt](engine/src/tests/findings.rt).
+Most of these are pinned in [findings.rt](engine/src/tests/findings.rt).
 
-- **You can stand on nothing for a tick.** A grounded step may start and end
+- **Height moves first, from where you were.** A landing needs the block under
+  you one tick before you land. A running tick stays grounded if either end is
+  over floor, so a jump may start up to a tick of running past the edge, and a
+  sprint can cross a one-block gap. This predicted all 4,293 landings and all
+  but one of 29,726 running ticks in recorded and random routes.
+- **You can stand on nothing for a tick.** That one exception starts and ends
   over void. X resolves first, clips past a stone, then steps up by zero.
-  Any model that needs support under one end of a move is wrong.
+- **At a corner, the longer sideways move goes first.** Cutting a corner in one
+  tick is only possible in one of the two orders. Leaving this out made a neo
+  and its mirror image differ by two ticks.
 - **One rounding bit at a wall decides the next jump.** Minecraft compares
   the input angle with the clipped motion. The cosine can round just above 1,
   outside the domain of arccos, and the hit then cancels sprint. Position and
@@ -51,6 +58,38 @@ The first four are pinned in [findings.rt](engine/src/tests/findings.rt).
 - **Eight directions leave holes.** Two workable arrivals can have a midpoint
   that fails. Rounding a smooth trajectory to eight directions missed a
   landing it had cleared by 0.17 blocks (`scratch:round6`).
+
+## Sets of players
+
+Once you fix when to jump and which side of each wall to pass, every tick is
+linear in pushes that lie in discs. All the players who follow that choice
+form one convex set of places and speeds. Measured with the prototype on the
+local branch `study/sets`.
+
+- **Height is a small timetable.** Steering never changes it. The courses
+  tried needed tens of combinations of height, fall speed and contact. A flat
+  jump lasts 12 ticks, 11 under a three-block ceiling and 3 under a two-block
+  one.
+- **Few jump timings matter.** On open floor, 72 ticks allow 37,090 timings.
+  Only 20 reach anything the others cannot: a few running ticks, jumps back to
+  back, a few running ticks. It was 20 at 36, 48 and 60 ticks
+  too. Sampled in 625 directions from rest, not proved.
+- **Exact inputs almost always follow.** Aim at the plan again from the real
+  state after every tick. The linear model drifts under 0.0001 blocks per jump.
+- **It found 73 faster routes on 192 courses,** all matched by Minecraft, saving
+  209 ticks. On 69 it finished with nothing faster and on 50 it ran out of
+  time. Finishing is not a proof: it compares sets in sampled directions and
+  leaves out wall touches, speed resets and rounding.
+- **Whole flights suit jumps, single ticks suit walls.** Choosing a whole
+  flight and then its wall sides made 54,000 combinations from 8 steps on
+  `pillars/1`. Advancing sets one tick at a time avoids that but is slower on
+  plain jumps.
+- **A sense of remaining distance is essential.** Without it, open floor looks
+  free to cross and the search drowns.
+
+The parts have prior work: convex single jumps in ParkourCalculatorMod, and
+search over convex sets with containment pruning in robotics (GCS\*). We have
+not found them combined for a whole route.
 
 ## Planning
 

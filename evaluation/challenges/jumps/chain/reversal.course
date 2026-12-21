@@ -1,6 +1,6 @@
 # Chain: reversal
 # Jump forward, then straight back past the start on a parallel line.
-# best 63 war45,war,wrj0,war45,war,war,war,war,war,war,war,war0,war,war,wrj-45,war0,war,war,war,war,war-45,war,war,war,war,war,war-90,wrj-135,war-90,war,war,war,war,war-135,war,war,war,war,war,wrj180,war-135,war,war,war,war,war,war,war,war,war,war,wrj180,war-135,war,war,war,war,war,war,war,war,war,war
+# best 62 war36.914062,war36.914063,wrj-8.3432252,war36.210938,war36.210938,war35.507813,war34.804688,war34.101562,war33.398437,war32.695313,war30.585938,war27.773437,war21.445313,war6.6796875,wrj-41.308079,war1.0546875,war-1.7578125,war-5.2734375,war-10.195313,war-15.820312,war-24.960938,war-36.210938,war-51.679688,war-69.257812,war-86.132812,war-99.492188,wrj-146.03026,war-102.30469,war-103.00781,war-104.41406,war-105.82031,war-107.22656,war-110.03906,war-112.14844,war-116.36719,war-120.58594,war-126.91406,war224.64844,wrj-179.64844,war224.64844,war224.64844,war224.64844,war224.64844,war224.64844,war224.64844,war224.64844,war224.64844,war224.64844,war224.64844,war224.64844,wrj-179.64844,war224.64844,war224.64844,war224.64844,war224.64844,war224.64844,war224.64844,war224.64844,war224.64844,war224.64844,war224.64844,war45.351563
 start 0 0 0
 goal 6 0 -4
 stone 6 0 0

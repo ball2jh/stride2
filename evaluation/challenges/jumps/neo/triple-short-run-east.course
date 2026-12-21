@@ -1,6 +1,6 @@
 # Neo: triple short run east
 # Triple neo with a two-block runway, starting on its edge.
-# best 47 wr-90,wr-90,s-359.9415,w-179.9415,w-179.9415,w-179.9415,w-131.9879,w-15.53408,wj84,w84,w84,w84,w84,w84,w84,w84,w84,w84,w84,w84,w84,w84,w84,warj-87.2,wdr-130.9,wdr-130.9,wdr-130.9,wdr-130.9,wdr-130.9,wdr-130.9,wdr-130.9,wdr-130.9,wdr-130.9,wdr-130.9,wdr-130.9,wrj-89.2668,war-45,war-45,war-45,war-45,war-45,war-45,war-45.00496,war-45,war-45.00491,war-40,war-40
+# best 33 war121.99219,war121.99219,war121.28906,war121.28906,war121.19394,war120.58594,war119.88281,war117.77344,war101.0055,wrj-86.551692,war-49.498754,war-51.749172,war-52.495385,war-53.165717,war-53.668163,war-53.833982,war-54.399123,war-54.554029,war-49.683273,war-45.213899,war-41.928699,wrj-89.94044,war-44.659312,war-45.470686,war-45.222514,war-45.348739,war-45.354652,war-45.461632,war-45.51083,war-45.59269,war-45.351563,war-46.151267,war-43.459008
 start 0 0 0
 goal 4 0 0
 stone -1 0 0

@@ -1,6 +1,6 @@
 # Neo: pillar
 # Go around a pillar two blocks square.
-# best 27 war45,war,war,warj,war,war,war,war,war,war,war,war,war,war,war,warj,war0,war,war,war,war,wr-45,wr,wr,wr,wr-135,wr
+# best 26 war28.035909,war53.789062,wrj31.091676,war50.877829,war52.281859,war51.825678,war51.795907,war51.679688,war50.862436,war52.55555,war52.382812,war52.382812,war50.273437,war48.164063,wrj-5.2531116,war39.726563,war35.991414,war36.376774,war37.359934,war37.118158,war37.060663,war36.751947,war36.642886,war36.914063,war36.914063,war-44.648437
 start 0 0 0
 goal 0 0 7
 fill 1 0 0  1 0 4
