@@ -162,12 +162,15 @@ those above it.
 | [search](engine/src/search.rt) | Finding fast routes from any state. It proves nothing |
 | [bounds](engine/BOUNDS.md) | Times no route can beat, with their proofs |
 
-A new block shape or movement rule changes the first three. A new planning
-idea changes only search. The [landing study](engine/LANDING.md) stands apart
-and nothing depends on it.
+A new movement rule changes only the first three. A new block shape also
+needs the terrain map and jump geometry inside search, which assume full
+cubes. A new planning idea changes only search.
 
-[Evaluation](evaluation/) holds the command-line tools, the challenges and
-the [comparison with Minecraft](evaluation/vanilla/).
+[Findings](FINDINGS.md) lists what we have learned, including ideas that did
+not help.
+
+[Evaluation](evaluation/) holds the planner command, the challenges and the
+[comparison with Minecraft](evaluation/vanilla/).
 
 ## Research direction
 

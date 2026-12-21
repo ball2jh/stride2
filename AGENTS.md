@@ -26,9 +26,9 @@ or use `./stride bazel` for individual targets.
 - Let types, code, contracts and executable cases carry what they can.
   Explain surprising behavior and hard-won reasoning once, near its use.
   Remove obsolete explanations as freely as obsolete code.
-- Use ignored `scratch/` or a branch for investigations. Preserve significant
-  findings by subject, with enough evidence to reproduce them. Keep session
-  history in Git and discussions. No report is expected for routine work.
+- Use ignored `scratch/` or a branch for investigations. When one ends, move
+  its lesson to [FINDINGS.md](FINDINGS.md), a test or a challenge, then delete
+  it. Read that file before starting. No report is expected for routine work.
 
 Useful local references, when relevant, are the sibling `stride-lab/parkour`
 prototype, `stride/modules/vanilla-oracle` for headless Minecraft, and

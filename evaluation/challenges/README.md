@@ -12,7 +12,7 @@ description and the fastest known route. `# best unknown` marks a course
 nobody has solved here, which does not make it impossible.
 
 - `jumps` holds named jumps, including long gaps, diagonals, low ceilings,
-  neos, tight run-ups, chains and drops.
+  neos, tight run-ups, chains, drops and unusual techniques.
 - `routes` tests finding the way through hairpins, forks, mazes, towers,
   one-way drops and scattered islands.
 - `maps` holds sections cut from real parkour maps, with the map name and
@@ -26,6 +26,10 @@ every recorded route and `./stride vanilla` replays them in Minecraft.
 Except for the constructed routes and jumps, courses our planners could not
 solve were mostly left out, so the sets understate what is hard. Fall
 damage is ignored. Some terrain and drops would hurt a survival player.
+
+[make/routes.py](make/routes.py) generates a fresh routing set from a seed.
+Replace `heldout` with one whenever it has influenced a design.
+[make/maps.py](make/maps.py) cuts new sections out of Minecraft saves.
 
 Only full cubes are modeled. Of 1,058 jump sequences found in 32 local maps,
 355 had nothing else nearby. Adding slabs, water, ladders, stairs, walls,

@@ -2,7 +2,7 @@
 
 //! Surprising movement, each pinned by the smallest pair that shows it.
 //! FINDINGS.md explains why. Minecraft 26.4.1 agreed with every trace.
-use super::advance;
+use super::{advance, hold, IDLE};
 use crate::{Block, Course, Player, World, SPAWN};
 
 fn code(c: u8) -> u8 {
@@ -76,4 +76,23 @@ fn a_blocked_velocity_keeps_its_zero_sign() {
     let c = Course::parse(layout).unwrap();
     let p = run(&c, SPAWN, "mffffffffffffdk").motion;
     assert!(p.vx.to_bits() == 1 << 63);
+}
+
+#[test]
+fn slow_motion_resets_on_both_axes_at_once() {
+    let c = Course::parse("start 0 0 0\ngoal 0 0 9").unwrap();
+    let coast = |vx, vz| {
+        let mut p = SPAWN;
+        p.motion.y = 5.0;
+        p.motion.grounded = false;
+        p.motion.vx = vx;
+        p.motion.vz = vz;
+        let q = hold(&c, p, 0.0, IDLE).motion;
+        (q.vx, q.vz)
+    };
+    assert!(coast(0.0021, 0.0021) == (0.0, 0.0));
+    // Either part alone would vanish. Together they are fast enough to stay.
+    let (vx, vz) = coast(0.0022, 0.0022);
+    assert!(vx > 0.0 && vz > 0.0);
+    assert!(coast(0.0, 0.003).1 > 0.0);
 }
