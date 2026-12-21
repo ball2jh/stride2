@@ -17,7 +17,7 @@ fn main() -> ExitCode {
 fn run() -> Result<(), &'static str> {
     let mut args = std::env::args().skip(1);
     let usage =
-        "Usage: ./stride land X Z EXIT [--via X Z]... [--prefix A,B,...] [--yaws A,B,...] [--limit STEPS] [--box|--clipped|--support|--dual|--exhaustive]";
+        "Usage: ./stride land X Z EXIT [--via X Z]... [--prefix A,B,...] [--yaws A,B,...] [--limit STEPS] [--box|--clipped|--support|--dual|--guided|--exhaustive]";
     let mut number = || args.next().ok_or(usage)?.parse::<i32>().map_err(|_| usage);
     let target = (number()?, number()?);
     let exit = Heading::at(number()?).ok_or("Unsupported exit yaw.")?;
@@ -30,6 +30,7 @@ fn run() -> Result<(), &'static str> {
         match flag.as_str() {
             "--box" => method = Method::Box,
             "--clipped" => method = Method::Clipped,
+            "--guided" => method = Method::Guided,
             "--dual" => method = Method::Dual,
             "--support" => method = Method::Support,
             "--exhaustive" => method = Method::Exhaustive,
@@ -67,11 +68,15 @@ fn run() -> Result<(), &'static str> {
     } else {
         println!("simulated ticks {}   evaluated {}", result.steps, result.evaluated);
     }
+    if method == Method::Guided {
+        println!("probe ticks {} (included in simulated ticks, separate from tree counts)", result.probe_steps);
+    }
     let complete = result.complete;
     if let Some(best) = result.best.as_ref() {
         let s = best.state;
         let status = if complete { "optimal" } else { "best so far" };
         println!("{}   exit score {}", status, best.score);
+        println!("first at {}   best at {}", result.first_at.unwrap(), result.best_at.unwrap());
         for m in &best.landings {
             println!("middle position ({}, {})   velocity ({}, {})", m.x, m.z, m.vx, m.vz);
         }

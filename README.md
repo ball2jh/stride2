@@ -66,7 +66,7 @@ Minecraft’s direction vector for EXIT. The winner includes a replay command.
 ./stride land 0 7 0 --via 0 2 --yaws 0,180 --exhaustive
 ./stride land 0 6 0 --via 0 1 --support
 ./stride land 0 1 180 --via 0 3 --dual  # brake for a reversal
-./stride land 0 3 0 --via 0 3 --via 0 1 --support --limit 100000
+./stride land 0 3 0 --via 0 3 --via 0 1 --guided --limit 100000
 ```
 
 The [search](engine/src/landing.rt) shares prefixes and stops a path at a
@@ -82,18 +82,28 @@ fit in 128 bits. Results apply only to the selected inputs and jump timing.
 - `--dual` adds [backward bounds](engine/src/landing/dual.rt) from the exit
   through earlier landings. Each tick shares one steering choice across both
   axes. This costs extra time and memory per search.
+- `--guided` uses the dual bounds and tries one route by aiming at each
+  landing. Until it finds a route, it favors moves that carry the player
+  close to the next stone. It then ranks moves by their exit speed bound.
+  This can change which tied winner you see and costs time per tick.
 - `--exhaustive` disables pruning by bounds.
 
 The [proofs](engine/proofs/Lib.antt) cover the rational steps behind the
 support and dual bounds given a valid error budget. The binary64 rounding
 allowances and their application throughout the search remain unverified.
 
-`./stride bench [STEPS]` runs all four bounds on the same [courses](evaluation/bench/src/main.rt)
-with 100,000 simulated ticks per search by default. CSV rows include the
-initial score upper bound, best replayed score, deepest tick, full schedules
-evaluated, search time in nanoseconds and a command to reproduce the run.
-Peak resident memory covers the entire benchmark process. `partial` means
-a route was found before timeout. `unknown` means none was found in budget.
+`./stride bench [STEPS]` compares the five strategies on the same
+[courses](evaluation/bench/src/main.rt) with 100,000 simulated ticks per
+search by default. Try `./stride bench 100000 --mixed` for 180 reproducible
+courses with varied headings and exits. Each has a known route withheld
+from the planner.
+
+CSV rows include a replayable command, initial upper bound, best score and
+search time in nanoseconds. `first_at` and `best_at` count simulated ticks
+to the first route and the reported winner (zero if absent). The opening
+probe counts toward the tick budget. Only the subsequent tree search
+accounts for schedules evaluated or excluded. `partial` means a route was
+found before timeout. `unknown` means none was found in budget.
 
 `./stride vanilla` compares replays, including optimized landings, against
 headless Minecraft Java 26.4.1. This optional check uses JDK 25 (`STRIDE_JDK`),

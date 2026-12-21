@@ -15,7 +15,7 @@ usage() {
 ./stride check                Check Rattle proofs and run all tests
 ./stride jump YAWS [X Z]...   Replay one to ten sprint jumps
 ./stride land X Z EXIT        Optimize exit speed with repeated --via X Z
-./stride bench [STEPS]        Measure search on generated courses
+./stride bench [STEPS [--mixed]]  Measure search on generated courses
 ./stride vanilla              Compare jumps against the pinned Minecraft client
 ./stride fmt                  Format project Rattle sources in place
 ./stride bazel ARGS...        Run Bazel in this workspace

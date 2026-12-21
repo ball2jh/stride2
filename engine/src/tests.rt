@@ -172,6 +172,11 @@ fn faster_first_landing_can_lose_the_route() {
     assert!(miss[1][10].z + HALF < 7.0 && !miss[1][11].grounded);
 
     let full = solve(&course, &[], Method::Exhaustive);
+    let miss = search(&course, south, &[0, 180], &[], 24, Method::Guided).unwrap();
+    assert!(!miss.complete && miss.best.is_none() && miss.probe_steps > 0);
+    let recovered = solve(&course, &[], Method::Guided);
+    assert!(recovered.complete && recovered.schedules().unwrap().remaining() == 0);
+    assert!(recovered.best.unwrap().score == full.best.as_ref().unwrap().score);
     let bounded = solve(&course, &[], Method::Box);
     let counts = full.schedules().unwrap();
     assert!(counts.total == 16777216 && full.complete && counts.outscored == 0);
@@ -243,6 +248,8 @@ fn ten_jumps_can_finish_even_when_schedule_counts_overflow() {
     let exit = Heading::at(0).unwrap();
     let run = |limit| search(&targets, exit, &YAWS, &[], limit, Method::Support).unwrap();
     let solved = run(u64::MAX);
+    let guided = search(&targets, exit, &YAWS, &[], 120, Method::Guided).unwrap();
+    assert!(guided.schedules().is_none() && guided.complete && guided.first_at == Some(120));
     assert!(solved.schedules().is_none() && solved.complete);
     assert!(solved.best.unwrap().yaws == vec![0; 120]);
     assert!(run(solved.steps).complete && !run(solved.steps - 1).complete);
@@ -262,4 +269,57 @@ fn braking_before_contact_can_win_the_reversal() {
     // With only the two axial headings, enumeration can check the same winner.
     let axial = search(&course, exit, &[0, 180], &[], u64::MAX, Method::Exhaustive).unwrap();
     assert!(axial.best.unwrap().yaws == best.yaws);
+}
+
+#[test]
+fn guided_reversal_spends_one_budget_and_preserves_tree_counts() {
+    let course = [(0, 3), (0, 1)];
+    let exit = Heading::at(180).unwrap();
+    let solve = |limit| search(&course, exit, &YAWS, &[], limit, Method::Guided).unwrap();
+    let done = solve(100_000);
+    assert!(done.complete && done.schedules().unwrap().remaining() == 0);
+    assert!(done.best.as_ref().unwrap().score == 0.2098096852906639);
+    let mut previous = None;
+    for limit in [0, 23, 24, 25, 32, 255, done.steps - 1, done.steps] {
+        let run = solve(limit);
+        let counts = run.schedules().unwrap();
+        assert!(run.steps == limit && run.complete == (limit == done.steps));
+        assert!(run.complete == (counts.remaining() == 0));
+        if limit < 24 {
+            assert!(run.probe_steps == 0 && run.best.is_none() && run.first_at.is_none());
+            continue;
+        }
+        assert!(run.probe_steps == 24 && run.first_at == Some(24));
+        assert!(run.best_at.unwrap() >= 24 && run.best_at.unwrap() <= limit);
+        if limit == 24 {
+            assert!(counts.remaining() == counts.total);
+        }
+        let best = run.best.unwrap();
+        assert!(Some(best.score) >= previous);
+        previous = Some(best.score);
+        let replay = search(&course, exit, &YAWS, &best.yaws, 24, Method::Guided).unwrap();
+        assert!(replay.complete && replay.probe_steps == 0 && replay.evaluated == 1);
+        let hit = replay.best.unwrap();
+        assert!(hit.score.to_bits() == best.score.to_bits());
+        assert!(hit.landings[0].z == best.landings[0].z && hit.landings[0].vz == best.landings[0].vz);
+    }
+}
+
+#[test]
+fn probe_reuses_fixed_launch_and_skips_single_paths() {
+    let course = [(0, 3), (0, 7)];
+    let exit = Heading::at(0).unwrap();
+    let solve = |inputs: &[i32]| search(
+        &course,
+        exit,
+        inputs,
+        &[0; 13],
+        24,
+        Method::Guided,
+    ).unwrap();
+    let run = solve(&YAWS);
+    assert!(run.steps == 24 && run.probe_steps == 11 && run.complete);
+    assert!(run.schedules().unwrap().remaining() == 0 && run.best.unwrap().yaws == vec![0; 24]);
+    let only = solve(&[0]);
+    assert!(only.probe_steps == 0 && only.complete && only.evaluated == 1);
 }

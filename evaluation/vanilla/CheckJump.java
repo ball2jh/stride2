@@ -48,7 +48,8 @@ public final class CheckJump {
 
         int pairs = checkPairs(args[0], args[1]);
         var reverse = List.of(new Stone(0, 3), new Stone(0, 1));
-        pairs += compareWorld(args[0], reverse, List.of(landing(args[1], reverse, 180, "--dual")), reverse);
+        pairs += compareWorld(args[0], reverse, List.of(
+                landing(args[1], reverse, 180, "--dual"), landing(args[1], reverse, 180, "--guided")), reverse);
         int triples = 0;
         for (var course : List.of(
                 List.of(new Stone(0, 3), new Stone(3, 4), new Stone(4, 7)),
@@ -57,7 +58,13 @@ public final class CheckJump {
         }
         var runway = List.of(3, 7, 11, 15, 19, 24, 28, 32, 37, 41).stream()
                 .map(z -> new Stone(0, z)).toList();
-        compareWorld(args[0], runway, List.of(landing(args[1], runway, 0, "--support")), runway);
+        int longRoutes = compareWorld(args[0], runway, List.of(landing(args[1], runway, 0, "--support")), runway);
+        var slalom = List.of(new Stone(0, 3), new Stone(3, 4), new Stone(4, 7), new Stone(7, 8),
+                new Stone(8, 11), new Stone(11, 13), new Stone(13, 16), new Stone(16, 17),
+                new Stone(17, 20), new Stone(20, 21));
+        longRoutes += compareWorld(args[0], slalom, List.of(
+                plan(args[1], slalom, -90, "best so far", "--guided", "--limit", "120"),
+                plan(args[1], slalom, -90, "best so far", "--guided", "--limit", "100000")), slalom);
         var turns = new ArrayList<int[]>();
         for (int launch = -135; launch <= 180; launch += 45) {
             for (int steer = -135; steer <= 180; steer += 45) {
@@ -82,8 +89,8 @@ public final class CheckJump {
         cases += compareWorld(args[0], floor, turns);
         if (arrivals == 0) throw new AssertionError("No optimized landings to check");
         cases += arrivals;
-        System.err.printf("Minecraft %s matched %d single jumps (%d optimized), %d pairs, %d triples and one ten-jump route (%d total ticks)%n",
-                version, cases, arrivals, pairs, triples, 12 * cases + 24 * pairs + 36 * triples + 12 * runway.size());
+        System.err.printf("Minecraft %s matched %d single jumps (%d optimized), %d pairs, %d triples and %d ten-jump routes (%d total ticks)%n",
+                version, cases, arrivals, pairs, triples, longRoutes, 12 * cases + 24 * pairs + 36 * triples + 120 * longRoutes);
     }
 
     static int checkPairs(String jump, String land) throws Exception {
@@ -105,6 +112,10 @@ public final class CheckJump {
 
     // Replay the planner's inputs without passing its predicted states to Minecraft.
     static int[] landing(String binary, List<Stone> goals, int exit, String... options) throws Exception {
+        return plan(binary, goals, exit, "optimal", options);
+    }
+
+    static int[] plan(String binary, List<Stone> goals, int exit, String status, String... options) throws Exception {
         var target = goals.getLast();
         var command = new ArrayList<>(List.of(binary, "" + target.x, "" + target.z, "" + exit));
         for (var stone : goals.subList(0, goals.size() - 1)) {
@@ -119,7 +130,7 @@ public final class CheckJump {
             if (last.equals("unreachable with these inputs")) return null;
             String stones = goals.stream().map(b -> b.x + " " + b.z).collect(Collectors.joining(" "));
             if (!last.startsWith("./stride jump ") || !last.endsWith(" " + stones)
-                    || lines.stream().noneMatch(line -> line.startsWith("optimal "))) throw new AssertionError(lines);
+                    || lines.stream().noneMatch(line -> line.startsWith(status + " "))) throw new AssertionError(lines);
             int[] yaws = Arrays.stream(last.split(" ")[2].split(",")).mapToInt(Integer::parseInt).toArray();
             if (yaws.length != 12 * goals.size()) throw new AssertionError(lines);
             return yaws;

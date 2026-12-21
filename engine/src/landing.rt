@@ -10,7 +10,8 @@ mod dual;
 
 use dual::Envelope;
 
-pub const YAWS: [i32; 8] = [-135, -90, -45, 0, 45, 90, 135, 180];
+const DIRECTIONS: usize = 8;
+pub const YAWS: [i32; DIRECTIONS] = [-135, -90, -45, 0, 45, 90, 135, 180];
 
 pub const MAX_JUMPS: usize = 10;
 
@@ -21,6 +22,13 @@ pub enum Method {
     Clipped,
     Support,
     Dual,
+    Guided,
+}
+
+impl Method {
+    fn uses_dual(self) -> bool {
+        self == Self::Dual || self == Self::Guided
+    }
 }
 
 pub struct Arrival {
@@ -34,6 +42,11 @@ pub struct Arrival {
 pub struct Report {
     pub best: Option<Arrival>,
     pub steps: u64,
+    // The probe spends ticks but leaves the tree partition intact. Its
+    // schedule may be visited again or excluded by a bound.
+    pub probe_steps: u64,
+    pub first_at: Option<u64>,
+    pub best_at: Option<u64>,
     pub complete: bool,
     pub deepest: usize,
     pub evaluated: u64,
@@ -90,6 +103,10 @@ fn dot(h: Heading, x: f64, z: f64) -> f64 {
 
 fn on(p: &State, (x, z): (i32, i32)) -> bool {
     spans(p.x, 0.0, x as f64) && spans(p.z, 0.0, z as f64)
+}
+
+fn landed(before: &State, after: &State, target: (i32, i32)) -> bool {
+    after.grounded && on(before, target) && on(after, target)
 }
 
 // Bounds for one coordinate. Relax the coupling between axes, including the
@@ -197,6 +214,14 @@ impl Strip {
     }
 }
 
+#[derive(Clone, Copy)]
+struct Candidate {
+    yaw: i32,
+    state: State,
+    upper: f64,
+    priority: f64,
+}
+
 struct Search {
     envelope: Envelope,
     stones: Vec<(i32, i32)>,
@@ -226,7 +251,7 @@ impl Search {
         let mut x = Axis::new(p.x, p.vx);
         let mut z = Axis::new(p.z, p.vz);
         let mut starts = [(x, z); 12];
-        let strips = self.method == Method::Support || self.method == Method::Dual;
+        let strips = self.method == Method::Support || self.method.uses_dual();
         let ticks = (self.stones.len() - 1) * 12;
         let mut reset = ticks;
         for jump in depth / 12..self.stones.len() - 1 {
@@ -236,7 +261,7 @@ impl Search {
                 if strips {
                     starts[tick] = (x, z);
                 }
-                if self.method == Method::Dual && reset == ticks && x.slow() && z.slow() {
+                if self.method.uses_dual() && reset == ticks && x.slow() && z.slow() {
                     reset = jump * 12 + tick;
                 }
                 x.advance(self.ax, tick);
@@ -263,7 +288,7 @@ impl Search {
         }
         let bound = dot(self.exit, x.extreme(self.exit.x), z.extreme(self.exit.z));
         let best = self.report.best.as_ref().map(|b| b.score);
-        if self.method == Method::Dual
+        if self.method.uses_dual()
             && (depth == 0 || best.is_some())
             && self.report.improves(bound)
         {
@@ -272,9 +297,9 @@ impl Search {
         Some(bound)
     }
 
-    fn prune(&mut self, p: State, depth: usize) -> bool {
+    fn promising(&mut self, p: State, depth: usize) -> Option<f64> {
         if self.method == Method::Exhaustive || depth < self.prefix.len() {
-            return false;
+            return Some(f64::INFINITY);
         }
         let bound = self.upper(p, depth);
         if depth == 0 {
@@ -284,18 +309,93 @@ impl Search {
             None => self.report.cuts[depth].0 += 1,
             Some(score) => {
                 if self.report.improves(score) {
-                    return false;
+                    return Some(score);
                 }
                 self.report.cuts[depth].1 += 1;
             }
         }
-        true
+        None
     }
 
-    fn visit(&mut self, p: State, depth: usize, path: &mut [i32]) {
-        if self.prune(p, depth) {
-            return;
+    // If we hold this yaw, where is the midpoint of the two contact
+    // positions? The last move contributes half its displacement. Work
+    // backwards to accumulate velocity and thrust, ignoring resets.
+    // Prefer the usual direction if it aims inside the stone.
+    fn aim(&self, p: State, depth: usize) -> (i32, Heading) {
+        let jump = depth / 12;
+        let target = self.stones[jump + 1];
+        let mut drift = 0.5;
+        let mut thrust = 0.5 * AIR_THRUST;
+        for i in (depth % 12..11).rev() {
+            drift = 1.0 + drag(i == 0) * drift;
+            thrust += drift * accelerate(0.0, 1.0, i == 0);
         }
+        let x = target.0 as f64 + 0.5 - p.x - p.vx * drift;
+        let z = target.1 as f64 + 0.5 - p.z - p.vz * drift;
+        let inputs = if jump + 2 == self.stones.len() {
+            &self.choices
+        } else {
+            &self.launch[jump]
+        };
+        let mut choice = inputs[0];
+        let mut closest = f64::INFINITY;
+        for &(yaw, h) in inputs {
+            let dx = x - h.x * thrust;
+            let dz = z - h.z * thrust;
+            if dx.abs() <= 0.5 && dz.abs() <= 0.5 {
+                return (yaw, h);
+            }
+            let distance = dx * dx + dz * dz;
+            if distance < closest {
+                choice = (yaw, h);
+                closest = distance;
+            }
+        }
+        choice
+    }
+
+    // Only a fully simulated route can supply an incumbent. A miss here
+    // tells us nothing about the other possible continuations.
+    fn probe(&mut self, mut p: State, path: &mut [i32]) {
+        for depth in self.prefix.len()..path.len() {
+            let (yaw, h) = self.aim(p, depth);
+            let before = p;
+            step(&mut p, h, &self.stones);
+            self.report.steps += 1;
+            self.report.probe_steps += 1;
+            self.report.deepest = depth + 1;
+            path[depth] = yaw;
+            if depth % 12 == 11 {
+                let jump = depth / 12;
+                if !landed(&before, &p, self.stones[jump + 1]) {
+                    return;
+                }
+                if depth + 1 < path.len() {
+                    self.landings[jump] = p;
+                }
+            }
+        }
+        self.record(p, path);
+    }
+
+    // Until a route exists, favor coasting close to the next stone at
+    // contact. Then favor the highest possible exit speed. Only upper
+    // bounds can exclude a branch, regardless of this priority.
+    fn priority(&self, next: State, depth: usize, upper: f64) -> f64 {
+        if self.report.best.is_some() {
+            return upper;
+        }
+        let mut flight = 0.0;
+        for _ in depth % 12..11 {
+            flight = 1.0 + AIR_DRAG * flight;
+        }
+        let target = self.stones[depth / 12 + 1];
+        let dx = next.x + flight * next.vx - target.0 as f64 - 0.5;
+        let dz = next.z + flight * next.vz - target.1 as f64 - 0.5;
+        -(dx * dx + dz * dz)
+    }
+
+    fn visit(&mut self, p: State, depth: usize, upper: f64, path: &mut [i32]) {
         let fixed = self.prefix.get(depth).copied();
         let branches = if fixed.is_some() {
             1
@@ -304,6 +404,30 @@ impl Search {
         };
         let jump = depth / 12;
         let tick = depth % 12;
+        let order = self.method == Method::Guided && branches > 1;
+        if tick == 0 && jump > 0 {
+            self.landings[jump - 1] = p;
+        }
+        if order
+            && depth == self.prefix.len()
+            && self.limit - self.report.steps >= (path.len() - depth) as u64
+        {
+            self.probe(p, path);
+            if !self.report.improves(upper) {
+                self.report.cuts[depth].1 += 1;
+                return;
+            }
+        }
+
+        // Rank siblings locally, preserving the original order on ties.
+        // Keep only one group of siblings per depth on the stack.
+        let mut pending = [Candidate {
+            yaw: 0,
+            state: START,
+            upper: 0.0,
+            priority: 0.0,
+        }; DIRECTIONS];
+        let mut len = 0;
         for i in 0..branches {
             if self.report.steps >= self.limit {
                 self.report.complete = false;
@@ -321,7 +445,7 @@ impl Search {
             self.report.deepest = self.report.deepest.max(depth + 1);
             if tick == 11 {
                 let target = self.stones[jump + 1];
-                let landed = next.grounded && on(&p, target) && on(&next, target);
+                let landed = landed(&p, &next, target);
                 if depth + 1 == path.len() {
                     self.report.evaluated += 1;
                     if landed {
@@ -335,15 +459,45 @@ impl Search {
                     self.report.cuts[depth + 1].0 += 1;
                     continue;
                 }
-                self.landings[jump] = next;
             }
-            self.visit(next, depth + 1, path);
+            if let Some(upper) = self.promising(next, depth + 1) {
+                if order {
+                    let priority = self.priority(next, depth, upper);
+                    let mut j = len;
+                    while j > 0 && priority > pending[j - 1].priority {
+                        pending[j] = pending[j - 1];
+                        j -= 1;
+                    }
+                    pending[j] = Candidate {
+                        yaw,
+                        state: next,
+                        upper,
+                        priority,
+                    };
+                    len += 1;
+                } else {
+                    self.visit(next, depth + 1, upper, path);
+                }
+            }
+        }
+        // An earlier sibling may have improved the incumbent.
+        for child in &pending[..len] {
+            if self.report.improves(child.upper) {
+                path[depth] = child.yaw;
+                self.visit(child.state, depth + 1, child.upper, path);
+            } else {
+                self.report.cuts[depth + 1].1 += 1;
+            }
         }
     }
 
     fn record(&mut self, state: State, path: &[i32]) {
         let score = dot(self.exit, state.vx, state.vz);
         if self.report.improves(score) {
+            if self.report.best.is_none() {
+                self.report.first_at = Some(self.report.steps);
+            }
+            self.report.best_at = Some(self.report.steps);
             self.report.best = Some(Arrival {
                 yaws: path.to_vec(),
                 landings: self.landings.clone(),
@@ -413,7 +567,7 @@ pub fn search(
         launch.push(ordered);
         stones.push(target);
     }
-    let envelope = if method == Method::Dual {
+    let envelope = if method.uses_dual() {
         Envelope::new(targets, exit, &choices)
     } else {
         Envelope::default()
@@ -440,6 +594,8 @@ pub fn search(
             ..Report::default()
         },
     };
-    search.visit(START, 0, &mut [0; MAX_JUMPS * 12][..ticks]);
+    if let Some(upper) = search.promising(START, 0) {
+        search.visit(START, 0, upper, &mut [0; MAX_JUMPS * 12][..ticks]);
+    }
     Ok(search.report)
 }
