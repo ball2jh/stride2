@@ -41,6 +41,18 @@ Most of these are pinned in [findings.rt](engine/src/tests/findings.rt).
   backward tick on 59 keeps the bump rhythm. Without it the player misses the
   floor on tick 75.
 
+- **The game changed between versions, only in turning.** 26.4.1 rounds the view
+  angle to the nearest sine table entry, treats negative angles as mirror
+  images and makes the four compass directions exact. 26.2 cut the angle off.
+  Routes from one version drift by about 0.00001 blocks a tick in the other.
+  With that one formula swapped, the older Stride and Shakey simulators, each
+  written separately for 26.2, matched this engine on all 124,900 ticks of
+  437 recorded routes and 1,353 random ones.
+- **Damage would disturb some routes in live play.** The server answers a
+  damaging fall by sending back its own idea of the player's speed, a tick or
+  two late. 25 of 437 recorded routes land such a fall before they finish. The model has
+  no server, so these routes are only known to work without damage.
+
 ## Geometry of a jump
 
 - **Landings form a ring.** With no walls or resets, a 12-tick sprint jump
