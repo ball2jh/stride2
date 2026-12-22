@@ -27,7 +27,7 @@ fn a_jump_can_start_beyond_the_edge() {
     let c = Course::parse("start 0 0 0\nstone 0 0 1\ngoal 0 0 9").unwrap();
     let p = run(&c, SPAWN, "war45,war,war,war,war,war,war,war");
     assert!(p.motion.grounded && p.motion.z > 2.4);
-    assert!(run(&c, p, "wrj").motion.y > 1.4);
+    assert!(run(&c, p, "wrj0").motion.y > 1.4);
     assert!(run(&c, p, "war45").motion.y < 1.0);
 }
 

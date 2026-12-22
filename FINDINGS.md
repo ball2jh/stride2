@@ -57,10 +57,13 @@ Most of these are pinned in [findings.rt](engine/src/tests/findings.rt).
 - **The live game follows the model exactly.** All 438 recorded routes, 43,871
   ticks, played in a real client on a real server without fall damage, had the
   same position, speed and ground bits on every tick.
-- **Damage would disturb some routes in live play.** The server answers a
-  damaging fall by sending back its own idea of the player's speed, a tick or
-  two late. 25 of 437 recorded routes land such a fall before they finish. The model has
-  no server, so these routes are only known to work without damage.
+- **A painful fall knocks a route off course.** The server answers by sending
+  back its own idea of the player's speed a tick or two late, mostly losing the
+  sideways part. 40 recorded routes fall four blocks or more somewhere. With
+  damage on, only 17 of them still reached the goal.
+- **The server echoes sprint.** It repeats the player's own sprint flag back a
+  little late, and a stale one can switch sprint on or off for a moment. A
+  held sprint key hides it. Seen on about one live run in fifty.
 
 ## Geometry of a jump
 
@@ -193,6 +196,28 @@ Tried on the challenges and left out:
 | Restarting from landings on the best route | Longer routes than a fresh second pass |
 | Two or three differently biased searches in turn | Four more courses of 418 than the best single one |
 | A learned policy for the first route | Helped only below about 2 ms (`scratch:round3/learning`) |
+
+## Playing live
+
+The [pilot](engine/src/pilot.rt) plans while the player moves. These ran in the
+real game at 20 ticks a second, four at a time on 16 cores.
+
+- **Thinking for one tick is enough to start.** With nothing recorded, 415 of
+  419 courses reached the goal, 11% over the best known with thinking time
+  included. All 101 held-out courses did, at 7%. The other four are courses the
+  offline planner also misses in a normal search.
+- **Replanning rides out damage.** On the 40 courses with painful falls, 38
+  arrived with damage on, 16% over the best known.
+- **The first steps cost the most.** With the same total work, one long search
+  before moving beat the pilot on 17 of 18 courses, by 7%. A longer look ahead
+  cannot take back a wrong turn already made.
+- **Never start more searches than there is time for.** On a busy machine they
+  piled up until every answer came too late, and the player stood still for
+  good. Each look ahead now waits for its last search to end, and the pilot
+  measures how fast the machine really is.
+- **A tight horizon can hide better routes.** Asking only for something faster
+  than the record left 25 records standing that a free search beat, one by 16
+  ticks. We have not looked into why.
 
 ## Bounds
 

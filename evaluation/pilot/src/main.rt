@@ -114,6 +114,7 @@ fn practice(course: &Course, pace: u64, shove: usize) -> Result<(), &'static str
     let mut pilot = Pilot::new(course, player);
     let mut waiting: Vec<(Job, Vec<Input>)> = Vec::new();
     let (mut shoves, mut blind) = (0, 0);
+    let mut steps = 0;
     let mut route = Vec::new();
     while !course.reached(player) {
         if route.len() == 4000 || player.motion.y < -70.0 {
@@ -131,6 +132,7 @@ fn practice(course: &Course, pace: u64, shove: usize) -> Result<(), &'static str
         let found: Found = Mutex::new(Vec::new());
         std::thread::scope(|threads| {
             for job in pilot.jobs(pace, |_| true) {
+                steps += job.limit;
                 let found = &found;
                 threads.spawn(move || search(course, job, found));
             }
@@ -152,7 +154,10 @@ fn practice(course: &Course, pace: u64, shove: usize) -> Result<(), &'static str
             shoves += 1;
         }
     }
-    println!("{} ticks shoves {shoves} blind {blind}", route.len());
+    println!("{} ticks shoves {shoves} blind {blind} steps {steps}", route.len());
+    if shoves == 0 {
+        println!("--replay {}", write_route(&route));
+    }
     Ok(())
 }
 

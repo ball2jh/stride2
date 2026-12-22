@@ -61,6 +61,7 @@ public final class Live implements ClientModInitializer {
     private static Process pilot;
     private static BufferedReader keys;
     private static int blind, surprises;
+    private static boolean sprinted;
     // Ticks since a teleport arrived. The server repeats one it thinks was
     // lost, and a repeat arriving late would spoil a run.
     private static int quiet;
@@ -183,6 +184,7 @@ public final class Live implements ClientModInitializer {
                 reached = false;
                 differs = null;
                 writes.clear();
+                sprinted = false;
                 if (!PILOT.isEmpty()) hire();
             }
         }
@@ -201,6 +203,7 @@ public final class Live implements ClientModInitializer {
     public static void after(LocalPlayer player) {
         if (phase != Phase.RUNNING) return;
         var game = Minecraft.getInstance();
+        sprinted = player.isSprinting();
         if (!PILOT.isEmpty()) {
             tick++;
             reached = arrived(player);
@@ -281,6 +284,13 @@ public final class Live implements ClientModInitializer {
     public static void moved() {
         quiet = 0;
         wrote(-1, "place");
+    }
+
+    /** The server repeats the player's own flags back, a little late. */
+    public static void told(int id) {
+        var game = Minecraft.getInstance();
+        if (phase != Phase.RUNNING || !game.isSameThread() || game.player.isSprinting() == sprinted) return;
+        wrote(id, "sprint " + !sprinted);
     }
 
     /** Something the server sent changed the player, or could have. */

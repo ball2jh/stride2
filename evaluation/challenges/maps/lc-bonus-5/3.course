@@ -1,7 +1,7 @@
 # LC Bonus 5 3
 # Real map section. The start block is -317 27 -128 in "LC Bonus 5".
 # Cut automatically, so it may not follow the intended path.
-# best 50 war-135,war,wrj-175.14496,war-130.14496,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war-135,wrj172.40376,war-142.59624,war,war,war,war,war,war,war,war,war,war,war-135,wr-155.39244,wr-152.33221,wr-150.0498,war-45,wr,wr,wr-172.28185,wr,wr,wr,wr,wr,wr,wr,wr,wr
+# best 49 war-135,wrj-180,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj,war-135,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,wr-154.2476,wr-151.47032,war-90,wr-45,war0,war,wr-180,wr,wr,wr,wr,wr,wr,wr,wr,wr
 start 0 0 0
 goal 1 -8 -12
 stone 2 -9 -16
