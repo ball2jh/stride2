@@ -12,9 +12,11 @@ mod sets;
 mod search;
 mod bounds;
 mod route;
+mod pilot;
 
 pub use course::Course;
 pub use movement::{Input, Keys, Player, State, SPAWN};
+pub use pilot::{Job, Pilot};
 pub use route::{read_route, write_route};
 pub use search::{Route, MAX_ROUTE};
 pub use world::{Block, World};

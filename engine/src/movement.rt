@@ -39,6 +39,17 @@ pub struct Player {
     pub hard_wall: bool,
 }
 
+impl Player {
+    /// Equal to the last bit, so the same inputs lead to the same future.
+    pub fn same(self, other: Self) -> bool {
+        let bits = |p: State| { [p.x, p.y, p.z, p.vx, p.vy, p.vz].map(|v| v.to_bits()) };
+        bits(self.motion) == bits(other.motion)
+            && self.motion.grounded == other.motion.grounded
+            && self.sprinting == other.sprinting
+            && self.hard_wall == other.hard_wall
+    }
+}
+
 pub const SPAWN: Player = Player {
     motion: START,
     sprinting: false,

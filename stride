@@ -20,7 +20,7 @@ usage() {
 ./stride plan COURSE          Find a route, --replay ROUTE or --verify ROUTE
 ./stride challenge [NAME]...   Score the planner on jumps, routes, maps and terrain
 ./stride vanilla              Compare routes against the pinned Minecraft client
-./stride live [COURSE]...     Play recorded routes in the real game, off screen
+./stride live [COURSE]...     Play recorded routes in the real game, or plan live with --pilot
 ./stride fmt                  Format project Rattle sources in place
 ./stride bazel ARGS...        Run Bazel in this workspace
 HELP

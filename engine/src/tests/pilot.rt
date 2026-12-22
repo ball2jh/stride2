@@ -1,0 +1,83 @@
+#![dialect(Rust)]
+
+//! The pilot never waits. Each job here finishes exactly when it is due.
+use crate::{Course, Input, Job, Pilot, Player, SPAWN};
+
+const STONES: &str = "start 0 0 0\nstone 0 0 4\nstone 3 0 7\nstone 3 0 11\ngoal 6 0 14";
+
+// Play until the goal, moving the player by `push` before one tick. Returns
+// the ticks it took and how often the player was somewhere unexpected.
+fn play(course: &Course, moved: usize, push: f64) -> Option<(usize, usize)> {
+    let mut player: Player = SPAWN;
+    let mut pilot = Pilot::new(course, player);
+    let mut waiting: Vec<(Job, Vec<Input>)> = Vec::new();
+    let mut surprises = 0;
+    for t in 0..200 {
+        if course.reached(player) {
+            return Some((t, surprises));
+        }
+        if t == moved {
+            player.motion.vx += push;
+        }
+        surprises += !pilot.see(player) as usize;
+        waiting.retain(|(job, route)| {
+            if job.start == t {
+                pilot.offer(*job, route);
+            }
+            job.start > t
+        });
+        for job in pilot.jobs(2000, |look| look < 6) {
+            let plan = course
+                .plan(job.from, job.horizon, job.limit, |_, _| ())
+                .unwrap();
+            if let Some(route) = plan.best {
+                waiting.push((job, route));
+            }
+        }
+        player = course.world.tick(player, pilot.act()).unwrap();
+    }
+    None
+}
+
+#[test]
+fn a_pilot_arrives_without_waiting_for_a_plan() {
+    let course = Course::parse(STONES).unwrap();
+    let (ticks, surprises) = play(&course, 200, 0.0).unwrap();
+    let best = course
+        .plan(SPAWN, 128, 200000, |_, _| ())
+        .unwrap()
+        .best
+        .unwrap()
+        .len();
+    assert!(surprises == 0 && ticks <= best + 3);
+}
+
+#[test]
+fn a_pilot_recovers_from_a_shove() {
+    let course = Course::parse(STONES).unwrap();
+    for moved in 1..12 {
+        let (_, surprises) = play(&course, moved, 0.03).unwrap();
+        assert!(surprises == 1);
+    }
+}
+
+#[test]
+fn late_or_outdated_routes_are_refused() {
+    let course = Course::parse(STONES).unwrap();
+    let mut pilot = Pilot::new(&course, SPAWN);
+    let job = pilot.jobs(20000, |_| true)[0];
+    let route = course
+        .plan(job.from, 128, 20000, |_, _| ())
+        .unwrap()
+        .best
+        .unwrap();
+    let mut elsewhere = job;
+    elsewhere.from.motion.x += 0.01;
+    assert!(!pilot.offer(elsewhere, &route) && pilot.left().is_none());
+    assert!(pilot.offer(job, &route) && pilot.left() == Some(route.len() + 1));
+    // No faster, so no change.
+    assert!(!pilot.offer(job, &route));
+    pilot.act();
+    pilot.act();
+    assert!(!pilot.offer(job, &route[1..]));
+}

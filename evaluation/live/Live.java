@@ -1,5 +1,7 @@
 package com.nettarion.stride.live;
 
+import java.io.BufferedReader;
+import java.io.IOException;
 import java.io.PrintWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -29,9 +31,10 @@ import net.minecraft.world.level.levelgen.presets.WorldPresets;
 import static java.lang.Double.doubleToRawLongBits;
 
 /**
- * Plays recorded routes in the real client, against a real server, and reports
- * the first tick on which the game disagrees with the planner. It only presses
- * keys and turns the view. Minecraft moves the player.
+ * Plays courses in the real client, against a real server. Either it follows
+ * recorded routes and reports the first tick on which the game disagrees with
+ * the planner, or it asks the pilot for each tick's keys. It only presses keys
+ * and turns the view. Minecraft moves the player.
  */
 public final class Live implements ClientModInitializer {
     record Input(String keys, float yaw, long[] state, boolean ground) {}
@@ -41,6 +44,8 @@ public final class Live implements ClientModInitializer {
     private enum Phase { LOADING, BUILDING, SETTLING, RUNNING, DONE }
 
     private static final String PLAN = System.getProperty("stride.plan");
+    // Set to let the pilot decide instead of following the recorded route.
+    private static final String PILOT = System.getProperty("stride.pilot", "");
     private static final boolean DAMAGE = Boolean.getBoolean("stride.damage");
     public static final float RATE = Float.parseFloat(System.getProperty("stride.rate", "20"));
     // Give up on a course that does not appear within this many ticks.
@@ -53,6 +58,9 @@ public final class Live implements ClientModInitializer {
     private static List<BlockPos> old = List.of();
     private static CompletableFuture<Void> building;
     private static int next, waited, tick, matched;
+    private static Process pilot;
+    private static BufferedReader keys;
+    private static int blind, surprises;
     // Ticks since a teleport arrived. The server repeats one it thinks was
     // lost, and a repeat arriving late would spoil a run.
     private static int quiet;
@@ -175,9 +183,12 @@ public final class Live implements ClientModInitializer {
                 reached = false;
                 differs = null;
                 writes.clear();
+                if (!PILOT.isEmpty()) hire();
             }
         }
-        if (phase == Phase.RUNNING) {
+        if (phase == Phase.RUNNING && !PILOT.isEmpty()) {
+            ask(game, player);
+        } else if (phase == Phase.RUNNING) {
             var input = course.route.get(tick);
             player.setYRot(input.yaw);
             player.setXRot(0);
@@ -190,6 +201,17 @@ public final class Live implements ClientModInitializer {
     public static void after(LocalPlayer player) {
         if (phase != Phase.RUNNING) return;
         var game = Minecraft.getInstance();
+        if (!PILOT.isEmpty()) {
+            tick++;
+            reached = arrived(player);
+            if (reached || player.getY() < -55 || tick > 3 * course.route.size() + 400) {
+                pilot.destroy();
+                differs = "blind " + blind + " surprises " + surprises;
+                matched = tick;
+                finish(game);
+            }
+            return;
+        }
         var input = course.route.get(tick++);
         var v = player.getDeltaMovement();
         double[] now = {player.getX(), player.getY(), player.getZ(), v.x, v.y, v.z};
@@ -203,11 +225,50 @@ public final class Live implements ClientModInitializer {
             differs = "tick " + tick + " expected " + want + input.ground + " got "
                     + java.util.Arrays.toString(now) + ' ' + player.onGround();
         }
+        reached |= arrived(player);
+        if (tick == course.route.size()) finish(game);
+    }
+
+    private static boolean arrived(LocalPlayer player) {
         var g = course.goal;
-        reached |= player.onGround() && Math.abs(player.getY() - g.getY() - 1) < 1e-6
+        return player.onGround() && Math.abs(player.getY() - g.getY() - 1) < 1e-6
                 && player.getX() > g.getX() - 0.3 && player.getX() < g.getX() + 1.3
                 && player.getZ() > g.getZ() - 0.3 && player.getZ() < g.getZ() + 1.3;
-        if (tick == course.route.size()) finish(game);
+    }
+
+    private static void hire() {
+        try {
+            pilot = new ProcessBuilder(PILOT, "live", course.name, "" + (int) RATE)
+                    .redirectError(ProcessBuilder.Redirect.INHERIT).start();
+            keys = pilot.inputReader();
+            blind = surprises = 0;
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    // Say exactly where the player is. Hear what to press now.
+    private static void ask(Minecraft game, LocalPlayer player) {
+        var v = player.getDeltaMovement();
+        var line = new StringBuilder();
+        for (double d : new double[] {player.getX(), player.getY(), player.getZ(), v.x, v.y, v.z}) {
+            line.append(doubleToRawLongBits(d)).append(' ');
+        }
+        line.append(player.onGround() ? "1 " : "0 ").append(player.isSprinting() ? "1 " : "0 ")
+                .append(player.horizontalCollision && !player.minorHorizontalCollision ? "1\n" : "0\n");
+        try {
+            pilot.outputWriter().write(line.toString());
+            pilot.outputWriter().flush();
+            String[] words = keys.readLine().split(" ");
+            String held = words[0].replaceAll("[^a-z].*", "");
+            player.setYRot(held.length() < words[0].length() ? Float.parseFloat(words[0].substring(held.length())) : 0);
+            player.setXRot(0);
+            press(game, held);
+            if (words[1].equals("-1")) blind++;
+            if (words[2].equals("1")) surprises++;
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private static void finish(Minecraft game) {

@@ -1,0 +1,188 @@
+#![dialect(Rust)]
+
+//! Steer a moving player, one tick at a time, while better routes are still
+//! being searched for. Time passes during a search, so each one starts from
+//! where the player will be when it has to be done. Short looks ahead answer
+//! soon and long ones answer better, so several run side by side.
+//!
+//! The pilot does no searching itself. A caller runs the jobs, on threads
+//! against a clock or one after another in practice.
+use crate::course::Course;
+use crate::movement::{Input, Keys, Player};
+use crate::search::MAX_ROUTE;
+use std::collections::VecDeque;
+
+/// A search worth running now. Its route is only of use before `start`.
+#[derive(Clone, Copy)]
+pub struct Job {
+    /// Which look ahead this is, below `Pilot::LOOKS`.
+    pub look: usize,
+    pub start: usize,
+    pub from: Player,
+    pub horizon: usize,
+    pub limit: u64,
+}
+
+// Search from 1, 2, 4, 8, 16 and 32 ticks ahead. With no way to the goal yet,
+// keep doubling up to 512.
+const LOOKS: usize = 10;
+const MOVING: usize = 6;
+const FURTHEST: usize = 1 << (LOOKS - 1);
+
+const IDLE: Input = Input {
+    yaw: 0.0,
+    keys: Keys {
+        ahead: 0,
+        strafe: 0,
+        sprint: false,
+        jump: false,
+    },
+};
+
+struct Step {
+    before: Player,
+    input: Input,
+}
+
+pub struct Pilot<'a> {
+    course: &'a Course,
+    now: usize,
+    // What the player is about to do, and the state each tick should find.
+    // Ends at the goal if it wins, otherwise it runs past the furthest look.
+    path: VecDeque<Step>,
+    wins: bool,
+    // When each look ahead starts its next search.
+    due: [usize; LOOKS],
+}
+
+impl<'a> Pilot<'a> {
+    pub const LOOKS: usize = LOOKS;
+
+    pub fn new(course: &'a Course, player: Player) -> Self {
+        let mut pilot = Self {
+            course,
+            now: 0,
+            path: VecDeque::new(),
+            wins: false,
+            due: [0; LOOKS],
+        };
+        pilot.fly(player, Vec::new());
+        pilot
+    }
+
+    /// The tick about to happen.
+    pub fn now(&self) -> usize {
+        self.now
+    }
+
+    /// Ticks until the goal, if the way there is known.
+    pub fn left(&self) -> Option<usize> {
+        if self.wins {
+            Some(self.path.len())
+        } else {
+            None
+        }
+    }
+
+    // Follow these inputs from here, as far as the goal. A jump planned for a
+    // moment that is now in the air has to be dropped.
+    fn fly(&mut self, mut player: Player, inputs: Vec<Input>) {
+        self.path.clear();
+        self.wins = self.course.reached(player);
+        for t in 0..inputs.len().max(FURTHEST + 1) {
+            if self.wins {
+                return;
+            }
+            let mut input = inputs.get(t).copied().unwrap_or(IDLE);
+            input.keys.jump &= player.motion.grounded;
+            self.path.push_back(Step {
+                before: player,
+                input,
+            });
+            let Some(next) = self.course.world.tick(player, input) else {
+                return;
+            };
+            player = next;
+            self.wins = self.course.reached(player);
+        }
+    }
+
+    /// The player's real state before this tick. If something moved them, keep
+    /// the old inputs only until a new search answers.
+    /// Returns whether they were where they should be.
+    pub fn see(&mut self, player: Player) -> bool {
+        if self
+            .path
+            .front()
+            .map_or(self.wins, |step| step.before.same(player))
+        {
+            return true;
+        }
+        let inputs = self.path.iter().map(|step| step.input).collect();
+        self.fly(player, inputs);
+        self.due = [self.now; LOOKS];
+        false
+    }
+
+    /// Searches to start now, among the looks ahead that are free. `pace` is
+    /// how many steps a search can take per tick. Starting more work than there
+    /// is time for would make every answer late.
+    pub fn jobs<F: Fn(usize) -> bool>(&mut self, pace: u64, free: F) -> Vec<Job> {
+        let mut jobs = Vec::new();
+        for i in 0..if self.wins { MOVING } else { LOOKS } {
+            let lead = 1 << i;
+            if self.due[i] > self.now || self.path.len() <= lead + 1 || !free(i) {
+                continue;
+            }
+            self.due[i] = self.now + lead;
+            jobs.push(Job {
+                look: i,
+                start: self.now + lead,
+                from: self.path[lead].before,
+                horizon: if self.wins {
+                    self.path.len() - lead - 1
+                } else {
+                    MAX_ROUTE
+                },
+                limit: pace * lead as u64,
+            });
+        }
+        jobs
+    }
+
+    /// Take this route if there is still time, the player is still heading for
+    /// where it starts and it arrives sooner.
+    pub fn offer(&mut self, job: Job, route: &[Input]) -> bool {
+        if job.start < self.now {
+            return false;
+        }
+        let lead = job.start - self.now;
+        if lead >= self.path.len()
+            || !self.path[lead].before.same(job.from)
+            || (self.wins && lead + route.len() >= self.path.len())
+        {
+            return false;
+        }
+        let mut inputs: Vec<Input> = self.path.iter().take(lead).map(|s| s.input).collect();
+        inputs.extend_from_slice(route);
+        let here = self.path[0].before;
+        self.fly(here, inputs);
+        true
+    }
+
+    /// The keys for this tick.
+    pub fn act(&mut self) -> Input {
+        self.now += 1;
+        let Some(step) = self.path.pop_front() else {
+            return IDLE;
+        };
+        if self.path.is_empty() || self.wins {
+            return step.input;
+        }
+        // Without a way to the goal, always know far enough ahead to search.
+        let here = self.path[0].before;
+        let inputs = self.path.iter().map(|step| step.input).collect();
+        self.fly(here, inputs);
+        step.input
+    }
+}

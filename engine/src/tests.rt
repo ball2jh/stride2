@@ -6,6 +6,7 @@ mod bounds;
 mod clock;
 mod findings;
 mod movement;
+mod pilot;
 mod reach;
 mod search;
 mod sets;

@@ -98,6 +98,23 @@ finds the least time left from every place and speed. A
 the sets use it to tell which of them are worth keeping. The last share always
 goes to sets without the clock, since it can be wrong.
 
+## Play live
+
+```sh
+./stride live --pilot routes/edge             # plan while playing, off screen
+./stride live --pilot --damage --watch maps   # in a window, with fall damage
+```
+
+The [pilot](engine/src/pilot.rt) starts moving after a tick or two and keeps
+planning as it goes. Time passes during a search, so each one starts from
+where the player will be 1, 2, 4, 8, 16 or 32 ticks later. A better route is
+taken up if the player is still on the way to where it starts. If the game
+moves the player somewhere unexpected, the old keys carry on until a new
+search answers. The [mod](evaluation/live/Live.java) only reports the player's
+state and presses the keys it is told. `practice` in
+[evaluation/pilot](evaluation/pilot/src/main.rt) runs the same pilot without
+Minecraft, and gives the same answer every time.
+
 ## Measure the planner
 
 ```sh
@@ -128,6 +145,7 @@ those above it.
 | [sets](engine/src/sets.rt) | One tick of movement for a whole set of players |
 | [search](engine/src/search.rt) | Finding fast routes from any state. It proves nothing |
 | [bounds](engine/BOUNDS.md) | Times no route can beat, with their proofs |
+| [pilot](engine/src/pilot.rt) | Steering a moving player while still planning |
 | [route](engine/src/route.rt) | Routes as text |
 
 A new movement rule changes the first three and `sets`, which restates
@@ -138,8 +156,9 @@ cubes. A new planning idea changes only search.
 [Findings](FINDINGS.md) lists what we have learned, including ideas that did
 not help.
 
-[Evaluation](evaluation/) holds the planner command, the challenges and the
-[comparison with Minecraft](evaluation/vanilla/).
+[Evaluation](evaluation/) holds the planner and pilot commands, the challenges,
+the [comparison with Minecraft's player code](evaluation/vanilla/) and the
+[live game](evaluation/live/).
 
 ## Research direction
 

@@ -1,0 +1,11 @@
+load("@rattle//bazel:rules.bzl", "rattle_binary")
+
+rattle_binary(
+    name = "pilot",
+    o3 = True,
+    visibility = ["//evaluation:__subpackages__"],
+    deps = [
+        "//engine:motion",
+        "@rattle//library/std",
+    ],
+)

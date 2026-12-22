@@ -1,0 +1,184 @@
+#![dialect(Rust)]
+
+//! Plan while moving. `live` steers a player it is told about, one line per
+//! tick: state in, keys out, with the ticks left if it knows and whether the
+//! player was somewhere unexpected. `practice` plays the game itself, so a run can be
+//! repeated exactly. There each search is assumed to take all the time it has.
+use motion::{Course, Input, Job, Pilot, Player, State, SPAWN, write_route};
+use std::io::Write;
+use std::process::ExitCode;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
+use std::sync::Mutex;
+use std::time::Instant;
+
+const USAGE: &str =
+    "Expected live COURSE TICKS_PER_SECOND or practice COURSE STEPS_PER_TICK [SHOVE].";
+
+fn main() -> ExitCode {
+    match run() {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(reason) => {
+            eprintln!("{reason}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn run() -> Result<(), &'static str> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.len() < 3 || args.len() > 4 {
+        return Err(USAGE);
+    }
+    let text = std::fs::read_to_string(&args[1]).map_err(|_| "Cannot read course.")?;
+    let course = Course::parse(&text)?;
+    let pace = args[2].parse().map_err(|_| "Invalid pace.")?;
+    if pace == 0 {
+        return Err("Invalid pace.");
+    }
+    match (args[0].as_str(), args.get(3)) {
+        ("live", None) => live(&course, pace),
+        ("practice", None) => practice(&course, pace, 0),
+        ("practice", Some(shove)) => {
+            practice(&course, pace, shove.parse().map_err(|_| "Invalid shove.")?)
+        }
+        _ => Err(USAGE),
+    }
+}
+
+// Threads hand their routes in here as they find them.
+type Found = Mutex<Vec<(Job, Vec<Input>)>>;
+
+fn search(course: &Course, job: Job, found: &Found) -> u64 {
+    let plan = course.plan(job.from, job.horizon, job.limit, |_, route| {
+        found.lock().unwrap().push((job, route.to_vec()));
+    });
+    plan.map_or(0, |p| p.steps)
+}
+
+// Steps a second to expect at first, and the smallest search worth timing.
+const SPEED: u64 = 6000000;
+const TELLING: u64 = 50000;
+// The percentage of each tick to plan on using. Other work gets in the way.
+const SHARE: u64 = 60;
+
+fn live(course: &Course, rate: u64) -> Result<(), &'static str> {
+    let found: Found = Mutex::new(Vec::new());
+    let busy: Vec<AtomicBool> = (0..Pilot::LOOKS).map(|_| AtomicBool::new(false)).collect();
+    let speed = AtomicU64::new(SPEED);
+    std::thread::scope(|threads| {
+        let mut pilot: Option<Pilot> = None;
+        let mut line = String::new();
+        loop {
+            line.clear();
+            if std::io::stdin()
+                .read_line(&mut line)
+                .map_err(|_| "Cannot read state.")?
+                == 0
+            {
+                return Ok(());
+            }
+            let player = state(&line)?;
+            let pilot = pilot.get_or_insert_with(|| Pilot::new(course, player));
+            let surprised = !pilot.see(player);
+            for (job, route) in found.lock().unwrap().drain(..) {
+                pilot.offer(job, &route);
+            }
+            let pace = speed.load(Relaxed) * SHARE / 100 / rate;
+            for job in pilot.jobs(pace, |look| !busy[look].load(Relaxed)) {
+                let (found, busy, speed) = (&found, &busy[job.look], &speed);
+                busy.store(true, Relaxed);
+                threads.spawn(move || {
+                    let clock = Instant::now();
+                    let steps = search(course, job, found);
+                    let micros = clock.elapsed().as_micros() as u64;
+                    if steps > TELLING {
+                        // Lean towards what this machine manages right now.
+                        let now = steps * 1000000 / micros.max(1);
+                        speed.store((speed.load(Relaxed) * 3 + now) / 4, Relaxed);
+                    }
+                    busy.store(false, Relaxed);
+                });
+            }
+            let left = pilot.left().map_or(-1, |t| t as i64);
+            println!("{} {left} {}", write_route(&[pilot.act()]), surprised as u8);
+            std::io::stdout().flush().map_err(|_| "Cannot write keys.")?;
+        }
+    })
+}
+
+// Sideways speed added every so many ticks, in a direction that keeps changing.
+const SHOVE: f64 = 0.1;
+
+fn practice(course: &Course, pace: u64, shove: usize) -> Result<(), &'static str> {
+    let mut player = SPAWN;
+    let mut pilot = Pilot::new(course, player);
+    let mut waiting: Vec<(Job, Vec<Input>)> = Vec::new();
+    let (mut shoves, mut blind) = (0, 0);
+    let mut route = Vec::new();
+    while !course.reached(player) {
+        if route.len() == 4000 || player.motion.y < -70.0 {
+            println!("lost after {} shoves {shoves} blind {blind}", route.len());
+            return Ok(());
+        }
+        pilot.see(player);
+        let now = pilot.now();
+        waiting.retain(|(job, route)| {
+            if job.start == now {
+                pilot.offer(*job, route);
+            }
+            job.start > now
+        });
+        let found: Found = Mutex::new(Vec::new());
+        std::thread::scope(|threads| {
+            for job in pilot.jobs(pace, |_| true) {
+                let found = &found;
+                threads.spawn(move || search(course, job, found));
+            }
+        });
+        waiting.append(&mut found.lock().unwrap());
+        // Threads finish in any order. Offer the shortest first.
+        waiting.sort_by_key(|(job, route)| (job.start, route.len()));
+        blind += pilot.left().is_none() as usize;
+        let input = pilot.act();
+        route.push(input);
+        player = course
+            .world
+            .tick(player, input)
+            .ok_or("Jumped in the air.")?;
+        if shove > 0 && route.len() % shove == 0 && !course.reached(player) {
+            let angle = route.len() as f64 * 2.4;
+            player.motion.vx += SHOVE * angle.sin();
+            player.motion.vz += SHOVE * angle.cos();
+            shoves += 1;
+        }
+    }
+    println!("{} ticks shoves {shoves} blind {blind}", route.len());
+    Ok(())
+}
+
+// Position and velocity bits, then ground, sprint and hard wall hit.
+fn state(text: &str) -> Result<Player, &'static str> {
+    let mut bits = [0i64; 9];
+    let mut words = text.split_whitespace();
+    for b in &mut bits {
+        *b = words
+            .next()
+            .ok_or("Short state.")?
+            .parse()
+            .map_err(|_| "Invalid state.")?;
+    }
+    let real = |i: usize| f64::from_bits(bits[i] as u64);
+    Ok(Player {
+        motion: State {
+            x: real(0),
+            y: real(1),
+            z: real(2),
+            vx: real(3),
+            vy: real(4),
+            vz: real(5),
+            grounded: bits[6] != 0,
+        },
+        sprinting: bits[7] != 0,
+        hard_wall: bits[8] != 0,
+    })
+}
