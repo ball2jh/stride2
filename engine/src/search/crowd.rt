@@ -1,0 +1,136 @@
+#![dialect(Rust)]
+
+//! Move a crowd of real players forward together, one tick at a time, and keep
+//! those with the least time left on the clock. All of them have spent the same
+//! time, so the clock alone ranks them. Every player is simulated, so a route
+//! that arrives is a real route.
+use super::clock::Clock;
+use crate::course::Course;
+use crate::movement::{Input, Keys, Player};
+use crate::rules::resets;
+use std::collections::HashMap;
+
+const TURNS: usize = 16;
+
+struct Member {
+    player: Player,
+    last: usize,
+}
+
+const NONE: usize = usize::MAX;
+
+// Players this alike are one choice, and the one with less time left stays.
+fn alike(player: Player) -> [i32; 6] {
+    let p = player.motion;
+    let fast = if resets(p.vx, p.vz) {
+        [0, 0]
+    } else {
+        [(p.vx / 0.03).round() as i32, (p.vz / 0.03).round() as i32]
+    };
+    [
+        (p.x / 0.1).round() as i32,
+        (p.z / 0.1).round() as i32,
+        fast[0],
+        fast[1],
+        (p.y * 64.0).round() as i32,
+        p.grounded as i32 + 2 * player.hard_wall as i32,
+    ]
+}
+
+/// The first route the crowd finds in fewer than `ceiling` ticks.
+pub(crate) fn crowd(
+    course: &Course,
+    from: Player,
+    clock: &Clock,
+    ceiling: usize,
+    width: usize,
+    limit: u64,
+    steps: &mut u64,
+) -> Option<Vec<Input>> {
+    let stop = *steps + limit;
+    let mut trail: Vec<(usize, Input)> = Vec::new();
+    let mut members = vec![Member { player: from, last: NONE }];
+    for tick in 1..ceiling {
+        let mut next: HashMap<[i32; 6], (f64, Player, usize, Input)> = HashMap::new();
+        for m in &members {
+            let ground = m.player.motion.grounded;
+            // Turn the fan a little every tick so that it covers all directions.
+            let lean = 0.382 * tick as f64;
+            for k in 0..TURNS * if ground { 3 } else { 1 } {
+                let jump = ground && k >= TURNS;
+                let count = if jump { 2 * TURNS } else { TURNS };
+                let turn = 360.0 * ((k % count) as f64 + lean) / count as f64;
+                let input = Input {
+                    yaw: (turn.rem_euclid(360.0) - 180.0) as f32,
+                    keys: Keys {
+                        ahead: 1,
+                        strafe: !jump as i8,
+                        sprint: true,
+                        jump,
+                    },
+                };
+                let Some(player) = course.world.tick(m.player, input) else {
+                    continue;
+                };
+                *steps += 2;
+                if course.reached(player) {
+                    let mut word = vec![input];
+                    let mut last = m.last;
+                    while last != NONE {
+                        word.push(trail[last].1);
+                        last = trail[last].0;
+                    }
+                    word.reverse();
+                    return Some(word);
+                }
+                let p = player.motion;
+                if p.y < course.world.bottom as f64 {
+                    continue;
+                }
+                let left = match clock.player(p) {
+                    Some(left) if tick as f64 + left < (ceiling + 3) as f64 => left,
+                    _ => continue,
+                };
+                let entry = next
+                    .entry(alike(player))
+                    .or_insert((left, player, m.last, input));
+                if left < entry.0 {
+                    *entry = (left, player, m.last, input);
+                }
+            }
+        }
+        let mut order: Vec<(f64, Player, usize, Input)> = next.into_values().collect();
+        if order.is_empty() || *steps > stop {
+            return None;
+        }
+        order.sort_by(|a, b| {
+            let (p, q) = (a.1.motion, b.1.motion);
+            a.0.total_cmp(&b.0)
+                .then(p.x.total_cmp(&q.x))
+                .then(p.z.total_cmp(&q.z))
+                .then(p.vx.total_cmp(&q.vx))
+        });
+        members.clear();
+        // Spread out. The best spot may turn out to be a jump that just misses.
+        let mut shares: HashMap<[i32; 3], usize> = HashMap::new();
+        for (_, player, last, input) in order {
+            if members.len() == width {
+                break;
+            }
+            let p = player.motion;
+            let share = shares
+                .entry([p.x.floor() as i32, p.y.floor() as i32, p.z.floor() as i32])
+                .or_insert(0);
+            if *share >= (width / 4).max(1) {
+                continue;
+            }
+            *share += 1;
+            trail.push((last, input));
+            members.push(Member {
+                player,
+                last: trail.len() - 1,
+            });
+        }
+    }
+    None
+}

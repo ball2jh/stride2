@@ -1,16 +1,14 @@
 # Islands 4
 # Small islands at changing heights, with decoys.
-# best 144 wr45,wr,wr,war90,war,war,wrj54.19119,war77.14083,war,war,war,war,war,war,war,war,war,war,war54.151295,wrj9.154829,war54.16381,war54.163673,war54.163494,war54.16325,war54.162914,war54.162434,war54.161793,war54.16072,war54.15904,war54.15643,war54.151524,war54.14122,wr6.6387005,wr6.556555,wr6.509104,wr6.48177,war45,war,war90,wrj6.270596,war51.270596,war,war,war,war,war,war,war,wr5.017071,wr4.889895,wr4.8128963,war46.320377,war46.068302,war45.650482,war45.00419,war44.104576,war43.021862,wrj-3.0753102,war40.985874,war40.303062,war39.521088,war38.62131,war37.581467,war36.37351,war34.95752,war33.28844,war31.304688,war28.924599,war26.040518,war22.512352,war18.199366,wrj-27.581446,war17.12054,war17.03391,war16.932762,war16.812458,war16.66889,war16.497107,war16.28445,war16.017538,war15.666096,war15.178441,war15.03307,wrj-29.051146,war17.273243,war18.200573,war19.296003,war20.60178,war22.178123,war24.103676,war26.489384,war29.498375,war33.36189,war38.42465,war44.99799,war61.973495,wrj17.726364,war63.40366,war63.982315,war64.709724,war65.64746,war66.89333,war68.617455,war71.14151,war75.13807,war82.27116,war97.507095,war135,wrj93.49169,war139.81331,war140.86407,war142.16072,war143.79262,war145.89429,war148.68028,war152.50441,war157.98134,war166.23384,war179.22327,war199.26433,warj-40.44537,war20.025843,war20.003819,war19.978123,war19.947874,war19.912088,war19.86909,war19.816927,war19.752665,war19.672466,war19.570236,war19.436028,wrj-25.74602,war19.037766,war18.832207,war18.572248,war18.235338,war17.782808,war17.149214,war16.202412,war14.648364,war11.665811,war3.8092828,war-45
+# best 111 wr-19.983107,wr,wrj8.096025,war33.68365,war,war,war,war,war,war,war,war,war,war,war0,war,wr-26.645908,wr-26.570131,wr-26.525322,war0,war,war,wrj-47.67887,war39.954693,war,war,war,war,war,war,war,war,war,war,wr8.587728,wr9.388735,wr9.862333,wr10.141655,wr10.306369,war45,war,war,war,war,war,war90,wrj45,war,war90,war,war,war,war,war,war,war0,war,war,warj,war113.378975,war,war,war,war,war,war,war,war0,war,war45,war0,wrj-45,war0,war,war,war,war,war,war,war,war,war,war,war,war,wrj-28.164639,war16.835361,war,war,war,war,war,war,war,war,war,war,wrj-24.310156,war20.689844,war,war,war,war,war,war,war,war,war,war,war,war
 start 0 0 0
-goal -3 0 38
-stone -4 0 4
-stone -8 0 5
-fill -6 0 8  -5 0 9
-stone -2 0 19
-stone -6 0 20
-stone -3 0 24
-fill -1 0 27  1 0 29
-stone 4 0 29
-stone -2 0 32
-stone -6 0 33
-fill -7 1 13  -6 1 15
+goal 10 0 29
+fill 1 0 4  2 0 5
+fill 4 0 9  6 0 11
+stone 14 0 30
+fill 0 1 12  2 1 14
+stone 6 1 20
+stone 10 1 21
+stone 8 1 24
+stone 12 1 25
+fill 1 2 17  2 2 19

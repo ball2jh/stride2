@@ -1,11 +1,13 @@
 # Flow 6
 # Stepping stones along a gentle curve.
-# best 81 wr-23.185116,wr-23.409256,wr-23.769918,wr-24.301708,warj-7.4238863,wr-26.790945,wr-27.293032,wr-27.878641,wr-28.56988,wr-29.393164,wr-30.385887,wr-31.599123,wr-33.10737,wr-35.001274,wr-37.38035,sa94.84975,wr-47.548515,wr-47.51169,wr-47.39783,wr-47.158276,wr-46.75943,wrj-46.22404,wr-43.60189,wr-43.126965,wr-42.55945,wr-41.87496,wr-41.041054,wr-40.00991,wr-38.709084,wr-37.032784,wr-34.79603,wr-32.99286,wr-31.509241,warj-12.107286,wr-26.836962,wr-24.842657,wr-22.473103,wr-19.636887,wr-16.222876,wr-12.101254,wr-7.128785,wr-1.1920561,wr5.6948757,sa148.12534,wr23.059769,warj39.57039,wr20.061563,wr19.058506,wr17.88262,wr16.493713,wr14.839745,wr12.861211,wr10.47796,wr7.6057105,wr4.1754193,sa135.2932,sa132.33295,warj14.202282,sa131.9707,sa130.98244,sa129.8359,sa128.49902,sa126.93103,sa125.08737,sa122.91742,sa120.37869,sa117.485985,sa129.12634,sa109.52478,warj-8.187285,sa105.403175,x0,sa104.91592,x0,x,sa104.76672,x0,x,sa104.148476,x0,x
+# best 103 war-180,war,wr101.84638,wr101.74847,war-180,wr101.516716,war-180,wrj106.33246,war151.33246,war,war,war,war,war,war,war,war,war,war,wrj156.29512,war-158.70488,war,war,war,war,war,war,war,war,war,war,wrj92.84002,war137.84001,war,war,war,war,war,war,war,war,war,war,wrj75.79607,war-171.76842,war,war,war,war,war,war,war,war,war,war,wrj45.013424,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj71.350685,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj90,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj156.55458,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
 start 0 0 0
-goal 7 0 22
-stone 1 0 3
-stone 3 0 5
-stone 6 0 8
-stone 8 0 11
-stone 6 0 15
-stone 6 0 19
+goal -28 0 -6
+stone -14 0 -7
+stone -17 0 -6
+stone -11 0 -6
+stone -7 0 -5
+stone -20 0 -4
+stone -25 0 -3
+stone -5 0 -2
+stone -2 0 0

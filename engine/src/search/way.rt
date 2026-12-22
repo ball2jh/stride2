@@ -49,7 +49,7 @@ fn landing(heights: &[f64], rise: i32) -> Option<usize> {
 }
 
 impl World {
-    fn standable(&self) -> Vec<Block> {
+    pub(super) fn standable(&self) -> Vec<Block> {
         let clear = |b: &&Block| !self.contains(b.0, b.1 + 1, b.2)
             && !self.contains(b.0, b.1 + 2, b.2);
         self.blocks.iter().filter(clear).copied().collect()

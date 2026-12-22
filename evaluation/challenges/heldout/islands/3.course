@@ -1,19 +1,19 @@
 # Islands 3
 # Small islands at changing heights, with decoys.
-# best 105 wrj-61.90079,wr-63.34,wr-63.460396,wr-63.60316,wr-63.774677,wr-63.984356,wr-64.24529,wr-64.57911,wr-65.017,wr-65.62121,wr-66.54539,wr-66.74745,warj-37.27488,war9.671821,war12.911274,war16.101372,war19.206154,war22.19879,war25.055843,war27.76369,war30.313677,war32.701065,war34.91812,war36.955433,wrj-6.1941934,war40.31975,war41.286415,war42.14671,war42.911804,war43.594257,war44.20334,war44.745117,war45.22535,war45.652996,war46.025585,war46.336178,wrj-20.807257,war8.248171,war1.7062478,war-3.2295382,war-7.0193586,war-9.986544,war-12.352419,war-14.266688,war-15.840563,war-17.1413,war-18.235659,war-19.1515,wrj-29.246176,war27.080055,war29.293316,war30.974321,war32.305683,war32.97226,war33.456955,war33.98045,war34.553066,war35.183212,war35.889362,war36.24472,wrj-8.672816,war36.433323,war36.511574,war36.601097,war36.70465,war36.824932,war36.965714,war37.132412,war37.33092,war37.570835,war37.864822,war38.23215,wrj-6.2988524,war39.318447,war39.778164,war40.316727,war40.95066,war41.701157,war42.60649,war43.706394,war45.061474,wrj-1.7515184,war40.907036,war39.19714,war37.24425,war35.009895,war32.448597,war29.508636,war26.135105,war22.272377,war17.870094,war12.897312,war7.3465333,war1.2605258,war-5.1997156,wrj-50.198837,war-5.1818104,war-5.179416,war-5.1762104,war-5.1731315,war-5.1687603,war-5.164104,war-5.1591063,war-5.1538296,war-5.148824
+# best 97 war,war,war,wrj-11.112954,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,war90,war,wrj24.455704,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj-14.032534,war30.967464,war,war,war,war,war,war,war,war,war,war,war0,wrj-20.629644,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr-6.6087375,wr-6.3474727,war0,war,war,war45,wrj-20.428324,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj2.152892,war47.152893,war,war,war,war,war,war,war,war,war,war,wrj13.754274,war58.754272,war,war,war,war,war,war,war,war,war,war,wr2.2171555
 start 0 0 0
-goal 15 1 31
-fill 3 0 2  5 0 3
-fill 7 0 6  9 0 7
-stone 4 0 8
-fill 7 0 12  9 0 14
-stone 4 0 14
-fill 9 0 18  10 0 20
-stone 14 0 20
-fill 10 0 27  11 0 29
-stone 15 0 29
-stone 12 1 23
-stone 8 1 24
-fill 14 1 30  15 1 30
-fill 14 1 31  14 1 32
-stone 15 1 32
+goal 3 0 30
+stone 2 0 4
+stone -1 0 8
+fill -1 0 11  0 0 13
+fill 2 0 16  4 0 17
+stone -1 0 18
+fill 7 0 19  8 0 20
+stone 4 0 21
+fill 2 0 23  3 0 25
+stone 7 0 25
+fill 2 0 29  4 0 29
+fill 2 0 30  2 0 31
+fill 4 0 30  4 0 31
+stone 3 0 31
+fill 6 1 26  8 1 27

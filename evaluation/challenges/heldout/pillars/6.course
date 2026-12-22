@@ -1,39 +1,74 @@
 # Pillars 6
 # An open floor crowded with posts and walls.
-# best 96 war45,war,war,war0,wrj-45,war0,war,war,war,war,wr-90,wr,wr,wr,wr,wr,war0,wrj,war45,war,war,war,war,war0,war,war,war,war,war,wrj-45,war0,war,war,war,war,war45,war,war,war,war,war,warj0,war45,war,war,war,war,war135,war,war,war,war,war,wrj45,war135,war,war,war,war,war90,war,war,war,war,war,war,wr,war,war,war,warj0,war45,war,war,war,war,war0,war,war,war,war,war,wrj-45,war45,war,war,war,war,war90,war,war,war,war,war,war,wr0
+# best 71 wrj45,war90,war,war,war,war,war,war,war,war,war,war,wrj20.28754,war65.28754,war,war,war,war,war,war,war,war,war,war,wrj10.527243,war55.52724,war,war,war,war,war,war,war,war,war,war,war45,war0,war,war,war-45,war0,war,war45,wrj7.243475,war52.243473,war,war,war,war,war,war,war,war,war,war,wrj-9.535368,war35.46463,war,war,war,war,war,war,war,war,war,war,wr-18.4064,wr-20.504547,wr-22.395716
 start 0 0 0
-goal 3 0 24
+goal -3 0 21
 fill -8 0 -1  8 0 -1
-fill -8 0 0  -1 0 24
-fill 1 0 0  8 0 23
-fill 0 0 1  0 0 24
-fill 1 0 24  2 0 24
-fill 4 0 24  8 0 24
-fill -4 1 3  -4 3 4
-fill 2 1 4  2 3 8
-fill 4 1 4  8 3 4
-fill 7 1 5  7 3 10
-fill -3 1 6  -3 3 9
-fill 6 1 6  6 3 6
-fill 8 1 6  8 3 6
-fill -8 1 7  -8 3 14
-fill -4 1 8  -4 3 8
-fill -2 1 8  1 3 8
-fill 3 1 8  3 3 9
-fill -7 1 9  -6 3 9
-fill -2 1 9  -2 3 9
-fill 4 1 9  4 3 9
-fill -6 1 10  -6 3 15
-fill 0 1 10  0 3 11
-fill 1 1 11  3 3 11
-fill 5 1 11  5 3 11
-fill -5 1 13  -5 3 13
-fill -1 1 13  -1 3 13
-fill 8 1 13  8 3 14
-fill -7 1 15  -7 3 15
-fill 3 1 17  3 3 18
-fill -5 1 18  -5 3 19
-fill 4 1 19  8 3 19
-fill -6 1 20  -6 3 20
-fill 1 1 21  2 3 21
-fill 6 1 21  6 3 21
+fill -8 0 0  -1 0 20
+fill 1 0 0  8 0 21
+fill 0 0 1  0 0 21
+fill -8 0 21  -4 0 21
+fill -2 0 21  -1 0 21
+stone -4 1 2
+fill 0 1 2  5 1 2
+fill 0 1 3  0 1 5
+stone -6 1 4
+fill -7 1 5  -7 1 10
+stone 4 1 5
+fill 0 1 9  0 1 10
+fill -4 1 10  -1 1 10
+fill 2 1 10  5 1 10
+fill -6 1 12  -5 1 12
+stone -3 1 13
+fill 0 1 13  0 1 18
+stone -8 1 14
+stone -2 1 14
+fill 2 1 14  7 1 14
+fill -3 1 15  -3 1 16
+fill 2 1 15  5 1 15
+fill 7 1 15  8 1 15
+fill 1 1 18  5 1 18
+fill -2 1 19  -1 1 19
+stone 7 1 19
+stone -4 2 2
+fill 0 2 2  5 2 2
+fill 0 2 3  0 2 5
+stone -6 2 4
+fill -7 2 5  -7 2 10
+stone 4 2 5
+fill 0 2 9  0 2 10
+fill -4 2 10  -1 2 10
+fill 2 2 10  5 2 10
+fill -6 2 12  -5 2 12
+stone -3 2 13
+fill 0 2 13  0 2 18
+stone -8 2 14
+stone -2 2 14
+fill 2 2 14  7 2 14
+fill -3 2 15  -3 2 16
+fill 2 2 15  5 2 15
+fill 7 2 15  8 2 15
+fill 1 2 18  5 2 18
+fill -2 2 19  -1 2 19
+stone 7 2 19
+stone -4 3 2
+fill 0 3 2  5 3 2
+fill 0 3 3  0 3 5
+stone -6 3 4
+fill -7 3 5  -7 3 10
+stone 4 3 5
+fill 0 3 9  0 3 10
+fill -4 3 10  -1 3 10
+fill 2 3 10  5 3 10
+fill -6 3 12  -5 3 12
+stone -3 3 13
+fill 0 3 13  0 3 18
+stone -8 3 14
+stone -2 3 14
+fill 2 3 14  7 3 14
+fill -3 3 15  -3 3 16
+fill 2 3 15  5 3 15
+fill 7 3 15  8 3 15
+fill 1 3 18  5 3 18
+fill -2 3 19  -1 3 19
+stone 7 3 19

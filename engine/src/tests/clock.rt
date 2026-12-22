@@ -1,0 +1,57 @@
+#![dialect(Rust)]
+
+//! The time left, against routes that are the fastest known.
+use crate::search::clock::Clock;
+use crate::search::crowd::crowd;
+use crate::{Course, SPAWN};
+
+const NEO: &str = "start 0 0 0\nfill 0 0 1 0 0 5\nfill 0 0 10 0 0 13\nfill 0 1 6 0 2 8\ngoal 0 0 9";
+const NEO_ROUTE: &str =
+    "war34.071769,war34.101562,war33.981164,war33.982665,war34.012503,war34.804688,war35.507812,wrj-8.5688748,war36.139623,war36.655848,war36.604327,war37.8059,war38.03742,war39.023437,war39.592164,war40.52565,war41.976265,war43.242187,war45.351563,wrj3.0063202,war48.164063,war48.164063,war48.164063,war48.164063,war48.164063,war48.164063,war48.11811,war47.951915,war47.265937,war47.460938,war31.705719";
+// Hold a route against the clock. Returns the largest error.
+fn error(layout: &str, route: &str) -> f64 {
+    let course = Course::parse(layout).unwrap();
+    let route = crate::read_route(route).unwrap();
+    let mut steps = 0;
+    let clock = Clock::new(&course, SPAWN, route.len() + 5, u64::MAX, &mut steps).unwrap();
+    let mut worst = 0.0f64;
+    let mut player = SPAWN;
+    for (t, &input) in route.iter().enumerate() {
+        let left = (route.len() - t) as f64;
+        worst = worst.max((clock.player(player.motion).unwrap() - left).abs());
+        player = course.world.tick(player, input).unwrap();
+    }
+    assert!(course.reached(player));
+    worst
+}
+
+// Within a tick or so most of the way. Touching down at the very edge of a
+// block it can be a few ticks late for a moment.
+#[test]
+fn the_clock_runs_true_around_a_wall() {
+    assert!(error(NEO, NEO_ROUTE) < 4.0);
+}
+
+#[test]
+fn no_clock_when_it_costs_too_much() {
+    let course = Course::parse(NEO).unwrap();
+    let mut steps = 0;
+    assert!(Clock::new(&course, SPAWN, 40, 100, &mut steps).is_none() && steps < 1000);
+}
+
+// Straight on is a dead end. The way round starts by going back.
+#[test]
+fn a_crowd_finds_its_way_out() {
+    let walls = "fill -3 1 5 3 3 5\nfill -3 1 0 -3 3 5\nfill 3 1 -4 3 3 5";
+    let layout = String::from("start 0 0 0\nfill -8 0 -8 8 0 12\ngoal 0 0 10\n") + walls;
+    let course = Course::parse(&layout).unwrap();
+    let mut steps = 0;
+    let clock = Clock::new(&course, SPAWN, 200, u64::MAX, &mut steps).unwrap();
+    let route = crowd(&course, SPAWN, &clock, 200, 100, u64::MAX / 2, &mut steps).unwrap();
+    let mut player = SPAWN;
+    for &input in &route {
+        player = course.world.tick(player, input).unwrap();
+    }
+    assert!(course.reached(player));
+    assert!((clock.player(SPAWN.motion).unwrap() - route.len() as f64).abs() < 6.0);
+}

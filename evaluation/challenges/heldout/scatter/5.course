@@ -1,25 +1,47 @@
 # Scatter 5
 # Random stones with no planned route.
-# best 81 war45,war,war0,war,war,war45,wrj0,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,war45,war,war,war,wrj1.5354325,war19.661402,war,war,war,war,war,war,war,war,war,war,wrj-45.367184,war-0.36718395,war,war,war,war,war,war,war,war,war,war,wrj34.128498,war79.128494,war,war,war,war,war,war,war,war,war,war,wrj30.058838,war75.05884,war,war,war,war,war,war,war,war,war,war,war,war,wrj33.34733,war78.34733,war,war,war,war,war,war,war
+# best 89 wrj18.434948,war63.434948,war,war,war,war,war,war,war,war,war,war,war90,war,wrj36.65005,war74.64652,war,war,war,war,war,war,war,war,war,war,wr-24.245575,wr-24.8777,wr-25.232431,wr-25.431627,wr-25.543526,wrj5.9493575,war36.696445,war,war,war,war,war,war,war,war,war,war,war0,war,war,wrj-30.504427,war14.495573,war,war,war,war,war,war,war,war,war,war,wr-30.1078,wr-30.081661,wr-30.066378,war45,war,wrj-31.064968,war13.935032,war,war,war,war,war,war,war,wrj-33.159885,war11.840114,war,war,war,war,war,war,war,war,war,war,war,war,war0,war,wr-36.757874
 start 0 0 0
-goal -1 0 23
-stone -6 -1 2
-stone 7 -1 10
-stone -6 -1 16
-stone 1 -1 20
-stone -7 0 1
-stone 2 0 1
+goal 5 0 25
+stone 4 -1 8
+stone 0 -1 12
+stone 1 -1 14
+stone -3 -1 18
+stone 6 -1 18
+stone 0 -1 20
+stone 2 -1 24
+stone 5 0 -3
+stone 7 0 -2
+fill -2 0 -1  -1 0 -1
+stone 2 0 -1
+stone -3 0 0
+stone -4 0 1
+fill -7 0 3  -7 0 4
 stone -3 0 3
-stone 0 0 5
-stone 2 0 10
-stone 4 0 10
-stone 6 0 11
-stone -5 0 12
-stone 5 0 12
-stone 4 0 13
-stone -4 0 16
-stone 3 0 16
-stone -1 0 17
-stone -7 0 20
-stone 2 1 -1
-stone 5 1 6
+stone -1 0 3
+fill 4 0 4  5 0 4
+stone -6 0 6
+stone 3 0 6
+stone -4 0 7
+stone 5 0 8
+stone -6 0 12
+fill -3 0 12  -3 0 13
+stone -1 0 12
+stone -5 0 14
+stone -2 0 14
+stone 0 0 16
+stone 7 0 17
+stone 4 0 18
+fill 1 0 21  2 0 21
+fill 1 0 22  1 0 23
+stone -4 0 23
+stone 7 0 23
+stone 4 0 24
+stone -2 1 1
+fill -4 1 2  -4 1 3
+stone -5 1 3
+stone 5 1 9
+stone 7 1 9
+stone 3 1 16
+stone -6 1 19
+stone 2 1 20

@@ -121,6 +121,39 @@ The parts have prior work: convex single jumps in ParkourCalculatorMod, and
 search over convex sets with containment pruning in robotics (GCS\*). We have
 not found them combined for a whole route.
 
+## Working backwards
+
+How long does a player at this place and speed still need? The
+[clock](engine/src/search/clock.rt) answers for the whole course at once, by
+working back from the goal over a grid of places and speeds.
+
+- **It is close to the truth.** Over 382 recorded routes it was off by 3.1
+  ticks on average, where the distance estimate was off by 14.3. On a real map
+  it stayed within 0.2 ticks for the last 60. It reads late on jumps near the
+  limit of reach, by up to a dozen ticks.
+- **Settle place and speed together.** Shakey's older bounds found that separate
+  estimates of distance and flight time each take a different imaginary route.
+- **Our maze records were poor.** A crowd of 100 players that follows the clock
+  took `maze/1` from 193 ticks to 167 within a second. Mazes had looked like
+  the clock's worst error.
+- **Do the same work in bulk.** A move shifts every place alike. Plain loops
+  over whole rows ran 20 to 40 times faster than tracking which places changed.
+- **Traces of the impossible spread.** Averaging in a corner nobody can reach,
+  even at 0.04%, turned 25 ticks into 437. Leave out small shares.
+- **Generous landings suit pruning, honest ones suit following.** A crowd led by
+  widened landing zones steers for places just out of reach and falls together.
+- **Never let it decide alone.** With 3 ticks and a tenth to spare it still
+  rules out some moment of 45 of those routes. Sets get the last word
+  without it.
+- **It pays from about a second.** On 78 fresh courses at four seconds, routes
+  were 1.0% shorter than before even when the old planner got a quarter more
+  steps, with 27 better and 6 worse. At half a second it costs more than it
+  gives, so it stays off.
+
+This is no bound. The grid blurs, and landing zones are widened by a quarter
+block to offset it. A proof would have to round every step in the player's
+favour.
+
 ## Planning
 
 - **One spare tick simplifies everything.** On one extreme course the fastest

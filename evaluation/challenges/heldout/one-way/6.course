@@ -1,9 +1,9 @@
 # One-way 6
 # Dropping down looks direct but leaves no way back up.
-# best 69 war,war,war,war,wrj-29.111073,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,war0,wrj-51.715088,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj8.175585,war53.175583,war,war,war,war,war,war,war,war,war,war,wrj0,war90,war,war,war,war,war,war,war,war,war,war,wrj59.452473,war104.45247,war,war,war,war,war,war,war,war,war,war,war135,war,war,wr84.346504
+# best 86 wrj-18.434948,war26.56505,war,war,war,war,war,war,war,war,war,war,war0,war,war,war,war,war45,war0,war,war,wrj-62.752945,war-17.752947,war,war,war,war,war,war,war,war,war,war,wrj22.806654,war67.806656,war,war,war,war,war,war,war,war,war,war,wrj-56.200558,war78.472755,war,war,war,war,war,war,war,war,war,war,warj0,war90,war,war,war,war,war,war,war,war,war,war,wrj62.474194,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr67.184296,wr68.66066,wr69.8393,wr70.81325,wr71.678474
 start 0 0 0
-goal 0 0 17
-fill -1 -3 8  1 -3 14
+goal 0 0 20
+fill -1 -3 8  1 -3 17
 fill -1 0 0  -1 0 4
 fill 1 0 0  1 0 4
 fill 0 0 1  0 0 4
@@ -11,7 +11,8 @@ fill 2 0 4  6 0 4
 stone 6 0 7
 stone 6 0 10
 stone 6 0 13
-fill -1 0 16  1 0 16
-fill 3 0 16  6 0 17
-stone -1 0 17
-stone 1 0 17
+stone 6 0 16
+fill -1 0 19  1 0 19
+fill 3 0 19  6 0 20
+stone -1 0 20
+stone 1 0 20

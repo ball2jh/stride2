@@ -1,42 +1,17 @@
 # Hairpin 5
 # Stepping stones that double back on themselves.
-# best 149 wrj-45,war-0.00000085377366,war,war,war,war,war,war,war,war,war,war,wrj-45,war-0.00000085377366,war,war,war,war,war,war,war,war,war,war,wrj-45.60719,war-0.5191115,war-0.4617743,war-0.39649594,war-0.32154348,war-0.23465197,war-0.1336303,war-0.015410384,war0.124918856,war0.29281032,war0.49694633,war0.74907565,wrj-43.933334,war1.5138729,war1.818117,war2.1690853,war2.5754106,war3.0492961,war3.607176,war4.2678065,war5.0620785,war6.0256147,war7.224107,war8.642615,saj84.632904,wr-36.233696,wr-33.50365,wr-30.42956,wr-26.98116,wr-23.13401,sa116.134796,wr-11.501496,wr-7.0246806,wr-1.965393,wr3.7593627,wr10.019832,warj33.74058,sa151.70781,wr25.681652,wr27.824205,wr29.781607,wr31.514547,war78.029015,war78.69571,wr34.560074,war80.63069,wr36.0123,war81.41802,wrj35.313858,war82.6319,war83.91241,war85.46828,war87.38666,war89.79276,war92.87077,war96.89693,wr57.295845,wr63.97134,wr73.48989,wr87.15555,wrj87.42485,wr87.80333,wr88.05737,wr88.34889,wr88.68503,wr89.07455,wr89.52938,wr90.06507,wr90.701195,wr91.4651,wr92.394646,wr93.54376,warj112.47064,wr97.13116,wr98.495766,wr100.05991,wr101.861855,wr103.943726,wr106.35738,wr109.16251,wr112.43639,wr116.2608,wr120.73645,wr125.22777,wrj124.193695,war169.1937,war,war,war,war,war,war,war,war,war,war,war-180,war,wrj123.12522,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,war-180,war,wr128.60358,wrj128.5347,war173.5347,war,war,war,war,war,war,war,war,war,war
+# best 146 wrj-18.434948,war26.56505,war,war,war,war,war,war,war,war,war,war,wrj0,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj-35.34884,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj0,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj0.17469545,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj-82.660645,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj-104.58926,war-59.589256,war,war,war,war,war,war,war,war,war,war,war-135,war,wrj177.02916,war-137.97084,war,war,war,war,war,war,war,war,war,war,wrj174.61479,war-140.38521,war,war,war,war,war,war,war,war,war,war,wrj175.20375,war-139.79625,war,war,war,war,war,war,war,war,war,war,wrj175.1161,war-139.8839,war,war,war,war,war,war,war,war,war,war,wrj-180,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
 start 0 0 0
-goal -10 0 13
-stone 0 0 -1
-stone -1 0 0
-stone 1 0 0
-stone 0 0 1
-fill 2 0 2  2 0 3
-fill 5 0 3  5 0 5
-stone 4 0 4
-fill 8 0 5  8 0 7
-stone 7 0 6
-stone 9 0 6
-fill 9 0 10  11 0 10
-fill 13 0 12  13 0 13
-stone -11 0 13
-stone -9 0 13
-stone 12 0 13
-stone 14 0 13
-stone -10 0 14
-fill -6 0 15  -5 0 15
-fill 14 0 15  14 0 17
-stone -6 0 16
-stone 13 0 16
-stone 15 0 16
-fill -3 0 17  -3 0 18
-stone -4 0 18
-fill 0 0 19  0 0 21
-fill 13 0 19  13 0 21
-stone -1 0 20
-stone 12 0 20
-stone 14 0 20
-fill 10 0 21  10 0 23
-fill 3 0 22  3 0 24
-fill 6 0 22  6 0 24
+goal 10 0 0
+stone 1 0 3
+stone 10 0 4
+stone 2 0 6
+stone 10 0 8
+stone 3 0 10
+stone 11 0 12
+stone 3 0 14
+stone 12 0 16
+stone 3 0 18
+stone 11 0 20
+stone 6 0 21
 stone 9 0 22
-stone 11 0 22
-stone 2 0 23
-fill 4 0 23  5 0 23
-stone 7 0 23

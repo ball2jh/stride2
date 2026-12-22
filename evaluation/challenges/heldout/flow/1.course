@@ -1,24 +1,15 @@
 # Flow 1
 # Stepping stones along a gentle curve.
-# best 63 war77.71341,war77.33379,wrj32.023556,war76.61991,war76.336,war76.015724,war75.65621,war75.24889,war74.78672,war74.26039,war73.65982,war72.97422,war72.17185,war71.33022,wrj26.378386,war71.43451,war71.47925,war71.53087,war71.59047,war71.65993,war71.74174,war71.8386,war71.95438,war72.094635,war72.26721,war72.482925,wrj27.759066,war73.099594,war73.36796,war73.68174,war74.05211,war74.492256,war75.02311,war75.670906,war76.48012,war77.5037,war78.841774,war80.718155,wrj35.77544,war80.84721,war80.90211,war80.96582,war81.040436,war81.1282,war81.23255,war81.35807,war81.51106,war81.70069,war81.940796,war82.25256,wrj37.671486,war83.25037,war83.72083,war84.30784,war85.05735,war86.04245,war87.3849,war89.31183,war92.28058,war97.37947,war107.784096,war135,war
+# best 132 wrj90,war135,war,war,war,war,war,war,war,war,war,war,wrj89.83922,war-159.69077,war,war,war,war,war,war,war,war,war,war,wrj104.79464,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj134.85582,war179.85582,war,war,war,war,war,war,war,war,war,war,wrj77.817986,war122.817986,war,war,war,war,war,war,war,war,war,war,wrj117.41989,war60.412327,war,war,war,war,war,war,war,war,war,war,wrj73.92767,war118.92767,war,war,war,war,war,war,war,war,war,war,wrj90.47522,war75.14818,war,war,war,war,war,war,war,war,war,war,wrj42.122005,war87.122,war,war,war,war,war,war,war,war,war,war,wrj110.45893,war155.45892,war,war,war,war,war,war,war,war,war,war,wrj143.25049,war119.180725,war,war,war,war,war,war,war,war,war,war
 start 0 0 0
-goal -12 0 18
-stone 0 0 -1
-stone -1 0 0
-fill -3 0 2  -1 0 2
-stone -2 0 3
-fill -3 0 4  -3 0 6
-stone -2 0 5
-fill -4 0 8  -4 0 10
-stone -3 0 9
-fill -5 0 11  -5 0 13
-fill -8 0 12  -8 0 14
-stone -6 0 12
-stone -4 0 12
-fill -10 0 13  -9 0 14
-stone -7 0 13
-stone -11 0 14
-stone -10 0 15
-stone -13 0 18
-stone -11 0 18
-stone -12 0 19
+goal -37 0 0
+stone -20 0 -5
+stone -16 0 -5
+stone -13 0 -5
+stone -24 0 -4
+stone -9 0 -3
+stone -27 0 -2
+stone -6 0 -1
+stone -3 0 0
+stone -34 0 1
+stone -30 0 1

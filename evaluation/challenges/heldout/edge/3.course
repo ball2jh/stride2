@@ -1,15 +1,13 @@
 # Edge 3
 # Stepping stones that force landings on block edges.
-# best 120 wrj-95.878204,war-50.06294,war-49.459023,war-48.76252,war-47.954727,war-47.011,war-45.900604,war-44.581406,war-42.998085,war-41.07474,war-38.717457,war-35.769955,wrj-80.84475,war-35.953014,war-36.027966,war-36.1161,war-36.221672,war-36.350243,war-36.50993,war-36.711304,war-36.970463,war-37.31891,war-37.801067,war-38.541256,war-38.077736,war-37.157593,war-36.03727,wrj-79.88433,war-33.79724,war-33.0657,war-32.221794,war-31.239092,war-30.087746,war-28.726665,war-27.099596,war-25.13677,war-22.732655,war-19.748957,war-15.991914,war-11.213536,war-4.7702475,war-0.011149884,war1.9566813,war4.8157864,war-5.2473307,war-29.150694,war-29.120005,war-29.083092,wrj-74.04723,war-29.042944,war-29.019978,war-28.992943,war-28.961086,war-28.923378,war-28.878408,war-28.824234,war-28.758484,war-28.677694,war-28.576756,war-28.448944,wrj-73.282974,war-28.153992,war-27.994219,war-27.80462,war-27.576387,war-27.301495,war-26.963547,war-26.539408,war-26.000452,war-25.291475,war-24.322962,war-22.726763,wrj-68.14157,war-23.66488,war-24.059559,war-24.513796,war-25.03933,war-25.653442,war-26.374338,war-27.229538,war-28.252409,war-29.493853,war-31.020935,war-32.947174,wrj-78.44131,war-34.072845,war-34.54269,war-35.08412,war-35.70982,war-36.43827,war-37.2944,war-38.306824,war-39.513668,war-40.976833,war-42.76476,war-45,wrj-90,war-45,war,war,war,war,war,war,war,war,war,war,wrj-90,war-45,war,war,war,war,war,war,war,war,war,war
+# best 108 wrj-89.80698,war-110.41701,war,war,war,war,war,war,war,war,war,war,wrj-99.44813,war-95.479836,war,war,war,war,war,war,war,war,war,war,wrj-150.98404,war171.65395,war,war,war,war,war,war,war,war,war,war,wrj159.41727,war-155.58273,war,war,war,war,war,war,war,war,war,war,wrj165.81575,war-149.18425,war,war,war,war,war,war,war,war,war,war,wrj166.6214,war-148.3786,war,war,war,war,war,war,war,war,war,war,wrj-139.67828,war156.59332,war,war,war,war,war,war,war,war,war,war,wrj164.76553,war-150.23447,war,war,war,war,war,war,war,war,war,war,wrj-148.1215,war173.76358,war,war,war,war,war,war,war,war,war,war
 start 0 0 0
-goal 38 0 8
+goal 0 0 -28
+stone 1 0 -24
+stone 2 0 -21
+stone 3 0 -17
+stone 3 0 -14
+stone 4 0 -9
+stone 6 0 -6
+stone 5 0 -3
 stone 2 0 -1
-stone 5 0 1
-stone 7 0 1
-stone 12 0 1
-stone 14 0 3
-stone 18 0 4
-stone 22 0 5
-stone 26 0 7
-stone 30 0 8
-stone 34 0 8

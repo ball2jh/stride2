@@ -1,13 +1,14 @@
 # Chicane 2
 # Stepping stones that swing left and right.
-# best 51 war-180,war,war-135,wrj120.900536,war165.90054,war,war,war,war,war,war,war,war,war,war,wrj122.19746,war154.076,war,war,war,war,war,war,war,war,war,war,wrj92.15061,war137.1506,war,war,war,war,war,war,war,war,war,war,wrj173.14862,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
+# best 54 wrj48.69397,war93.80431,war93.8919,war93.99337,war94.111084,war94.24893,war94.411514,war94.60494,war94.837944,war95.12219,war95.47533,war95.9226,wrj51.50472,war97.26227,war97.86072,war98.57524,war99.43878,war100.497574,war101.81719,war103.49827,war105.69557,war108.662964,war112.841415,war119.05735,war118.97385,wrj73.84842,war118.81125,war118.725464,war118.62096,war118.49078,war118.325066,war118.11154,war117.822266,war117.42307,war116.83225,war115.87284,war113.86613,war114.789406,war116.70713,war119.17857,war121.895134,war124.17339,wrj78.61476,war123.011986,war122.48167,war121.74135,war120.6405,war118.84174,war115.409874,war106.486305,war57.295773,war-26.766678,war-40.532673,war-45
 start 0 0 0
-goal -13 0 -8
-stone -3 0 -9
-stone -6 0 -8
-stone -2 0 -6
-stone -11 0 -5
-stone -7 0 -5
-stone -11 0 -2
-stone -9 0 -2
-stone -2 0 -2
+goal -15 0 8
+stone -6 0 1
+stone -8 0 2
+stone -2 0 2
+stone -5 0 5
+stone -2 0 5
+stone -10 0 6
+stone -6 0 8
+stone -12 0 9
+stone -4 0 9

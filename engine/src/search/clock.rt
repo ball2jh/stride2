@@ -1,0 +1,1063 @@
+#![dialect(Rust)]
+
+//! The least time left, worked backwards from the goal.
+//!
+//! For every place and speed on a grid, how many ticks could a player still
+//! need? Start with zero at the goal and ask which players can get there in
+//! one move, then who can reach those, and so on. Distance, momentum, walls
+//! and landings are all settled together. Adding up separate estimates of them
+//! instead lets each one take a different imaginary route.
+//!
+//! What a move does to place and speed is the same everywhere, so one move is
+//! applied to all places at once. Flights are cut into short pieces that may
+//! each steer their own way. Heights follow a fixed timetable.
+//!
+//! The grid blurs. Landing zones are widened to make up for it, so the result
+//! can be a little early or late and only guides the search.
+use crate::course::Course;
+use crate::movement::{Player, State};
+use crate::rules::{
+    gravity, vertical_speed, AIR_DRAG, FLY_RUN, FORWARD, HALF, HEIGHT, JUMP, LAUNCH_DRAG, RUN,
+};
+use crate::sets::Set;
+use crate::world::Block;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::simd::prelude::*;
+
+/// The clock can run late, more so further from the goal. This is what is left
+/// after allowing for that. Give up on a route only when even this is too long.
+pub(crate) fn at_least(left: f64) -> f64 {
+    0.9 * left - 3.0
+}
+
+const NEVER: f32 = 1e6;
+// The grid. Finer ones cost far more and guide hardly better. Launches are the
+// strongest pushes, so they get three times as many directions.
+const PLACE: f64 = 0.2;
+const SPEED: f64 = 0.05;
+const TURNS: usize = 8;
+// Fastest speed carried between ticks.
+const FASTEST: f64 = 0.36;
+// Landing zones reach this much further than they should, and more after long
+// falls, where the blur adds up. Bodies are this much slimmer.
+const WIDEN: f64 = 0.25;
+const FALLING: f64 = 0.04;
+const SLIMMER: f64 = 0.05;
+const PIECE: usize = 4;
+// Settle this many ticks at a time.
+const BAND: f32 = 8.0;
+// Leave out corners that matter less than this.
+const TRACE: f64 = 0.08;
+// Smaller improvements are not worth passing on.
+const GAIN: f32 = 0.1;
+// Numbers combined in the time the simulator takes for one tick.
+const RATE: u64 = 250;
+const EFFORT: u64 = 250;
+// Largest table worth building, in numbers stored.
+const ROOM: usize = 1 << 27;
+
+type Cover = Vec<bool>;
+
+struct Grid {
+    corner: [f64; 2],
+    width: usize,
+    depth: usize,
+    speeds: Vec<[i32; 2]>,
+    // From a pair of speed steps to its place in `speeds`.
+    index: Vec<usize>,
+    reach: i32,
+}
+
+// A box of places: first and last row, first and last within the rows.
+#[derive(Clone, Copy)]
+struct Area {
+    rows: (i32, i32),
+    along: (i32, i32),
+}
+
+const NOWHERE: Area = Area {
+    rows: (i32::MAX, -1),
+    along: (i32::MAX, -1),
+};
+
+impl Area {
+    fn is_empty(self) -> bool {
+        self.rows.1 < self.rows.0
+    }
+
+    fn join(self, other: Self) -> Self {
+        Self {
+            rows: (self.rows.0.min(other.rows.0), self.rows.1.max(other.rows.1)),
+            along: (
+                self.along.0.min(other.along.0),
+                self.along.1.max(other.along.1),
+            ),
+        }
+    }
+}
+
+// The least improved value in a row that nobody has read, and where.
+#[derive(Clone, Copy)]
+struct Wait {
+    value: f32,
+    along: (i32, i32),
+}
+
+const NOTHING: Wait = Wait {
+    value: NEVER,
+    along: (i32::MAX, -1),
+};
+
+// Ticks left, by speed and then by place.
+struct Table {
+    ticks: Vec<f32>,
+    // Places to read now, by speed.
+    shown: Vec<Area>,
+    // Improvements not read yet, by speed and row.
+    waiting: Vec<Wait>,
+    // Least of those.
+    next: f32,
+}
+
+// Where one move ends: a weighted mix of nearby grid points.
+#[derive(Clone, Copy)]
+struct Mix {
+    count: usize,
+    speed: [usize; 5],
+    shift: [i32; 5],
+    weight: [f32; 5],
+    dx: i32,
+    dz: i32,
+}
+
+// Moves that take the same time, by starting speed, and where they may start.
+struct Moves {
+    cost: f32,
+    from: Vec<Vec<Mix>>,
+    allowed: Vec<Cover>,
+}
+
+// Everything in the air after leaving one level one way.
+struct Flight {
+    level: usize,
+    walked: bool,
+    // Ticks at which a table is kept.
+    stops: Vec<usize>,
+    landings: Vec<(usize, usize)>,
+    tables: Vec<Table>,
+    clear: Vec<Cover>,
+    launch: Moves,
+    steer: Vec<Moves>,
+    // Height and fall speed after each tick, from the first.
+    timetable: Vec<(i64, i64)>,
+}
+
+pub(crate) struct Clock {
+    grid: Grid,
+    levels: Vec<i32>,
+    grounds: Vec<Table>,
+    floors: Vec<Cover>,
+    runs: Vec<Moves>,
+    flights: Vec<Flight>,
+    // Flights and ticks by height and fall speed.
+    phases: HashMap<(i64, i64), Vec<(usize, usize)>>,
+    // Most ticks left worth knowing at each place, given how long it takes to
+    // get there from the start.
+    limits: Vec<f32>,
+    work: u64,
+}
+
+fn heights(vy: f64, roof: Option<f64>) -> (Vec<f64>, Vec<f64>, Option<usize>) {
+    let (mut y, mut vy, mut hit) = (0.0, vy, None);
+    let (mut all, mut speeds) = (vec![0.0], vec![vy]);
+    for t in 0..90 {
+        vy = vertical_speed(vy, false);
+        let mut next = y + vy;
+        if let Some(roof) = roof {
+            if hit.is_none() && next > roof + 1e-9 {
+                next = roof;
+                vy = 0.0;
+                hit = Some(t);
+            }
+        }
+        y = next;
+        vy = gravity(vy);
+        all.push(y);
+        speeds.push(vy);
+    }
+    (all, speeds, hit)
+}
+
+// The move on which this flight lands `rise` blocks up.
+fn landing(heights: &[f64], rise: i32) -> Option<usize> {
+    let h = rise as f64;
+    (1..60).find(|&n| heights[n] < heights[n - 1] && heights[n] < h && h <= heights[n - 1] + 1e-9)
+}
+
+fn directions(count: usize) -> Vec<[f64; 2]> {
+    let turn = |k: usize| 2.0 * core::f64::consts::PI * k as f64 / count as f64;
+    (0..count).map(|k| [turn(k).cos(), turn(k).sin()]).collect()
+}
+
+impl Grid {
+    fn cells(&self) -> usize {
+        self.width * self.depth
+    }
+
+    fn speed(&self, i: i32, j: i32) -> Option<usize> {
+        let r = self.reach;
+        if i.abs() > r || j.abs() > r {
+            return None;
+        }
+        let k = self.index[((i + r) * (2 * r + 1) + j + r) as usize];
+        (k != usize::MAX).then_some(k)
+    }
+
+    // The corners of a four-dimensional cell that surround this point most
+    // tightly. Five are enough, where a full mix would need sixteen.
+    fn mix(&self, vx: f64, vz: f64, x: f64, z: f64) -> Option<Mix> {
+        let at = [vx / SPEED, vz / SPEED, x / PLACE, z / PLACE];
+        let low = at.map(|a| a.floor());
+        let part = [
+            at[0] - low[0],
+            at[1] - low[1],
+            at[2] - low[2],
+            at[3] - low[3],
+        ];
+        let mut order = [0usize, 1, 2, 3];
+        order.sort_by(|&a, &b| part[b].total_cmp(&part[a]));
+        let mut mix = Mix {
+            count: 0,
+            speed: [0; 5],
+            shift: [0; 5],
+            weight: [0.0; 5],
+            dx: low[2] as i32,
+            dz: low[3] as i32,
+        };
+        let mut step = [0i32; 4];
+        let (mut last, mut total) = (1.0, 0.0);
+        for k in 0..5 {
+            let next = if k < 4 { part[order[k]] } else { 0.0 };
+            let weight = last - next;
+            last = next;
+            // A trace of a place nobody can be would spoil the rest.
+            if weight > TRACE {
+                if let Some(v) = self.speed(low[0] as i32 + step[0], low[1] as i32 + step[1]) {
+                    mix.speed[mix.count] = v;
+                    mix.shift[mix.count] = (mix.dx + step[2]) * self.depth as i32
+                        + mix.dz
+                        + step[3];
+                    mix.weight[mix.count] = weight as f32;
+                    mix.count += 1;
+                    total += weight;
+                }
+            }
+            if k < 4 {
+                step[order[k]] = 1;
+            }
+        }
+        if total < 0.5 {
+            return None;
+        }
+        for w in &mut mix.weight[..mix.count] {
+            *w /= total as f32;
+        }
+        Some(mix)
+    }
+
+    fn table(&self) -> Table {
+        Table {
+            ticks: vec![NEVER; self.speeds.len() * self.cells()],
+            shown: vec![NOWHERE; self.speeds.len()],
+            waiting: vec![NOTHING; self.speeds.len() * self.width],
+            next: NEVER,
+        }
+    }
+
+    // Places within `reach` of a block in these rows.
+    fn cover(&self, course: &Course, rows: (i32, i32), reach: f64) -> Cover {
+        let mut all = vec![false; self.cells()];
+        let blocks = |axis: usize, count: usize| {
+            let from = self.corner[axis].floor() as i32;
+            from..=(self.corner[axis] + count as f64 * PLACE).ceil() as i32
+        };
+        let span = |axis: usize, block: i32, count: usize| {
+            let first = ((block as f64 - reach - self.corner[axis]) / PLACE)
+                .ceil()
+                .max(0.0) as usize;
+            let last = ((block as f64 + 1.0 + reach - self.corner[axis]) / PLACE).floor();
+            first..((last + 1.0).max(0.0) as usize).min(count)
+        };
+        for x in blocks(0, self.width) {
+            for z in blocks(1, self.depth) {
+                if (rows.0..=rows.1).any(|y| course.world.contains(x, y, z)) {
+                    for i in span(0, x, self.width) {
+                        for j in span(1, z, self.depth) {
+                            all[i * self.depth + j] = true;
+                        }
+                    }
+                }
+            }
+        }
+        all
+    }
+}
+
+impl Table {
+    fn touch(&mut self, speed: usize, row: usize, new: Wait) {
+        if new.value < NEVER {
+            let width = self.waiting.len() / self.shown.len();
+            let old = &mut self.waiting[speed * width + row];
+            old.value = old.value.min(new.value);
+            old.along = (old.along.0.min(new.along.0), old.along.1.max(new.along.1));
+            self.next = self.next.min(new.value);
+        }
+    }
+
+    // Let readers see rows that improved to at most `now`. Later values may
+    // still improve, so they wait. False if there is nothing to read.
+    fn show(&mut self, now: f32) -> bool {
+        if self.next > now {
+            return false;
+        }
+        self.next = NEVER;
+        let width = self.waiting.len() / self.shown.len();
+        for (area, waiting) in self
+            .shown
+            .iter_mut()
+            .zip(self.waiting.chunks_exact_mut(width))
+        {
+            *area = NOWHERE;
+            for (i, w) in waiting.iter_mut().enumerate() {
+                if w.value <= now {
+                    *area = area.join(Area {
+                        rows: (i as i32, i as i32),
+                        along: w.along,
+                    });
+                    *w = NOTHING;
+                } else {
+                    self.next = self.next.min(w.value);
+                }
+            }
+        }
+        true
+    }
+
+    fn read(&self, grid: &Grid, mix: &Mix) -> f32 {
+        let (mut sum, mut total) = (0.0, 0.0);
+        for k in 0..mix.count {
+            let t = self.ticks[mix.speed[k] * grid.cells() + mix.shift[k] as usize];
+            if t < NEVER {
+                sum += mix.weight[k] * t;
+                total += mix.weight[k];
+            }
+        }
+        if total > 0.1 { sum / total } else { NEVER }
+    }
+
+    // Ticks left at a place and speed measured from the grid's corner.
+    fn at(&self, grid: &Grid, x: f64, z: f64, vx: f64, vz: f64) -> f32 {
+        let (x, z) = (x - grid.corner[0], z - grid.corner[1]);
+        let inside = |a: f64, count: usize| a >= 0.0 && a < (count - 1) as f64 * PLACE;
+        if !inside(x, grid.width) || !inside(z, grid.depth) {
+            return NEVER;
+        }
+        let slow = (FASTEST / vx.hypot(vz).max(1e-9)).min(1.0);
+        grid.mix(slow * vx, slow * vz, x, z)
+            .map_or(NEVER, |m| self.read(grid, &m))
+    }
+}
+
+// best = min(best, weighted mix of five rows). The loop all the time goes to.
+#[inline(never)]
+fn blend(best: &mut [f32], rows: [&[f32]; 5], weight: [f32; 5]) {
+    let n = best.len();
+    let w = weight.map(Simd::<f32, 8>::splat);
+    let mut i = 0;
+    while i + 8 <= n {
+        let row = |k: usize| Simd::<f32, 8>::from_slice(&rows[k][i..i + 8]);
+        let sum = w[0] * row(0) + w[1] * row(1) + w[2] * row(2) + w[3] * row(3) + w[4] * row(4);
+        let old = Simd::<f32, 8>::from_slice(&best[i..i + 8]);
+        sum.simd_min(old).copy_to_slice(&mut best[i..i + 8]);
+        i += 8;
+    }
+    while i < n {
+        let mut sum = 0.0;
+        for k in 0..5 {
+            sum += weight[k] * rows[k][i];
+        }
+        best[i] = best[i].min(sum);
+        i += 1;
+    }
+}
+
+// Improve one row of ticks from `best` plus a cost, where allowed. Returns the
+// least value that improved.
+fn settle(ticks: &mut [f32], best: &[f32], allowed: &[bool], limits: &[f32], cost: f32) -> Wait {
+    let mut least = NEVER;
+    for (((t, &b), &ok), &limit) in ticks.iter_mut().zip(best).zip(allowed).zip(limits) {
+        let next = b + cost;
+        if ok && next < *t - GAIN && next < limit {
+            *t = next;
+            least = least.min(next);
+        }
+    }
+    Wait {
+        value: least,
+        along: (0, ticks.len() as i32 - 1),
+    }
+}
+
+impl Moves {
+    fn new(cost: usize, grid: &Grid) -> Self {
+        Self {
+            cost: cost as f32,
+            from: vec![Vec::new(); grid.speeds.len()],
+            allowed: Vec::new(),
+        }
+    }
+
+    // Update `to` from what `from` shows. Their values are ticks left, so this
+    // runs time backwards: `to` holds the starts and `from` the ends.
+    fn apply(
+        &self,
+        grid: &Grid,
+        shown: &[Area],
+        from: &[f32],
+        to: &mut Table,
+        best: &mut Vec<f32>,
+        limits: &[f32],
+    ) -> u64 {
+        let (cells, depth, width) = (grid.cells(), grid.depth, grid.width as i32);
+        let mut work = 0;
+        best.resize(cells, NEVER);
+        let mut areas = Vec::new();
+        for (v, moves) in self.from.iter().enumerate() {
+            // Redo each move only where something it reads has changed.
+            areas.clear();
+            let mut all = NOWHERE;
+            for m in moves {
+                let seen = m.speed[..m.count]
+                    .iter()
+                    .fold(NOWHERE, |a, &s| a.join(shown[s]));
+                if seen.is_empty() {
+                    areas.push(NOWHERE);
+                    continue;
+                }
+                let area = Area {
+                    rows: (
+                        (seen.rows.0 - m.dx - 1).max(-m.dx).max(0),
+                        (seen.rows.1 - m.dx).min(width - 2 - m.dx).min(width - 1),
+                    ),
+                    along: (
+                        (seen.along.0 - m.dz - 1).max(-m.dz).max(0),
+                        (seen.along.1 - m.dz)
+                            .min(depth as i32 - 2 - m.dz)
+                            .min(depth as i32 - 1),
+                    ),
+                };
+                let some = !area.is_empty() && area.along.0 <= area.along.1;
+                areas.push(if some { area } else { NOWHERE });
+                if some {
+                    all = all.join(area);
+                }
+            }
+            if all.is_empty() {
+                continue;
+            }
+            let span = |i: i32, along: (i32, i32)| {
+                i as usize * depth + along.0 as usize..i as usize * depth + along.1 as usize + 1
+            };
+            for i in all.rows.0..=all.rows.1 {
+                best[span(i, all.along)].fill(NEVER);
+            }
+            for (m, area) in moves.iter().zip(&areas) {
+                let mut weight = m.weight;
+                for w in &mut weight[m.count..] {
+                    *w = 0.0;
+                }
+                for i in area.rows.0..=area.rows.1 {
+                    let to = span(i, area.along);
+                    let row = |k: usize| {
+                        let k = if k < m.count { k } else { 0 };
+                        let s = ((m.speed[k] * cells + to.start) as i64
+                            + m.shift[k] as i64) as usize;
+                        &from[s..s + to.len()]
+                    };
+                    let rows = [row(0), row(1), row(2), row(3), row(4)];
+                    work += to.len() as u64;
+                    blend(&mut best[to], rows, weight);
+                }
+            }
+            let allowed = &self.allowed[if self.allowed.len() == 1 { 0 } else { v }];
+            for i in all.rows.0..=all.rows.1 {
+                let row = span(i, all.along);
+                let ticks = &mut to.ticks[v * cells + row.start..v * cells + row.end];
+                let mut new = settle(
+                    ticks,
+                    &best[row.clone()],
+                    &allowed[row.clone()],
+                    &limits[row],
+                    self.cost,
+                );
+                new.along = all.along;
+                to.touch(v, i as usize, new);
+            }
+        }
+        work
+    }
+}
+
+impl Clock {
+    /// Settle everything within `ceiling` ticks of the goal, and count the
+    /// steps it took. None if that needs more than `limit` steps.
+    pub(crate) fn new(
+        course: &Course,
+        start: Player,
+        ceiling: usize,
+        limit: u64,
+        steps: &mut u64,
+    ) -> Option<Self> {
+        let mut clock = Self::build(course, start, ceiling, limit)?;
+        let done = clock.solve(start, limit.saturating_mul(2 * RATE));
+        *steps += clock.work / RATE;
+        done.then_some(clock)
+    }
+
+    fn build(course: &Course, start: Player, ceiling: usize, limit: u64) -> Option<Self> {
+        let world = &course.world;
+        let goal = course.goal;
+        let mut stands = world.standable();
+        stands.push(goal);
+        // Levels the player could get to by climbing one block at a time.
+        let every: BTreeSet<i32> = stands.iter().map(|b| b.1).collect();
+        let mut top = start.motion.y.round() as i32 - 1;
+        while every.contains(&(top + 1)) {
+            top += 1;
+        }
+        let levels: Vec<i32> = every
+            .into_iter()
+            .filter(|&y| y <= top || y == goal.1)
+            .collect();
+        stands.retain(|b| levels.contains(&b.1));
+        let (mut low, mut high) = ([i32::MAX; 2], [i32::MIN; 2]);
+        for b in &stands {
+            for (a, v) in [b.0, b.2].into_iter().enumerate() {
+                low[a] = low[a].min(v);
+                high[a] = high[a].max(v + 1);
+            }
+        }
+        let corner = low.map(|v| v as f64 - 1.25);
+        let size = [0, 1].map(|a| ((high[a] - low[a]) as f64 + 2.5) / PLACE);
+        let reach = (FASTEST / SPEED).round() as i32;
+        let mut speeds = Vec::new();
+        let mut index = Vec::new();
+        for i in -reach..=reach {
+            for j in -reach..=reach {
+                let near = ((i * i + j * j) as f64).sqrt() <= reach as f64 + 0.3;
+                index.push(if near { speeds.len() } else { usize::MAX });
+                if near {
+                    speeds.push([i, j]);
+                }
+            }
+        }
+        let grid = Grid {
+            corner,
+            width: size[0] as usize + 2,
+            depth: size[1] as usize + 2,
+            speeds,
+            index,
+            reach,
+        };
+        // Each place and speed is worked on about this often at each level.
+        let size = (grid.cells() * grid.speeds.len() * levels.len()) as u64;
+        if size.saturating_mul(EFFORT) > limit.saturating_mul(RATE) {
+            return None;
+        }
+        let mut clock = Self {
+            floors: levels
+                .iter()
+                .map(|&y| grid.cover(course, (y, y), HALF + WIDEN))
+                .collect(),
+            grid,
+            levels,
+            grounds: Vec::new(),
+            runs: Vec::new(),
+            flights: Vec::new(),
+            phases: HashMap::new(),
+            limits: Vec::new(),
+            work: 0,
+        };
+        // Nobody gets further than this in a tick, except under low ceilings.
+        let low_roof = |b: &Block| (3..=4).any(|h| world.contains(b.0, b.1 + h, b.2));
+        let pace = if stands.iter().any(low_roof) {
+            0.5
+        } else {
+            0.36
+        };
+        let p = start.motion;
+        for i in 0..clock.grid.width {
+            for j in 0..clock.grid.depth {
+                let x = clock.grid.corner[0] + i as f64 * PLACE - p.x;
+                let z = clock.grid.corner[1] + j as f64 * PLACE - p.z;
+                let spent = ((x.hypot(z) - 1.0) / pace).max(0.0);
+                clock.limits.push((ceiling as f64 - spent) as f32);
+            }
+        }
+        let one = clock.grid.speeds.len() * clock.grid.cells();
+        let turns = directions(TURNS);
+        for (i, &y) in clock.levels.iter().enumerate() {
+            if one * (clock.grounds.len() + 5 * clock.flights.len()) > ROOM {
+                return None;
+            }
+            clock.grounds.push(clock.grid.table());
+            let mut run = Moves::new(1, &clock.grid);
+            let body = clock.grid.cover(course, (y + 1, y + 2), HALF - SLIMMER);
+            run.allowed.push(
+                clock.floors[i]
+                    .iter()
+                    .zip(&body)
+                    .map(|(&f, &b)| f && !b)
+                    .collect(),
+            );
+            for (v, s) in clock.grid.speeds.iter().enumerate() {
+                let (vx, vz) = (s[0] as f64 * SPEED, s[1] as f64 * SPEED);
+                for d in turns.iter().chain([&[0.0, 0.0]]) {
+                    let (x, z) = (vx + RUN * d[0], vz + RUN * d[1]);
+                    run.from[v].extend(clock.grid.mix(LAUNCH_DRAG * x, LAUNCH_DRAG * z, x, z));
+                }
+            }
+            clock.runs.push(run);
+            for way in 0..5 {
+                let Some(flight) = clock.flight(course, i, way) else {
+                    continue;
+                };
+                for (t, &key) in flight.timetable.iter().enumerate() {
+                    clock
+                        .phases
+                        .entry(key)
+                        .or_insert_with(Vec::new)
+                        .push((clock.flights.len(), t + 1));
+                }
+                clock.flights.push(flight);
+            }
+        }
+        // Setting up a table costs about as much as passing over it four times.
+        let tables: usize = clock.flights.iter().map(|f| f.tables.len()).sum();
+        clock.work = 4 * (one * (tables + clock.grounds.len())) as u64;
+        let at = clock.levels.iter().position(|&y| y == goal.1)?;
+        let grid = &clock.grid;
+        for i in 0..grid.width {
+            for j in 0..grid.depth {
+                let on = |axis: usize, k: usize, block: i32| {
+                    let p = grid.corner[axis] + k as f64 * PLACE;
+                    p > block as f64 - HALF && p < block as f64 + 1.0 + HALF
+                };
+                if on(0, i, goal.0) && on(1, j, goal.2) {
+                    let table = &mut clock.grounds[at];
+                    for v in 0..grid.speeds.len() {
+                        table.ticks[v * grid.cells() + i * grid.depth + j] = 0.0;
+                        let along = (j as i32, j as i32);
+                        table.touch(v, i, Wait { value: 0.0, along });
+                    }
+                }
+            }
+        }
+        Some(clock)
+    }
+
+    // Ways off the ground: a jump, a walk off the edge, jumps cut short by a
+    // ceiling two or three blocks up, and a jump into the edge of a ceiling,
+    // which keeps its push but gains no height.
+    fn flight(&self, course: &Course, level: usize, way: usize) -> Option<Flight> {
+        let y = self.levels[level];
+        let grid = &self.grid;
+        let fall = heights(gravity(0.0), None);
+        let (rise, speed, bump) = match way {
+            0 => heights(JUMP, None),
+            1 => heights(gravity(0.0), None),
+            2 | 3 => heights(JUMP, Some(way as f64 - HEIGHT)),
+            _ => {
+                let mut late = (vec![0.0], vec![0.0], None);
+                late.0.extend_from_slice(&fall.0);
+                late.1.push(gravity(0.0));
+                late.1.extend_from_slice(&fall.1[1..]);
+                late
+            }
+        };
+        // Where the footprint has to be at one tick for this to happen.
+        let need: Option<(usize, Cover)> = match way {
+            2 | 3 => {
+                let row = y + 1 + way as i32;
+                Some((bump?, grid.cover(course, (row, row), HALF)))
+            }
+            4 => {
+                let jumped = y as f64 + 1.0 + JUMP;
+                let rows = (
+                    jumped.floor() as i32,
+                    (jumped + HEIGHT - 1e-6).floor() as i32,
+                );
+                Some((1, grid.cover(course, rows, HALF)))
+            }
+            _ => None,
+        };
+        if need.as_ref().is_some_and(|n| !n.1.contains(&true)) {
+            return None;
+        }
+        let mut landings = Vec::new();
+        for (k, &to) in self.levels.iter().enumerate() {
+            let tick = match way {
+                1 if to >= y => None,
+                4 if to == y => Some(2),
+                4 if to > y => None,
+                _ => landing(&rise, to - y),
+            };
+            landings.extend(tick.map(|t| (t, k)));
+        }
+        landings.sort_unstable();
+        let end = landings.last()?.0;
+        let mut stops = vec![1];
+        let mut t = 1;
+        while t < end {
+            let marks = landings.iter().map(|l| l.0).chain(need.iter().map(|n| n.0));
+            let next = marks.filter(|&m| m > t).min().unwrap();
+            let pieces = (next - t).div_ceil(PIECE);
+            for k in 1..=pieces {
+                stops.push(t + (next - t) * k / pieces);
+            }
+            t = next;
+        }
+        // Places a body cannot be at each tick of the flight.
+        let blocked: Vec<Cover> = (0..=end)
+            .map(|t| {
+                let feet = y as f64 + 1.0 + rise[t];
+                let mut from = (feet + 1e-6).floor() as i32;
+                if let Some(l) = landings.iter().find(|l| l.0 == t) {
+                    from = self.levels[l.1] + 1;
+                }
+                grid.cover(
+                    course,
+                    (from, (feet + HEIGHT - 1e-6).floor() as i32),
+                    HALF - SLIMMER,
+                )
+            })
+            .collect();
+        let clear: Vec<Cover> = stops
+            .iter()
+            .map(|&t| {
+                let mut free: Cover = blocked[t].iter().map(|&b| !b).collect();
+                if let Some((_, zone)) = need.as_ref().filter(|n| n.0 == t) {
+                    for (f, &z) in free.iter_mut().zip(zone) {
+                        *f &= z;
+                    }
+                }
+                free
+            })
+            .collect();
+        let mut launch = Moves::new(1, grid);
+        launch.allowed.push(match &need {
+            Some((0, zone)) => zone.clone(),
+            _ => vec![true; grid.cells()],
+        });
+        let push = if way == 1 { RUN } else { 0.2 + FORWARD * RUN };
+        let turns = directions(if way == 1 { TURNS } else { 3 * TURNS });
+        for (v, s) in grid.speeds.iter().enumerate() {
+            for d in &turns {
+                let x = s[0] as f64 * SPEED + push * d[0];
+                let z = s[1] as f64 * SPEED + push * d[1];
+                launch.from[v].extend(grid.mix(LAUNCH_DRAG * x, LAUNCH_DRAG * z, x, z));
+            }
+        }
+        let turns = directions(TURNS);
+        let mut steer = Vec::new();
+        for k in 1..stops.len() {
+            let ticks = stops[k] - stops[k - 1];
+            let mut moves = Moves::new(ticks, grid);
+            for (v, s) in grid.speeds.iter().enumerate() {
+                let speed = [s[0] as f64 * SPEED, s[1] as f64 * SPEED];
+                for d in turns.iter().chain([&[0.0, 0.0]]) {
+                    let end = glide([0.0, 0.0], speed, *d, ticks);
+                    moves.from[v].extend(grid.mix(end[2], end[3], end[0], end[1]));
+                }
+                // The way must be clear, judged by flying straight on.
+                let mut open = clear[k - 1].clone();
+                for t in 1..ticks {
+                    let wall = &blocked[stops[k - 1] + t];
+                    if !wall.contains(&true) {
+                        continue;
+                    }
+                    let p = glide([0.0, 0.0], speed, [0.0, 0.0], t);
+                    let (di, dj) = ((p[0] / PLACE).round() as i32, (p[1] / PLACE).round() as i32);
+                    for i in 0..grid.width as i32 {
+                        for j in 0..grid.depth as i32 {
+                            let (a, b) = (i + di, j + dj);
+                            if a >= 0
+                                && b >= 0
+                                && a < grid.width as i32
+                                && b < grid.depth as i32
+                                && wall[a as usize * grid.depth + b as usize]
+                            {
+                                open[i as usize * grid.depth + j as usize] = false;
+                            }
+                        }
+                    }
+                }
+                moves.allowed.push(open);
+            }
+            steer.push(moves);
+        }
+        Some(Flight {
+            level,
+            walked: way == 1,
+            tables: stops.iter().map(|_| grid.table()).collect(),
+            stops,
+            landings,
+            clear,
+            launch,
+            steer,
+            timetable: (1..=end)
+                .map(|t| phase(y as f64 + 1.0 + rise[t], speed[t]))
+                .collect(),
+        })
+    }
+
+    fn solve(&mut self, start: Player, limit: u64) -> bool {
+        let mut best = Vec::new();
+        // Wider landing zones for long falls.
+        let mut zones: BTreeMap<(usize, usize), Cover> = BTreeMap::new();
+        for flight in &self.flights {
+            for &(t, level) in &flight.landings {
+                let long = (t + if flight.walked { 6 } else { 0 }).saturating_sub(13);
+                zones.entry((level, long)).or_insert_with(|| {
+                    if long == 0 {
+                        self.floors[level].clone()
+                    } else {
+                        widen(&self.grid, &self.floors[level], FALLING * long as f64)
+                    }
+                });
+            }
+        }
+        // Runs read a copy, since they also write the same table.
+        let mut copies: Vec<Vec<f32>> = self.grounds.iter().map(|g| g.ticks.clone()).collect();
+        let (speeds, cells) = (self.grid.speeds.len(), self.grid.cells());
+        let mut now = 0.0;
+        loop {
+            let mut any = false;
+            for level in 0..self.grounds.len() {
+                let mut seen = vec![NOWHERE; speeds];
+                for _ in 0..3 {
+                    let ground = &mut self.grounds[level];
+                    if !ground.show(now) {
+                        break;
+                    }
+                    any = true;
+                    let copy = &mut copies[level];
+                    for v in 0..speeds {
+                        let area = ground.shown[v];
+                        seen[v] = seen[v].join(area);
+                        for i in area.rows.0..=area.rows.1 {
+                            let row = v * cells + i as usize * self.grid.depth;
+                            let span = row + area.along.0 as usize..row + area.along.1 as usize + 1;
+                            copy[span.clone()].copy_from_slice(&ground.ticks[span]);
+                        }
+                    }
+                    let shown = ground.shown.clone();
+                    self.work += self.runs[level].apply(
+                        &self.grid,
+                        &shown,
+                        copy,
+                        ground,
+                        &mut best,
+                        &self.limits,
+                    );
+                }
+                for flight in &mut self.flights {
+                    let Some(&(t, _)) = flight.landings.iter().find(|l| l.1 == level) else {
+                        continue;
+                    };
+                    let k = flight.stops.iter().position(|&s| s == t).unwrap();
+                    let long = (t + if flight.walked { 6 } else { 0 }).saturating_sub(13);
+                    let zone = &zones[&(level, long)];
+                    land(
+                        &self.grid,
+                        &self.grounds[level],
+                        &seen,
+                        zone,
+                        &flight.clear[k],
+                        &mut flight.tables[k],
+                    );
+                }
+            }
+            for flight in &mut self.flights {
+                for k in (0..flight.stops.len()).rev() {
+                    let (earlier, later) = flight.tables.split_at_mut(k);
+                    let from = &mut later[0];
+                    if !from.show(now) {
+                        continue;
+                    }
+                    any = true;
+                    let (moves, to) = if k > 0 {
+                        (&flight.steer[k - 1], &mut earlier[k - 1])
+                    } else {
+                        (&flight.launch, &mut self.grounds[flight.level])
+                    };
+                    self.work += moves.apply(
+                        &self.grid,
+                        &from.shown,
+                        &from.ticks,
+                        to,
+                        &mut best,
+                        &self.limits,
+                    );
+                }
+            }
+            if self.work > limit {
+                return false;
+            }
+            if !any {
+                let tables = self
+                    .flights
+                    .iter()
+                    .flat_map(|f| f.tables.iter())
+                    .chain(&self.grounds);
+                let next = tables.map(|t| t.next).fold(NEVER, f32::min);
+                // Once the start is settled, players much slower than the best
+                // are of no use.
+                let p = start.motion;
+                let arrival = self
+                    .time(p.grounded, p.y, p.vy, [p.x, p.z, p.vx, p.vz])
+                    .unwrap_or(NEVER);
+                if next == NEVER || next > arrival + arrival * 0.06 + 4.0 {
+                    return true;
+                }
+                now = next + BAND;
+            }
+        }
+    }
+
+    // Least ticks left for one player, given its height, contact and place and
+    // speed. None if the timetable does not know this height.
+    fn left(&self, set: &Set, m: [f64; 4]) -> Option<f32> {
+        self.time(set.grounded, set.y, set.vy, m)
+    }
+
+    /// Least ticks left for one player. None if its height is not in the
+    /// timetable, infinite if it cannot make it in time.
+    pub(crate) fn player(&self, p: State) -> Option<f64> {
+        let left = self.time(p.grounded, p.y, p.vy, [p.x, p.z, p.vx, p.vz])?;
+        Some(if left < NEVER {
+            left as f64
+        } else {
+            f64::INFINITY
+        })
+    }
+
+    fn time(&self, grounded: bool, y: f64, vy: f64, m: [f64; 4]) -> Option<f32> {
+        let grid = &self.grid;
+        if grounded {
+            let level = self.levels.iter().position(|&l| l == y.round() as i32 - 1)?;
+            return Some(self.grounds[level].at(grid, m[0], m[1], m[2], m[3]));
+        }
+        let mut best = NEVER;
+        // Skimming a floor after a start at rest or a blocked jump. It holds the
+        // player on the next tick.
+        let skim = vy == gravity(0.0) && y == y.round();
+        if let Some(level) = self.levels.iter().position(|&l| skim && l == y as i32 - 1) {
+            let p = glide([m[0], m[1]], [m[2], m[3]], [0.0, 0.0], 1);
+            best = 1.0 + self.grounds[level].at(grid, p[0], p[1], p[2], p[3]);
+        }
+        let known = self.phases.get(&phase(y, vy));
+        if known.is_none() && !skim {
+            return None;
+        }
+        for &(i, t) in known.into_iter().flatten() {
+            let flight = &self.flights[i];
+            let k = flight.stops.partition_point(|&s| s < t);
+            let wait = flight.stops[k] - t;
+            let ways = if wait == 0 { 0 } else { 8 };
+            for d in directions(ways).iter().chain([&[0.0, 0.0]]) {
+                let p = glide([m[0], m[1]], [m[2], m[3]], *d, wait);
+                best = best.min(wait as f32 + flight.tables[k].at(grid, p[0], p[1], p[2], p[3]));
+            }
+        }
+        Some(best)
+    }
+
+    /// Least ticks left for anyone in the set, judged by its extreme members
+    /// and points between them. None if this height is not in the timetable.
+    pub(crate) fn soonest(&self, set: &Set) -> Option<f64> {
+        let mut best = NEVER;
+        for (i, a) in set.members.iter().enumerate() {
+            best = best.min(self.left(set, *a)?);
+            for b in set.members[i + 1..].iter().step_by(4) {
+                let half = [0, 1, 2, 3].map(|k| 0.5 * (a[k] + b[k]));
+                best = best.min(self.left(set, half)?);
+            }
+        }
+        Some(best as f64)
+    }
+}
+
+fn phase(y: f64, vy: f64) -> (i64, i64) {
+    ((y * 1e4).round() as i64, (vy * 1e4).round() as i64)
+}
+
+// Fly on for some ticks, pushing one way. Returns place and speed.
+fn glide(place: [f64; 2], speed: [f64; 2], push: [f64; 2], ticks: usize) -> [f64; 4] {
+    let [mut x, mut z] = place;
+    let [mut vx, mut vz] = speed;
+    for _ in 0..ticks {
+        vx += FLY_RUN * push[0];
+        vz += FLY_RUN * push[1];
+        x += vx;
+        z += vz;
+        vx *= AIR_DRAG;
+        vz *= AIR_DRAG;
+    }
+    [x, z, vx, vz]
+}
+
+fn widen(grid: &Grid, cover: &Cover, by: f64) -> Cover {
+    let r = (by / PLACE).round() as i32;
+    let (w, d) = (grid.width as i32, grid.depth as i32);
+    (0..w * d)
+        .map(|c| {
+            let (i, j) = (c / d, c % d);
+            ((i - r).max(0)..=(i + r).min(w - 1)).any(|a| ((j - r).max(0)..=(j + r).min(d - 1)).any(
+                |b| cover[(a * d + b) as usize],
+            ))
+        })
+        .collect()
+}
+
+// Players about to touch down are over the floor one tick before.
+fn land(grid: &Grid, ground: &Table, seen: &[Area], zone: &Cover, clear: &Cover, to: &mut Table) {
+    let (cells, depth, width) = (grid.cells(), grid.depth as i32, grid.width as i32);
+    for (v, s) in grid.speeds.iter().enumerate() {
+        let (first, last) = seen[v].rows;
+        let along = seen[v].along;
+        let back = |a: i32| (-(a as f64) * SPEED / AIR_DRAG / PLACE).round() as i32;
+        let (di, dj) = (back(s[0]), back(s[1]));
+        for i in first.max(-di)..=last.min(width - 1 - di) {
+            let mut least = NEVER;
+            for j in along.0.max(-dj)..=along.1.min(depth - 1 - dj) {
+                let p = (i * depth + j) as usize;
+                let before = ((i + di) * depth + j + dj) as usize;
+                let ticks = ground.ticks[v * cells + p];
+                let old = &mut to.ticks[v * cells + p];
+                if zone[before] && clear[p] && ticks < *old - 0.02 {
+                    *old = ticks;
+                    least = least.min(ticks);
+                }
+            }
+            to.touch(
+                v,
+                i as usize,
+                Wait {
+                    value: least,
+                    along,
+                },
+            );
+        }
+    }
+}

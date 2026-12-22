@@ -3,6 +3,7 @@
 use crate::{Course, Input, Keys, Player, read_route};
 
 mod bounds;
+mod clock;
 mod findings;
 mod movement;
 mod reach;

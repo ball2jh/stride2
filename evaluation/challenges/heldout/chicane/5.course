@@ -1,38 +1,16 @@
 # Chicane 5
 # Stepping stones that swing left and right.
-# best 72 wrj-71.77162,war-27.102638,war-27.355421,war-27.644453,war-27.975775,war-28.359125,war-28.804077,war-29.324915,war-29.943197,war-30.677359,war-31.55887,war-32.663754,wrj-81.507935,war-41.44016,war-44.992012,war-48.96781,war-53.384724,war-58.234417,war-63.479443,war-69.04702,war-74.827545,war-80.690994,war-86.49689,war-92.037964,wrj-135.77023,war-89.18461,war-88.098,war-86.90625,war-85.60027,war-84.17147,war-82.60973,war-80.90527,war-79.054016,war-77.04426,war-74.86929,war-72.62578,wrj-117.69263,war-72.7645,war-72.827385,war-72.899925,war-72.9844,war-73.08344,war-73.200356,war-73.33941,war-73.507065,war-73.71164,war-73.96568,war-74.287605,wrj-119.70594,war-75.219635,war-75.64573,war-76.15325,war-76.76613,war-77.51518,war-78.44907,war-79.63393,war-81.17971,war-83.26936,war-86.217316,war-90.72564,wrj-135.72653,war-90.75014,war-90.75273,war-90.75614,war-90.759575,war-90.76441,war-90.76994,war-90.77669,war-90.785805,war-90.797,war-90.814224,war-90.85065
+# best 97 wrj-45,war-0.00000085377366,war,war,war,war,war,war,war,war,war,war,wrj-79.30484,war8.370798,war,war,war,war,war,war,war,war,war,war,war90,war,wr11.39348,wrj-12.684071,war58.711548,war,war,war,war,war,war,war,war,war,war,wrj135.40027,war52.211006,war,war,war,war,war,war,war,war,war,war,wrj22.608229,war44.54886,war,war,war,war,war,war,war,war,war,war,wrj-130.93878,war20.920671,war,war,war,war,war,war,war,war,war,war,war45,wr22.712322,wr23.824898,wr24.486443,wrj2.0510132,war47.051014,war,war,war,war,war,war,war,war,war,war,wr55.1993,wr60.62622,wr64.44741,wr67.22779,wr69.35664,wr71.1117
 start 0 0 0
-goal 21 0 -9
-fill 17 0 -11  18 0 -9
-stone 21 0 -10
-stone 16 0 -9
-stone 20 0 -9
-stone 22 0 -9
-stone 17 0 -8
-stone 21 0 -8
-fill 18 0 -7  18 0 -5
-fill 11 0 -6  11 0 -5
-fill 8 0 -5  8 0 -3
-stone 10 0 -5
-stone 12 0 -5
-fill 20 0 -5  20 0 -4
-fill 14 0 -4  14 0 -2
-stone 19 0 -4
-stone 13 0 -3
-fill 18 0 -2  18 0 -1
-stone 0 0 -1
-fill 3 0 -1  3 0 1
-fill 9 0 -1  9 0 1
-stone 17 0 -1
-stone 19 0 -1
-stone -1 0 0
-fill 1 0 0  2 0 0
-stone 4 0 0
-stone 8 0 0
-fill 11 0 1  11 0 2
-fill 5 0 2  7 0 2
-stone 10 0 2
-stone 12 0 2
-stone 6 0 3
-fill 9 0 3  9 0 5
-stone 10 0 4
+goal 2 0 21
+stone 2 0 2
+stone 5 0 4
+stone 8 0 6
+stone 3 0 9
+stone 6 0 9
+stone 0 0 12
+stone 2 0 14
+stone 5 0 15
+stone 8 0 16
+stone 7 0 19
+stone 4 0 20

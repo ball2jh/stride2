@@ -1,9 +1,8 @@
 # Steps 3
 # Jumps between ledges at changing heights.
-# best 54 wrj-90,war-45,war,war,war,war,war,war,war,wrj-90,war0,war,war,war,war,war,war,war,warj-45,war,war,war,war,war,war,war,war,wrj-90,war0,war,war,war,war,war,war,war,war,war,war,war,war,war,warj-45,wr-90,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
+# best 47 wr-30.256437,wr,wr-30.25644,war45,war,wrj0,war45,war,war,war,war,war,war,war,war0,war,war45,war,wrj-40.975693,war4.024307,war,war,war,war,war,war,war,war,war,war,war0,war,war,war,war,wrj-46.745167,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
 start 0 0 0
-goal 16 1 5
-stone 2 1 0
-stone 13 1 3
-stone 5 2 0
-stone 8 3 2
+goal 7 1 12
+stone 0 1 4
+stone 2 1 7
+stone 4 1 9

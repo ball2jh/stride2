@@ -1,26 +1,25 @@
 # Fork 1
 # A tempting line of stones toward the goal is a dead end.
-# best 63 wrj151.38863,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj157.21283,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj177.26028,war-130.9009,war-125.904045,war-120.29129,war-114.09808,war-107.421555,war-100.438705,war-93.37056,war-86.45341,war-79.907104,war-73.85742,war-68.52123,wrj-113.1564,war-67.67943,war-67.30144,war-66.84897,war-66.30101,war-65.62426,war-64.77387,war-63.68075,war-62.230797,war-60.233147,war-57.32741,war-52.74303,war,war-52.743034,war,wrj-97.74304,war-52.743076,war-52.743088,war-52.743103,war-52.743126,war-52.743153,war-52.7432,war-52.743267,war-52.743385,war-52.743618,war-52.744194,war-52.746456
+# best 156 wrj,war45,war,war,war,war,war,war,war,war,war,war,wrj0,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj37.95921,war-13.985468,war,war,war,war,war,war,war,war,war,war,wrj0,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj-35.047592,war98.142334,war,war,war,war,war,war,war,war,war,war,wrj71.25733,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj83.07761,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj80.89472,war125.89472,war,war,war,war,war,war,war,war,war,war,wrj89.60451,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj90,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj170.49258,war122.360275,war,war,war,war,war,war,war,war,war,war,wrj120.49332,war165.49332,war,war,war,war,war,war,war,war,war,war,wrj130.87523,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
 start 0 0 0
-goal 5 0 -14
-stone 5 0 -15
-fill 0 0 -14  2 0 -14
-fill -3 0 -13  -1 0 -13
-stone 1 0 -13
-stone 5 0 -13
-stone -2 0 -12
-fill -5 0 -11  -5 0 -9
-stone -6 0 -10
-stone -4 0 -10
-fill -7 0 -8  -6 0 -8
-fill -3 0 -6  -3 0 -4
-stone -2 0 -5
-fill 1 0 -4  1 0 -3
-fill -2 0 -3  -2 0 -1
-stone 2 0 -3
-stone -3 0 -2
-stone -1 0 -2
-stone 0 0 -1
-stone -1 0 0
-stone 1 0 0
-stone 0 0 1
+goal -29 0 16
+stone -3 0 1
+stone -5 0 3
+stone 0 0 3
+stone -8 0 4
+stone -11 0 6
+stone 0 0 6
+stone -13 0 7
+stone -16 0 9
+stone -18 0 10
+stone 0 0 10
+stone -21 0 12
+stone 1 0 14
+stone -25 0 18
+stone 1 0 18
+stone -22 0 20
+stone -3 0 20
+stone -11 0 21
+stone -7 0 21
+stone -19 0 22
+stone -15 0 22

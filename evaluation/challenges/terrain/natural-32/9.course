@@ -1,6 +1,6 @@
 # Natural terrain 9
 # A 32 by 32 patch of a generated Minecraft world, 36 blocks from lowest to highest.
-# best 117 wrj45,war90,war,war,war,war,war,war,war,war,war,war,wrj111.9154,war103.66495,war,war,war,war,war,war,war,wrj47.969063,war92.96906,war,war,war,war,war,war,war,war,war,war,wrj56.849747,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj45,war109.35044,war,war,war,war,war,war,war,war,war,war,war135,war,war,war,war,war90,war,wrj72.7317,war-19.995838,war135,war,war,war,war,war,wrj37.20344,war82.203445,war,wrj40.415565,wr,war90,wr18.780897,war45,wrj0,wr,wr,wr,wr,war73.02019,war,wrj77.69652,war64.00128,war,war,war,war,war,war,war,wrj15.926946,war60.926945,war,war,war,war,war,war,war,war,war,war,war45,war,wr10.323735,wr10.503336,wr10.630123,wr10.721911,wr10.790827,wr10.845819,wr10.893668
+# best 115 wrj45,war90,war,war,war,war,war,war,war,war,war,war,wrj111.9154,war103.66495,war,war,war,war,war,war,war,wrj47.969063,war92.96906,war,war,war,war,war,war,war,war,war,war,wrj61.290554,war106.29055,war,war,war,war,war,war,war,war,war,war,wrj62.84177,war107.841774,war,war,war,war,war,war,war,war,war,war,war,war,war90,war,war135,wrj53.9273,war8.3115015,war90,war135,war,war,war,war,wrj40.299625,war85.29962,wrj14.063332,war129.73048,war,wrj72.28148,war29.467274,war,wrj1.2577926,wr,wr,wr,wr,war74.74924,war,wrj81.89161,war62.304066,war,war,war,war,war,war,war,wrj15.886076,war60.886074,war,war,war,war,war,war,war,war,war,war,war45,war,wr10.456031,wr10.649051,wr10.784996,wr10.883347,wr10.957238,wr11.015644,wr11.06619
 start 0 0 0
 goal -25 1 25
 fill -28 -10 -3  3 -10 28

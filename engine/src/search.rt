@@ -11,6 +11,8 @@ use crate::rules::gravity;
 use std::collections::{BTreeMap, HashMap};
 
 mod aim;
+pub(crate) mod clock;
+pub(crate) mod crowd;
 mod plan;
 mod refine;
 mod relay;
@@ -18,6 +20,7 @@ pub(crate) mod terrain;
 mod way;
 
 use aim::Aim;
+use clock::Clock;
 use terrain::Terrain;
 
 /// Longest route, about three minutes.
@@ -208,13 +211,16 @@ impl<'a> Frontier<'a> {
     }
 }
 
-// Trying single players finds a first route fast, but sets of players improve
-// on it better. Give the guesses half, and all of a small budget.
+// Trying single players finds a first route fast. This much is always theirs,
+// and all of a small budget.
 const QUICK: u64 = 100_000;
+// From here on it pays to work out the time left everywhere.
+const AMPLE: u64 = 6_000_000;
+// Sizes of the crowds that follow the clock.
+const CROWDS: [usize; 2] = [100, 400];
 
-// Then this share of the rest goes to shortening the route in stretches of
-// about this many ticks, starting with this many steps for each tick of it.
-const RELAY: f64 = 0.6;
+// Long routes are shortened in stretches of about this many ticks, starting
+// with this many steps for each tick of the route.
 const STRETCHES: [usize; 3] = [45, 30, 65];
 const HASTY: u64 = 20000;
 
@@ -241,42 +247,24 @@ impl Course {
             plan.best = Some(Vec::new());
             return Ok(plan);
         }
-        let mut ceiling = horizon + 1;
-        self.guess(
-            from,
-            &mut ceiling,
-            limit.min(QUICK.max(limit / 2)),
-            &mut plan,
-            &mut publish,
-        );
-        self.shorten(from, limit, RELAY, &mut plan, &mut publish);
-        if limit > plan.steps {
-            let before = plan.steps;
-            let ceiling = plan.best.as_ref().map_or(ceiling, |r| r.len());
-            let (best, steps) = refine::refine(
-                self,
-                from,
-                ceiling,
-                limit - before,
-                &mut |at, word: &[Input]| { publish(before + at, word) },
-            );
-            plan.steps += steps;
-            plan.best = best.or(plan.best);
+        if limit < AMPLE {
+            self.brief(from, horizon + 1, limit, &mut plan, &mut publish);
+        } else {
+            self.attempt(from, horizon + 1, limit, true, &mut plan, &mut publish);
         }
         Ok(plan)
     }
 
     // Work through the best route in stretches of different lengths, for as
-    // long as that pays, within this share of what is left.
+    // long as that pays, with most of what is left.
     fn shorten<F: FnMut(u64, &[Input])>(
         &self,
         from: Player,
         limit: u64,
-        share: f64,
         plan: &mut Route,
         publish: &mut F,
     ) {
-        let stop = plan.steps + (limit.saturating_sub(plan.steps) as f64 * share) as u64;
+        let stop = plan.steps + (limit.saturating_sub(plan.steps) as f64 * 0.6) as u64;
         let mut idle = 0;
         for turn in 0.. {
             let Some(route) = plan.best.clone() else {
@@ -305,29 +293,122 @@ impl Course {
         }
     }
 
-    // Reach a nearby goal in fewer than `ceiling` ticks: a quick guess, then
-    // sets to improve it.
+    // With little time: guess, shorten a long route, then use sets.
+    fn brief<F: FnMut(u64, &[Input])>(
+        &self,
+        from: Player,
+        mut ceiling: usize,
+        limit: u64,
+        plan: &mut Route,
+        publish: &mut F,
+    ) {
+        let half = QUICK.max(limit / 2).min(limit);
+        self.guess(from, &mut ceiling, half, plan, publish);
+        self.shorten(from, limit, plan, publish);
+        ceiling = plan.best.as_ref().map_or(ceiling, |r| r.len());
+        self.sets(from, &mut ceiling, limit, None, plan, publish);
+    }
+
+    // With ample time, find out how long each place and speed is from the goal
+    // and follow that. `whole` is false for one stretch of a longer route.
+    fn attempt<F: FnMut(u64, &[Input])>(
+        &self,
+        from: Player,
+        mut ceiling: usize,
+        limit: u64,
+        whole: bool,
+        plan: &mut Route,
+        publish: &mut F,
+    ) {
+        // The step count at which this share of what is left has been used.
+        let share = |plan: &Route, part: f64| {
+            plan.steps + (limit.saturating_sub(plan.steps) as f64 * part) as u64
+        };
+        self.guess(from, &mut ceiling, limit / 10, plan, publish);
+        if plan.best.is_none() {
+            self.guess(from, &mut ceiling, share(plan, 0.5), plan, publish);
+        }
+        // Small problems need nothing more than sets.
+        if self.sets(from, &mut ceiling, share(plan, 0.08), None, plan, publish) {
+            return;
+        }
+        let room = share(plan, 0.5) - plan.steps;
+        let clock = Clock::new(self, from, ceiling + 4, room, &mut plan.steps);
+        if let Some(clock) = &clock {
+            for width in CROWDS {
+                let room = limit.saturating_sub(plan.steps) / 3;
+                let found = crowd::crowd(self, from, clock, ceiling, width, room, &mut plan.steps);
+                if let Some(word) = found {
+                    ceiling = word.len();
+                    publish(plan.steps, &word);
+                    plan.best = Some(word);
+                }
+            }
+            self.sets(
+                from,
+                &mut ceiling,
+                share(plan, 0.7),
+                Some(clock),
+                plan,
+                publish,
+            );
+        } else {
+            // Too large to see all at once.
+            self.guess(from, &mut ceiling, share(plan, 0.5), plan, publish);
+            if whole {
+                self.shorten(from, limit, plan, publish);
+                ceiling = plan.best.as_ref().map_or(ceiling, |r| r.len());
+            }
+        }
+        // The clock can be wrong, so the last word goes to sets without it.
+        self.sets(from, &mut ceiling, limit, None, plan, publish);
+    }
+
+    // Search with sets until `stop`. True if there was nothing left to try.
+    fn sets<F: FnMut(u64, &[Input])>(
+        &self,
+        from: Player,
+        ceiling: &mut usize,
+        stop: u64,
+        clock: Option<&Clock>,
+        plan: &mut Route,
+        publish: &mut F,
+    ) -> bool {
+        let before = plan.steps;
+        if stop <= before {
+            return false;
+        }
+        let done = refine::refine(
+            self,
+            from,
+            *ceiling,
+            stop - before,
+            clock,
+            &mut |at, word: &[Input]| publish(before + at, word),
+        );
+        plan.steps += done.steps;
+        if let Some(word) = done.best {
+            *ceiling = word.len();
+            plan.best = Some(word);
+        }
+        done.dry
+    }
+
+    // Reach a nearby goal in fewer than `ceiling` ticks.
     fn dash(&self, from: Player, ceiling: usize, limit: u64) -> (Option<Vec<Input>>, u64) {
         let mut plan = Route {
             best: None,
             steps: 0,
         };
-        let mut bound = ceiling;
-        self.guess(
-            from,
-            &mut bound,
-            limit / 8,
-            &mut plan,
-            &mut |_, _: &[Input]| (),
-        );
-        let (better, steps) = refine::refine(
-            self,
-            from,
-            bound,
-            limit.saturating_sub(plan.steps),
-            &mut |_, _| (),
-        );
-        (better.or(plan.best), plan.steps + steps)
+        let quiet = &mut |_, _: &[Input]| ();
+        if limit < AMPLE / 4 {
+            let mut bound = ceiling;
+            self.guess(from, &mut bound, limit / 8, &mut plan, quiet);
+            self.sets(from, &mut bound, limit, None, &mut plan, quiet);
+        } else {
+            self.attempt(from, ceiling, limit, false, &mut plan, quiet);
+        }
+        (plan.best, plan.steps)
     }
 
     // Try single players first. This proposes good takeoffs and landings and
@@ -341,8 +422,9 @@ impl Course {
         publish: &mut F,
     ) {
         let terrain = Terrain::new(self);
+        let begin = plan.steps;
         for pass in PASSES {
-            let share = (limit as f64 * pass.share) as u64;
+            let share = begin + ((limit.saturating_sub(begin)) as f64 * pass.share) as u64;
             if pass.chain && share < 12 {
                 continue;
             }
@@ -358,7 +440,8 @@ impl Course {
                 let Some(node) = frontier.take(*ceiling) else {
                     break
                 };
-                let left = FASTEST * terrain.estimate(self, node.player.motion);
+                let p = node.player.motion;
+                let left = FASTEST * terrain.estimate(self, p);
                 if found && node.ticks as f64 + left >= *ceiling as f64 {
                     continue;
                 }

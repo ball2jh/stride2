@@ -1,20 +1,20 @@
 # Islands 5
 # Small islands at changing heights, with decoys.
-# best 122 war,war,war,war,war,war,wrj-45,war0,war,war,war,war,war,war,war,war,war,war,war45,war,warj0,war45,war,war,war,war,war,war,war,war,war,war,wrj,war90,war,war,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,war,war,war,war,war,war,wrj0,war90,war,war,war,war,war45,war,war,warj,war,war,war,war,war,war90,war,war,war,war,war,wrj0,war135,war,war,war,war,war90,war,war,war,war,war,wrj45,war90,war,war,war,war,war45,war,war,wrj0,war90,war,war,war,war,war45,war,war,war,war,war,wrj0,war45,war,war,war,war,wr0,wr,wr,wr,wr,wr
+# best 170 war45,war,wrj0,war45,war,war,war,war,war,war,war,war,war,war,wrj45.13282,war-35.93605,war,war,war,war,war,war,war,war,war,war,wrj-26.066763,war11.438802,war,war,war,war,war,war,war,war,war,war,war0,war,wrj-53.562084,war0.59536314,war,war,war,war,war,war,war,war,war,war,wrj49.25651,war-4.9344406,war,war,war,war,war,war,war,war,war,war,wrj38.626198,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,war90,wrj17.30877,war62.30877,war,war,war,war,war,war,war,wrj90,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr4.93366,warj45,wr2.8819842,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,warj45,wr-180,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,war90,war,wrj125.077965,war81.79988,war,war,war,war,war,war,war,war,war,war,war45,war-45,wr-28.334126,war45,wrj-4.5249376,war25.847498,war,war,war,war,war,war,war,war,war,war,wrj-45.70542,war-0.70542294,war,war,war,war,war,war,war,war,war,war,war0,war,wr-48.551502
 start 0 0 0
-goal -6 2 36
-fill 4 0 2  6 0 3
-stone 9 0 4
-fill 5 0 8  7 0 10
-stone 2 0 10
-fill 4 0 13  5 0 15
-stone 1 0 15
-fill 1 1 18  2 1 20
-stone 6 1 20
-fill -1 1 22  1 1 24
-fill -5 2 25  -4 2 27
-stone 0 2 27
-stone -6 2 31
-stone -10 2 32
-fill -7 2 35  -6 2 35
-stone -7 2 36
+goal -1 0 37
+fill -1 0 4  0 0 6
+stone -4 0 6
+fill 2 0 9  3 0 10
+stone 7 0 11
+fill 6 0 13  7 0 15
+stone 5 0 18
+stone -2 0 27
+stone -6 0 28
+stone -4 0 33
+stone -8 0 34
+fill -2 0 36  -1 0 36
+fill -2 0 37  -2 0 38
+stone -1 0 38
+fill 1 1 21  3 1 22
+stone 6 1 23

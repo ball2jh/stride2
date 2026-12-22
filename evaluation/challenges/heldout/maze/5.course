@@ -1,22 +1,90 @@
 # Maze 5
 # A walled maze. Walls are too high to jump.
-# best 49 war-45,war,war0,war-45,war,war,war,war,war45,war,war,wrj-18.669817,war26.330181,war,war,war,war,war,war,war,war,war,war,war45,wr-52.78297,war-45,wrj-78.160126,war-33.160126,war,war,war,war,war,war,war,war,war,war,war-45,war0,war,wr-23.894253,wr-21.90384,wr-20.573986,wr-19.660477,wr-19.011372,wr-18.529823,wr-18.151415,wr-17.828146
+# best 96 wrj22.40129,war-0.39858526,war,war,war,war,war,war,war,war,war,war,war0,war,war,war-45,wr-90,wr,war0,war90,wrj-37.40859,war125.75128,war,war,war,war,war,war,war,war,war,war,war135,wrj70.52062,war5.5862446,war,war,war,war,war,war,war,war,war,war,wr-68.07005,wrj-16.959997,war-66.17263,war,war,war,war,war,war,war,war,war,war,wrj-118.9145,war2.9101563,war,war,war,war,war,war,war,war,war,war,wrj9.345285,war-5.511795,war,war,war,war,war,war,war,war,war,war,war-45,wrj-92.50977,war-47.509777,war,war,war,war,war,war,war,war,war,war,wr-94.32329
 start 0 0 0
-goal 9 0 9
-fill -2 0 -2  11 0 -1
-fill -2 0 0  -1 0 11
-fill 1 0 0  11 0 8
-fill 0 0 1  0 0 11
-fill 1 0 9  8 0 11
-fill 10 0 9  11 3 11
-fill 9 0 10  9 3 11
-fill -2 1 -2  11 3 -2
-fill -2 1 -1  -2 3 11
-fill 4 1 -1  4 3 4
-fill 10 1 -1  11 3 8
-fill -1 1 1  1 3 1
-fill 7 1 1  9 3 1
-fill 1 1 2  1 3 7
-fill 5 1 4  7 3 4
-fill 2 1 7  7 3 7
-fill -1 1 10  8 3 11
+goal 12 0 12
+fill -2 0 -2  14 0 -1
+fill -2 0 0  -1 0 14
+fill 1 0 0  14 0 11
+fill 0 0 1  0 0 14
+fill 1 0 12  11 0 14
+fill 13 0 12  14 0 14
+fill 12 0 13  12 0 14
+fill -2 1 -2  14 1 -2
+fill -2 1 -1  -2 1 14
+fill 1 1 -1  1 1 1
+fill 13 1 -1  13 1 14
+fill 2 1 1  4 1 1
+fill 7 1 1  7 1 4
+fill 10 1 1  12 1 1
+stone 14 1 1
+fill 4 1 2  4 1 7
+fill -1 1 4  1 1 4
+fill 8 1 4  10 1 4
+stone 14 1 4
+fill 10 1 5  10 1 10
+fill 1 1 7  3 1 7
+fill 5 1 7  7 1 7
+stone 14 1 7
+fill 7 1 8  7 1 10
+fill -1 1 10  4 1 10
+fill 8 1 10  9 1 10
+stone 14 1 10
+fill -1 1 13  12 1 13
+stone 14 1 13
+stone 1 1 14
+stone 4 1 14
+stone 7 1 14
+stone 10 1 14
+fill -2 2 -2  14 2 -2
+fill -2 2 -1  -2 2 14
+fill 1 2 -1  1 2 1
+fill 13 2 -1  13 2 14
+fill 2 2 1  4 2 1
+fill 7 2 1  7 2 4
+fill 10 2 1  12 2 1
+stone 14 2 1
+fill 4 2 2  4 2 7
+fill -1 2 4  1 2 4
+fill 8 2 4  10 2 4
+stone 14 2 4
+fill 10 2 5  10 2 10
+fill 1 2 7  3 2 7
+fill 5 2 7  7 2 7
+stone 14 2 7
+fill 7 2 8  7 2 10
+fill -1 2 10  4 2 10
+fill 8 2 10  9 2 10
+stone 14 2 10
+fill -1 2 13  12 2 13
+stone 14 2 13
+stone 1 2 14
+stone 4 2 14
+stone 7 2 14
+stone 10 2 14
+fill -2 3 -2  14 3 -2
+fill -2 3 -1  -2 3 14
+fill 1 3 -1  1 3 1
+fill 13 3 -1  13 3 14
+fill 2 3 1  4 3 1
+fill 7 3 1  7 3 4
+fill 10 3 1  12 3 1
+stone 14 3 1
+fill 4 3 2  4 3 7
+fill -1 3 4  1 3 4
+fill 8 3 4  10 3 4
+stone 14 3 4
+fill 10 3 5  10 3 10
+fill 1 3 7  3 3 7
+fill 5 3 7  7 3 7
+stone 14 3 7
+fill 7 3 8  7 3 10
+fill -1 3 10  4 3 10
+fill 8 3 10  9 3 10
+stone 14 3 10
+fill -1 3 13  12 3 13
+stone 14 3 13
+stone 1 3 14
+stone 4 3 14
+stone 7 3 14
+stone 10 3 14

@@ -1,14 +1,14 @@
 # Islands 1
 # Small islands at changing heights, with decoys.
-# best 73 war13.886572,war13.886096,war13.886064,war13.885645,wrj-31.114943,war13.881761,war13.881544,war13.881362,war13.881226,war13.881152,war13.881165,war13.881323,war13.88162,war13.88219,war13.883188,war13.884978,war13.88842,war13.896808,war13.912045,war13.938822,war13.983946,war14.053831,war14.151506,war14.268999,wrj-30.612534,war14.482562,war14.556956,war14.642216,war14.740458,war14.854902,war14.988633,war15.146009,war15.333601,war15.559461,war15.834745,war16.176455,wrj-28.3905,war17.150606,war17.566833,war18.047857,war18.606974,war19.264141,war20.0403,war20.968245,war22.089334,war23.463745,war25.178522,war27.377445,wrj-17.621367,war27.398273,war27.400639,war27.40316,war27.405596,war27.408188,war27.410673,war27.4133,war27.416063,war27.418684,war27.421394,war27.423912,wrj-17.573555,war27.482595,war27.490273,war27.499058,war27.508413,war27.518545,war27.529758,war27.542536,war27.555878,war27.574484,war27.59451,war27.617876,war27.638878
+# best 83 war90,war,war,war,war,war,wrj55.550976,war75.21855,war,war,war,war,war,war,war,war,war,war,wrj-9.914486,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj-5.050765,war39.949234,war,war,war,war,war,war,war,war,war,war,wrj-4.4966416,war40.503357,war,war,war,war,war,war,war,war,war,war,war45,war,war,war,war,war,war,wrj-6.946401,war38.0536,war,war,war,war,war,war,war,war,war,war,wrj-8.160477,war36.839523,war,war,war,war,war,war,war,wr-10.164438
 start 0 0 0
-goal 11 0 22
-fill 2 0 4  3 0 6
-fill 6 0 7  7 0 9
-fill 8 0 11  10 0 13
-stone 5 0 13
-fill 9 0 16  10 0 17
-fill 10 0 21  12 0 21
-stone 10 0 22
-stone 12 0 22
-stone 7 0 23
+goal -2 1 26
+stone -4 0 4
+fill -3 0 7  -1 0 9
+fill -5 0 11  -4 0 13
+stone -8 0 13
+fill -4 0 16  -3 0 18
+stone 1 0 21
+stone -3 0 22
+fill -3 1 25  -2 1 25
+stone -3 1 26

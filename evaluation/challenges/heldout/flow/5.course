@@ -1,40 +1,13 @@
 # Flow 5
 # Stepping stones along a gentle curve.
-# best 156 wrj-90,war-45,war,war,war,war,war,war,war,war0,war,war,wrj-90,war-45,war,war,war,war,war,war,war-90,war,war,war,wrj-135,war-90,war,war,war,war,war,war,war,war-135,war,war,wrj,war-90,war,war,war,war,war-45,war,war,war,war,war,wrj-135,war-45,war,war,war,war,war,war,war,war,war,war,wrj-90,war-45,war,war,war,war,war,war,war,war-90,war,war,wrj,war-45,war,war,war,war,war0,war,war,war,war,war,wrj-45,war0,war,war,war,war,war,war,war,war,war,war,wrj-45,war0,war,war,war,war,war,war,war,war,war,war,wrj-90,war-45,war,war,war,war,war0,war,war,war,war,war,wrj-90,war-45,war,war,war,war,war,war,war,war,war,war,wrj-90,war-45,war,war,war,war,war,war,war,war-90,war,war,wrj-135,war-45,war,war,war,war,war,war,war,war,war,war
+# best 108 wrj-170.53381,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj-157.04857,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj175.5673,war-81.95199,war,war,war,war,war,war,war,war,war,war,wrj145.89917,war-70.6992,war,war,war,war,war,war,war,war,war,war,wrj-132.26663,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj-89.02303,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj-81.37793,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj-71.36185,war-124.13919,war,war,war,war,war,war,war,war,war,war,wrj-165.67046,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
 start 0 0 0
-goal 47 0 -1
-fill 18 0 -9  18 0 -8
-fill 15 0 -8  15 0 -7
-stone 17 0 -8
-stone 19 0 -8
-fill 21 0 -8  21 0 -7
-fill 25 0 -8  25 0 -6
-stone 16 0 -7
-stone 26 0 -7
-fill 28 0 -6  28 0 -4
-stone 27 0 -5
-stone 29 0 -5
-fill 12 0 -4  12 0 -2
-stone 11 0 -3
-stone 13 0 -3
-fill 31 0 -3  31 0 -1
-fill 10 0 -2  10 0 0
-stone 30 0 -2
-stone 32 0 -2
-stone 47 0 -2
-stone 0 0 -1
-fill 3 0 -1  3 0 1
-stone 11 0 -1
-fill 35 0 -1  35 0 1
-stone 48 0 -1
-fill 1 0 0  2 0 0
-stone 4 0 0
-stone 34 0 0
-fill 39 0 0  39 0 2
-fill 43 0 0  43 0 2
-stone 0 0 1
-fill 5 0 1  7 0 1
-stone 38 0 1
-stone 42 0 1
-stone 44 0 1
-stone 6 0 2
+goal 20 0 -20
+stone 18 0 -17
+stone 7 0 -16
+stone 10 0 -16
+stone 14 0 -16
+stone 4 0 -13
+stone 3 0 -10
+stone 2 0 -6
+stone 1 0 -2

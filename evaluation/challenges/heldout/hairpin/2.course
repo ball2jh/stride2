@@ -1,13 +1,16 @@
 # Hairpin 2
 # Stepping stones that double back on themselves.
-# best 96 wrj90,war135,war,war,war,war,war,war,war,war,war,war,wrj90,war135,war,war,war,war,war180,war,war,war,war,war,wrj90,war135,war,war,war,war,war90,war,war,war,war,war,wrj45,war90,war,war,war,war,war0,war,war,war,war,war,wrj,war45,war,war,war,war,war0,war,war,war,war,war,wrj-45,war0,war,war,war,war,war-45,war,war,war,war,war,wrj-135,war-45,war,war,war,war,war,war,war,war,war,war,wrj-90,war-45,war,war,war,war,war,war,war,war,war,war
+# best 137 wrj99.466194,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj90,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj115.01092,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj90,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj47.85231,war92.85231,war,war,war,war,war,war,war,war,war,war,war45,war,war,war,war,wrj10.573705,war30.186352,war,war,war,war,war,war,war,war,war,war,wrj-63.42067,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj-33.553406,war-113.8543,war,war,war,war,war,war,war,war,war,war,wrj-99.89241,war-54.89241,war,war,war,war,war,war,war,war,war,war,wrj-97.15575,war-52.155746,war,war,war,war,war,war,war,war,war,war,wrj-90,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
 start 0 0 0
-goal -3 0 8
-stone -11 0 -1
-stone -7 0 -1
-stone -3 0 0
-stone -14 0 1
-stone -14 0 5
-stone -13 0 8
-stone -7 0 8
-stone -11 0 9
+goal -2 0 6
+stone -14 0 -3
+stone -18 0 -2
+stone -10 0 -2
+stone -6 0 -1
+stone -2 0 -1
+stone -19 0 0
+stone -19 0 5
+stone -6 0 6
+stone -17 0 7
+stone -10 0 7
+stone -14 0 8

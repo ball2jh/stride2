@@ -1,11 +1,27 @@
 # Tower 3
 # Climb a spiral of single blocks around a pillar.
-# best 54 wrj90,war135,war,war,war,war,war,war,war,wrj90,war-135,war,war,war,war,war,war,war,warj,war,war,war,war,war,war,war,war,wrj180,war-45,war,war,war,war,war,war,war,wrj-90,war-45,war,war,war,war,war,war,war,warj45,war-135,wr,wr,wr,wr,wr,wr,wr
+# best 115 war135,war,war,war,wrj90,war135,war,war,war,war,war,war,war,war,war,war,wrj90,wr,wr,wr,wr,wr,wr,wr,wr,wrj5.753891,war50.75389,war,war,war,war,war,war,war,war0,warj,wr-101.71777,wr,wr,wr,wr,wr,wr,wr,war-45,wrj141.8378,war-75.5796,war,war,war,war,war,war,war,wrj-45,wr-90,wr,wr,wr,wr,wr,wr,wr,war-135,war-180,wrj,war-135,war,war,war,war,war,war,war,war,war,war,wrj-180,wr,wr,wr,wr,wr,wr,wr,wr,wrj65.75267,war110.75267,war,war,war,war,war,war,war,war-180,war135,warj,war0,war,war,war,war,war,war,war,wrj6.3826776,war51.38268,war,war,war,war,war,war,war
 start 0 0 0
-goal 0 6 -4
-fill -2 0 -2  -2 6 -2
+goal -4 11 2
+stone -2 0 2
 stone -2 1 0
+stone -2 1 2
 stone -4 2 0
-stone -4 3 -2
-stone -4 4 -4
-stone -2 5 -4
+stone -2 2 2
+stone -4 3 2
+stone -2 3 2
+stone -2 4 2
+stone -4 4 4
+stone -2 5 2
+stone -2 5 4
+stone -2 6 2
+stone 0 6 4
+stone -2 7 2
+stone 0 7 2
+stone 0 8 0
+stone -2 8 2
+stone -2 9 0
+stone -2 9 2
+stone -4 10 0
+stone -2 10 2
+stone -2 11 2

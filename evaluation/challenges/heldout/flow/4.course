@@ -1,17 +1,12 @@
 # Flow 4
 # Stepping stones along a gentle curve.
-# best 156 wrj-5.572198,war39.427803,war,war,war,war,war,war,war,war,war,war,wrj-5.572359,war39.42764,war,war,war,war,war,war,war,war,war,war,wrj-93.88199,war8.220179,war,war,war,war,war,war,war,war,war,war,wrj-46.278225,war-1.2782264,war,war,war,war,war,war,war,war,war,war,wrj-44.68459,war0.31540886,war,war,war,war,war,war,war,war,war,war,wrj11.269167,war56.269165,war,war,war,war,war,war,war,war,war,war,wrj-52.141163,war88.987816,war,war,war,war,war,war,war,war,war,war,wrj39.632694,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj-3.9453194,war137.9868,war,war,war,war,war,war,war,war,war,war,wrj32.933006,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj9.265687,war54.265686,war,war,war,war,war,war,war,war,war,war,wrj0,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj-90,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
+# best 93 war,war,war,war,wrj-29.111073,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,war45,wrj-19.67201,war25.32799,war,war,war,war,war,war,war,war,war,war,war0,wrj-4.4240465,war11.88905,war,war,war,war,war,war,war,war,war,war,war-45,war,war,wrj-74.16145,war-29.161453,war,war,war,war,war,war,war,war,war,war,wrj-90,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj-29.355495,war15.644505,war,war,war,war,war,war,war,war,war,war,wrj0,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
 start 0 0 0
-goal 4 0 41
-stone 1 0 3
-stone 1 0 6
-stone 3 0 9
+goal 17 0 19
+stone 2 0 1
+stone 3 0 4
+stone 4 0 8
 stone 6 0 12
-stone 9 0 15
-stone 9 0 18
-stone 10 0 22
-stone 8 0 25
-stone 6 0 28
-stone 3 0 31
-stone 2 0 35
-stone 1 0 39
+stone 10 0 13
+stone 13 0 13
+stone 17 0 16

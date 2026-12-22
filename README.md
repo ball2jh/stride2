@@ -74,15 +74,14 @@ and a search may run slightly over. `upper unknown` means no route was found
 in that search.
 Some courses also have a [lower bound](engine/BOUNDS.md).
 
-Three searches share the budget. Each route they find is simulated before it
+Several searches share the budget. Each route they find is simulated before it
 counts.
 
 1. The [guess](engine/src/search.rt) tries single players. It picks takeoff
    times and steers at launches, contacts and impacts, using
    [jump geometry](engine/src/search/aim.rt) and a
    [terrain map](engine/src/search/terrain.rt) of the cost to the goal. It
-   finds a first route in milliseconds and gets the first 100,000 steps, or
-   half of a larger budget.
+   finds a first route in milliseconds.
 2. The [relay](engine/src/search/relay.rt) shortens a long route in stretches,
    each starting from where the last one left the player.
 3. The [refinement](engine/src/search/refine.rt) moves whole
@@ -91,6 +90,13 @@ counts.
    small [solver](engine/src/reach.rt) finds how far it reaches. This finds the
    fastest routes. [Exact inputs](engine/src/search/plan.rt) follow by aiming
    again after every tick.
+
+From 6,000,000 steps up, and if the course is not too large, the
+[clock](engine/src/search/clock.rt) works backwards from the goal first. It
+finds the least time left from every place and speed. A
+[crowd](engine/src/search/crowd.rt) of simulated players then follows it, and
+the sets use it to tell which of them are worth keeping. The last share always
+goes to sets without the clock, since it can be wrong.
 
 ## Measure the planner
 

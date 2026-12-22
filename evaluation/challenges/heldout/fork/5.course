@@ -1,58 +1,18 @@
 # Fork 5
 # A tempting line of stones toward the goal is a dead end.
-# best 136 wrj-55.250294,war-10.594518,war-10.777509,war-10.981439,war-11.209312,war-11.464186,war-11.750602,war-12.073775,war-12.439565,war-12.854504,war-13.330453,war-13.877473,wrj-59.513783,war-15.525819,war-16.02575,war-16.558424,war-17.124592,war-17.724634,war-18.356987,war-19.021114,war-19.71261,war-20.425814,war-21.154833,war-21.893913,wrj-58.860497,war-14.321235,war-14.658379,war-15.043991,war-15.486704,war-15.998398,war-16.593338,war-17.289797,war-18.112335,war-19.09382,war-20.278133,war-21.727001,wrj-68.52919,war-25.819613,war-27.470186,war-29.328615,war-31.423874,war-33.784847,war-36.445263,war-39.436485,war-42.788723,war-46.52766,war-50.663498,war-55.193108,wrj-100.18977,war-55.189774,war,war,war,war,war,war,war,war,war,war,wrj-163.54411,war-118.54411,war,war,war,war,war,war,war,war,war,war,wrj-151.75229,war-106.75228,war,war,war,war,war,war,war,war,war,war,wrj-157.42656,war-112.49494,war-112.54847,war-112.60975,war-112.68046,war-112.76239,war-112.858,war-112.97066,war-113.10425,war-113.2648,war-113.46024,war-113.70175,wrj-159.00644,war-114.39078,war-114.680466,war-115.01347,war-115.39842,war-115.84712,war-116.375885,war-116.99997,war-117.74999,war-118.65653,war-119.77255,war-121.19825,wrj-167.35962,war-123.87982,war-125.01109,war-126.32535,war-127.862236,war-129.67084,war-131.81636,war-134.383,war222.52705,war218.7706,war214.17984,war208.56435,wrj163.56654,war208.60922,war208.6145,war208.62024,war208.62622,war208.63248,war208.63908,war208.6454,war208.65193,war208.65857,war208.66515,war208.67134,war208.67674,war208.70471,war208.74547,war208.8316
+# best 120 wrj135,war180,war,war,war,war,war,war,war,war,war,war,wrj135,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj144.03241,war59.141685,war,war,war,war,war,war,war,war,war,war,wrj80.3064,war125.3064,war,war,war,war,war,war,war,war,war,war,wrj51.13987,war96.13987,war,war,war,war,war,war,war,war,war,war,wrj36.061157,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj-24.413902,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj2.876189,war47.87619,war,war,war,war,war,war,war,war,war,war,wrj0,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
 start 0 0 0
-goal 25 0 -18
-stone 26 0 -18
-stone 25 0 -17
-fill 26 0 -16  26 0 -14
-stone 25 0 -15
-stone 27 0 -15
-fill 17 0 -13  17 0 -12
-fill 15 0 -12  16 0 -11
-stone 18 0 -12
-stone 14 0 -11
-fill 27 0 -11  27 0 -7
-fill 12 0 -10  12 0 -8
-stone 15 0 -10
-stone 26 0 -10
-stone 11 0 -9
-stone 13 0 -9
-fill 10 0 -8  10 0 -6
-stone 9 0 -7
-stone 26 0 -7
-stone 28 0 -7
-fill 7 0 -6  7 0 -4
-fill 5 0 -5  5 0 -3
-stone 8 0 -5
-stone 4 0 -4
-stone 6 0 -4
-fill 25 0 -4  25 0 -2
-fill 2 0 -3  2 0 -2
-stone 24 0 -3
-stone 26 0 -3
-stone 1 0 -2
-stone 3 0 -2
-stone 0 0 -1
-stone -1 0 0
-stone 1 0 0
-fill 21 0 0  22 0 0
-stone 0 0 1
-fill 2 0 1  2 0 3
-stone 1 0 2
-stone 3 0 2
-fill 20 0 3  21 0 3
-fill 5 0 4  6 0 4
-fill 9 0 4  9 0 6
-stone 20 0 4
-stone 8 0 5
-stone 10 0 5
-fill 19 0 6  19 0 8
-fill 12 0 7  12 0 9
-stone 18 0 7
-stone 20 0 7
-stone 13 0 8
-fill 17 0 9  17 0 11
-fill 14 0 10  14 0 11
-stone 16 0 10
-stone 18 0 10
+goal -20 0 9
+stone -10 0 -9
+stone -14 0 -8
+stone -7 0 -7
+stone -17 0 -6
+stone -4 0 -4
+stone -20 0 -3
+stone -2 0 -2
+stone -19 0 1
+stone -3 0 1
+stone -5 0 2
+stone -8 0 4
+stone -19 0 5
+stone -11 0 5
