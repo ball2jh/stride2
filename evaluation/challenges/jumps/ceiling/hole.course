@@ -1,6 +1,6 @@
 # Ceiling: hole
 # Jump up through a one-block hole onto the floor above.
-# best 41 war45,war,war,war,war,wrj0,war45,war,war,war,war,wr90,wr,wr,warj-90,war135,war,war,war,war,war45,war,war,warj0,war90,war45,war,war,war,war,war,war,warj90,war0,war,war,war,war,wr,wr,wr
+# best 40 wr-1.3727536,wr-1.4300061,wr-1.5121633,wr-1.6244367,wrj-1.7620233,wr-2.556805,wr-2.7367725,wr-3.0246298,wr-3.5396218,sa130.30878,sa129.1076,sa108.94527,x-180,j,x,sa-31.561312,x180,sa310.65683,sa309.77817,x180,x,sa255.22269,j0,sa82.68537,sa94.902664,sa121.89509,sa162.88387,sa181.69928,sa191.34132,sa162.25089,war134.97281,saj204.70714,war130.02895,war51.04859,war-41.195934,war-44.1721,war-44.17278,war-44.17396,war-44.171703,war-44.1733
 start 0 0 0
 goal 0 4 6
 fill -3 0 0  -1 0 6

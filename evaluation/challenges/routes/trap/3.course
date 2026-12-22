@@ -1,6 +1,6 @@
 # Trap 3
 # A direct line of stones leads nowhere near the real route.
-# best 41 war135,war,war,war,war,wrj90,war135,war,war,war,war,war,war,war,war,war,war,wrj90,war135,war,war,war,war,war,war,war,war,war,war,wrj135.0421,war35.386105,war,war,war,war,war,war,war,war,war,war
+# best 41 war135,war,war,war90,war135,wrj90.817894,war135.8179,war,war,war,war,war,war,war,war,war,war,wrj92.11382,war137.11383,war,war,war,war,war,war,war,war,war,war,wrj141.21992,war40.063282,war,war,war,war,war,war,war,war,war,war
 start 0 0 0
 goal -11 0 0
 stone -8 0 0

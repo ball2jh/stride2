@@ -1,5 +1,5 @@
 # Basic: corner
 # Two blocks that touch at one corner.
-# best 3 war,war,wr-45
+# best 2 war,war
 start 0 0 0
 goal 1 0 1

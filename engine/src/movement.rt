@@ -20,12 +20,14 @@ pub struct State {
     pub grounded: bool,
 }
 
+// Standing still. Gravity pulls on a standing player too, and the floor holds
+// it back on every tick.
 pub(crate) const START: State = State {
     x: 0.5,
     y: 1.0,
     z: 0.5,
     vx: 0.0,
-    vy: 0.0,
+    vy: -0.0784000015258789,
     vz: 0.0,
     grounded: true,
 };

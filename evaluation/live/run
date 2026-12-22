@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+# Play recorded routes in a real Minecraft client and server, off screen.
+#   run [--rate TPS] [--jobs N] [--damage] [--watch] [COURSE]...
+# Each job is a separate copy of the game, with its own folder in scratch/live.
+# --watch opens a window instead.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+root=$PWD
+jdk=${STRIDE_JDK:-/usr/lib/jvm/java-25-openjdk}
+version=26.4.1
+rate=20 jobs=1 damage=false watch=false paths=()
+while (($#)); do
+    case $1 in
+        --rate) rate=$2; shift 2 ;;
+        --jobs) jobs=$2; shift 2 ;;
+        --damage) damage=true; shift ;;
+        --watch) watch=true; shift ;;
+        *) if [[ -e evaluation/challenges/$1 ]]; then paths+=("evaluation/challenges/$1"); else paths+=("$1"); fi; shift ;;
+    esac
+done
+((${#paths[@]})) || paths=(evaluation/challenges)
+mapfile -t courses < <(find "${paths[@]}" -name '*.course' -exec grep -lE '^# best [0-9]' {} + | sort | xargs -r realpath)
+((${#courses[@]})) || { echo "live: no recorded routes in ${paths[*]}" >&2; exit 2; }
+live=$root/scratch/live
+game=$root/scratch/vanilla/$version
+[[ -f $game/launcher.json ]] || { echo "live: run ./stride vanilla first" >&2; exit 1; }
+mkdir -p "$live"/{libs,assets/indexes,assets/objects,mod}
+
+# Every download is pinned by the hash its publisher gives.
+fetch() {
+    if printf '%s  %s\n' "$1" "$3" | sha1sum --check --status 2>/dev/null; then return; fi
+    mkdir -p "$(dirname "$3")"
+    curl --fail --silent --show-error --retry 3 "$2" -o "$3.part"
+    printf '%s  %s\n' "$1" "$3.part" | sha1sum --check --quiet
+    mv "$3.part" "$3"
+}
+export -f fetch
+while read -r hash url; do
+    fetch "$hash" "$url" "$live/libs/${url##*/}"
+done <"$root/evaluation/live/libraries"
+read -r hash id url < <(jq -r '.assetIndex | [.sha1, .id, .url] | @tsv' "$game/launcher.json")
+fetch "$hash" "$url" "$live/assets/indexes/$id.json"
+# Fonts, text and icons. Nobody listens, so skip the sounds.
+jq -r '.objects | to_entries[] | select(.key | test("sounds/") | not) | .value.hash' "$live/assets/indexes/$id.json" |
+    sort -u | xargs -P 8 -I{} bash -c 'h={}; fetch $h https://resources.download.minecraft.net/${h:0:2}/$h "$0/assets/objects/${h:0:2}/$h"' "$live"
+
+./stride bazel build //evaluation/plan 2>/dev/null
+vanilla=$(cut -f3 "$game/artifacts" | sed "s|^|$game/|" | paste -sd:)
+loader=$(printf '%s:' "$live"/libs/*.jar)
+rm -rf "$live/mod" && mkdir -p "$live/mod"
+"$jdk/bin/javac" -proc:none -cp "$vanilla:$loader" -d "$live/mod" evaluation/live/*.java evaluation/live/mixin/*.java
+cp evaluation/live/*.json "$live/mod"
+"$jdk/bin/jar" --create --file "$live/stride-live.jar" -C "$live/mod" .
+
+play() {
+    local dir=$live/game$1
+    rm -rf "$dir/saves" "$dir/report"
+    mkdir -p "$dir/mods"
+    cp "$live/stride-live.jar" "$dir/mods"
+    cat >"$dir/options.txt" <<OPTIONS
+autoJump:false
+sprintWindow:0
+toggleSprint:false
+toggleCrouch:false
+pauseOnLostFocus:false
+onboardAccessibility:false
+tutorialStep:none
+narrator:0
+soundCategory_master:0.0
+renderDistance:10
+simulationDistance:10
+maxFps:120
+OPTIONS
+    printf '%s\n' "${courses[@]}" | awk -v n="$jobs" -v i="$1" 'NR % n == i' >"$dir/courses"
+    show=(gamescope --backend headless -W 854 -H 480 --)
+    if $watch; then show=(); fi
+    cd "$dir"
+    # gamescope may crash on the way out.
+    { "${show[@]}" "$jdk/bin/java" -Xmx3g -XX:StackShadowPages=32 --enable-native-access=ALL-UNNAMED \
+        --add-exports java.base/jdk.internal.misc=ALL-UNNAMED \
+        -Dstride.plan="$root/scratch/bazel-bin/evaluation/plan/plan" -Dstride.courses="$dir/courses" \
+        -Dstride.report="$dir/report" -Dstride.rate="$rate" -Dstride.damage="$damage" \
+        -cp "$vanilla:$loader" net.fabricmc.loader.impl.launch.knot.KnotClient \
+        --username Stride --version $version --gameDir "$dir" --assetsDir "$live/assets" --assetIndex "$id" \
+        --uuid 00000000000000000000000000000001 --accessToken 0 --width 854 --height 480 >"$dir/log" 2>&1 || true; } 2>/dev/null
+}
+((jobs <= ${#courses[@]})) || jobs=${#courses[@]}
+for ((i = 0; i < jobs; i++)); do play "$i" & done
+wait
+for ((i = 0; i < jobs; i++)); do cat "$live/game$i/report" 2>/dev/null || true; done >"$live/report"
+awk -F'\t' -v all=${#courses[@]} '{ n++; if ($3 == $2) same++; if ($4 == "reached") won++; else print "missed " $1 ": " $5 " " $6 }
+    END { printf "%d of %d routes played, %d reached the goal, %d matched the planner on every tick\n", n, all, won, same
+          exit n != all }' "$live/report" || { echo "live: a game stopped early, see $live/game*/log" >&2; exit 1; }

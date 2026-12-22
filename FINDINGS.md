@@ -48,6 +48,15 @@ Most of these are pinned in [findings.rt](engine/src/tests/findings.rt).
   With that one formula swapped, the older Stride and Shakey simulators, each
   written separately for 26.2, matched this engine on all 124,900 ticks of
   437 recorded routes and 1,353 random ones.
+- **Standing still is not motionless.** A resting player carries the downward
+  speed of one tick of gravity, and the floor holds it back. We used to start
+  from zero, which made the first walking tick leave the ground: a state no
+  player can be in. From the real start, 83 of 83 recorded jumps and
+  routes that open with a jump still worked, but only 47 of 160 that open by
+  walking.
+- **The live game follows the model exactly.** All 438 recorded routes, 43,871
+  ticks, played in a real client on a real server without fall damage, had the
+  same position, speed and ground bits on every tick.
 - **Damage would disturb some routes in live play.** The server answers a
   damaging fall by sending back its own idea of the player's speed, a tick or
   two late. 25 of 437 recorded routes land such a fall before they finish. The model has
@@ -169,6 +178,11 @@ favour.
 - **Be greedy, then honest.** Doubling the assumed travel time finds a route
   quickly. Starting again at sprint-jump speed finds much shorter ones for
   the same total cost.
+- **Old routes can be grafted onto a new start.** After the start changed,
+  replanning left 37 of 438 routes slower than before. Solving for opening
+  angles that meet the old route's place and speed a few ticks in, then
+  keeping the rest, saved 36 of them in under a second. A route survives a
+  small disturbance if there are a few free ticks before the next hard jump.
 
 Tried on the challenges and left out:
 

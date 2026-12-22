@@ -1,6 +1,6 @@
 # Height: up 1 step
 # Jump up one block with no gap.
-# best 29 war45,war,war,war,war,wrj0,war45,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,wr0,wr,wr
+# best 28 war39.874844,war39.870903,war39.86569,war39.858524,war39.848656,war39.83589,war39.8208,wrj-5.194488,war39.785904,war39.777378,war39.767567,war39.756058,war39.742306,war39.725544,war39.705044,war39.679596,war39.64734,war39.604702,war39.54673,wrj-5.5363913,wr-5.830274,wr-5.9267797,wr-6.068136,wr-6.294341,wr-6.7091236,wr-7.6637907,sa123.40237,x0
 start 0 0 0
 goal 0 1 9
 fill -1 0 0  -1 0 8

@@ -1,6 +1,6 @@
 # Ceiling: tunnel
 # Run a long tunnel two blocks high. Bumping the ceiling keeps jumps short and fast.
-# best 52 war45,war,war,war,war,wrj0,war45,wrj0,war45,war,wrj0,war45,war,wrj0,war45,war,wrj0,war45,war,wrj0,war45,war,wrj0,war45,war,wrj0,war45,war,wrj0,war45,war,wrj0,war45,war,wrj0,war45,war,wrj0,war45,war,wrj0,war45,war,wrj0,war45,war,wrj0,war45,war,wrj0,war45,war
+# best 51 war45,war,war,war,wrj0,war45,wrj0,war45,war,wrj0,war45,war,wrj0,war45,war,wrj0,war45,war,wrj0,war45,war,wrj0,war45,war,wrj0,war45,war,wrj0,war45,war,wrj0,war45,war,wrj0,war45,war,wrj0,war45,war,wrj0,war45,war,wrj0,war45,war,wrj0,war45,war,wrj0,war45,war
 start 0 0 0
 goal 0 0 24
 fill -1 0 0  -1 0 24

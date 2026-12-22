@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "id": "stride-live",
+  "version": "1",
+  "environment": "client",
+  "entrypoints": { "client": ["com.nettarion.stride.live.Live"] },
+  "mixins": ["stride-live.mixins.json"]
+}

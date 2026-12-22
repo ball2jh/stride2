@@ -1,6 +1,6 @@
 # Chain: stairs down
 # Descend six single blocks with 3-block gaps.
-# best 86 war45,war,wrj0,war45,war,war,war,war,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,wr135,wr,wr,wr,wr,wr,wr,wr,wrj0,war45,war,war,war,war,war0,war,war,war,war,war,war,war,wrj,war45,war,war,war,war,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,wr90,wr,wr,wr,wr,wr,wr,wr
+# best 85 war31.095,wrj-13.905,war48.285,war34.38,war20.475,war29.07,war60.165,war46.26,war32.355,war40.95,war49.545,war35.64,war44.235,war52.83,war38.925,wrj12.51,war33.615,war64.71,war73.305,war36.9,war-44.505,war54.09,war62.685,war26.28,war12.375,war43.47,war29.565,war15.66,war91.755,wrj5.175,war63.945,war27.54,war13.635,war22.23,war30.825,war39.42,war138.015,war56.61,war42.705,war28.8,war14.895,war68.49,war-102.915,wrj-2.16,war49.275,war57.87,war66.465,war75.06,war83.655,war47.25,war-11.655,war19.44,war28.035,war14.13,war45.225,war53.82,war84.915,wrj1.755,war102.105,war110.7,war74.295,war82.89,war-156.015,war32.58,war131.175,war139.77,war35.865,war44.46,war53.055,war61.65,war47.745,wrj-5.58,war132.435,war96.03,war14.625,war158.22,war-125.685,war62.91,war-18.495,war80.1,war21.195,war74.79,war-96.615,war-20.52,war-146.925
 start 0 0 0
 goal 0 -6 24
 stone 0 -5 20

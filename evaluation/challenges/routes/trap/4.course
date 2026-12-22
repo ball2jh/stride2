@@ -1,6 +1,6 @@
 # Trap 4
 # A direct line of stones leads nowhere near the real route.
-# best 30 war90,war,wr53.31825,wr53.394783,wrj47.15355,war118.56457,war,war,war,war,war,war,war,war,war,war,wrj45,wr50.710957,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,war90,wr46.126984
+# best 29 war90,war,wr53.40737,wr53.504753,wrj59.018967,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj51.030827,war96.03082,war,war,war,war,war,war,war,war,war,war,wr44.943554
 start 0 0 0
 goal -8 0 6
 stone 2 0 2

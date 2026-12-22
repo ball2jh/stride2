@@ -1,6 +1,6 @@
 # Linear: gap 4
 # Run and jump a 4-block gap.
-# best 40 war45,war,war,war,wrj0,war45,war,war,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,war,war,war,war,war,war
+# best 39 wr-3.5557208,war41.444187,war41.441994,wrj-3.5599442,war41.43688,war41.43614,war41.43527,war41.43425,war41.43305,war41.43163,war41.430084,war41.42821,war41.425926,war41.42324,war41.41985,wrj-3.5843658,war41.40549,war41.40118,war41.39627,war41.390583,war41.383892,war41.375908,war41.366493,war41.354816,war41.340626,war41.32247,war41.29879,wrj-3.732935,war41.165836,wr-3.8764064,wr-3.9153924,wr-3.9677994,wr-4.041931,wr-4.151073,wr-4.327446,wr-4.654145,sa129.56334,wr-5.8541107,x0
 start 0 0 0
 goal 0 0 13
 fill -1 0 0  -1 0 8

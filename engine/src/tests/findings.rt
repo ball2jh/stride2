@@ -9,12 +9,11 @@ use crate::{Block, Course, World, SPAWN};
 fn a_step_can_stay_grounded_entirely_over_void() {
     let layout = "start 0 0 0\nstone 2 0 0\ngoal 4 0 3";
     let c = Course::parse(layout).unwrap();
-    let before = run(&c, SPAWN, "war-45,war,war45,war,war-45,war45,war-45,war");
-    let after = run(&c, before, "war-45");
-    for p in [before, after] {
-        // North edge of the footprint. The stone ends at z = 1.
-        assert!(p.motion.grounded && p.motion.z - 0.3 < 1.03);
-    }
+    let before = run(&c, SPAWN, "war-45,war45,war0,war45,war-45,war,war");
+    let after = run(&c, before, "war0");
+    // The stones hold a player up to x = 1.3, and from x = 1.7 up to z = 1.3.
+    assert!(before.motion.x > 1.5 && before.motion.x < 1.6);
+    assert!(after.motion.x > 1.7 && after.motion.z > 1.3);
     assert!(after.motion.grounded && after.motion.y == 1.0);
     assert!(c.reached(run(&c, after, "wrj-45,war0,war,war,war,war,war,war,war,war,war,war")));
     // Without the stone the same tick falls.
@@ -26,8 +25,8 @@ fn a_step_can_stay_grounded_entirely_over_void() {
 fn a_jump_can_start_beyond_the_edge() {
     // The floor ends at z = 2, so it holds a player up to z = 2.3.
     let c = Course::parse("start 0 0 0\nstone 0 0 1\ngoal 0 0 9").unwrap();
-    let p = run(&c, SPAWN, "war45,war,war,war,war,war,war,war,war");
-    assert!(p.motion.grounded && p.motion.z > 2.5);
+    let p = run(&c, SPAWN, "war45,war,war,war,war,war,war,war");
+    assert!(p.motion.grounded && p.motion.z > 2.4);
     assert!(run(&c, p, "wrj").motion.y > 1.4);
     assert!(run(&c, p, "war45").motion.y < 1.0);
 }

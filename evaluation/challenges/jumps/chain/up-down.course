@@ -1,6 +1,6 @@
 # Chain: up down
 # Alternate one block up and one block down.
-# best 48 war45,war,wrj0,war45,war,war,war,war,war,war,war,warj0,war90,war,war,war,war,war45,war,war,war,war,war,war,war,warj0,war45,war,war,war,war,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,wr0,wr,wr
+# best 47 war76.095,wrj8.595,war70.785,war34.38,war65.475,war29.07,war37.665,war46.26,war54.855,war108.45,wrj-8.9775,war103.14,war21.735,war30.33,war61.425,war47.52,war11.115,war64.71,war50.805,war36.9,war45.495,war54.09,war40.185,war48.78,wrj-5.0625,war43.47,war52.065,war38.16,war91.755,war55.35,war41.445,war50.04,war36.135,war44.73,war53.325,war39.42,war48.015,war34.11,wrj10.1025,war28.8,war37.395,war45.99,war54.585,war63.18,war-130.725,war57.87,war-136.035
 start 0 0 0
 goal 0 1 15
 stone 0 0 6

@@ -42,7 +42,7 @@ pub record State : Type 0 where
     pub ground : Bool
 
 abbrev pub spawn : State
-spawn = record { y = one; vy = nil_speed; ground = true }
+spawn = record { y = one; vy = gravity nil_speed; ground = true }
 
 abbrev pub goal : Float → State → Bool
 goal target p = p.ground && eq p.y target

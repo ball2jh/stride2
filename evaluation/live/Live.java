@@ -1,0 +1,279 @@
+package com.nettarion.stride.live;
+
+import java.io.PrintWriter;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import net.fabricmc.api.ClientModInitializer;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.gamerules.GameRules;
+import net.minecraft.world.level.levelgen.WorldDimensions;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+
+import static java.lang.Double.doubleToRawLongBits;
+
+/**
+ * Plays recorded routes in the real client, against a real server, and reports
+ * the first tick on which the game disagrees with the planner. It only presses
+ * keys and turns the view. Minecraft moves the player.
+ */
+public final class Live implements ClientModInitializer {
+    record Input(String keys, float yaw, long[] state, boolean ground) {}
+
+    record Course(String name, List<BlockPos> stones, BlockPos goal, List<Input> route) {}
+
+    private enum Phase { LOADING, BUILDING, SETTLING, RUNNING, DONE }
+
+    private static final String PLAN = System.getProperty("stride.plan");
+    private static final boolean DAMAGE = Boolean.getBoolean("stride.damage");
+    public static final float RATE = Float.parseFloat(System.getProperty("stride.rate", "20"));
+    // Give up on a course that does not appear within this many ticks.
+    private static final int PATIENCE = 400;
+
+    private static final List<Path> files = new ArrayList<>();
+    private static PrintWriter report;
+    private static Phase phase = Phase.LOADING;
+    private static Course course;
+    private static List<BlockPos> old = List.of();
+    private static CompletableFuture<Void> building;
+    private static int next, waited, tick, matched;
+    // Ticks since a teleport arrived. The server repeats one it thinks was
+    // lost, and a repeat arriving late would spoil a run.
+    private static int quiet;
+    private static boolean reached;
+    private static String differs;
+    private static final List<String> writes = new ArrayList<>();
+
+    @Override
+    public void onInitializeClient() {
+        try {
+            for (String line : Files.readAllLines(Path.of(System.getProperty("stride.courses")))) {
+                files.add(Path.of(line));
+            }
+            report = new PrintWriter(Files.newBufferedWriter(Path.of(System.getProperty("stride.report"))), true);
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    public static void game(Minecraft game) {
+        if (phase == Phase.LOADING) {
+            if (game.level == null && game.isGameLoadFinished() && waited++ == 40) {
+                game.createWorldOpenFlows().createFreshLevel("live", new LevelSettings("live", GameType.SURVIVAL,
+                                new LevelSettings.DifficultySettings(Difficulty.NORMAL, false, false), true,
+                                WorldDataConfiguration.DEFAULT),
+                        new WorldOptions(0, false, false), Live::flat, game.gui.screen());
+            }
+            // By now the teleport of joining has arrived too.
+            if (game.player != null && game.player.tickCount > 20 && game.getSingleplayerServer() != null) begin(game);
+        }
+    }
+
+    // Its ground lies at -61, below every course.
+    private static WorldDimensions flat(HolderLookup.Provider data) {
+        return data.lookupOrThrow(Registries.WORLD_PRESET).getOrThrow(WorldPresets.FLAT).value().createWorldDimensions();
+    }
+
+    private static void begin(Minecraft game) {
+        release(game);
+        if (next == files.size()) {
+            phase = Phase.DONE;
+            report.close();
+            // Nothing here is worth saving, and an orderly exit can hang.
+            Runtime.getRuntime().halt(0);
+            return;
+        }
+        try {
+            course = read(files.get(next++));
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+        var stones = course.stones;
+        var last = old;
+        old = stones;
+        var server = game.getSingleplayerServer();
+        building = CompletableFuture.runAsync(() -> build(server, last, stones), server);
+        phase = Phase.BUILDING;
+        waited = 0;
+    }
+
+    private static void build(MinecraftServer server, List<BlockPos> last, List<BlockPos> stones) {
+        var level = server.overworld();
+        var rules = level.getGameRules();
+        rules.set(GameRules.SPAWN_MOBS, false, server);
+        rules.set(GameRules.ADVANCE_WEATHER, false, server);
+        rules.set(GameRules.IMMEDIATE_RESPAWN, true, server);
+        rules.set(GameRules.FALL_DAMAGE, DAMAGE, server);
+        server.tickRateManager().setTickRate(RATE);
+        for (var p : last) level.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+        for (var p : stones) level.setBlock(p, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
+        ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+        place(player);
+    }
+
+    private static void place(ServerPlayer player) {
+        player.setHealth(player.getMaxHealth());
+        player.getFoodData().setFoodLevel(20);
+        player.getFoodData().setSaturation(20);
+        player.teleportTo(0.5, 1, 0.5);
+        player.fallDistance = 0;
+    }
+
+    // The client has every nearby block, and the player stands still at the start.
+    private static boolean settled(LocalPlayer player) {
+        if (player.getX() != 0.5 || player.getY() != 1 || player.getZ() != 0.5 || !player.onGround()) return false;
+        var v = player.getDeltaMovement();
+        if (v.x != 0 || v.z != 0 || player.isSprinting()) return false;
+        for (var p : course.stones) {
+            if (Math.abs(p.getX()) < 100 && Math.abs(p.getZ()) < 100
+                    && !player.level().getBlockState(p).is(Blocks.STONE)) return false;
+        }
+        return true;
+    }
+
+    public static void before(LocalPlayer player) {
+        var game = Minecraft.getInstance();
+        if (phase == Phase.BUILDING && building.isDone()) {
+            building.join();
+            phase = Phase.SETTLING;
+            waited = quiet = 0;
+        }
+        if (phase == Phase.SETTLING) {
+            if (++waited > PATIENCE) {
+                tick = matched = 0;
+                reached = false;
+                writes.clear();
+                differs = "never settled at " + player.position() + " ground " + player.onGround();
+                finish(game);
+                return;
+            }
+            // The first move keeps the speed from before. Repeat it once at rest.
+            if (++quiet > 20 && !settled(player)) {
+                quiet = 0;
+                var server = game.getSingleplayerServer();
+                server.execute(() -> place(server.getPlayerList().getPlayers().getFirst()));
+            }
+            if (quiet > 10 && settled(player)) {
+                phase = Phase.RUNNING;
+                tick = matched = 0;
+                reached = false;
+                differs = null;
+                writes.clear();
+            }
+        }
+        if (phase == Phase.RUNNING) {
+            var input = course.route.get(tick);
+            player.setYRot(input.yaw);
+            player.setXRot(0);
+            press(game, input.keys);
+        } else {
+            release(game);
+        }
+    }
+
+    public static void after(LocalPlayer player) {
+        if (phase != Phase.RUNNING) return;
+        var game = Minecraft.getInstance();
+        var input = course.route.get(tick++);
+        var v = player.getDeltaMovement();
+        double[] now = {player.getX(), player.getY(), player.getZ(), v.x, v.y, v.z};
+        boolean same = player.onGround() == input.ground;
+        for (int i = 0; i < 6; i++) same &= doubleToRawLongBits(now[i]) == input.state[i];
+        if (same && differs == null) {
+            matched++;
+        } else if (differs == null) {
+            var want = new StringBuilder();
+            for (long bits : input.state) want.append(Double.longBitsToDouble(bits)).append(' ');
+            differs = "tick " + tick + " expected " + want + input.ground + " got "
+                    + java.util.Arrays.toString(now) + ' ' + player.onGround();
+        }
+        var g = course.goal;
+        reached |= player.onGround() && Math.abs(player.getY() - g.getY() - 1) < 1e-6
+                && player.getX() > g.getX() - 0.3 && player.getX() < g.getX() + 1.3
+                && player.getZ() > g.getZ() - 0.3 && player.getZ() < g.getZ() + 1.3;
+        if (tick == course.route.size()) finish(game);
+    }
+
+    private static void finish(Minecraft game) {
+        report.printf("%s\t%d\t%d\t%s\t%s\t%s%n", course.name, course.route.size(), matched,
+                reached ? "reached" : "missed", differs == null ? "-" : differs, writes.isEmpty() ? "-" : writes);
+        begin(game);
+    }
+
+    /** A teleport reached the client. */
+    public static void moved() {
+        quiet = 0;
+        wrote(-1, "place");
+    }
+
+    /** Something the server sent changed the player, or could have. */
+    public static void wrote(int id, String what) {
+        var game = Minecraft.getInstance();
+        if (phase != Phase.RUNNING || !game.isSameThread()) return;
+        if (id >= 0 && id != game.player.getId()) return;
+        writes.add("after " + tick + ": " + what);
+    }
+
+    private static void press(Minecraft game, String held) {
+        var keys = game.options;
+        KeyMapping[] all = {keys.keyUp, keys.keyDown, keys.keyLeft, keys.keyRight, keys.keySprint, keys.keyJump};
+        for (int i = 0; i < 6; i++) all[i].setDown(held.indexOf("wsadrj".charAt(i)) >= 0);
+        keys.keyShift.setDown(false);
+    }
+
+    private static void release(Minecraft game) {
+        press(game, "");
+    }
+
+    // A course file, and what the planner expects on every tick of its route.
+    private static Course read(Path file) throws Exception {
+        var stones = new ArrayList<BlockPos>();
+        BlockPos goal = null;
+        String route = null;
+        for (String line : Files.readAllLines(file)) {
+            if (line.startsWith("# best ") && !line.equals("# best unknown")) route = line.split(" ")[3];
+            String text = line.split("#", 2)[0].trim();
+            if (text.isEmpty()) continue;
+            String[] parts = text.split("\\s+");
+            int[] v = new int[parts.length - 1];
+            for (int i = 0; i < v.length; i++) v[i] = Integer.parseInt(parts[i + 1]);
+            int far = parts[0].equals("fill") ? 3 : 0;
+            for (var p : BlockPos.betweenClosed(v[0], v[1], v[2], v[far], v[far + 1], v[far + 2])) {
+                stones.add(p.immutable());
+            }
+            if (parts[0].equals("goal")) goal = new BlockPos(v[0], v[1], v[2]);
+        }
+        var process = new ProcessBuilder(PLAN, file.toString(), "--replay", route)
+                .redirectError(ProcessBuilder.Redirect.INHERIT).start();
+        var expected = new String(process.getInputStream().readAllBytes()).lines().toList();
+        if (process.waitFor() != 0) throw new IllegalStateException("Cannot replay " + file);
+        String[] words = route.split(",");
+        var inputs = new ArrayList<Input>();
+        float yaw = 0;
+        for (int t = 0; t < words.length; t++) {
+            String keys = words[t].replaceAll("[^a-z].*", "");
+            if (keys.length() < words[t].length()) yaw = Float.parseFloat(words[t].substring(keys.length()));
+            String[] parts = expected.get(t).split(" ");
+            long[] state = new long[6];
+            for (int i = 0; i < 6; i++) state[i] = Long.parseLong(parts[i + 1]);
+            inputs.add(new Input(keys, yaw, state, parts[7].equals("1")));
+        }
+        return new Course(file.toString(), stones, goal, inputs);
+    }
+}

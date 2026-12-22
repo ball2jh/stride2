@@ -113,6 +113,8 @@ final class JumpWorld extends ClientLevel {
         set(player, LocalPlayer.class, "autoJumpEnabled", false);
         player.setPos(0.5, 1.0, 0.5);
         player.setOnGround(true);
+        // Gravity pulls on a standing player too.
+        player.setDeltaMovement(0, -0.0784000015258789, 0);
         return player;
     }
 

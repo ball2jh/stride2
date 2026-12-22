@@ -1,7 +1,7 @@
 # LC Bonus 1 2
 # Real map section. The start block is 4 33 16 in "LC Bonus 1".
 # Cut automatically, so it may not follow the intended path.
-# best 55 war-135,war,wr115.69151,war-135,wrj129.00389,war81.96827,war,war,war,war,war,war,war,wrj114.77809,war159.77809,war,war,war,war,war,war,war,war,war,war,wr118.19393,wrj118.45661,war163.4566,war,war,war,war,war,war,war,war,war,war,war,war,warj-180,war86.82219,war,war,war,war,war,war,war,war,war-72.95135,war,war,war,war
+# best 54 war-140.341012,wr162.751452,war-154.004025,wrj127.005012,war95.358768,war89.600517,war84.069609,war78.898551,war74.213586,war70.122044,war81.96827,war81.96827,wrj114.77809,war159.77809,war159.77809,war159.77809,war159.77809,war159.77809,war159.77809,war159.77809,war159.77809,war159.77809,war159.77809,war159.77809,wr118.19393,wrj118.45661,war163.4566,war163.4566,war163.4566,war163.4566,war163.4566,war163.4566,war163.4566,war163.4566,war163.4566,war163.4566,war163.4566,war163.4566,war163.4566,warj-180.0,war86.82219,war86.82219,war86.82219,war86.82219,war86.82219,war86.82219,war86.82219,war86.82219,war86.82219,war-72.95135,war-72.95135,war-72.95135,war-72.95135,war-72.95135
 start 0 0 0
 goal -12 -2 -6
 stone -11 -3 -7

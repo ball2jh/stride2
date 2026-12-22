@@ -1,6 +1,6 @@
 #![dialect(Rust)]
 
-use motion::{Course, Input, SPAWN, MAX_ROUTE, read_route, write_route};
+use motion::{Course, Input, Player, State, SPAWN, MAX_ROUTE, read_route, write_route};
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
@@ -14,17 +14,25 @@ fn main() -> ExitCode {
 }
 
 const USAGE: &str =
-    "Expected COURSE [--limit STEPS] [--horizon TICKS], COURSE --replay ROUTE or COURSE --verify ROUTE.";
+    "Expected COURSE [--from STATE] [--limit STEPS] [--horizon TICKS], COURSE [--from STATE] --replay ROUTE or COURSE --verify ROUTE.";
 
 fn run() -> Result<(), &'static str> {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let mut args: Vec<String> = std::env::args().skip(1).collect();
     let file = args.first().ok_or(USAGE)?;
     let text = std::fs::read_to_string(file).map_err(|_| "Cannot read course.")?;
     let course = Course::parse(&text)?;
+    let mut from = SPAWN;
+    // The bounds only cover the usual start.
+    let mut usual = true;
+    if args.len() > 2 && args[1] == "--from" {
+        from = state(&args[2])?;
+        args.drain(1..3);
+        usual = false;
+    }
     if args.len() == 3 && (args[1] == "--replay" || args[1] == "--verify") {
         let route = read_route(&args[2])?;
         return if args[1] == "--replay" {
-            replay(&course, &route)
+            replay(&course, from, &route)
         } else {
             verify(&course, &route)
         };
@@ -41,11 +49,11 @@ fn run() -> Result<(), &'static str> {
         }
         i += 2;
     }
-    let plan = course.plan(SPAWN, horizon, limit, |steps, route| {
+    let plan = course.plan(from, horizon, limit, |steps, route| {
         println!("route {} at {} --replay {}", route.len(), steps, write_route(route));
     })?;
     println!("steps {}", plan.steps);
-    let (lower, kind) = bound(&course);
+    let (lower, kind) = if usual { bound(&course) } else { (0, "") };
     match plan.best {
         Some(route) if lower > route.len() => return Err("Lower bound exceeded replay length."),
         Some(route) if lower > 0 => {
@@ -89,9 +97,40 @@ fn verify(course: &Course, route: &[Input]) -> Result<(), &'static str> {
     Ok(())
 }
 
+// A player as replay prints it: position and velocity bits, then ground,
+// sprint and hard wall hit.
+fn state(text: &str) -> Result<Player, &'static str> {
+    let mut words = text.split(',');
+    let mut bits = [0i64; 9];
+    for b in &mut bits {
+        *b = words
+            .next()
+            .ok_or(USAGE)?
+            .parse()
+            .map_err(|_| "Invalid state.")?;
+    }
+    let real = |i: usize| f64::from_bits(bits[i] as u64);
+    if words.next().is_some() || (0..6).any(|i| !real(i).is_finite()) {
+        return Err("Invalid state.");
+    }
+    Ok(Player {
+        motion: State {
+            x: real(0),
+            y: real(1),
+            z: real(2),
+            vx: real(3),
+            vy: real(4),
+            vz: real(5),
+            grounded: bits[6] != 0,
+        },
+        sprinting: bits[7] != 0,
+        hard_wall: bits[8] != 0,
+    })
+}
+
 // Tick, position and velocity bits, ground, sprint, hard wall hit and goal.
-fn replay(course: &Course, route: &[Input]) -> Result<(), &'static str> {
-    let mut player = SPAWN;
+fn replay(course: &Course, from: Player, route: &[Input]) -> Result<(), &'static str> {
+    let mut player = from;
     for (t, &input) in route.iter().enumerate() {
         player = course
             .world

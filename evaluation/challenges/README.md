@@ -22,7 +22,8 @@ does not make it impossible.
   finished change, never to tune one.
 
 The table compares route length with the best known. `./stride check` replays
-every recorded route and `./stride vanilla` replays them in Minecraft.
+every recorded route, `./stride vanilla` replays them in Minecraft's player code
+and `./stride live` plays them in the whole game.
 Except for the constructed routes and jumps, courses our planners could not
 solve were mostly left out, so the sets understate what is hard. Fall
 damage is ignored. Some terrain and drops would hurt a survival player.

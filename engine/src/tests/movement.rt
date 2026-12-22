@@ -7,7 +7,7 @@ use crate::{Course, Input, Keys, SPAWN};
 fn contact_events_are_distinct() {
     let c = Course::parse("start 0 0 0\ngoal 0 0 0").unwrap();
     let mut p = SPAWN;
-    for _ in 0..5 {
+    for _ in 0..4 {
         p = advance(&c, p, 9);
     }
     assert!(p.motion.grounded && !c.reached(p));

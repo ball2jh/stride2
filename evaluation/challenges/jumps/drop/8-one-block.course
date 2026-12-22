@@ -1,5 +1,5 @@
 # Drop: 8 one block
 # Fall eight blocks onto a single block four away.
-# best 21 sa135,x-180,wr-0.0000000000000035083546,wr,wr17.063047,war45,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war
+# best 20 war25.019602,war28.747318,war32.51996,war35.73318,war37.80565,war37.77755,war37.776405,war37.75492,war37.72723,war37.691174,war37.645214,war37.583195,war37.497913,war37.380524,war37.2057,war36.9345,war36.46684,war35.49781,war32.590294,war-45
 start 0 0 0
 goal 0 -8 5

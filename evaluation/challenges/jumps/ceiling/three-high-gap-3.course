@@ -1,6 +1,6 @@
 # Ceiling: three high gap 3
 # Jump a 3-block gap under a continuous ceiling three blocks above the floor.
-# best 37 war45,war,war0,wrj,war45,war,war,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,wr0,wr,wr,wr,wr,wr
+# best 36 wr-3.8574157,war41.142097,wrj-3.8604822,war41.135998,war41.134895,war41.13377,war41.13244,war41.130867,war41.128994,war41.126907,war41.12437,war41.121407,war41.1177,war41.11314,wrj-3.8926394,war41.09322,war41.08722,war41.080193,war41.07213,war41.06237,war41.050663,war41.036278,war41.018436,war40.995533,wr-4.034707,wrj-4.073124,wr-4.222142,wr-4.267166,wr-4.327981,wr-4.4135056,wr-4.5419073,wr-4.7492523,wr-5.136957,sa128.88704,sa127.271385,x0
 start 0 0 0
 goal 0 0 12
 fill -1 0 0  -1 0 8

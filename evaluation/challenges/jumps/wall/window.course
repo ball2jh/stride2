@@ -1,6 +1,6 @@
 # Wall: window
 # Jump through an opening one block wide and three high, one block off the floor.
-# best 39 war45,war,wrj0,war45,war,war,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,wr0,wr,wr,wr,wr,wr
+# best 38 war48.000427,war47.93764,wrj2.8740222,war47.827713,war47.787605,war47.74155,war47.68795,war47.625465,war47.55189,war47.464493,war47.359932,war47.233067,war47.07705,war46.881664,wrj1.6309072,war46.32029,war46.073193,war45.783295,war45.439266,war45.028515,war44.53172,war43.92047,war43.157635,war42.179173,war40.89223,war39.13041,wrj-8.403161,war32.68022,war29.12587,war20.107512,war8.678853,war-4.92948,war-19.503265,war-33.020588,war-45,war,war,war
 start 0 0 0
 goal 0 0 12
 fill -1 0 0  -1 0 8

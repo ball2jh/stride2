@@ -1,7 +1,7 @@
 # LC Rank X 1
 # Real map section. The start block is 1165 30 6 in "LC Rank X".
 # Cut automatically, so it may not follow the intended path.
-# best 69 war135,war,warj90,war95.10085,war,war,war,war,war,war,war,war,war,war,war,war,warj-180,war90,war,war,war,war,war,war,war,war45,wrj-59.100906,wr,wr,wr,wr,wr,wr,wr,wr,warj0,war-75.493065,war,war,war,war,war,war,war,war-45,war,war,war,war,war,warj,war,war,war,war,war,war,wrj-35.167274,wr,wr,wrj0,war45,war,war,war,war,war,war,war
+# best 69 war167.050212,war144.374393,warj68.898460,war111.475331,war112.884808,war116.549978,war118.623065,war95.10085,war95.10085,war95.10085,war95.10085,war95.10085,war95.10085,war95.10085,war95.10085,war95.10085,warj-180.0,war90.0,war90.0,war90.0,war90.0,war90.0,war90.0,war90.0,war90.0,war45.0,wrj-59.100906,wr-59.100906,wr-59.100906,wr-59.100906,wr-59.100906,wr-59.100906,wr-59.100906,wr-59.100906,wr-59.100906,warj0.0,war-75.493065,war-75.493065,war-75.493065,war-75.493065,war-75.493065,war-75.493065,war-75.493065,war-75.493065,war-45.0,war-45.0,war-45.0,war-45.0,war-45.0,war-45.0,warj-45.0,war-45.0,war-45.0,war-45.0,war-45.0,war-45.0,war-45.0,wrj-35.167274,wr-35.167274,wr-35.167274,wrj0.0,war45.0,war45.0,war45.0,war45.0,war45.0,war45.0,war45.0,war45.0
 start 0 0 0
 goal 4 1 8
 fill -6 -1 -4  0 7 -4

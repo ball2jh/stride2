@@ -1,6 +1,6 @@
 # Tower 6
 # Climb a spiral of single blocks around a pillar.
-# best 102 war90,war,wrj119.36659,war164.3666,war,war,war,war,war,war,war,wrj45,war-135,war,war,war,war,war,war,war,wr0,wrj-167.54611,war-122.546104,war,war,war,war,war,war,war,wrj-161.77177,war-116.77177,war,war,war,war,war,war,war,wrj-45,war,war,war,war,war,war,war,war,wrj-90,war45,war,war,war,war,war,war,war,wrj0,wr-45,wr,wr,wr,wr,wr,wr,wr,wrj99.97827,war144.97827,war,war,war,war,war,war,war,wrj0,war135,war,war,war,war,war,war,war,wrj150.24683,war-164.75317,war,war,war,war,war,war,war,warj-135,wr-180,wr,wr,wr,wr,wr,wr,wr
+# best 101 war90,wrj118.159355,war163.15935,war,war,war,war,war,war,war,wrj45,war-90,war,war,war,war,war,war,war,wr45,wrj164.34453,war-150.65547,war,war,war,war,war,war,war,wrj-135,war-90,war,war,war,war,war,war,war,warj-135,war37.613842,war,war,war,war,war,war,war,wrj-90,war45,war,war,war,war,war,war,war,wrj,war,war,war,war,war,war,war,war,warj-90,war90,war,war,war,war,war,war,war,wrj118.57948,war163.57948,war,war,war,war,war,war,war,warj90,war-74.16236,war,war,war,war,war,war,war,wrj163.81212,war-151.18788,war,war,war,war,war,war,war
 start 0 0 0
 goal -4 11 -2
 stone -2 0 -2

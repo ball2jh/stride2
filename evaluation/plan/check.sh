@@ -9,10 +9,15 @@ wr10=wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
 # A search charges its budget, and prints a route anyone can replay.
 [[ $("$plan" "$oblique" --limit 5) == $'steps 5\nconditional flat lower 12 upper unknown' ]]
 "$plan" "$oblique" --limit 12 | grep -qx 'conditional flat lower 12 upper 12 gap 0'
-"$plan" "$courses/runup.course" --limit 20000 | grep -q '^vertical lower 9 upper 11 gap 2$'
+"$plan" "$courses/runup.course" --limit 20000 | grep -q '^vertical lower 9 upper 10 gap 1$'
 "$plan" "$courses/ceiling.course" --limit 20000 | grep -qx 'upper 7'
-"$plan" "$courses/step.course" --replay war45,war,war,war,war,war |
+"$plan" "$courses/step.course" --replay war45,war,war,war0,war45,wr8.46581 |
     awk 'NR==5 && ($8!=1 || $11!=0) {exit 1} END {if (NR!=6 || $11!=1) exit 1}'
+
+# Planning can begin from any state that replay prints, even in mid-air.
+flying=$("$plan" "$courses/turn.course" --replay "wrj-10,war35,war,war,war" | tail -1 | cut -d' ' -f2-10 | tr ' ' ,)
+route=$("$plan" "$courses/turn.course" --from "$flying" --limit 100000 | sed -n 's/^route .*--replay //p' | tail -1)
+"$plan" "$courses/turn.course" --from "$flying" --replay "$route" | awk 'END {exit !$11}'
 
 # Verification needs only the course and the route.
 [[ $("$plan" "$oblique" --verify "wrj-28.65,wr,$wr10") == 'conditional flat lower 12 upper 12 gap 0' ]]

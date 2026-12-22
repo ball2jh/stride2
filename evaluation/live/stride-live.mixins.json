@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "com.nettarion.stride.live.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["GameTick", "PlayerTick", "ServerWrites"],
+  "injectors": { "defaultRequire": 1 }
+}

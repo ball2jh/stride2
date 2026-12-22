@@ -103,72 +103,27 @@ kick f s false sprint left hf hs =
     air true false = ((tt,tt),(tt,tt))
     air true true = ((tt,tt),(tt,tt))
 
--- Spawn starts with vy=0. Its first non-jump move ends airborne,
--- so the second move uses air drag even if still above the start.
-pub data Phase : Type 0 where
-    start : Phase
-    air : Phase
-    run : Phase
-
-abbrev ground : Phase → Bool
-ground air = false
-ground _ = true
-
-abbrev incoming : Phase → ℚ
-incoming start = 𝟘
-incoming air = 1 // 8
-incoming run = 1 // 4
-
-abbrev outgoing : Phase → ℚ
-outgoing start = 1 // 8
-outgoing _ = 1 // 4
-
-abbrev step : Phase → ℚ
-step run = 7 // 16
-step _ = 3 // 16
-
+-- A player at rest keeps the downward pull of one tick, so walking on
+-- the floor returns exactly to spawn. One bound covers every such tick.
 keep : (x : Float) (b : ℚ) (clear : Bool) → Bound x b → 𝟘 ≤ b → Bound (cond clear zero x) b
 unfolding val computes
 keep x b false h k = h
 keep x b true h k = (tt, k)
 
-nonneg : (p : Phase) → 𝟘 ≤ incoming p
-unfolding computes
-nonneg start = tt
-nonneg air = tt
-nonneg run = tt
-
-budget : (p : Phase) → (incoming p + impulse (ground p) ≤ largest binary64)
-    × (fl binary64 (incoming p + impulse (ground p)) ≤ step p)
+speed : (v : Float) (m : Move) → Bound v (1 // 4)
+    → Bound m.forward 𝟙 → Bound m.side 𝟙 → m.jump ≡ false
+    → Bound (velocity v true m) (7 // 16)
 unfolding fl grid_of computes
-budget start = (tt,tt)
-budget air = (tt,tt)
-budget run = (tt,tt)
+speed v m h f s idle =
+    let kept = keep v (1 // 4) m.reset h tt in
+    let pushed = kick m.forward m.side true m.sprint m.left f s in
+    let plain = plus _ _ (1 // 4) (3 // 16) (7 // 16) kept pushed tt tt in
+    subst (λ j. Bound (drive (cond m.reset zero v) m.forward m.side true m.sprint m.left j) (7 // 16)) (sym idle) plain
 
-speed : (p : Phase) (v : Float) (m : Move) → Bound v (incoming p)
-    → Bound m.forward 𝟙 → Bound m.side 𝟙 → (ground p && m.jump) ≡ false
-    → Bound (velocity v (ground p) m) (step p)
-speed p v m h f s idle =
-    let kept = keep v (incoming p) m.reset h (nonneg p) in
-    let pushed = kick m.forward m.side (ground p) m.sprint m.left f s in
-    let plain = plus _ _ (incoming p) (impulse (ground p)) (step p) kept pushed (budget p).0 (budget p).1 in
-    subst (λ j. Bound (drive (cond m.reset zero v) m.forward m.side (ground p) m.sprint m.left j) (step p)) (sym idle) plain
-
-drag : (p : Phase) (u : Float) (cancel : Bool) → Bound u (step p)
-    → Bound (carry u (ground p) cancel) (outgoing p)
+drag : (u : Float) (cancel : Bool) → Bound u (7 // 16) → Bound (carry u true cancel) (1 // 4)
 unfolding val fl grid_of computes
-drag start u c h = keep _ (1 // 8) c (times u (motion.drag true)
-    (3 // 16) (9 // 16) (1 // 8) h (tt,tt) tt tt) tt
-drag air u c h = keep _ (1 // 4) c (times u (motion.drag false)
-    (3 // 16) 𝟙 (1 // 4) h (tt,tt) tt tt) tt
-drag run u c h = keep _ (1 // 4) c (times u (motion.drag true)
+drag u c h = keep _ (1 // 4) c (times u (motion.drag true)
     (7 // 16) (9 // 16) (1 // 4) h (tt,tt) tt tt) tt
-
-loosen : (p : Phase) (u : Float) → Bound u (step p) → Bound u (7 // 16)
-unfolding computes
-loosen start u h = (h.0, ≤_trans (abs (val u)) (3 // 16) (7 // 16) h.1 tt)
-loosen air u h = (h.0, ≤_trans (abs (val u)) (3 // 16) (7 // 16) h.1 tt)
-loosen run u h = h
 
 -- A contact on the near row is allowed up to 0.81 + 7/16 from
 -- spawn. Even granting a further full move, the next sweep cannot
@@ -242,14 +197,8 @@ clear (suc n) p =
 abbrev launch : State
 launch = height spawn true false false
 
-abbrev first : State
-first = height spawn false false false
-
 abbrev missed : State
-missed = free first
-
-abbrev standing : State
-standing = height first false true false
+missed = height spawn false false false
 
 flight : clear 10 launch ≡ true
 flight = refl
@@ -297,102 +246,45 @@ coast (suc n) p x v (m ∷ ms) h win =
     let d = carry u p.ground m.cancel in
     omega (coast n (free p) z d ms ok.3 (subst (λ q. Wins q z d ms) path win.3))
 
-abbrev state : Phase → State
-state start = spawn
-state air = first
-state run = standing
-
-abbrev next : Phase → Phase
-next start = air
-next _ = run
-
-abbrev stays : Phase → Bool → Bool
-stays start b = true
-stays _ b = b
-
--- Enumerate the vertical transitions from the only three states at
--- floor height. A missed contact cannot be recovered by steering later.
-transition : (p : Phase) (j b s : Bool)
-    → height (state p) j b s ≡ cond (ground p && j) launch
-        (cond (stays p b) (state (next p)) missed)
-transition start false false false = refl
-transition start false false true = refl
-transition start false true false = refl
-transition start false true true = refl
-transition start true false false = refl
-transition start true false true = refl
-transition start true true false = refl
-transition start true true true = refl
-transition air j false false = refl
-transition air j false true = refl
-transition air j true false = refl
-transition air j true true = refl
-transition run false false false = refl
-transition run false false true = refl
-transition run false true false = refl
-transition run false true true = refl
-transition run true false false = refl
-transition run true false true = refl
-transition run true true false = refl
-transition run true true true = refl
-
-grounded : (p : Phase) → (state p).ground ≡ ground p
-grounded start = refl
-grounded air = refl
-grounded run = refl
-
-carry_bound : (p : Phase) → outgoing p ≡ incoming (next p)
-carry_bound start = refl
-carry_bound air = refl
-carry_bound run = refl
-
-contact : (p : Phase) (x u : Float) → Near x → (p ≡ start → x ≡ center)
-    → Bound u (7 // 16) → ((state (next p)).ground ≡ true → Contact x u)
-    → distance x ≤ 5 // 4
-unfolding val computes
-contact start x u h initial k touched = subst (λ y. distance y ≤ 5 // 4) (sym (initial refl)) tt
-contact air x u h initial k touched = close x u h k (touched refl)
-contact run x u h initial k touched = close x u h k (touched refl)
-
-later : (p : Phase) (x : Float) → next p ≡ start → x ≡ center
-later start x e = absurd (grind_qf only (e))
-later air x e = absurd (grind_qf only (e))
-later run x e = absurd (grind_qf only (e))
+-- Enumerate the vertical transitions from the floor. A missed contact
+-- cannot be recovered by steering later.
+transition : (j b s : Bool)
+    → height spawn j b s ≡ cond j launch (cond b spawn missed)
+transition false false false = refl
+transition false false true = refl
+transition false true false = refl
+transition false true true = refl
+transition true false false = refl
+transition true false true = refl
+transition true true false = refl
+transition true true true = refl
 
 cases : (b : Bool) → (b ≡ true) ⊎ (b ≡ false)
 cases true = inl refl
 cases false = inr refl
 
-exclude : (p : Phase) (x v : Float) (ms : List Move)
-    → Near x → (p ≡ start → x ≡ center) → Bound v (incoming p)
-    → Wins (state p) x v ms → 12 ≤ℕ length ms
-exclude p x v [] near initial capped win = absurd (inside x near win.1)
-exclude p x v (m ∷ ms) near initial capped win =
-    let u = velocity v (ground p) m in
+exclude : (x v : Float) (ms : List Move) → Near x → Bound v (1 // 4)
+    → Wins spawn x v ms → 12 ≤ℕ length ms
+exclude x v [] near capped win = absurd (inside x near win.1)
+exclude x v (m ∷ ms) near capped win =
+    let u = velocity v true m in
     let z = advance x u m.stop in
-    let d = carry u (ground p) m.cancel in
-    let q = height (state p) m.jump m.floor m.suppress in
-    let branch = transition p m.jump m.floor m.suppress in
-    let rest = subst (λ g. (q.ground ≡ true → Contact x (velocity v g m))
-            × Wins q (advance x (velocity v g m) m.stop) (carry (velocity v g m) g m.cancel) ms)
-        (grounded p) (win.2, win.3) in
-    let tail = subst (λ r. (r.ground ≡ true → Contact x u) × Wins r z d ms) branch rest in
-    let after : Bool → State = λ b. cond b launch (cond (stays p m.floor) (state (next p)) missed) in
+    let d = carry u true m.cancel in
+    let branch = transition m.jump m.floor m.suppress in
+    let tail = subst (λ r. (r.ground ≡ true → Contact x u) × Wins r z d ms) branch (win.2, win.3) in
+    let after : Bool → State = λ b. cond b launch (cond m.floor spawn missed) in
     let outcome : Bool → Type 0 = λ b. ((after b).ground ≡ true → Contact x u) × Wins (after b) z d ms in
-    elim (cases (ground p && m.jump)) [
+    elim (cases m.jump) [
       | inl jumped ↦ omega (coast 10 launch z d ms flight (subst outcome jumped tail).1)
       | inr idle ↦
         let plain = subst outcome idle tail in
-        elim (cases (stays p m.floor)) [
+        elim (cases m.floor) [
           | inr fell ↦ omega (coast 10 missed z d ms drop (rw fell at plain.1))
           | inl stayed ↦
-            let next_win = rw stayed at plain in
-            let h = speed p v m capped win.0 win.1 idle in
-            let k = loosen p u h in
-            let loc = contact p x u near initial k next_win.0 in
-            let safe = move x u m.stop near.0 loc k in
-            let slower = subst (Bound d) (carry_bound p) (drag p u m.cancel h) in
-            omega (exclude (next p) z d ms safe (later p z) slower next_win.1)
+            let next = rw stayed at plain in
+            let h = speed v m capped win.0 win.1 idle in
+            let safe = move x u m.stop near.0 (close x u near h (next.0 refl)) h in
+            omega (exclude z d ms safe (drag u m.cancel h) next.1)
         ]
     ]
 
@@ -444,7 +336,7 @@ project a bs g rows far p x v (m ∷ ms) win =
 axis_bound : (a : Bool) (bs : List Block) (g : Block)
     → Far (row a g) → Rows a bs → Projected a bs g
 unfolding val computes
-axis_bound a bs g far rows ms win = exclude start center zero ms (tt,tt) (λ _. refl) (tt,tt)
+axis_bound a bs g far rows ms win = exclude center zero ms (tt,tt) (tt,tt)
     (project a bs g rows far spawn center zero ms win)
 
 pub lower : (bs : List Block) (g : Block) → Banks bs g → Lower bs g

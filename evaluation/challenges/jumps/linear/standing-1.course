@@ -1,6 +1,6 @@
 # Linear: standing 1
 # Jump a 1-block gap from a single block with no run-up.
-# best 6 war45,war,war,war,war,wr0
+# best 6 war45,war,war,war0,war45,wr8.46581
 start 0 0 0
 goal 0 0 2
 fill -1 0 2  -1 0 5

@@ -1,6 +1,6 @@
 # Maze 4
 # A walled maze. Walls are too high to jump.
-# best 98 wrj,war45,war,war,war,war,war,war,war,war,war,war,wrj35.958405,war-47.316475,war,war,war,war,war,war,war,war,war,war,wrj-84.71363,war-39.713634,war,war,war,war,war,war,war,war,war,war,wrj-93.71114,war-48.711143,war,war,war,war,war,war,war,war,war,war,wrj-92.790474,war40.61893,war,war,war,war,war146.60858,war,war,war,war,war,war0,war,wrj-22.198587,war128.27762,war,war,war,war,war,war,war,war,war,war,war135,wrj70.08121,war4.8210397,war,war,war,war,war,war,war,war,war,war,war0,war45,wr-65.061226,wr-67.65666,wr-69.26438,wr-70.30191,wr-70.99586,wr-71.47715,wr-71.82484,wr-72.08941,wr-90
+# best 80 war53.595,war39.69,war48.285,wrj5.94,war42.975,war29.07,war60.165,war46.26,war54.855,war40.95,war27.045,war58.14,war-0.765,war30.33,war16.425,war-19.98,war-11.385,war-2.79,war-39.195,war-53.1,war-44.505,war-35.91,war-27.315,wrj-88.11,war-55.125,war-46.53,war-37.935,war-29.34,war-43.245,war-57.15,war-48.555,war-39.96,war-31.365,war-45.27,war-36.675,wrj-81.54,war-41.985,war-33.39,war-47.295,war-38.7,war-52.605,war-44.01,war-12.915,war-49.32,war-40.725,war-32.13,war-46.035,war-14.94,war-28.845,war-20.25,war-11.655,war19.44,war50.535,war59.13,war67.725,war76.32,war84.915,war93.51,war102.105,war88.2,war96.795,war82.89,war91.485,war100.08,war86.175,war94.77,war35.865,war21.96,war30.555,war16.65,war25.245,war-11.16,war-47.565,war-38.97,war-30.375,war-44.28,war-35.685,war-49.59,war-18.495,war-167.4
 start 0 0 0
 goal 12 0 12
 fill -2 0 -2  14 0 -1

@@ -1,6 +1,6 @@
 # Chain: stairs up gap 2
 # Climb five single blocks with 2-block gaps.
-# best 47 war45,war,wrj0,war45,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,war,war,war,wrj0,wr90,wr,wr,wr,wr,wr,wr,wr
+# best 46 war45,wrj0,war45,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,war,war,war,wrj0,wr45,wr,wr,wr,wr,wr,wr,wr
 start 0 0 0
 goal 0 5 15
 stone 0 1 3

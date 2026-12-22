@@ -33,8 +33,8 @@ collision loop implements this projection. Vanilla replay checks the
 winning inputs independently.
 
 Add [one stone](../evaluation/challenges/jumps/basic/bridge.course) at `1 0 2` and the
-same jump still works. Now `--replay wr-31.95,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr`
-reaches the goal in 11 ticks without jumping. The checker declines the
+same jump still works. Now `--replay war16,war,war,war,war,war,war,war,war,war`
+reaches the goal in 10 ticks without jumping. The checker declines the
 12-tick claim on that layout.
 
 ## Bound an ascent
@@ -55,7 +55,7 @@ stays in a finite set through any number of collision operations.
 `--verify` checks the heights and replays a route of matching length from
 spawn. `vertical lower 18 upper 18 gap 0` combines the proved vertical bound
 with that replay. We have yet to prove that the full 3D collision loop always
-projects into this model. The run-up example leaves a two-tick gap.
+projects into this model. The run-up example leaves a one-tick gap.
 The [ceiling example](../evaluation/challenges/jumps/basic/ceiling.course) lies outside
 the height restriction and shows why it matters. A head hit permits a
 seven-tick ascent.

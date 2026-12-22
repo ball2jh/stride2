@@ -107,7 +107,11 @@ goes to sets without the clock, since it can be wrong.
 
 [Challenges](evaluation/challenges/README.md) are named parkour jumps, routing
 puzzles, sections of real parkour maps and natural terrain, each with the
-fastest known route. `./stride vanilla` replays every one in Minecraft.
+fastest known route. `./stride vanilla` replays every one in Minecraft's player
+code. `./stride live --rate 100 --jobs 6` plays them in the whole game, a real
+client joined to a real server, in about two minutes. It keeps its own copy of
+the game in `scratch/live` and needs gamescope and a JDK 25. The player starts
+standing still. Every tick must match the planner to the last bit.
 
 ## Find your way around
 

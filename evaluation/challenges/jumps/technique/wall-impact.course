@@ -1,6 +1,6 @@
 # Technique: wall impact
 # Land against a wall and jump away without losing sprint. One rounding bit in the impact angle decides it.
-# best 20 war-47.2397,war-46.682796,war-45.987156,war-44.355255,war-41.730476,wrj-82.87747,war-32.86956,war-27.607443,war-18.56607,war-1.1152002,war32.12153,war77.03344,war78.06447,war80.04544,war85.27892,war124.91149,war87.284096,war-35.058784,war-43.055523,war-45
+# best 20 war-46.952087,war-46.045155,war-44.568428,war-42.35325,wrj-84.41259,war-36.05523,war-32.9374,war-28.340496,war-21.05536,war-8.470775,war14.232187,war48.613785,war94.99911,war95.42276,war96.79898,war102.01985,sa276.16644,war-20.40908,war-26.04017,war-45
 start 0 0 0
 goal 3 0 2
 stone 3 -1 0

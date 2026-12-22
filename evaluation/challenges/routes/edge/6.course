@@ -1,6 +1,6 @@
 # Edge 6
 # Stepping stones that force landings on block edges.
-# best 77 war-135,war,war,war,war,wrj-175.52422,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj-167.98976,war-122.98976,war,war,war,war,war,war,war,war,war,war,wrj174.84175,war-72.80902,war,war,war,war,war,war,war,war,war,war,wrj-100.87866,war-89.30277,war,war,war,war,war,war,war,war,war,war,warj-135,war-90,war,war,war,war,war,war,war,war,war,war,wrj-109.229645,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
+# best 77 wr-149.03624,war-135,war,war,war,wrj-165.35767,war-120.357666,war,war,war,war,war,war,war,war,war,war,wrj-180,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj170.88007,war-68.90902,war,war,war,war,war,war,war,war,war,war,wrj-106.70175,war-83.10479,war,war,war,war,war,war,war,war,war,war,wrj-152.36089,war-107.36089,war,war,war,war,war,war,war,war,war,war,wrj-92.096794,war-60.859703,war,war,war,war,war,war,war,war,war,war
 start 0 0 0
 goal 12 0 -20
 stone 8 0 -18
