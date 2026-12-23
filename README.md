@@ -150,10 +150,10 @@ those above it.
 | [pilot](engine/src/pilot.rt) | Steering a moving player while still planning |
 | [route](engine/src/route.rt) | Routes as text |
 
-A new movement rule changes the first three and `sets`, which restates
-movement for sets. A test follows random players to keep the two in step. A new block shape also
-needs the terrain map and jump geometry inside search, which assume full
-cubes. A new planning idea changes only search.
+A new movement rule changes `rules`, `world`, `movement` and `sets`, which
+restates movement for sets. A test follows random players to keep the two in
+step. A new block shape also needs the terrain map and jump geometry inside
+search, which assume full cubes. A new planning idea changes only search.
 
 [Findings](FINDINGS.md) lists what we have learned, including ideas that did
 not help.
