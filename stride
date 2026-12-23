@@ -20,6 +20,7 @@ usage() {
 ./stride plan COURSE          Find a route, --replay ROUTE or --verify ROUTE
 ./stride challenge [NAME]...   Score the planner on jumps, routes, maps and terrain
 ./stride vanilla              Compare routes against the pinned Minecraft client
+./stride shape BLOCK...       Print the shape Minecraft gives a block, for a course file
 ./stride live [COURSE]...     Play recorded routes in the real game, or plan live with --pilot
 ./stride fmt                  Format project Rattle sources in place
 ./stride bazel ARGS...        Run Bazel in this workspace
@@ -55,6 +56,7 @@ case ${1:-help} in
     help|-h|--help) usage; exit 0 ;;
     setup|check|fmt) [[ $# == 1 ]] || fail "See ./stride help" ;;
     plan|bazel|challenge) ;;
+    shape) (($# > 1)) || fail "See ./stride help"; shift; exec evaluation/vanilla/check "$@" ;;
     vanilla) [[ $# == 1 ]] || fail "See ./stride help"; exec evaluation/vanilla/check ;;
     live) shift; exec evaluation/live/run "$@" ;;
     *) usage >&2; exit 2 ;;

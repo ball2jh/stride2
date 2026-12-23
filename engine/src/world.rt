@@ -1,13 +1,26 @@
-//! Which cells are solid. New block shapes belong here.
+//! Which cells hold what. Every shape but the full cube comes from `shape`.
+use crate::shape::Shape;
 
 pub type Block = (i32, i32, i32);
 
-/// Full stone cubes. Everything else is air.
+/// Full cubes, and blocks of other shapes. Everything else is air.
 #[derive(Drop)]
 pub struct World {
+    /// Only the full cubes.
     pub(crate) blocks: Vec<Block>,
+    pub(crate) odd: Vec<(Block, u16)>,
+    pub(crate) shapes: Vec<Shape>,
     pub(crate) bottom: i32,
     pub(crate) grid: Grid,
+}
+
+/// What a cell holds.
+#[derive(Clone, Copy)]
+pub(crate) enum Cell {
+    Air,
+    Cube,
+    /// The shape with this number.
+    Odd(u16),
 }
 
 // The box around every block.
@@ -45,7 +58,7 @@ impl Bounds {
 #[derive(Drop)]
 pub(crate) struct Grid {
     bounds: Bounds,
-    cells: Vec<bool>,
+    cells: Vec<Cell>,
     ghost full: { bounds.width * bounds.height * bounds.depth ≡ length cells },
 }
 
@@ -74,17 +87,21 @@ impl Grid {
         }
     }
 
-    fn new(blocks: &[Block]) -> Self {
+    fn new(blocks: &[Block], odd: &[(Block, u16)]) -> Self {
         let mut lo = (i32::MAX, i32::MAX, i32::MAX);
         let mut hi = (i32::MIN, i32::MIN, i32::MIN);
         for &(x, y, z) in blocks {
             lo = (lo.0.min(x), lo.1.min(y), lo.2.min(z));
             hi = (hi.0.max(x), hi.1.max(y), hi.2.max(z));
         }
+        for &((x, y, z), _) in odd {
+            lo = (lo.0.min(x), lo.1.min(y), lo.2.min(z));
+            hi = (hi.0.max(x), hi.1.max(y), hi.2.max(z));
+        }
         let width = extent(lo.0, hi.0);
         let height = extent(lo.1, hi.1);
         let depth = extent(lo.2, hi.2);
-        if blocks.is_empty()
+        if (blocks.is_empty() && odd.is_empty())
             || width > MAX_CELLS
             || depth > MAX_CELLS / width
             || height > MAX_CELLS / width / depth
@@ -97,10 +114,15 @@ impl Grid {
             height,
             depth,
         };
-        let mut cells = vec![false; width * height * depth];
+        let mut cells = vec![Cell::Air; width * height * depth];
         'fill: for &(x, y, z) in blocks {
             if let Some(i) = bounds.index(x, y, z) {
-                cells[i] = true;
+                cells[i] = Cell::Cube;
+            }
+        }
+        'place: for &((x, y, z), shape) in odd {
+            if let Some(i) = bounds.index(x, y, z) {
+                cells[i] = Cell::Odd(shape);
             }
         }
         Self { bounds, cells }
@@ -111,10 +133,10 @@ impl Grid {
     }
 
     #[total]
-    fn contains(&self, x: i32, y: i32, z: i32) -> bool {
+    fn cell(&self, x: i32, y: i32, z: i32) -> Cell {
         match self.bounds.index(x, y, z) {
             Some(i) => self.cells[i],
-            None => false,
+            None => Cell::Air,
         }
     }
 }
@@ -140,7 +162,17 @@ fn listed(blocks: &[Block], x: i32, y: i32, z: i32) -> bool {
 }
 
 impl World {
-    pub fn new(mut blocks: Vec<Block>) -> Self {
+    pub fn new(blocks: Vec<Block>) -> Self {
+        Self::with(blocks, Vec::new(), Vec::new())
+    }
+
+    /// Blocks of other shapes give the number of theirs. A cell holds one
+    /// block, so nothing may be listed twice.
+    pub(crate) fn with(
+        mut blocks: Vec<Block>,
+        mut odd: Vec<(Block, u16)>,
+        shapes: Vec<Shape>,
+    ) -> Self {
         // Cursor3D visits X fastest. Even the order of snaps can matter.
         blocks.sort_unstable_by_key(|&(x, y, z)| (z, y, x));
         blocks.dedup();
@@ -148,19 +180,52 @@ impl World {
         for block in &blocks {
             bottom = bottom.min(block.1);
         }
+        odd.sort_unstable_by_key(|&((x, y, z), _)| (z, y, x));
+        for &((_, y, _), _) in &odd {
+            bottom = bottom.min(y);
+        }
         Self {
-            grid: Grid::new(&blocks),
-            bottom: if blocks.is_empty() { 0 } else { bottom },
+            grid: Grid::new(&blocks, &odd),
+            bottom: if blocks.is_empty() && odd.is_empty() {
+                0
+            } else {
+                bottom
+            },
             blocks,
+            odd,
+            shapes,
         }
     }
 
+    /// Whether a full cube is here.
     #[total]
     pub fn contains(&self, x: i32, y: i32, z: i32) -> bool {
         if self.grid.cells.is_empty() {
             listed(&self.blocks, x, y, z)
         } else {
-            self.grid.contains(x, y, z)
+            matches!(self.grid.cell(x, y, z), Cell::Cube)
         }
+    }
+
+    #[total]
+    pub(crate) fn cell(&self, x: i32, y: i32, z: i32) -> Cell {
+        if !self.grid.cells.is_empty() {
+            return self.grid.cell(x, y, z);
+        }
+        if listed(&self.blocks, x, y, z) {
+            return Cell::Cube;
+        }
+        // Too sparse for a grid, so there are few of these.
+        for &(at, shape) in &self.odd {
+            if at == (x, y, z) {
+                return Cell::Odd(shape);
+            }
+        }
+        Cell::Air
+    }
+
+    #[total]
+    pub(crate) fn shape(&self, number: u16) -> Option<&Shape> {
+        self.shapes.get(number as usize)
     }
 }

@@ -1,9 +1,11 @@
 //! A world with a goal block, read from a course file. The file's start marks
 //! the origin. Searches may begin from any player state.
 use crate::real::{real};
-use crate::movement::Player;
+use crate::movement::{Player, START};
 use crate::rules::spans;
+use crate::shape;
 use crate::world::{Block, World};
+use std::collections::{HashMap, HashSet};
 
 #[derive(Drop)]
 pub struct Course {
@@ -39,6 +41,10 @@ impl Course {
 
     pub fn parse(text: &str) -> Result<Self, &'static str> {
         let mut blocks = Vec::new();
+        let mut odd: Vec<(Block, u16)> = Vec::new();
+        let mut shapes = Vec::new();
+        let mut names: HashMap<&str, u16> = HashMap::new();
+        let mut taken = HashSet::new();
         let mut start = false;
         let mut goal = None;
         for line in text.lines() {
@@ -46,9 +52,21 @@ impl Course {
             let Some(kind) = words.next() else {
                 continue;
             };
+            if kind == "shape" {
+                let name = words.next().ok_or("Expected a shape's name.")?;
+                let number = u16::try_from(shapes.len()).map_err(|_| "Too many shapes.")?;
+                shapes.push(shape::read(&mut words)?);
+                if names.insert(name, number).is_some() {
+                    return Err("A shape is defined twice.");
+                }
+                continue;
+            }
+            // Between two corners. One is enough for a single block.
+            let mut words = words.peekable();
             let corner = coordinates(&mut words)?;
             let (x, y, z) = corner;
-            let far = if kind == "fill" {
+            let odd_one = names.get(kind).copied();
+            let far = if kind == "fill" || (odd_one.is_some() && words.peek().is_some()) {
                 coordinates(&mut words)?
             } else {
                 corner
@@ -60,18 +78,26 @@ impl Course {
                 "start" if !start && (x, y, z) == (0, 0, 0) => start = true,
                 "goal" if goal.is_none() => goal = Some((x, y, z)),
                 "stone" | "fill" => (),
-                _ => return Err("Expected one start 0 0 0, stone or fill lines and one goal."),
+                _ if odd_one.is_some() => (),
+                _ => return Err(
+                    "Expected one start 0 0 0, stone, fill or shape lines and one goal.",
+                ),
             }
             for z in z.min(far.2)..=z.max(far.2) {
                 for y in y.min(far.1)..=y.max(far.1) {
                     for x in x.min(far.0)..=x.max(far.0) {
-                        if x == 0 && z == 0 && (y == 1 || y == 2) {
-                            return Err("Obstructed spawn.");
-                        }
-                        if blocks.len() == MAX_BLOCKS {
+                        if blocks.len() + odd.len() >= MAX_BLOCKS {
                             return Err("Too many blocks.");
                         }
-                        blocks.push((x, y, z));
+                        match odd_one {
+                            None => blocks.push((x, y, z)),
+                            Some(shape) => {
+                                if !taken.insert((x, y, z)) {
+                                    return Err("Two shapes in one place.");
+                                }
+                                odd.push(((x, y, z), shape));
+                            }
+                        }
                     }
                 }
             }
@@ -79,7 +105,14 @@ impl Course {
         if !start {
             return Err("Missing start 0 0 0.");
         }
-        Ok(Self::new(World::new(blocks), goal.ok_or("Missing goal.")?))
+        if blocks.iter().any(|b| taken.contains(b)) {
+            return Err("Two shapes in one place.");
+        }
+        let world = World::with(blocks, odd, shapes);
+        if !world.fits(START) {
+            return Err("Obstructed spawn.");
+        }
+        Ok(Self::new(world, goal.ok_or("Missing goal.")?))
     }
 
     /// On the ground at the goal's top height, with the footprint over it.

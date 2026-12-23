@@ -5,6 +5,7 @@
 
 mod real;
 mod rules;
+mod shape;
 mod world;
 mod movement;
 mod course;
@@ -22,6 +23,7 @@ pub use pilot::{Job, Pilot};
 pub use real::{real, Functions, Real};
 pub use route::{read_route, read_state, write_route, write_state};
 pub use search::{Route, MAX_ROUTE};
+pub use shape::Shape;
 pub use world::{Block, World};
 
 #[cfg(test)]

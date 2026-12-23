@@ -2,9 +2,9 @@ package com.nettarion.stride.oracle;
 
 import com.mojang.authlib.GameProfile;
 import java.util.ArrayList;
-import java.util.HashSet;
+import java.util.HashMap;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
 import java.util.UUID;
 import net.minecraft.client.Camera;
 import net.minecraft.client.KeyMapping;
@@ -57,7 +57,7 @@ import net.minecraft.world.phys.AABB;
 final class JumpWorld extends ClientLevel {
     private static final HolderLookup.Provider REGISTRIES = VanillaRegistries.createWorldLookup();
     private static final Options KEYS = keys();
-    private Set<Long> stones;
+    private Map<Long, BlockState> blocks;
     private WorldBorder border;
 
     private JumpWorld() {
@@ -66,9 +66,14 @@ final class JumpWorld extends ClientLevel {
     }
 
     static JumpWorld create(List<Check.Stone> stones) {
+        return of(stones.stream().map(b -> new Geometry.Block(b.x(), b.y(), b.z(), Blocks.STONE.defaultBlockState()))
+                .toList());
+    }
+
+    static JumpWorld of(List<Geometry.Block> blocks) {
         var world = blank(JumpWorld.class);
-        world.stones = new HashSet<>();
-        for (var b : stones) world.stones.add(BlockPos.asLong(b.x(), b.y(), b.z()));
+        world.blocks = new HashMap<>();
+        for (var b : blocks) world.blocks.put(BlockPos.asLong(b.x(), b.y(), b.z()), b.state());
         world.border = new WorldBorder();
         set(world, Level.class, "registryAccess", RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY));
         set(world, Level.class, "dimensionTypeRegistration",
@@ -152,10 +157,10 @@ final class JumpWorld extends ClientLevel {
 
     @Override public BlockState getBlockState(BlockPos pos) {
         if (pos.getX() == 0 && pos.getY() == 0 && pos.getZ() == 0) return Blocks.STONE.defaultBlockState();
-        if (stones.contains(pos.asLong())) return Blocks.STONE.defaultBlockState();
-        return Blocks.AIR.defaultBlockState();
+        return blocks.getOrDefault(pos.asLong(), Blocks.AIR.defaultBlockState());
     }
 
+    @Override public net.minecraft.world.level.block.entity.BlockEntity getBlockEntity(BlockPos pos) { return null; }
     @Override public FluidState getFluidState(BlockPos pos) { return getBlockState(pos).getFluidState(); }
     @Override public boolean isClientSide() { return true; }
     @Override public boolean hasChunkAt(BlockPos pos) { return true; }

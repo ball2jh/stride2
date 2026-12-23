@@ -6,14 +6,18 @@ import java.io.PrintWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import net.fabricmc.api.ClientModInitializer;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.commands.arguments.blocks.BlockStateParser;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -23,6 +27,7 @@ import net.minecraft.world.level.LevelSettings;
 import net.minecraft.world.level.WorldDataConfiguration;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.levelgen.WorldDimensions;
 import net.minecraft.world.level.levelgen.WorldOptions;
@@ -39,7 +44,7 @@ import static java.lang.Double.doubleToRawLongBits;
 public final class Live implements ClientModInitializer {
     record Input(String keys, float yaw, long[] state, boolean ground) {}
 
-    record Course(String name, List<BlockPos> stones, BlockPos goal, List<Input> route) {}
+    record Course(String name, Map<BlockPos, BlockState> blocks, BlockPos goal, List<Input> route) {}
 
     private enum Phase { LOADING, BUILDING, SETTLING, RUNNING, DONE }
 
@@ -55,7 +60,7 @@ public final class Live implements ClientModInitializer {
     private static PrintWriter report;
     private static Phase phase = Phase.LOADING;
     private static Course course;
-    private static List<BlockPos> old = List.of();
+    private static Map<BlockPos, BlockState> old = Map.of();
     private static CompletableFuture<Void> building;
     private static int next, waited, tick, matched;
     private static Process pilot;
@@ -113,16 +118,17 @@ public final class Live implements ClientModInitializer {
         } catch (Exception e) {
             throw new IllegalStateException(e);
         }
-        var stones = course.stones;
+        var blocks = course.blocks;
         var last = old;
-        old = stones;
+        old = blocks;
         var server = game.getSingleplayerServer();
-        building = CompletableFuture.runAsync(() -> build(server, last, stones), server);
+        building = CompletableFuture.runAsync(() -> build(server, last, blocks), server);
         phase = Phase.BUILDING;
         waited = 0;
     }
 
-    private static void build(MinecraftServer server, List<BlockPos> last, List<BlockPos> stones) {
+    private static void build(MinecraftServer server, Map<BlockPos, BlockState> last,
+            Map<BlockPos, BlockState> blocks) {
         var level = server.overworld();
         var rules = level.getGameRules();
         rules.set(GameRules.SPAWN_MOBS, false, server);
@@ -130,8 +136,10 @@ public final class Live implements ClientModInitializer {
         rules.set(GameRules.IMMEDIATE_RESPAWN, true, server);
         rules.set(GameRules.FALL_DAMAGE, DAMAGE, server);
         server.tickRateManager().setTickRate(RATE);
-        for (var p : last) level.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
-        for (var p : stones) level.setBlock(p, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
+        // Keep every state as given. Fences would otherwise join up.
+        int flags = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
+        for (var p : last.keySet()) level.setBlock(p, Blocks.AIR.defaultBlockState(), flags);
+        blocks.forEach((p, state) -> level.setBlock(p, state, flags));
         ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
         place(player);
     }
@@ -149,9 +157,10 @@ public final class Live implements ClientModInitializer {
         if (player.getX() != 0.5 || player.getY() != 1 || player.getZ() != 0.5 || !player.onGround()) return false;
         var v = player.getDeltaMovement();
         if (v.x != 0 || v.z != 0 || player.isSprinting()) return false;
-        for (var p : course.stones) {
+        for (var b : course.blocks.entrySet()) {
+            var p = b.getKey();
             if (Math.abs(p.getX()) < 100 && Math.abs(p.getZ()) < 100
-                    && !player.level().getBlockState(p).is(Blocks.STONE)) return false;
+                    && !player.level().getBlockState(p).equals(b.getValue())) return false;
         }
         return true;
     }
@@ -314,7 +323,8 @@ public final class Live implements ClientModInitializer {
 
     // A course file, and what the planner expects on every tick of its route.
     private static Course read(Path file) throws Exception {
-        var stones = new ArrayList<BlockPos>();
+        var blocks = new HashMap<BlockPos, BlockState>();
+        var shapes = new HashMap<String, BlockState>();
         BlockPos goal = null;
         String route = null;
         for (String line : Files.readAllLines(file)) {
@@ -322,11 +332,16 @@ public final class Live implements ClientModInitializer {
             String text = line.split("#", 2)[0].trim();
             if (text.isEmpty()) continue;
             String[] parts = text.split("\\s+");
+            if (parts[0].equals("shape")) {
+                shapes.put(parts[1], BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK, parts[1], false).blockState());
+                continue;
+            }
             int[] v = new int[parts.length - 1];
             for (int i = 0; i < v.length; i++) v[i] = Integer.parseInt(parts[i + 1]);
-            int far = parts[0].equals("fill") ? 3 : 0;
+            int far = v.length - 3;
+            var state = shapes.getOrDefault(parts[0], Blocks.STONE.defaultBlockState());
             for (var p : BlockPos.betweenClosed(v[0], v[1], v[2], v[far], v[far + 1], v[far + 2])) {
-                stones.add(p.immutable());
+                blocks.put(p.immutable(), state);
             }
             if (parts[0].equals("goal")) goal = new BlockPos(v[0], v[1], v[2]);
         }
@@ -345,6 +360,6 @@ public final class Live implements ClientModInitializer {
             for (int i = 0; i < 6; i++) state[i] = Long.parseLong(parts[i + 1]);
             inputs.add(new Input(keys, yaw, state, parts[7].equals("1")));
         }
-        return new Course(file.toString(), stones, goal, inputs);
+        return new Course(file.toString(), blocks, goal, inputs);
     }
 }

@@ -1,0 +1,16 @@
+# Shape: mixed
+# Farmland, a chest, a carpet, a wall and a lantern on the way up.
+# best unknown
+start 0 0 0
+goal 0 2 13
+shape farmland 0,15 0,0,0,16,15,16
+shape chest 0,14 1,0,1,15,14,15
+shape white_carpet 0,1 0,0,0,16,1,16
+shape stone_brick_wall 0,24 4,0,4,12,24,12
+shape lantern 0,7,9 5,0,5,11,7,11 6,7,6,10,9,10
+farmland 0 0 1 0 0 2
+chest 0 0 5
+stone 1 0 8
+white_carpet 1 1 8
+stone_brick_wall 0 1 10
+lantern 0 2 11

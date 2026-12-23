@@ -22,7 +22,9 @@ bounds-bank_rows = record {
 abbrev pub world-impl-Grid-new {𝓁} : world-impl-Grid-new-given {𝓁, _}
 world-impl-Grid-new = record {
     loop-x = λ now. ⊤;
+    loop-x-2 = λ now. ⊤;
     fill = λ now. length now.cells ≡ now.bounds.width * now.bounds.height * now.bounds.depth;
+    place = λ now. length now.cells ≡ now.bounds.width * now.bounds.height * now.bounds.depth;
 }
 
 abbrev pub world-listed {𝓁} : world-listed-given {𝓁, _}

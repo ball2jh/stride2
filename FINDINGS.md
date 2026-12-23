@@ -54,6 +54,15 @@ Most of these are pinned in [findings.rt](engine/src/tests/findings.rt).
   player can be in. From the real start, 83 of 83 recorded jumps and
   routes that open with a jump still worked, but only 47 of 160 that open by
   walking.
+- **Block shapes are few and orderly.** Of 1,311 blocks, 460 are always full
+  cubes, 251 are never solid and 600 have another shape. Those come to 341
+  distinct shapes of at most 15 boxes, with every edge on a multiple of 1/32 of
+  a block. Minecraft agreed on 378,180 ticks of random players among 316 of
+  them. The rest belong to blocks with their own grip, speed or bounce, like
+  beds.
+- **Empty space can hold a step.** A shape is a grid of cells, and stepping up
+  tries the height of every grid line within 0.6, even one with nothing solid
+  at it. Trying only the heights of solid boxes went wrong in random play.
 - **The live game follows the model exactly.** All 438 recorded routes, 43,871
   ticks, played in a real client on a real server without fall damage, had the
   same position, speed and ground bits on every tick.

@@ -89,3 +89,28 @@ fn routes_survive_text() {
         assert!(read_route(text).is_err());
     }
 }
+
+#[test]
+fn shapes_are_defined_before_use() {
+    let parse = |text: &str| Course::parse(&format!("start 0 0 0\ngoal 0 0 5\n{text}"));
+    let slab = "shape slab 0,8,16 0,0,0,16,8,16";
+    let c = parse(&format!("{slab}\nslab 0 0 1 0 0 3\nslab 2 0 2")).unwrap();
+    assert!(c.world.odd.len() == 4 && c.world.bottom == 0);
+    // Only full cubes count as solid cells.
+    assert!(!c.world.contains(0, 0, 1) && c.world.contains(0, 0, 5));
+    for text in [
+        "slab 0 0 1",
+        "shape slab",
+        "shape slab 0,8 0,0,0,16,8",
+        "shape slab 0,8 0,8,0,16,0,16",
+        "shape slab 0,99 0,0,0,16,99,16",
+        "shape slab 0,x 0,0,0,16,8,16",
+        "shape slab 0,8 0,0,0,16,8,16\nshape slab 0,8 0,0,0,16,8,16",
+        "shape slab 0,8 0,0,0,16,8,16\nslab 0 0 1\nslab 0 0 1",
+        "shape slab 0,8 0,0,0,16,8,16\nslab 0 0 1\nstone 0 0 1",
+        // A fence next to the start is fine, but not its arm.
+        "shape arm 0,24 0,0,0,24,24,16\narm -1 1 0",
+    ] {
+        assert!(parse(text).is_err());
+    }
+}

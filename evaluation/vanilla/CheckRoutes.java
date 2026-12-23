@@ -3,18 +3,22 @@ package com.nettarion.stride.oracle;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Random;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 
 import static com.nettarion.stride.oracle.Check.Stone;
 import static java.lang.Double.doubleToRawLongBits;
 
 // Replay routes in Minecraft and compare every tick's bits with Stride's.
 final class CheckRoutes {
-    record Layout(List<Stone> stones, Stone goal, String route) {
+    record Layout(List<Geometry.Block> blocks, Stone goal, String route) {
         static Layout read(Path file) throws Exception {
-            var stones = new ArrayList<Stone>();
+            var blocks = new ArrayList<Geometry.Block>();
+            var shapes = new HashMap<String, BlockState>();
             Stone goal = null;
             String route = null;
             for (String line : Files.readAllLines(file)) {
@@ -22,20 +26,27 @@ final class CheckRoutes {
                 String text = line.split("#", 2)[0].trim();
                 if (text.isEmpty()) continue;
                 String[] parts = text.split("\\s+");
+                if (parts[0].equals("shape")) {
+                    var state = Geometry.parse(parts[1]);
+                    if (!text.equals("shape " + parts[1] + " " + Geometry.describe(state))) throw new AssertionError(line);
+                    shapes.put(parts[1], state);
+                    continue;
+                }
                 int[] v = new int[parts.length - 1];
                 for (int i = 0; i < v.length; i++) v[i] = Integer.parseInt(parts[i + 1]);
-                int far = parts[0].equals("fill") ? 3 : 0;
+                int far = v.length - 3;
+                var state = shapes.getOrDefault(parts[0], Blocks.STONE.defaultBlockState());
                 for (int x = Math.min(v[0], v[far]); x <= Math.max(v[0], v[far]); x++) {
                     for (int y = Math.min(v[1], v[far + 1]); y <= Math.max(v[1], v[far + 1]); y++) {
                         for (int z = Math.min(v[2], v[far + 2]); z <= Math.max(v[2], v[far + 2]); z++) {
-                            stones.add(new Stone(x, y, z));
+                            blocks.add(new Geometry.Block(x, y, z, state));
                         }
                     }
                 }
-                if (parts[0].equals("goal")) goal = stones.getLast();
+                if (parts[0].equals("goal")) goal = new Stone(v[0], v[1], v[2]);
             }
             if (goal == null) throw new AssertionError(file);
-            return new Layout(stones, goal, route);
+            return new Layout(blocks, goal, route);
         }
     }
 
@@ -45,7 +56,7 @@ final class CheckRoutes {
         try (var files = Files.walk(directory)) {
             for (var file : files.filter(p -> p.toString().endsWith(".course")).sorted().toList()) {
                 var layout = Layout.read(file);
-                var world = JumpWorld.create(layout.stones());
+                var world = JumpWorld.of(layout.blocks());
                 if (layout.route() != null) {
                     ticks += compare(binary, file, world, layout.goal(), layout.route(), true);
                     routes++;
@@ -59,6 +70,41 @@ final class CheckRoutes {
         }
         if (routes == 0) throw new AssertionError("Missing challenges");
         System.err.printf("Minecraft matched %d recorded routes and %d random traces (%d ticks)%n", routes, traces, ticks);
+    }
+
+    // Random players in cluttered worlds, each full of one shape and dotted
+    // with others.
+    static void shapes(String binary) throws Exception {
+        var random = new Random(26041);
+        var all = List.copyOf(Geometry.all());
+        var cube = Blocks.STONE.defaultBlockState();
+        var goal = new Stone(40, 0, 40);
+        int ticks = 0, traces = 0;
+        for (var shape : all) {
+            for (int trial = 0; trial < 20; trial++) {
+                var blocks = new ArrayList<Geometry.Block>();
+                for (int x = -5; x <= 5; x++) {
+                    for (int z = -5; z <= 5; z++) {
+                        for (int y = -1; y <= 3; y++) {
+                            if (x == 0 && z == 0 && y >= 0) continue;
+                            int pick = random.nextInt(100), some = y == 0 ? 55 : y == -1 ? 90 : 12;
+                            if (pick >= some) continue;
+                            var state = pick % 10 < 5 ? shape : pick % 10 < 8 ? cube : all.get(random.nextInt(all.size()));
+                            blocks.add(new Geometry.Block(x, y, z, state));
+                        }
+                    }
+                }
+                var world = JumpWorld.of(blocks);
+                // Some shapes stick out into the start.
+                if (!world.noCollision(world.spawn())) continue;
+                var file = Files.createTempFile("stride", ".course");
+                Files.writeString(file, Geometry.course(blocks, goal));
+                ticks += compare(binary, file, world, goal, wander(world, random), false);
+                traces++;
+                Files.delete(file);
+            }
+        }
+        System.err.printf("Minecraft matched %d shapes in %d random worlds (%d ticks)%n", all.size(), traces, ticks);
     }
 
     // Every legal key set, mostly in motion and often into walls. Hold some
@@ -98,12 +144,11 @@ final class CheckRoutes {
         List<String> lines;
         try (var reader = child.inputReader()) {
             lines = reader.lines().toList();
-            if (child.waitFor() != 0) throw new AssertionError(file + " " + route);
+            child.waitFor();
         } finally {
             child.destroy();
         }
         var actions = route.split(",");
-        if (lines.size() != actions.length) throw new AssertionError(lines);
         var p = world.spawn();
         float yaw = 0;
         for (int i = 0; i < actions.length; ++i) {
@@ -112,15 +157,17 @@ final class CheckRoutes {
             if (end < actions[i].length()) yaw = Float.parseFloat(actions[i].substring(end));
             world.step(p, yaw, actions[i].substring(0, end));
             boolean reached = reached(p, goal);
-            if (winner && reached != (i + 1 == lines.size())) throw new AssertionError(file + " " + route);
+            if (winner && reached != (i + 1 == actions.length)) throw new AssertionError(file + " " + route);
             var v = p.getDeltaMovement();
             String expected = (i + 1) + " " + doubleToRawLongBits(p.getX()) + " " + doubleToRawLongBits(p.getY())
                     + " " + doubleToRawLongBits(p.getZ()) + " " + doubleToRawLongBits(v.x)
                     + " " + doubleToRawLongBits(v.y) + " " + doubleToRawLongBits(v.z)
                     + " " + (p.onGround() ? 1 : 0) + " " + (p.isSprinting() ? 1 : 0)
                     + " " + (p.horizontalCollision && !p.minorHorizontalCollision ? 1 : 0) + " " + (reached ? 1 : 0);
-            if (!expected.equals(lines.get(i))) {
-                throw new AssertionError(file + " " + route + "\nvanilla " + expected + "\n stride " + lines.get(i));
+            // Stride stops early if it thinks a jump starts in the air.
+            String found = i < lines.size() ? lines.get(i) : "nothing";
+            if (!expected.equals(found)) {
+                throw new AssertionError(file + " " + route + "\nvanilla " + expected + "\n stride " + found);
             }
         }
         return actions.length;

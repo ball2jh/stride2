@@ -10,7 +10,8 @@ Parkour is our first test bed. A one-tick delay or a small change in
 landing position can decide whether the next jump is possible. Small,
 repeatable courses let us isolate those effects, discover movement
 techniques and measure how close a route comes to the fastest possible
-time. The current model covers static, full stone blocks.
+time. The movement rules cover still blocks of any shape that grip like stone.
+The planner so far only thinks in full cubes.
 
 A discovery can be useful even before it makes the planner faster.
 For example, two wall impacts can leave a player at exactly the same
@@ -52,7 +53,17 @@ Stride cache. Only use trusted sources and caches with this
 
 A [course](evaluation/challenges/) has one `start 0 0 0`, any number of
 `stone X Y Z` lines and one `goal X Y Z`. All three place full stone cubes.
-`fill X Y Z X Y Z` places every cube between two corners. The player starts
+`fill X Y Z X Y Z` places every cube between two corners. Other shapes are
+defined first, then placed by name, one at a time or between two corners:
+
+```
+shape oak_slab 0,8,16 0,0,0,16,8,16
+oak_slab 0 1 3
+```
+
+The numbers are sixteenths of a block: the heights of the shape's grid lines,
+then each solid box from its lowest to its highest corner. `./stride shape
+oak_slab` prints the line Minecraft's own block gives. The player starts
 at rest on the center of the start block. Minimize the first tick grounded at
 the goal's top height with the footprint overlapping it.
 
@@ -125,7 +136,7 @@ Minecraft, and gives the same answer every time.
 [Challenges](evaluation/challenges/README.md) are named parkour jumps, routing
 puzzles, sections of real parkour maps and natural terrain, each with the
 fastest known route. `./stride vanilla` replays every one in Minecraft's player
-code. `./stride live --rate 100 --jobs 6` plays them in the whole game, a real
+code, and sends random players through cluttered worlds of every block shape. `./stride live --rate 100 --jobs 6` plays them in the whole game, a real
 client joined to a real server, in about two minutes. It keeps its own copy of
 the game in `scratch/live` and needs gamescope and a JDK 25. The player starts
 standing still. Every tick must match the planner to the last bit.
@@ -139,7 +150,8 @@ those above it.
 |---|---|
 | [real](engine/src/real.rt) | The number type, and casts that say what they do |
 | [rules](engine/src/rules.rt) | Scalar movement formulas, with proved rounding |
-| [world](engine/src/world.rt) | Which cells are solid |
+| [shape](engine/src/shape.rt) | Slabs, stairs, fences and every other block shape |
+| [world](engine/src/world.rt) | Which cell holds what |
 | [movement](engine/src/movement.rt) | Player state, inputs, collision and one client tick |
 | [course](engine/src/course.rt) | A world with a goal, and the course file format |
 | [table](engine/src/table.rt) | Look-ups and sums that are checked while running |
@@ -152,8 +164,10 @@ those above it.
 
 A new movement rule changes `rules`, `world`, `movement` and `sets`, which
 restates movement for sets. A test follows random players to keep the two in
-step. A new block shape also needs the terrain map and jump geometry inside
-search, which assume full cubes. A new planning idea changes only search.
+step. A new planning idea changes only search. Shapes other than the full cube
+stop at `movement` for now. `sets`, `bounds` and the guides inside search still
+assume cubes, so on other shapes only the guess finds routes, and not good
+ones.
 
 [Findings](FINDINGS.md) lists what we have learned, including ideas that did
 not help.

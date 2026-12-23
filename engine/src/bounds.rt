@@ -14,7 +14,7 @@ impl Course {
         ensures bound { result ≢ 0 → (result ≡ 12) × gap.Lower self.now.world.blocks self.now.goal }
     {
         let (x, y, z) = self.goal;
-        if y != 0 {
+        if y != 0 || !self.world.odd.is_empty() {
             return 0;
         }
         if ((x <= -3 || x >= 3) && bank_rows(&self.world.blocks, true))
@@ -36,7 +36,7 @@ impl Course {
         ensures ledge { result ≡ 9 → ascent.Lower ascent.two 9 }
         ensures stairs { result ≡ 18 → ascent.Lower ascent.three 18 }
     {
-        if !layered(&self.world.blocks) {
+        if !self.world.odd.is_empty() || !layered(&self.world.blocks) {
             return 0;
         }
         match self.goal.1 {

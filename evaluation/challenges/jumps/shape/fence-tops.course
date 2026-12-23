@@ -1,0 +1,8 @@
+# Shape: fence tops
+# Land on posts a quarter of a block wide, a block and a half up.
+# best 34 wr45,wr-0.5792803,wrj-0.90521693,war44.094784,war,war,war,war,war,war,war,war,wrj0,wr-90,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,warj45,war72.22399,war,war,war,war,war,war,war,war
+start 0 0 0
+goal 0 1 9
+shape oak_fence 0,24 6,0,6,10,24,10
+oak_fence 0 0 3
+oak_fence 1 0 6

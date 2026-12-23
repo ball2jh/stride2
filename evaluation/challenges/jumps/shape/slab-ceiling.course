@@ -1,0 +1,9 @@
+# Shape: slab ceiling
+# Jump along under a ceiling two and a half blocks up.
+# best unknown
+start 0 0 0
+goal 0 0 12
+shape oak_slab[type=top] 0,8,16 0,8,0,16,16,16
+fill 0 0 1 0 0 3
+fill 0 0 6 0 0 8
+oak_slab[type=top] -1 3 0 1 3 9

@@ -18,6 +18,7 @@ public final class Check {
         Bootstrap.bootStrap();
         String version = SharedConstants.getCurrentVersion().name();
         if (!version.equals(args[1])) throw new AssertionError("Unexpected Minecraft " + version);
+        CheckRoutes.shapes(args[0]);
         CheckRoutes.run(args[0], Path.of(args[2]));
         int jumps = rareContacts(args[0]) + sweep(args[0]);
         System.err.printf("Minecraft %s matched %d single jumps%n", version, jumps);

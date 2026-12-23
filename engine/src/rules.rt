@@ -114,6 +114,12 @@ pub(crate) fn overlaps_face(lo: Real, hi: Real, block: Real) -> bool
     lo + EPS < block + 1.0 && hi - EPS >= block
 }
 
+/// The same for a part of any size.
+#[total]
+pub(crate) fn overlaps(lo: Real, hi: Real, from: Real, to: Real) -> bool {
+    lo + EPS < to && hi - EPS >= from
+}
+
 // VoxelShape.findIndex includes its lower face and excludes its upper face.
 #[total]
 pub(crate) fn spans(center: Real, moved: Real, block: Real) -> bool {
