@@ -200,21 +200,33 @@ The code is on the local branch `study/cut`.
   number of shapes then grows with the length of the route, not with the number
   of routes. Shapes are bounded in 16 directions of place and speed together,
   so their sides can slant along the line between making a jump and missing.
-- **It is tight if it can finish.** In ten million steps 224 of 337 courses
-  finished, averaging 92% of the best known route, and none went over it.
-  `routes/flow/4` closed at 152 of 152 ticks. At similar work it beat the set
-  search on ceilings (96% to 70%), forks (90% to 68%), hairpins (88% to 66%)
-  and steps (99% to 84%). An earlier test on a budget too small to finish had
-  made wrapping look useless.
-- **Many heights make it slow.** 57 of 68 real maps and 23 of 26 terrain
-  courses did not finish, nor did towers and pillars. Nearly all the time goes
-  into the solver. Solving more roughly saved little and lost several ticks.
-  Letting shapes pass through all but the largest wall cost nothing on the
-  courses that finished, but a maze came out at 40 of 151.
-- **It is not yet safe.** Following 398 recorded and random runs for 11,654
-  ticks, 11 left every shape, 7 of them on the first tick of one course. The
-  shapes leave out some moves on the first tick, players held back by a wall,
-  rounding and speed resets.
+- **It is tight if it can finish.** In ten million steps 195 of 337 courses
+  finished, averaging 92% of the best known route, and none went over it. Before
+  the walls below were added, 224 finished, also at 92%, and `routes/flow/4`
+  closed at 152 of 152 ticks. At similar work it beats the set search on
+  ceilings (78% to 70%), forks (90% to 68%), hairpins (86% to 66%) and steps
+  (92% to 84%). An earlier test on a budget too small to finish had made
+  wrapping look useless.
+- **Many heights and walls make it slow.** 66 of 68 real maps and 24 of 26
+  terrain courses did not finish, nor did mazes, towers and pillars. Nearly all
+  the time goes into the solver. Solving more roughly saved little and lost
+  several ticks. Splitting on more than the largest wall cost more and changed
+  nothing on the courses that finished. The loosest results are turns around
+  walls: a U-turn stopped at 21 of 56.
+- **Nobody has escaped it since every move was covered.** It needed players
+  stopped by a wall, players leaving a wall they are pressed against, and
+  stepping back to floor height while blocked. 1,140 random players over 40,564
+  ticks and 253 wall stops all stayed inside. Rounding and tiny speeds snapping
+  to zero are not covered yet, so this is evidence, not proof.
+- **Test such shapes one at a time.** Wrapped shapes are roomy enough to hide a
+  missing rule: with walls left out, nobody escaped them. Following each player
+  through only the unwrapped shapes that match its path lost 104 instead.
+- **A wall stop is an event, not a thin shape.** Written as limits, a set pressed
+  flat against a wall made the solver give up early and allow a 0.66 block move.
+  Fixing the place and speed on that tick inside the solver keeps it exact.
+- **Touching is not standing.** A shape sliding along a wall can meet the goal
+  block with no overlap at all. Compare such limits exactly, not within the
+  solver's tolerance.
 
 ## Planning
 
