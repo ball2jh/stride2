@@ -1,7 +1,9 @@
-#![dialect(Rust)]
+
+
 
 //! Estimated travel cost to the goal around walls and across gaps. This only
 //! orders the search. Every candidate route still runs through the simulator.
+use crate::table::{Checked};
 use crate::real::{real, whole, INFINITY, Real};
 use crate::course::Course;
 use crate::movement::State;
@@ -23,6 +25,7 @@ fn charge(key: Real) -> Real {
     key - walls * WALL + CROSSING * walls
 }
 
+#[derive(Drop)]
 pub(crate) struct Terrain {
     // Heights of standable blocks and their costs, by column.
     columns: HashMap<(i32, i32), Vec<(i32, Real)>>,
@@ -42,7 +45,7 @@ impl World {
             let t = real(i) / real(n);
             let x = whole::<i32>((x0 + t * dx).floor());
             let z = whole::<i32>((z0 + t * dz).floor());
-            if self.contains(x, y + 1, z) || self.contains(x, y + 2, z) {
+            if self.contains(x, y.plus(1), z) || self.contains(x, y.plus(2), z) {
                 return true;
             }
         }
@@ -51,16 +54,16 @@ impl World {
 
     // A generous jump from one standing block to another.
     fn hop(&self, a: Block, b: Block) -> Option<Real> {
-        let dx = real(a.0 - b.0);
-        let dz = real(a.2 - b.2);
-        let rise = b.1 - a.1;
+        let dx = real(a.0.minus(b.0));
+        let dz = real(a.2.minus(b.2));
+        let rise = b.1.minus(a.1);
         let gx = (dx.abs() - 1.0).max(0.0);
         let gz = (dz.abs() - 1.0).max(0.0);
         let gap = (gx * gx + gz * gz).sqrt();
         let limit: Real = if rise > 0 {
             3.4
         } else {
-            real(4.3) + real(0.4) * real(-rise)
+            real(4.3) + real(0.4) * -real(rise)
         };
         if rise > 1 || gap > limit {
             return None;
@@ -84,7 +87,7 @@ impl Terrain {
     pub(crate) fn new(course: &Course) -> Self {
         let mut columns = HashMap::new();
         for &(x, y, z) in &course.world.blocks {
-            if !course.world.contains(x, y + 1, z) && !course.world.contains(x, y + 2, z) {
+            if !course.world.contains(x, y.plus(1), z) && !course.world.contains(x, y.plus(2), z) {
                 columns
                     .entry((x, z))
                     .or_insert_with(Vec::new)
@@ -113,11 +116,11 @@ impl Terrain {
             }
             for dx in -REACH..=REACH {
                 for dz in -REACH..=REACH {
-                    let Some(column) = columns.get_mut(&(b.0 + dx, b.2 + dz)) else {
+                    let Some(column) = columns.get_mut(&(b.0.plus(dx), b.2.plus(dz))) else {
                         continue;
                     };
                     for (y, old) in column.iter_mut() {
-                        let a = (b.0 + dx, *y, b.2 + dz);
+                        let a = (b.0.plus(dx), *y, b.2.plus(dz));
                         if a == b || cost >= *old {
                             continue;
                         }
@@ -136,7 +139,7 @@ impl Terrain {
         for (&(x, z), column) in columns.iter_mut() {
             for (y, cost) in column.iter_mut() {
                 if *cost == INFINITY {
-                    let (dx, dz) = (real(x - gx), real(z - gz));
+                    let (dx, dz) = (real(x.minus(gx)), real(z.minus(gz)));
                     *cost = STRANDED
                         + PACE * (dx * dx + dz * dz).sqrt()
                         + vertical(real(*y), real(gy));
@@ -165,29 +168,29 @@ impl Terrain {
         let mut least = INFINITY;
         for dx in -5..=5 {
             for dz in -5..=5 {
-                let Some(column) = self.columns.get(&(x + dx, z + dz)) else {
+                let Some(column) = self.columns.get(&(x.plus(dx), z.plus(dz))) else {
                     continue;
                 };
                 for &(top, cost) in column {
                     // The feet are inside cell y, so a landing is lower.
-                    if top >= y + 1 {
+                    if top >= y.plus(1) {
                         continue;
                     }
                     let (bx, bz) = (cx + real(dx), cz + real(dz));
                     // Break ties toward the farther block for a smooth slope.
                     let mut wall: Real = 0.0;
                     let mut total = cost
-                        + (PACE - 0.01) * (real(dx * dx + dz * dz)).sqrt()
-                        + vertical(real(y), real(top + 1));
+                        + (PACE - 0.01) * real(dx.times(dx).plus(dz.times(dz))).sqrt()
+                        + vertical(real(y), real(top.plus(1)));
                     if (dx != 0 || dz != 0)
-                        && course.world.blocked(cx, cz, bx, bz, top.max(y - 1))
+                        && course.world.blocked(cx, cz, bx, bz, top.max(y.minus(1)))
                     {
                         wall = WALL;
                         total += WALL;
                     }
                     if total < least {
                         least = total;
-                        best = Some(((x + dx, top, z + dz), wall));
+                        best = Some(((x.plus(dx), top, z.plus(dz)), wall));
                     }
                 }
             }

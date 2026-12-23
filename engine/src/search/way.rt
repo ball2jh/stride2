@@ -1,9 +1,10 @@
-#![dialect(Rust)]
+
+
 
 //! The least time a set of players could still need. Distances follow the
 //! ground, and speeds follow the best mix of running and jumping on open
 //! floor. Only a guide: a clever jump can beat the distance map.
-use crate::table::Axis;
+use crate::table::{at, Axis, Checked, Table};
 use crate::real::{real, whole, Functions, Real};
 use crate::course::Course;
 use crate::rules::{gravity, vertical_speed, AIR_DRAG, FLY_RUN, FORWARD, HALF, LAUNCH_DRAG, RUN};
@@ -17,6 +18,7 @@ const HORIZON: usize = 600;
 // How far a flight can stretch per tick, generously.
 const GLIDE: Real = 0.36;
 
+#[derive(Drop)]
 pub(super) struct Way {
     goal: Block,
     field: Option<Field>,
@@ -45,15 +47,16 @@ fn heights(vy: Real) -> Vec<Real> {
 // The move on which this flight lands `rise` blocks up.
 fn landing(heights: &[Real], rise: i32) -> Option<usize> {
     let h = real(rise);
-    (1..heights.len()).find(|&n| heights[n] < heights[n - 1]
-        && heights[n] < h
-        && h <= heights[n - 1] + 1e-9)
+    (1..heights.len()).find(|&n| {
+        let (now, before) = (heights[at(n)], heights[at(n.minus(1))]);
+        now < before && now < h && h <= before + 1e-9
+    })
 }
 
 impl World {
     pub(super) fn standable(&self) -> Vec<Block> {
-        let clear = |b: &&Block| !self.contains(b.0, b.1 + 1, b.2)
-            && !self.contains(b.0, b.1 + 2, b.2);
+        let clear = |b: &&Block| !self.contains(b.0, b.1.plus(1), b.2)
+            && !self.contains(b.0, b.1.plus(2), b.2);
         self.blocks.iter().filter(clear).copied().collect()
     }
 }
@@ -69,7 +72,7 @@ impl Way {
         // Tops of tall walls do not count as another height.
         let level = real(goal.1) + 1.0;
         let flat = (level..level + 1.3).contains(&start)
-            && stands.iter().all(|b| b.1 == goal.1 || b.1 >= goal.1 + 2);
+            && stands.iter().all(|b| b.1 == goal.1 || b.1 >= goal.1.plus(2));
         let jump = heights(vertical_speed(0.0, true));
         let fall = heights(gravity(0.0));
         Self {
@@ -89,9 +92,9 @@ impl Way {
     /// too: a goal can sit in the middle of a set.
     pub(super) fn soonest(&self, set: &Set) -> Real {
         let all = &set.members;
-        let mut found = Vec::with_capacity(all.len() * (all.len() + 1) / 2);
+        let mut found = Vec::new();
         for (i, a) in all.iter().enumerate() {
-            for b in &all[i..] {
+            for b in all.iter().skip(i) {
                 let m = [
                     real(0.5) * (a[0] + b[0]),
                     real(0.5) * (a[1] + b[1]),
@@ -134,13 +137,13 @@ impl Way {
 
     // Over several heights: the least any block underfoot still needs.
     fn climb(&self, set: &Set) -> Real {
-        let y = whole::<i32>(set.y.round()) - 1;
+        let y = whole::<i32>(set.y.round()).minus(1);
         let mut least = FAR;
         for m in &set.members {
             let (cx, cz) = (whole::<i32>(m[0].floor()), whole::<i32>(m[1].floor()));
             let speed = (m[2] * m[2] + m[3] * m[3]).sqrt();
-            for x in cx - 1..=cx + 1 {
-                for z in cz - 1..=cz + 1 {
+            for x in cx.minus(1)..=cx.plus(1) {
+                for z in cz.minus(1)..=cz.plus(1) {
                     let Some(cell) = self.cells.get(&(x, y, z)) else {
                         continue;
                     };
@@ -244,19 +247,19 @@ fn graph(stands: &[Block], goal: Block, jump: &[Real], fall: &[Real]) -> HashMap
         }) = 0.0;
         queue.insert((0u64, goal));
         while let Some((key, b)) = queue.pop_first() {
-            let here = value(&cells[&b]);
+            let here = value(cells.get(&b).unwrap());
             if key != whole::<u64>(real(1e4) * here) {
                 continue;
             }
             for dx in -REACH..=REACH {
                 for dz in -REACH..=REACH {
-                    let Some(column) = columns.get(&(b.0 + dx, b.2 + dz)) else {
+                    let Some(column) = columns.get(&(b.0.plus(dx), b.2.plus(dz))) else {
                         continue;
                     };
-                    let gap = (real((dx.abs() - 1).max(0))).hypot(real((dz.abs() - 1).max(0)));
-                    let middle = (real(dx)).hypot(real(dz));
+                    let gap = real((dx.abs() - 1).max(0)).hypot(real((dz.abs() - 1).max(0)));
+                    let middle = real(dx).hypot(real(dz));
                     for &y in column {
-                        let rise = b.1 - y;
+                        let rise = b.1.minus(y);
                         let walk = rise == 0 && gap < 1.2;
                         let air = if rise > 1 { None } else { flight(rise) };
                         let ticks = match air {
@@ -265,7 +268,7 @@ fn graph(stands: &[Block], goal: Block, jump: &[Real], fall: &[Real]) -> HashMap
                             _ => continue,
                         };
                         let cost = here + if by_time { ticks } else { middle };
-                        let a = (b.0 + dx, y, b.2 + dz);
+                        let a = (b.0.plus(dx), y, b.2.plus(dz));
                         let old = cells.get_mut(&a).unwrap();
                         if cost + 1e-9 < value(old) {
                             *(if by_time {
@@ -285,47 +288,57 @@ fn graph(stands: &[Block], goal: Block, jump: &[Real], fall: &[Real]) -> HashMap
 
 // One height: distance to the goal around walls two or more blocks high, and
 // the direction to take, for every quarter block.
+#[derive(Drop)]
 struct Field {
     corner: [i32; 2],
-    size: [usize; 2],
-    far: Vec<Real>,
-    way: Vec<[Real; 2]>,
+    far: Table<Real>,
+    way: Table<[Real; 2]>,
 }
+
+// Quarter blocks are counted along x, then z.
+type Quarter = (usize, usize);
 
 impl Field {
     fn new(world: &World, goal: Block) -> Self {
         let (mut low, mut high) = ([goal.0, goal.2], [goal.0, goal.2]);
         for b in &world.blocks {
-            for (a, v) in [b.0, b.2].into_iter().enumerate() {
-                low[a] = low[a].min(v);
-                high[a] = high[a].max(v);
-            }
+            low = [low[0].min(b.0), low[1].min(b.2)];
+            high = [high[0].max(b.0), high[1].max(b.2)];
         }
         // Corners of quarter blocks, with a block to spare on each side.
-        let corner = [4 * low[0] - 5, 4 * low[1] - 5];
-        let size = [0, 1].map(|a| (4 * high[a] + 9 - corner[a] + 1) as usize);
-        let count = size[0] * size[1];
-        let spot = |i: usize| (
-            (i / size[1]) as i32 + corner[0],
-            (i % size[1]) as i32 + corner[1],
-        );
+        let corner = [low[0].times(4).minus(5), low[1].times(4).minus(5)];
+        let size = [
+            high[0].times(4).plus(10).minus(corner[0]).count(),
+            high[1].times(4).plus(10).minus(corner[1]).count(),
+        ];
+        let spot = |i: Quarter| (corner[0].plus(i.0.place()), corner[1].plus(i.1.place()));
         // Within a hair of a quarter block of a wall is too close.
-        let open: Vec<bool> = (0..count)
-            .map(|i| {
-                let (x, z) = spot(i);
-                let near = |v: i32| [(v - 1).div_euclid(4), v.div_euclid(4)];
-                near(x).into_iter().all(|a| near(z)
-                    .into_iter()
-                    .all(|c| !world.contains(a, goal.1 + 2, c)))
-            })
-            .collect();
-        let mut node = vec![FAR; count];
-        let mut via = vec![usize::MAX; count];
+        let head = goal.1.plus(2);
+        let mut open = Table::empty();
+        open.reset(size[0], size[1], true);
+        for p in 0..size[0] {
+            for q in 0..size[1] {
+                let (x, z) = spot((p, q));
+                for a in [x.minus(1).div_euclid(4), x.div_euclid(4)] {
+                    for c in [z.minus(1).div_euclid(4), z.div_euclid(4)] {
+                        if world.contains(a, head, c) {
+                            open[(p, q)] = false;
+                        }
+                    }
+                }
+            }
+        }
+        let mut node = Table::empty();
+        node.reset(size[0], size[1], FAR);
+        let mut via: Table<Option<Quarter>> = Table::empty();
+        via.reset(size[0], size[1], None);
         let mut queue = BTreeSet::new();
-        let index = |x: i32, z: i32| (x - corner[0]) as usize * size[1] + (z - corner[1]) as usize;
         for x in -1..=5 {
             for z in -1..=5 {
-                let i = index(4 * goal.0 + x, 4 * goal.2 + z);
+                let i = (
+                    goal.0.times(4).plus(x).minus(corner[0]).count(),
+                    goal.2.times(4).plus(z).minus(corner[1]).count(),
+                );
                 node[i] = 0.0;
                 queue.insert((0u64, i));
             }
@@ -334,85 +347,90 @@ impl Field {
             if key != whole::<u64>(real(1e6) * node[i]) {
                 continue;
             }
-            let (x, z) = spot(i);
             for dx in -2i32..=2 {
                 for dz in -2i32..=2 {
                     // Skip still moves and doubles of shorter ones.
                     if dx % 2 == 0 && dz % 2 == 0 {
                         continue;
                     }
-                    let (p, q) = (x + dx - corner[0], z + dz - corner[1]);
-                    if p < 0 || q < 0 || p as usize >= size[0] || q as usize >= size[1] {
+                    let (Some(p), Some(q)) = (
+                        i.0.checked_add_signed(dx as isize),
+                        i.1.checked_add_signed(dz as isize),
+                    ) else {
+                        continue;
+                    };
+                    if p >= size[0] || q >= size[1] {
                         continue;
                     }
-                    let j = p as usize * size[1] + q as usize;
-                    let cost = node[i] + real(0.25) * (real(dx)).hypot(real(dz));
-                    if open[j] && cost + 1e-9 < node[j] {
-                        node[j] = cost;
-                        via[j] = i;
-                        queue.insert((whole::<u64>(real(1e6) * cost), j));
+                    let cost = node[i] + real(0.25) * real(dx).hypot(real(dz));
+                    if open[(p, q)] && cost + 1e-9 < node[(p, q)] {
+                        node[(p, q)] = cost;
+                        via[(p, q)] = Some(i);
+                        queue.insert((whole::<u64>(real(1e6) * cost), (p, q)));
                     }
                 }
             }
         }
         let mut field = Self {
             corner,
-            size,
-            far: vec![FAR; count],
-            way: vec![[0.0; 2]; count],
+            far: Table::empty(),
+            way: Table::empty(),
         };
-        for i in 0..count {
-            let (p, q) = (i / size[1], i % size[1]);
-            if p + 1 == size[0] || q + 1 == size[1] {
-                continue;
-            }
-            let around = [i, i + 1, i + size[1], i + size[1] + 1];
-            let mut at = *around
-                .iter()
-                .min_by(|&&a, &&b| node[a].order(node[b]))
-                .unwrap();
-            field.far[i] = node[at];
-            if node[at] == FAR {
-                continue;
-            }
-            // Look a block and a half along the path.
-            let (x, z) = spot(i);
-            let from = [real(x) / 4.0 + 0.125, real(z) / 4.0 + 0.125];
-            let mut ahead = [real(0.0); 2];
-            for _ in 0..8 {
-                if via[at] == usize::MAX {
-                    break;
+        field.far.reset(size[0], size[1], FAR);
+        field.way.reset(size[0], size[1], [0.0; 2]);
+        for p in 0..size[0].saturating_sub(1) {
+            for q in 0..size[1].saturating_sub(1) {
+                let mut near = (p, q);
+                for other in [(p, q.plus(1)), (p.plus(1), q), (p.plus(1), q.plus(1))] {
+                    if node[other] < node[near] {
+                        near = other;
+                    }
                 }
-                at = via[at];
-                let (x, z) = spot(at);
-                ahead = [real(x) / 4.0 - from[0], real(z) / 4.0 - from[1]];
-                if ahead[0].hypot(ahead[1]) > 1.5 {
-                    break;
+                field.far[(p, q)] = node[near];
+                if node[near] == FAR {
+                    continue;
                 }
-            }
-            let length = ahead[0].hypot(ahead[1]);
-            if length > 0.4 {
-                field.way[i] = [ahead[0] / length, ahead[1] / length];
+                // Look a block and a half along the path.
+                let (x, z) = spot((p, q));
+                let from = [real(x) / 4.0 + 0.125, real(z) / 4.0 + 0.125];
+                let mut ahead = [real(0.0); 2];
+                for _ in 0..8 {
+                    let Some(next) = via[near] else {
+                        break
+                    };
+                    near = next;
+                    let (x, z) = spot(near);
+                    ahead = [real(x) / 4.0 - from[0], real(z) / 4.0 - from[1]];
+                    if ahead[0].hypot(ahead[1]) > 1.5 {
+                        break;
+                    }
+                }
+                let length = ahead[0].hypot(ahead[1]);
+                if length > 0.4 {
+                    field.way[(p, q)] = [ahead[0] / length, ahead[1] / length];
+                }
             }
         }
         field
     }
 
     // The quarter block holding this place, unless walls or void cut it off.
-    fn at(&self, x: Real, z: Real) -> Option<usize> {
-        let p = whole::<i32>((real(4.0) * x).floor()) - self.corner[0];
-        let q = whole::<i32>((real(4.0) * z).floor()) - self.corner[1];
-        if p < 0 || q < 0 || p as usize >= self.size[0] || q as usize >= self.size[1] {
+    fn at(&self, x: Real, z: Real) -> Option<Quarter> {
+        let p = whole::<i32>((real(4.0) * x).floor()).minus(self.corner[0]);
+        let q = whole::<i32>((real(4.0) * z).floor()).minus(self.corner[1]);
+        if p < 0 || q < 0 {
             return None;
         }
-        let i = p as usize * self.size[1] + q as usize;
-        (self.far[i] < FAR).then_some(i)
+        let i = (p.count(), q.count());
+        let inside = i.0 < self.far.height() && i.1 < self.far.width();
+        (inside && self.far[i] < FAR).then_some(i)
     }
 }
 
 // Furthest travel in n ticks along a line, over every mix of running and
 // jumping. Each mix gives a line in the starting speed, and only the upper
 // envelope matters.
+#[derive(Drop)]
 struct Pace {
     mixes: Vec<Vec<(Real, Real)>>,
 }
@@ -424,11 +442,11 @@ impl Pace {
         for &(x, y, z) in stands {
             levels.insert(y);
             // Ceilings cut flights short. Jumping into an edge gives two ticks.
-            if world.contains(x, y + 3, z) {
+            if world.contains(x, y.plus(3), z) {
                 flights.insert(2);
                 flights.insert(3);
             }
-            if world.contains(x, y + 4, z) {
+            if world.contains(x, y.plus(4), z) {
                 flights.insert(11);
             }
         }
@@ -436,7 +454,7 @@ impl Pace {
             flights.insert(2);
             for &a in &levels {
                 for &b in &levels {
-                    flights.extend(landing(jump, b - a).filter(|_| b - a <= 1));
+                    flights.extend(landing(jump, b.minus(a)).filter(|_| b <= a.plus(1)));
                 }
             }
         }
@@ -444,7 +462,7 @@ impl Pace {
         let mut mixes = vec![vec![(real(0.0), real(0.0))]];
         for n in 1..=HORIZON {
             let mut all: Vec<(Real, Real)> = Vec::new();
-            for &(p, q) in &mixes[n - 1] {
+            for &(p, q) in &mixes[at(n.minus(1))] {
                 all.push((real(1.0) + LAUNCH_DRAG * p, RUN * (real(1.0) + LAUNCH_DRAG * p) + q));
             }
             for &f in &flights {
@@ -458,7 +476,7 @@ impl Pace {
                     carry *= drag;
                     speed *= drag;
                 }
-                for &(p, q) in &mixes[n - m] {
+                for &(p, q) in &mixes[at(n - m)] {
                     all.push((a + carry * p, b + speed * p + q));
                 }
             }
@@ -469,7 +487,7 @@ impl Pace {
                     hull.pop();
                 }
                 while hull.len() > 1 {
-                    let (a, b) = (hull[hull.len() - 2], hull[hull.len() - 1]);
+                    let (a, b) = (hull[at(hull.len().minus(2))], hull[at(hull.len().minus(1))]);
                     if (b.1 - a.1) * (m.0 - a.0) > (m.1 - a.1) * (b.0 - a.0) {
                         break;
                     }
@@ -497,14 +515,14 @@ impl Pace {
         if left <= 0.0 {
             return falling;
         }
-        let reaches = |n: usize| self.mixes[n].iter().any(|&(a, b)| a * speed + b >= left);
+        let reaches = |n: usize| self.mixes[at(n)].iter().any(|&(a, b)| a * speed + b >= left);
         let (mut low, mut high) = (0, 1);
         while high < HORIZON && !reaches(high) {
             low = high;
             high = (2 * high).min(HORIZON);
         }
-        while high - low > 1 {
-            let middle = (low + high) / 2;
+        while high.minus(low) > 1 {
+            let middle = low.plus(high) / 2;
             if reaches(middle) {
                 high = middle;
             } else {
@@ -514,8 +532,8 @@ impl Pace {
         // Past the table, assume its average speed.
         if high == HORIZON && !reaches(HORIZON) {
             return falling
-                + whole::<usize>(left * real(HORIZON) / self.mixes[HORIZON].last().unwrap().1);
+                .plus(whole::<usize>(left * real(HORIZON) / self.mixes[at(HORIZON)].last().unwrap().1));
         }
-        falling + high
+        falling.plus(high)
     }
 }

@@ -1,4 +1,5 @@
-#![dialect(Rust)]
+
+
 
 //! Angular proposals only. All of them still go through velocity resets,
 //! collisions and the actual goal test in the search.
@@ -191,6 +192,7 @@ pub(super) fn choices(course: &Course, player: Player, probe: bool) -> Vec<Aim> 
 #[cfg(test)]
 mod tests {
     use super::{flight, landing};
+    use crate::table::Checked;
     use crate::real::{real, Functions, Real};
 
     #[test]
@@ -198,7 +200,7 @@ mod tests {
         let (_, a, b) = flight();
         let mut aims = Vec::new();
         landing(&mut aims, 1.0, -2.0, a, b);
-        let mut bends = 0;
+        let mut bends = 0usize;
         for aim in aims {
             if aim.then.keys.strafe == 0 {
                 continue;
@@ -209,7 +211,7 @@ mod tests {
             let x = a * sx + b * tx;
             let z = a * cz + b * dz;
             if (x - 1.0).abs() < 1e-6 && (z + 2.0).abs() < 1e-6 {
-                bends += 1;
+                bends = bends.plus(1);
             }
         }
         assert!(bends == 2);

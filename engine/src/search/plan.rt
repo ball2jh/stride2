@@ -1,4 +1,5 @@
-#![dialect(Rust)]
+
+
 
 //! Turn a set that ends at the goal into inputs for one real player.
 //!
@@ -6,6 +7,7 @@
 //! never builds up. The plan sometimes wants a weaker push than any key
 //! gives. Then try real pushes, turned either way so that the useful part
 //! stays the same, and take the first that leaves the rest possible.
+use crate::table::{at, Checked};
 use crate::real::{real, single, Functions, Real};
 use crate::course::Course;
 use crate::movement::{Input, Keys, Player};
@@ -46,10 +48,10 @@ pub(super) fn exact(
     for aim in AIMS {
         let route = follow(course, from, explorer, set, aim, &mut solver, &mut steps);
         if route.is_some() {
-            return (route, steps + solver.work / VISITS);
+            return (route, steps.plus(solver.work / VISITS));
         }
     }
-    (None, steps + solver.work / VISITS)
+    (None, steps.plus(solver.work / VISITS))
 }
 
 // The part of the plan that starts after this many ticks.
@@ -102,8 +104,8 @@ fn follow(
         }
         let p = player.motion;
         let remaining = |after: usize, place: [Real; 2], speed: [Real; 2], slack: Real| Drive {
-            push: whole.push[after..].iter().map(|s| s * slack).collect(),
-            drag: whole.drag[after..].to_vec(),
+            push: whole.push.iter().skip(after).map(|&s| s * slack).collect(),
+            drag: whole.drag.iter().skip(after).copied().collect(),
             place,
             speed,
         };
@@ -121,8 +123,8 @@ fn follow(
         let choices = realistic(push, wanted);
         let strength = push.strength();
         let mut chosen = None;
-        if wanted[0].hypot(wanted[1]) < real(0.998) * strength && t + 1 < set.pushes.len() {
-            let after = rest(&set.limits, t + 1);
+        if wanted[0].hypot(wanted[1]) < real(0.998) * strength && t.plus(1) < set.pushes.len() {
+            let after = rest(&set.limits, t.plus(1));
             solver.load(&after, 2e-5);
             for &(input, real) in &choices {
                 let moved = [p.vx + real[0], p.vz + real[1]];
@@ -137,16 +139,16 @@ fn follow(
                     _ => true,
                 });
                 let drag = push.drag();
-                let drive = remaining(t + 1, place, [drag * moved[0], drag * moved[1]], 1.0003);
+                let drive = remaining(t.plus(1), place, [drag * moved[0], drag * moved[1]], 1.0003);
                 if meets && solver.furthest(&drive, aim, precision(2e-5)).is_some() {
                     chosen = Some(input);
                     break;
                 }
             }
         }
-        let input = chosen.unwrap_or(choices[0].0);
+        let input = chosen.unwrap_or(choices[at(0)].0);
         player = course.world.tick(player, input)?;
-        *steps += 1;
+        *steps = (*steps).plus(1);
         word.push(input);
         if course.reached(player) {
             return Some(word);

@@ -1,10 +1,12 @@
-#![dialect(Rust)]
+
+
 
 //! Shorten a long route in stretches. Aim for a block the route lands on a
 //! while from now, get there sooner, commit to the first half, and carry on
 //! from wherever that leaves the player. Each stretch is short enough for a
 //! set search. What it misses is that arriving later could pay off further
 //! on than one stretch can see.
+use crate::table::{at, Checked};
 use crate::real::{real, whole, Functions, INFINITY, Real};
 use crate::course::Course;
 use crate::movement::{Input, Player};
@@ -19,9 +21,10 @@ const ABOVE: Real = 6.0;
 /// The player after every tick, starting before the first.
 pub(super) fn replay(course: &Course, from: Player, route: &[Input]) -> Vec<Player> {
     let mut all = vec![from];
+    let mut player = from;
     for &input in route {
-        let last = all[all.len() - 1];
-        all.push(course.world.tick(last, input).unwrap());
+        player = course.world.tick(player, input).unwrap();
+        all.push(player);
     }
     all
 }
@@ -32,7 +35,7 @@ fn under(world: &World, player: Player) -> Option<Block> {
     if !p.grounded {
         return None;
     }
-    let y = whole::<i32>(p.y.round()) - 1;
+    let y = whole::<i32>(p.y.round()).minus(1);
     let mut best = None;
     let mut least = INFINITY;
     for x in whole::<i32>((p.x - 0.31).floor())..=whole::<i32>((p.x + 0.31).floor()) {
@@ -53,9 +56,10 @@ fn nearby(course: &Course, path: &[Player], goal: Block) -> Course {
     let mut low = [INFINITY; 3];
     let mut high = [-INFINITY; 3];
     for p in path {
-        for (i, v) in [p.motion.x, p.motion.y, p.motion.z].into_iter().enumerate() {
-            low[i] = low[i].min(v);
-            high[i] = high[i].max(v);
+        let p = [p.motion.x, p.motion.y, p.motion.z];
+        for i in 0..3 {
+            low[i] = low[i].min(p[i]);
+            high[i] = high[i].max(p[i]);
         }
     }
     let within = |b: &&Block| {
@@ -86,7 +90,7 @@ pub(super) fn relay(
     let total = route.len();
     let mut word: Vec<Input> = Vec::new();
     let mut player = from;
-    let mut spent = 0;
+    let mut spent = 0u64;
     // Where the old route would be now, if it had not lost time.
     let mut now = 0;
     // Still exactly on the old route, so its inputs remain an option.
@@ -94,28 +98,31 @@ pub(super) fn relay(
     while now < total {
         let mut end = total;
         let mut goal = course.goal;
-        if now + length + length / 2 < total {
-            for t in now + length..total {
-                if let Some(block) = under(&course.world, old[t]) {
+        if now.plus(length).plus(length / 2) < total {
+            for t in now.plus(length)..total {
+                if let Some(block) = under(&course.world, old[at(t)]) {
                     end = t;
                     goal = block;
                     break;
                 }
             }
         }
-        let ahead = now - word.len();
+        let ahead = now.minus(word.len());
         let left = total - now;
-        let stretch = end - now;
-        let local = nearby(course, &old[now..=end], goal);
+        let stretch = end.minus(now);
+        let Some(path) = old.get(now..=end) else {
+            return (None, spent);
+        };
+        let local = nearby(course, path, goal);
         let share = (real(0.7) * real(stretch) / real(left)).min(1.0);
         let budget = whole::<u64>(real(limit.saturating_sub(spent)) * share);
         // Losing some of the lead is better than giving up.
-        let ceiling = stretch + if same { 0 } else { ahead };
+        let ceiling = stretch.plus(if same { 0 } else { ahead });
         let (found, steps) = local.dash(player, ceiling, budget);
-        spent += steps;
+        spent = spent.plus(steps);
         let plan = match found {
             Some(plan) => plan,
-            None if same => route[now..end].to_vec(),
+            None if same => route.iter().skip(now).take(stretch).copied().collect(),
             None => return (None, spent),
         };
         let changed = !same || plan.len() < stretch;
@@ -124,15 +131,15 @@ pub(super) fn relay(
         if end < total {
             // Stop on the first landing past the middle.
             for t in plan.len() / 2..plan.len() {
-                if t > 0 && states[t].motion.grounded {
+                if t > 0 && states[at(t)].motion.grounded {
                     keep = t;
                     break;
                 }
             }
         }
-        word.extend_from_slice(&plan[..keep]);
-        player = states[keep];
-        now = end - (plan.len() - keep);
+        word.extend(plan.iter().take(keep).copied());
+        player = states[at(keep)];
+        now = end.minus(plan.len().minus(keep));
         same = !changed;
         if spent >= limit && now < total && !same {
             return (None, spent);

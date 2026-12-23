@@ -1,4 +1,5 @@
-#![dialect(Rust)]
+
+
 
 //! Search over sets of players, to beat a route already found.
 //!
@@ -9,6 +10,7 @@
 //! everything it can. Places and speeds are compared in sampled directions
 //! with some tolerance, so running out of sets is strong evidence that nothing
 //! faster exists, but no proof.
+use crate::table::{Checked};
 use crate::real::{real, whole, Real};
 use super::plan::exact;
 use super::clock::{at_least, Clock};
@@ -19,9 +21,11 @@ use crate::reach::PLANNING;
 use crate::sets::{Explorer, Set};
 use std::collections::{BTreeMap, HashMap};
 use std::rc::Rc;
+use std::marker::Unconditional;
 
 /// Coarse, hasty passes find most improvements. The careful one runs only
 /// when the others run out of sets early.
+#[derive(Drop)]
 struct Pass {
     directions: usize,
     // How much further than the others a set must reach to be kept.
@@ -73,6 +77,7 @@ pub(super) const VISITS: u64 = 12;
 // How much later to look at sets the clock does not know.
 const LOST: Real = 6.0;
 
+#[derive(Drop)]
 struct Frontier {
     queue: BTreeMap<(i64, i64, u64), Rc<Set>>,
     // By height, fall speed and contact.
@@ -86,8 +91,8 @@ struct Frontier {
 
 impl Frontier {
     fn add(&mut self, set: Rc<Set>, order: Real) {
-        self.added += 1;
-        let ticks = set.ticks() as i64;
+        self.added = self.added.plus(1);
+        let ticks = i64::from(set.ticks().place());
         self.queue
             .insert((whole::<i64>(order * 1000.0), -ticks, self.added), set);
     }
@@ -101,7 +106,7 @@ impl Frontier {
         );
         let merge = self.merge;
         let rivals = self.kept.entry(key).or_insert_with(Vec::new);
-        self.compared += rivals.len() as u64;
+        self.compared = self.compared.plus(rivals.len() as u64);
         let ready = |k: &&Rc<Set>| k.ticks() <= set.ticks();
         let within = |k: &Rc<Set>| set.far.iter().zip(&k.far).all(|(a, b)| *a <= b + merge);
         if rivals.iter().rev().filter(ready).any(within) {
@@ -115,7 +120,7 @@ impl Frontier {
                 <= far + merge)
         };
         for member in &set.members {
-            self.compared += rivals.len() as u64;
+            self.compared = self.compared.plus(rivals.len() as u64);
             if !rivals.iter().rev().filter(ready).any(|k| holds(k, member)) {
                 return false;
             }
@@ -136,6 +141,7 @@ impl Frontier {
     }
 }
 
+#[derive(Drop)]
 pub(super) struct Refined {
     pub best: Option<Vec<Input>>,
     pub steps: u64,
@@ -145,7 +151,7 @@ pub(super) struct Refined {
 
 /// Look for routes shorter than `ceiling`, spending at most `limit` steps.
 /// Publishes each one as it is found, with the steps spent.
-pub(super) fn refine<F: FnMut(u64, &[Input])>(
+pub(super) fn refine<F: FnMut(u64, &[Input]) + Drop + Unconditional>(
     course: &Course,
     from: Player,
     mut ceiling: usize,
@@ -176,12 +182,12 @@ pub(super) fn refine<F: FnMut(u64, &[Input])>(
         let mut rejected = 0;
         frontier.add(Rc::new(explorer.start()), 0.0);
         while let Some((_, set)) = frontier.queue.pop_first() {
-            spent = before + extra + explorer.solver.work / VISITS + frontier.compared / 4;
+            spent = before.plus(extra).plus(explorer.solver.work / VISITS).plus(frontier.compared / 4);
             if spent >= budget || rejected == 30 {
                 dry = false;
                 break;
             }
-            if set.ticks() + 1 >= ceiling {
+            if set.ticks().plus(1) >= ceiling {
                 continue;
             }
             for jump in [true, false] {
@@ -212,18 +218,18 @@ pub(super) fn refine<F: FnMut(u64, &[Input])>(
                         done.members.clear();
                         if t < ceiling && explorer.measure(&mut done, 1) {
                             let (route, steps) = exact(course, from, &explorer, &done);
-                            extra += steps;
+                            extra = extra.plus(steps);
                             match route {
                                 Some(word) if word.len() < ceiling => {
                                     ceiling = word.len();
                                     spent = before
-                                        + extra
-                                        + explorer.solver.work / VISITS
-                                        + frontier.compared / 4;
+                        .plus(extra)
+                        .plus(explorer.solver.work / VISITS)
+                        .plus(frontier.compared / 4);
                                     publish(spent, &word);
                                     best = Some(word);
                                 }
-                                _ => rejected += 1,
+                                _ => rejected = rejected.plus(1),
                             }
                         }
                     }
@@ -233,7 +239,7 @@ pub(super) fn refine<F: FnMut(u64, &[Input])>(
                         Some(_) => (way.soonest(&next) + LOST, LOST),
                         None => (way.soonest(&next), real(0.0)),
                     };
-                    extra += 40;
+                    extra = extra.plus(40);
                     if real(t) + soonest - slack >= real(ceiling)
                         || frontier.covered(&next, &explorer.directions)
                     {
@@ -245,7 +251,7 @@ pub(super) fn refine<F: FnMut(u64, &[Input])>(
                 }
             }
         }
-        spent = before + extra + explorer.solver.work / VISITS + frontier.compared / 4;
+        spent = before.plus(extra).plus(explorer.solver.work / VISITS).plus(frontier.compared / 4);
     }
     Refined {
         best,

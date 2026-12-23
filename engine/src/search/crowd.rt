@@ -1,9 +1,11 @@
-#![dialect(Rust)]
+
+
 
 //! Move a crowd of real players forward together, one tick at a time, and keep
 //! those with the least time left on the clock. All of them have spent the same
 //! time, so the clock alone ranks them. Every player is simulated, so a route
 //! that arrives is a real route.
+use crate::table::{at, Checked};
 use crate::real::{real, single, whole, Functions, Real};
 use super::clock::Clock;
 use crate::course::Course;
@@ -13,6 +15,7 @@ use std::collections::HashMap;
 
 const TURNS: usize = 16;
 
+#[derive(Drop)]
 struct Member {
     player: Player,
     last: usize,
@@ -48,7 +51,7 @@ pub(crate) fn crowd(
     limit: u64,
     steps: &mut u64,
 ) -> Option<Vec<Input>> {
-    let stop = *steps + limit;
+    let stop = (*steps).plus(limit);
     let mut trail: Vec<(usize, Input)> = Vec::new();
     let mut members = vec![Member { player: from, last: NONE }];
     for tick in 1..ceiling {
@@ -73,13 +76,13 @@ pub(crate) fn crowd(
                 let Some(player) = course.world.tick(m.player, input) else {
                     continue;
                 };
-                *steps += 2;
+                *steps = (*steps).plus(2);
                 if course.reached(player) {
                     let mut word = vec![input];
                     let mut last = m.last;
                     while last != NONE {
-                        word.push(trail[last].1);
-                        last = trail[last].0;
+                        word.push(trail[at(last)].1);
+                        last = trail[at(last)].0;
                     }
                     word.reverse();
                     return Some(word);
@@ -89,7 +92,7 @@ pub(crate) fn crowd(
                     continue;
                 }
                 let left = match clock.player(p) {
-                    Some(left) if real(tick) + left < real(ceiling + 3) => left,
+                    Some(left) if real(tick) + left < real(ceiling.plus(3)) => left,
                     _ => continue,
                 };
                 let entry = next

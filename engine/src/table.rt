@@ -1,6 +1,7 @@
-//! Ways to look things up that need no proof at the place of use. A plain
-//! `xs[i]` in this engine is proved to be in bounds. `xs[at(i)]` is checked
-//! when it runs, and a wrong index stops the program.
+//! Checks that happen while running, for code whose facts would be laborious to
+//! prove. Everywhere in this engine a plain `xs[i]` or `a + b` on integers is
+//! proved to be in range. `xs[at(i)]` and `a.plus(b)` are checked instead, and
+//! stop the program if they are not.
 use std::ops::{Index, IndexMut};
 
 /// An index to check at run time.
@@ -17,6 +18,70 @@ pub(crate) fn at(i: usize) -> At {
 fn outside() -> ! {
     panic!("An index is out of bounds.")
 }
+
+#[inline(never)]
+fn too_large() -> ! {
+    panic!("A whole number is out of range.")
+}
+
+/// Sums that are checked when they run.
+pub(crate) trait Checked: Copy {
+    fn plus(self, other: Self) -> Self;
+    fn minus(self, other: Self) -> Self;
+    fn times(self, other: Self) -> Self;
+    /// The same number as an index or a count.
+    fn count(self) -> usize;
+    /// The same number as a coordinate.
+    fn place(self) -> i32;
+}
+
+macro_rules! checked {
+    ($($T:ident)*) => {$(
+        impl Checked for $T {
+            #[inline]
+            fn plus(self, other: Self) -> Self {
+                match self.checked_add(other) {
+                    Some(sum) => sum,
+                    None => too_large(),
+                }
+            }
+
+            #[inline]
+            fn minus(self, other: Self) -> Self {
+                match self.checked_sub(other) {
+                    Some(difference) => difference,
+                    None => too_large(),
+                }
+            }
+
+            #[inline]
+            fn times(self, other: Self) -> Self {
+                match self.checked_mul(other) {
+                    Some(product) => product,
+                    None => too_large(),
+                }
+            }
+
+            #[inline]
+            fn count(self) -> usize {
+                match usize::try_from(self) {
+                    Ok(count) => count,
+                    Err(_) => too_large(),
+                }
+            }
+
+            #[inline]
+            fn place(self) -> i32 {
+                match i32::try_from(self) {
+                    Ok(place) => place,
+                    Err(_) => too_large(),
+                }
+            }
+        }
+    )*};
+}
+
+checked!(i32 i64 u64 usize);
 
 impl<T> Index<At> for Vec<T> {
     type Output = T;
@@ -120,6 +185,18 @@ impl<T> IndexMut<Axis> for [T; 2] {
     #[total]
     fn index_mut(&mut self, axis: Axis) -> &mut T {
         &mut self[axis.number()]
+    }
+}
+
+impl<T: Drop> Table<T> {
+    #[total]
+    pub(crate) fn height(&self) -> usize {
+        self.height
+    }
+
+    #[total]
+    pub(crate) fn width(&self) -> usize {
+        self.width
     }
 }
 
