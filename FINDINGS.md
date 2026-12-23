@@ -194,8 +194,27 @@ The code is on the local branch `study/cut`.
 - **Dropping covered sets matters little here.** Without it the score falls
   from 78% to 76%. More than half of the sets kept come from walls, edges and
   missed landings met in the air.
-- **Wrapping sets that meet in one larger shape did not help.** It is a safe
-  way to rule times out, but the score fell from 78% to about 74%.
+- **Wrapping sets that meet keeps the work from exploding.** Carry everyone
+  forward together, and wrap sets at the same moment, height and fall speed in
+  one larger shape. Nobody can arrive before the shapes touch the goal. The
+  number of shapes then grows with the length of the route, not with the number
+  of routes. Shapes are bounded in 16 directions of place and speed together,
+  so their sides can slant along the line between making a jump and missing.
+- **It is tight if it can finish.** In ten million steps 224 of 337 courses
+  finished, averaging 92% of the best known route, and none went over it.
+  `routes/flow/4` closed at 152 of 152 ticks. At similar work it beat the set
+  search on ceilings (96% to 70%), forks (90% to 68%), hairpins (88% to 66%)
+  and steps (99% to 84%). An earlier test on a budget too small to finish had
+  made wrapping look useless.
+- **Many heights make it slow.** 57 of 68 real maps and 23 of 26 terrain
+  courses did not finish, nor did towers and pillars. Nearly all the time goes
+  into the solver. Solving more roughly saved little and lost several ticks.
+  Letting shapes pass through all but the largest wall cost nothing on the
+  courses that finished, but a maze came out at 40 of 151.
+- **It is not yet safe.** Following 398 recorded and random runs for 11,654
+  ticks, 11 left every shape, 7 of them on the first tick of one course. The
+  shapes leave out some moves on the first tick, players held back by a wall,
+  rounding and speed resets.
 
 ## Planning
 
