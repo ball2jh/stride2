@@ -3,6 +3,7 @@
 //! The least time a set of players could still need. Distances follow the
 //! ground, and speeds follow the best mix of running and jumping on open
 //! floor. Only a guide: a clever jump can beat the distance map.
+use crate::table::Axis;
 use crate::real::{real, whole, Functions, Real};
 use crate::course::Course;
 use crate::rules::{gravity, vertical_speed, AIR_DRAG, FLY_RUN, FORWARD, HALF, LAUNCH_DRAG, RUN};
@@ -162,14 +163,14 @@ impl Way {
         let Some(field) = &self.field else {
             return true;
         };
-        let steps = |axis: usize| {
+        let steps = |axis: Axis| {
             let (low, high) = (set.low(axis), set.high(axis));
             let n = whole::<usize>(((high - low) * 4.0).ceil().max(0.0));
             (0..=n).map(move |i| (low + real(0.25) * real(i)).min(high))
         };
         let mut nearest = FAR;
-        for x in steps(0) {
-            for z in steps(1) {
+        for x in steps(Axis::X) {
+            for z in steps(Axis::Z) {
                 if let Some(c) = field.at(x, z) {
                     nearest = nearest.min(field.far[c]);
                 }

@@ -8,6 +8,7 @@ mod rules;
 mod world;
 mod movement;
 mod course;
+mod table;
 mod reach;
 mod sets;
 mod search;

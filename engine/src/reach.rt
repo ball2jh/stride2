@@ -1,4 +1,3 @@
-#![dialect(Rust)]
 
 //! How far a player can get when the timing of every push is fixed and only
 //! the directions are free. This ignores rounding and speed resets, so it
@@ -15,13 +14,14 @@
 //! ticks, so a Newton step costs one pass over the route.
 
 use crate::real::{real, Real};
+use crate::table::{at, Axis, Table};
 
 /// Something every member of a set must do.
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) enum Limit {
     /// `sign * place[axis] <= bound` after `tick` ticks.
     Side {
-        axis: usize,
+        axis: Axis,
         tick: usize,
         sign: Real,
         bound: Real,
@@ -30,7 +30,7 @@ pub(crate) enum Limit {
     /// `small` times the other, going the way `big` points. Collisions
     /// resolve the longer axis first.
     Lead {
-        axis: usize,
+        axis: Axis,
         tick: usize,
         big: Real,
         small: Real,
@@ -38,6 +38,7 @@ pub(crate) enum Limit {
 }
 
 /// Strongest push and drag of each tick, from a starting place and speed.
+#[derive(Drop)]
 pub(crate) struct Drive {
     pub push: Vec<Real>,
     pub drag: Vec<Real>,
@@ -71,27 +72,37 @@ pub(crate) const PLANNING: Precision = Precision {
 #[derive(Clone, Copy)]
 struct Term {
     tick: usize,
-    axis: usize,
+    axis: Axis,
     weight: Real,
 }
 
 const NOTHING: Term = Term {
     tick: 0,
-    axis: 0,
+    axis: Axis::X,
     weight: 0.0,
 };
 
+#[derive(Clone, Copy)]
 struct Priced {
     terms: [Term; 4],
     count: usize,
     bound: Real,
+    ghost few: { count ≤ 4 },
+}
+
+impl Priced {
+    #[inline]
+    #[total]
+    fn terms(&self) -> &[Term] {
+        &self.terms[..self.count]
+    }
 }
 
 // The common case, kept small: one place on one side of a line.
 #[derive(Clone, Copy)]
 struct Single {
     tick: u32,
-    axis: u32,
+    axis: Axis,
     sign: Real,
     bound: Real,
 }
@@ -124,12 +135,13 @@ fn priced(limit: Limit, margin: Real) -> Priced {
             small,
         } => {
             let term = |tick, axis, weight| Term { tick, axis, weight };
+            let before = tick.strict_sub(1);
             Priced {
                 terms: [
                     term(tick, axis, -big),
-                    term(tick - 1, axis, big),
-                    term(tick, 1 - axis, small),
-                    term(tick - 1, 1 - axis, -small),
+                    term(before, axis, big),
+                    term(tick, axis.other(), small),
+                    term(before, axis.other(), -small),
                 ],
                 count: 4,
                 bound: -real(0.1) * margin,
@@ -143,6 +155,7 @@ fn priced(limit: Limit, margin: Real) -> Priced {
 type Spread = [Real; 7];
 
 /// Working memory, kept between problems.
+#[derive(Drop)]
 pub(crate) struct Solver {
     /// Ticks visited, the unit of effort.
     pub work: u64,
@@ -155,9 +168,9 @@ pub(crate) struct Solver {
     place: Vec<[Real; 2]>,
     spread: Vec<Spread>,
     ticks: Vec<usize>,
-    carry: Vec<Real>,
-    curve: Vec<Real>,
-    factor: Vec<Real>,
+    carry: Table<Real>,
+    curve: Table<Real>,
+    factor: Table<Real>,
     step: Vec<Real>,
 }
 
@@ -173,9 +186,9 @@ impl Solver {
             place: Vec::new(),
             spread: Vec::new(),
             ticks: Vec::new(),
-            carry: Vec::new(),
-            curve: Vec::new(),
-            factor: Vec::new(),
+            carry: Table::empty(),
+            curve: Table::empty(),
+            factor: Table::empty(),
             step: Vec::new(),
         }
     }
@@ -193,8 +206,8 @@ impl Solver {
             {
                 self.limits.push(priced(limit, margin));
                 self.singles.push(Single {
-                    tick: tick as u32,
-                    axis: axis as u32,
+                    tick: u32::try_from(tick).unwrap_or(u32::MAX),
+                    axis,
                     sign,
                     bound: bound - margin,
                 });
@@ -211,7 +224,7 @@ impl Solver {
     // `wants` and its smoothed length in `size`.
     fn dual(&mut self, drive: &Drive, toward: [Real; 4], prices: &[Real], smooth: Real) -> Real {
         let n = drive.push.len();
-        self.work += n as u64;
+        self.work = self.work.saturating_add(n as u64);
         self.price.clear();
         self.price.resize(n + 1, [0.0; 2]);
         self.wants.resize(n, [0.0; 2]);
@@ -219,24 +232,24 @@ impl Solver {
         let mut total: Real = 0.0;
         for (i, &p) in prices.iter().enumerate() {
             if p > 0.0 {
-                let limit = &self.limits[i];
+                let limit = &self.limits[at(i)];
                 total += p * limit.bound;
-                for term in &limit.terms[..limit.count] {
-                    self.price[term.tick][term.axis] -= p * term.weight;
+                for term in limit.terms() {
+                    self.price[at(term.tick)][term.axis] -= p * term.weight;
                 }
             }
         }
-        let mut place = [toward[0] + self.price[n][0], toward[1] + self.price[n][1]];
+        let mut place = [toward[0] + self.price[at(n)][0], toward[1] + self.price[at(n)][1]];
         let mut speed = [toward[2], toward[3]];
         for t in (0..n).rev() {
-            let drag = drive.drag[t];
+            let drag = drive.drag[at(t)];
             speed = [place[0] + drag * speed[0], place[1] + drag * speed[1]];
-            self.wants[t] = speed;
+            self.wants[at(t)] = speed;
             let size = (speed[0] * speed[0] + speed[1] * speed[1] + smooth * smooth).sqrt();
-            self.size[t] = size;
-            total += drive.push[t] * size;
-            place[0] += self.price[t][0];
-            place[1] += self.price[t][1];
+            self.size[at(t)] = size;
+            total += drive.push[at(t)] * size;
+            place[0] += self.price[at(t)][0];
+            place[1] += self.price[at(t)][1];
         }
         total
             + place[0] * drive.place[0]
@@ -252,13 +265,13 @@ impl Solver {
         self.place.clear();
         self.place.push([x, z]);
         for t in 0..drive.push.len() {
-            let k = drive.push[t] / self.size[t];
-            vx += k * self.wants[t][0];
-            vz += k * self.wants[t][1];
+            let k = drive.push[at(t)] / self.size[at(t)];
+            vx += k * self.wants[at(t)][0];
+            vz += k * self.wants[at(t)][1];
             x += vx;
             z += vz;
-            vx *= drive.drag[t];
-            vz *= drive.drag[t];
+            vx *= drive.drag[at(t)];
+            vz *= drive.drag[at(t)];
             self.place.push([x, z]);
         }
         [x, z, vx, vz]
@@ -272,10 +285,10 @@ impl Solver {
         self.spread.clear();
         self.spread.push([0.0; 7]);
         for t in 0..drive.push.len() {
-            let k = drive.push[t] / self.size[t];
+            let k = drive.push[at(t)] / self.size[at(t)];
             let (hx, hz) = (
-                self.wants[t][0] / self.size[t],
-                self.wants[t][1] / self.size[t],
+                self.wants[at(t)][0] / self.size[at(t)],
+                self.wants[at(t)][1] / self.size[at(t)],
             );
             c[0] += k * (real(1.0) - hx * hx);
             c[1] -= k * hx * hz;
@@ -283,7 +296,7 @@ impl Solver {
             a[0] += real(2.0) * b[0] + c[0];
             a[1] += b[1] + b[2] + c[1];
             a[2] += real(2.0) * b[3] + c[2];
-            let g = drive.drag[t];
+            let g = drive.drag[at(t)];
             b = [
                 g * (b[0] + c[0]),
                 g * (b[1] + c[1]),
@@ -295,8 +308,8 @@ impl Solver {
         }
         self.ticks.clear();
         for &i in active {
-            let limit = &self.limits[i];
-            for term in &limit.terms[..limit.count] {
+            let limit = &self.limits[at(i)];
+            for term in limit.terms() {
                 self.ticks.push(term.tick);
             }
         }
@@ -304,48 +317,47 @@ impl Solver {
         self.ticks.dedup();
         // carry[i][j] is how far a unit of speed at tick i travels by tick j.
         let m = self.ticks.len();
-        self.carry.clear();
-        self.carry.resize(m * m, 0.0);
+        self.carry.reset(m, m, 0.0);
         for i in 0..m {
             let (mut far, mut speed) = (real(0.0), real(1.0));
             let mut j = i;
             for t in self.ticks[i]..self.ticks[m - 1] {
                 far += speed;
-                speed *= drive.drag[t];
-                if self.ticks[j + 1] == t + 1 {
-                    j += 1;
-                    self.carry[i * m + j] = far;
+                speed *= drive.drag[at(t)];
+                let next = j.strict_add(1);
+                if self.ticks[at(next)] == t + 1 {
+                    j = next;
+                    self.carry[(i, j)] = far;
                 }
             }
         }
         let k = active.len();
-        self.curve.clear();
-        self.curve.resize(k * k, 0.0);
+        self.curve.reset(k, k, 0.0);
         for i in 0..k {
             for j in 0..=i {
                 let mut sum: Real = 0.0;
-                let (p, q) = (&self.limits[active[i]], &self.limits[active[j]]);
-                for u in &p.terms[..p.count] {
-                    for v in &q.terms[..q.count] {
+                let (p, q) = (&self.limits[at(active[at(i)])], &self.limits[at(active[at(j)])]);
+                for u in p.terms() {
+                    for v in q.terms() {
                         sum += u.weight * v.weight * self.together(*u, *v);
                     }
                 }
-                self.curve[i * k + j] = sum;
-                self.curve[j * k + i] = sum;
+                self.curve[(i, j)] = sum;
+                self.curve[(j, i)] = sum;
             }
         }
     }
 
     fn together(&self, u: Term, v: Term) -> Real {
         let (u, v) = if u.tick <= v.tick { (u, v) } else { (v, u) };
-        let s = &self.spread[u.tick];
-        let same = s[u.axis + v.axis];
+        let s = &self.spread[at(u.tick)];
+        let same = s[u.axis.number() + v.axis.number()];
         if u.tick == v.tick {
             return same;
         }
         let i = self.ticks.binary_search(&u.tick).unwrap();
         let j = self.ticks.binary_search(&v.tick).unwrap();
-        same + self.carry[i * self.ticks.len() + j] * s[3 + 2 * u.axis + v.axis]
+        same + self.carry[(i, j)] * s[3 + 2 * u.axis.number() + v.axis.number()]
     }
 
     // Minimize the local quadratic model while every price stays at zero or
@@ -354,74 +366,73 @@ impl Solver {
         let k = active.len();
         let mut top: Real = 1e-12;
         for i in 0..k {
-            top = top.max(self.curve[i * k + i]);
+            top = top.max(self.curve[(i, i)]);
         }
         for i in 0..k {
-            self.curve[i * k + i] += real(1e-7) * self.curve[i * k + i] + real(1e-9) * top;
+            self.curve[(i, i)] += real(1e-7) * self.curve[(i, i)] + real(1e-9) * top;
         }
         let mut pinned = vec![false; k];
         self.step.clear();
         self.step.resize(k, 0.0);
-        for turn in 0..4 * k + 4 {
-            let free: Vec<usize> = (0..k).filter(|&i| !pinned[i]).collect();
+        for turn in 0..k.strict_add(1).strict_mul(4) {
+            let free: Vec<usize> = (0..k).filter(|&i| !pinned[at(i)]).collect();
             for i in 0..k {
-                if pinned[i] {
-                    self.step[i] = -prices[active[i]];
+                if pinned[at(i)] {
+                    self.step[at(i)] = -prices[at(active[at(i)])];
                 }
             }
             let m = free.len();
-            self.factor.clear();
-            self.factor.resize(m * m, 0.0);
+            self.factor.reset(m, m, 0.0);
             let mut y = vec![real(0.0); m];
             for i in 0..m {
-                let mut s = -slope[active[free[i]]];
+                let mut s = -slope[at(active[at(free[at(i)])])];
                 for j in 0..k {
-                    if pinned[j] {
-                        s -= self.curve[free[i] * k + j] * self.step[j];
+                    if pinned[at(j)] {
+                        s -= self.curve[(free[at(i)], j)] * self.step[at(j)];
                     }
                 }
                 for j in 0..=i {
-                    let mut h = self.curve[free[i] * k + free[j]];
+                    let mut h = self.curve[(free[at(i)], free[at(j)])];
                     for c in 0..j {
-                        h -= self.factor[i * m + c] * self.factor[j * m + c];
+                        h -= self.factor[(i, c)] * self.factor[(j, c)];
                     }
-                    self.factor[i * m + j] = if i == j {
+                    self.factor[(i, j)] = if i == j {
                         h.max(real(1e-10) * top).sqrt()
                     } else {
-                        h / self.factor[j * m + j]
+                        h / self.factor[(j, j)]
                     };
                 }
                 for c in 0..i {
-                    s -= self.factor[i * m + c] * y[c];
+                    s -= self.factor[(i, c)] * y[at(c)];
                 }
-                y[i] = s / self.factor[i * m + i];
+                y[at(i)] = s / self.factor[(i, i)];
             }
             for i in (0..m).rev() {
-                for c in i + 1..m {
-                    y[i] -= self.factor[c * m + i] * y[c];
+                for c in i.strict_add(1)..m {
+                    y[at(i)] -= self.factor[(c, i)] * y[at(c)];
                 }
-                y[i] /= self.factor[i * m + i];
+                y[at(i)] /= self.factor[(i, i)];
             }
             let mut worst: Real = -1e-12;
             let mut change = None;
             for i in 0..m {
-                self.step[free[i]] = y[i];
-                let after = prices[active[free[i]]] + y[i];
+                self.step[at(free[at(i)])] = y[at(i)];
+                let after = prices[at(active[at(free[at(i)])])] + y[at(i)];
                 if after < worst {
                     worst = after;
                     change = Some(free[i]);
                 }
             }
             if let Some(i) = change {
-                pinned[i] = true;
+                pinned[at(i)] = true;
                 continue;
             }
             let mut least: Real = -1e-9;
             for i in 0..k {
-                if pinned[i] {
-                    let mut s = slope[active[i]];
+                if pinned[at(i)] {
+                    let mut s = slope[at(active[at(i)])];
                     for j in 0..k {
-                        s += self.curve[i * k + j] * self.step[j];
+                        s += self.curve[(i, j)] * self.step[at(j)];
                     }
                     if s < least {
                         least = s;
@@ -430,7 +441,7 @@ impl Solver {
                 }
             }
             match change {
-                Some(i) if turn <= 3 * k => pinned[i] = false,
+                Some(i) if turn <= k.strict_mul(3) => pinned[at(i)] = false,
                 _ => break,
             }
         }
@@ -453,7 +464,7 @@ impl Solver {
         // that promise less than that show there is no member.
         let mut worst = self.dual(drive, toward, &prices, 0.0);
         for t in 0..drive.push.len() {
-            worst -= real(2.0) * drive.push[t] * self.size[t];
+            worst -= real(2.0) * drive.push[at(t)] * self.size[at(t)];
         }
         let mut smooth = how.smooth.max(0.1);
         let mut value = self.dual(drive, toward, &prices, smooth);
@@ -466,28 +477,28 @@ impl Solver {
             active.clear();
             let mut error = real(0.0);
             let mut broken = [(how.tight.min(5e-6), usize::MAX); 4];
-            self.work += self.limits.len() as u64 / 4;
+            self.work = self.work.saturating_add(self.limits.len() as u64 / 4);
             for (i, one) in self.singles.iter().enumerate() {
-                let s = one.bound - one.sign * self.place[one.tick as usize][one.axis as usize];
-                slope[i] = s;
-                if prices[i] > 0.0 {
+                let s = one.bound - one.sign * self.place[at(one.tick as usize)][one.axis];
+                slope[at(i)] = s;
+                if prices[at(i)] > 0.0 {
                     active.push(i);
                     error = error.max(s.abs());
                 } else if s < 0.0 {
-                    let slot = &mut broken[2 * one.axis as usize + (one.sign > 0.0) as usize];
+                    let slot = &mut broken[2 * one.axis.number() + (one.sign > 0.0) as usize];
                     if -s > slot.0 {
                         *slot = (-s, i);
                     }
                 }
             }
             for i in self.singles.len()..m {
-                let limit = &self.limits[i];
+                let limit = &self.limits[at(i)];
                 let mut s = limit.bound;
-                for term in &limit.terms[..limit.count] {
-                    s -= term.weight * self.place[term.tick][term.axis];
+                for term in limit.terms() {
+                    s -= term.weight * self.place[at(term.tick)][term.axis];
                 }
-                slope[i] = s;
-                if prices[i] > 0.0 {
+                slope[at(i)] = s;
+                if prices[at(i)] > 0.0 {
                     active.push(i);
                     error = error.max(s.abs());
                 } else if s < 0.0 {
@@ -513,7 +524,8 @@ impl Solver {
                 continue;
             }
             self.bend(drive, &active);
-            self.work += (drive.push.len() + active.len() * active.len()) as u64;
+let pairs = active.len().saturating_mul(active.len());
+            self.work = self.work.saturating_add(drive.push.len().saturating_add(pairs) as u64);
             self.newton(&active, &prices, &slope);
             let mut scale: Real = 1.0;
             let mut moved = false;
@@ -521,8 +533,8 @@ impl Solver {
                 trial.copy_from_slice(&prices);
                 let mut promise: Real = 0.0;
                 for (j, &i) in active.iter().enumerate() {
-                    trial[i] = (prices[i] + scale * self.step[j]).max(0.0);
-                    promise += slope[i] * (trial[i] - prices[i]);
+                    trial[at(i)] = (prices[at(i)] + scale * self.step[at(j)]).max(0.0);
+                    promise += slope[at(i)] * (trial[at(i)] - prices[at(i)]);
                 }
                 if promise >= 0.0 {
                     break;
@@ -549,11 +561,13 @@ impl Solver {
             return None;
         }
         self.dual(drive, toward, &prices, how.smooth);
-        let mut first = [real(0.0); 2];
-        if !drive.push.is_empty() {
-            let k = drive.push[0] / self.size[0];
-            first = [k * self.wants[0][0], k * self.wants[0][1]];
-        }
+        let first = match (drive.push.first(), self.size.first(), self.wants.first()) {
+            (Some(&push), Some(&size), Some(want)) => {
+                let k = push / size;
+                [k * want[0], k * want[1]]
+            }
+            _ => [real(0.0); 2],
+        };
         Some(Reach { value, end, first })
     }
 }

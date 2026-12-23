@@ -1,6 +1,7 @@
 #![dialect(Rust)]
 
 //! The solver against players who really followed the timing.
+use crate::table::{Axis, AXES};
 use crate::real::{real, whole, Functions, Real};
 use crate::reach::{Drive, Limit, Solver, PLANNING};
 
@@ -55,7 +56,7 @@ fn nobody_gets_past_the_furthest_reach() {
         let mut limits = Vec::new();
         for i in 0..12 {
             let tick = 1 + whole::<usize>((dice.roll() + 1.0) * 0.5 * real(n - 1));
-            let axis = i % 2;
+            let axis = AXES[i % 2];
             let sign: Real = if dice.roll() > 0.0 { 1.0 } else { -1.0 };
             let bound = sign * path[tick][axis] + 0.02 + real(0.3) * dice.roll().abs();
             limits.push(Limit::Side {
@@ -80,13 +81,13 @@ fn nobody_gets_past_the_furthest_reach() {
         // Two limits nobody can meet together.
         let bound = path[n][0] - 8.0;
         limits.push(Limit::Side {
-            axis: 0,
+            axis: Axis::X,
             tick: n,
             sign: 1.0,
             bound,
         });
         limits.push(Limit::Side {
-            axis: 0,
+            axis: Axis::X,
             tick: n,
             sign: -1.0,
             bound: -bound - 1.0,

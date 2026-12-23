@@ -1,4 +1,3 @@
-#![dialect(Rust)]
 
 //! A world with a goal block, read from a course file. The file's start marks
 //! the origin. Searches may begin from any player state.
@@ -7,6 +6,7 @@ use crate::movement::Player;
 use crate::rules::spans;
 use crate::world::{Block, World};
 
+#[derive(Drop)]
 pub struct Course {
     pub world: World,
     pub(crate) goal: Block,

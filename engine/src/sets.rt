@@ -18,6 +18,7 @@ use crate::rules::{
     gravity, resets, vertical_speed, AIR_DRAG, DIAGONAL, FLY_RUN, FLY_WALK, FORWARD, HALF, HEIGHT,
     LAUNCH_DRAG, RUN, WALK,
 };
+use crate::table::{Axis, AXES};
 use crate::world::World;
 
 /// How one tick is pushed. Only the direction is left open.
@@ -73,12 +74,12 @@ impl Set {
     }
 
     // The first four directions are +x, -x, +z and -z.
-    pub(crate) fn high(&self, axis: usize) -> Real {
-        self.far[2 * axis]
+    pub(crate) fn high(&self, axis: Axis) -> Real {
+        self.far[2 * axis.number()]
     }
 
-    pub(crate) fn low(&self, axis: usize) -> Real {
-        -self.far[2 * axis + 1]
+    pub(crate) fn low(&self, axis: Axis) -> Real {
+        -self.far[2 * axis.number() + 1]
     }
 
     // Keep only the tightest limit of each kind at each tick.
@@ -117,7 +118,7 @@ impl Set {
         } else {
             PLANNING.margin
         };
-        (0..2).all(|a| {
+        AXES.iter().all(|&a| {
             let [low, high] = edges(patch, a);
             self.high(a) > low + slack && self.low(a) < high - slack
         })
@@ -126,7 +127,7 @@ impl Set {
     // Every member's footprint is over the patch.
     fn inside(&self, patch: Patch) -> bool {
         self.pushes.is_empty()
-            || (0..2).all(|a| {
+            || AXES.iter().all(|&a| {
                 let [low, high] = edges(patch, a);
                 self.high(a) < high - PLANNING.margin && self.low(a) > low + PLANNING.margin
             })
@@ -136,7 +137,7 @@ impl Set {
     /// `known`, the set at that tick, already meets.
     pub(crate) fn onto(&mut self, patch: Patch, tick: usize, known: Option<&Set>) {
         let slack = real(2.0) * PLANNING.margin;
-        for axis in 0..2 {
+        for axis in AXES {
             let [low, high] = edges(patch, axis);
             if known.is_none_or(|k| k.high(axis) > high - slack) {
                 self.limit(side(axis, tick, 1.0, high));
@@ -149,15 +150,15 @@ impl Set {
 }
 
 // Places where a footprint overlaps the patch along one axis.
-fn edges(patch: Patch, axis: usize) -> [Real; 2] {
+fn edges(patch: Patch, axis: Axis) -> [Real; 2] {
     [
-        real(patch[2 * axis]) - HALF,
-        real(patch[2 * axis + 1]) + 1.0 + HALF,
+        real(patch[2 * axis.number()]) - HALF,
+        real(patch[2 * axis.number() + 1]) + 1.0 + HALF,
     ]
 }
 
 // At most `at` for a positive sign, at least `at` for a negative one.
-fn side(axis: usize, tick: usize, sign: Real, at: Real) -> Limit {
+fn side(axis: Axis, tick: usize, sign: Real, at: Real) -> Limit {
     Limit::Side {
         axis,
         tick,
@@ -167,9 +168,14 @@ fn side(axis: usize, tick: usize, sign: Real, at: Real) -> Limit {
 }
 
 // The four ways to stay off a patch: before or past it on either axis.
-fn around(patch: Patch) -> [(usize, Real, Real); 4] {
-    let ([a, b], [c, d]) = (edges(patch, 0), edges(patch, 1));
-    [(0, 1.0, a), (0, -1.0, b), (1, 1.0, c), (1, -1.0, d)]
+fn around(patch: Patch) -> [(Axis, Real, Real); 4] {
+    let ([a, b], [c, d]) = (edges(patch, Axis::X), edges(patch, Axis::Z));
+    [
+        (Axis::X, 1.0, a),
+        (Axis::X, -1.0, b),
+        (Axis::Z, 1.0, c),
+        (Axis::Z, -1.0, d),
+    ]
 }
 
 /// Moves sets through one world from one starting player.
@@ -242,7 +248,7 @@ impl<'a> Explorer<'a> {
             set.members.push(reach.end);
         }
         // An almost empty set can measure inside out.
-        set.far.len() < 4 || (0..2).all(|a| set.low(a) <= set.high(a))
+        set.far.len() < 4 || AXES.iter().all(|&a| set.low(a) <= set.high(a))
     }
 
     /// Everyone who can stand on the ground or be in the air one tick later,
@@ -374,7 +380,7 @@ impl<'a> Explorer<'a> {
         let slack = real(3.0) * PLANNING.margin;
         for patch in self.patches(&next, body(next.y), 0.0) {
             let sides = around(patch);
-            let split = |&(axis, sign, at): &(usize, Real, Real)| next
+            let split = |&(axis, sign, at): &(Axis, Real, Real)| next
                 .limits
                 .contains(&side(axis, t, sign, at));
             if !next.over(patch) || sides.iter().any(split) {
@@ -408,11 +414,11 @@ impl<'a> Explorer<'a> {
                 }
                 // Rounding the corner within this tick needs this axis to go
                 // first, so it must be the longer move.
-                let other = edges(patch, 1 - axis);
+                let other = edges(patch, axis.other());
                 let clear_of = |s: &Set| {
                     [
-                        s.high(1 - axis) <= other[0] + slack,
-                        s.low(1 - axis) >= other[1] - slack,
+                        s.high(axis.other()) <= other[0] + slack,
+                        s.low(axis.other()) >= other[1] - slack,
                     ]
                 };
                 let (was, is) = (clear_of(old), clear_of(&next));
@@ -450,12 +456,12 @@ impl<'a> Explorer<'a> {
             if set.inside(patch) {
                 return vec![patch];
             }
-            let ([a, b], [c, d]) = (edges(patch, 0), edges(patch, 1));
+            let ([a, b], [c, d]) = (edges(patch, Axis::X), edges(patch, Axis::Z));
             let share = [
-                a.max(set.low(0)),
-                -b.min(set.high(0)),
-                c.max(set.low(1)),
-                -d.min(set.high(1)),
+                a.max(set.low(Axis::X)),
+                -b.min(set.high(Axis::X)),
+                c.max(set.low(Axis::Z)),
+                -d.min(set.high(Axis::Z)),
             ];
             let covers = |p: &[Real; 4], q: &[Real; 4]| (0..4).all(|i| p[i] <= q[i]);
             if found.iter().any(|(_, s)| covers(s, &share)) {
@@ -472,7 +478,7 @@ impl<'a> Explorer<'a> {
         let mut found = self.map(set, rows, reach).rectangles(true);
         // Distant pieces cannot matter.
         found.retain(|&p| {
-            (0..2).all(|a| {
+            AXES.iter().all(|&a| {
                 let [low, high] = edges(p, a);
                 set.high(a) + reach > low && set.low(a) - reach < high
             })
@@ -488,9 +494,9 @@ impl<'a> Explorer<'a> {
         for room in self.map(set, (row, row), 0.0).rectangles(false) {
             let mut limits = Vec::new();
             let mut possible = true;
-            for a in 0..2 {
-                let low = real(room[2 * a]) + HALF;
-                let high = real(room[2 * a + 1]) + 1.0 - HALF;
+            for a in AXES {
+                let low = real(room[2 * a.number()]) + HALF;
+                let high = real(room[2 * a.number() + 1]) + 1.0 - HALF;
                 possible &= set.high(a) > low && set.low(a) < high;
                 if set.high(a) > high - slack {
                     limits.push(side(a, set.ticks(), 1.0, high));
@@ -513,10 +519,10 @@ impl<'a> Explorer<'a> {
     // Which columns hold a block in these rows. The map stops two columns
     // past the set's reach, where nothing can tell the difference.
     fn map(&self, set: &Set, rows: (i32, i32), reach: Real) -> Map {
-        let from = |a: usize| whole::<i32>((set.low(a) - HALF - reach).floor()) - 2;
-        let to = |a: usize| whole::<i32>((set.high(a) + HALF + reach).floor()) + 2;
-        let (x, z) = (from(0), from(1));
-        let (width, depth) = ((to(0) - x + 1) as usize, (to(1) - z + 1) as usize);
+        let from = |a: Axis| whole::<i32>((set.low(a) - HALF - reach).floor()) - 2;
+        let to = |a: Axis| whole::<i32>((set.high(a) + HALF + reach).floor()) + 2;
+        let (x, z) = (from(Axis::X), from(Axis::Z));
+        let (width, depth) = ((to(Axis::X) - x + 1) as usize, (to(Axis::Z) - z + 1) as usize);
         let solid = (0..width * depth)
             .map(|i| {
                 let (x, z) = (x + (i % width) as i32, z + (i / width) as i32);

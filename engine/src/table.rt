@@ -1,0 +1,188 @@
+//! Ways to look things up that need no proof at the place of use. A plain
+//! `xs[i]` in this engine is proved to be in bounds. `xs[at(i)]` is checked
+//! when it runs, and a wrong index stops the program.
+use std::ops::{Index, IndexMut};
+
+/// An index to check at run time.
+#[derive(Clone, Copy)]
+pub(crate) struct At(usize);
+
+#[inline]
+#[total]
+pub(crate) fn at(i: usize) -> At {
+    At(i)
+}
+
+#[inline(never)]
+fn outside() -> ! {
+    panic!("An index is out of bounds.")
+}
+
+impl<T> Index<At> for Vec<T> {
+    type Output = T;
+
+    #[inline]
+    fn index(&self, i: At) -> &T {
+        match self.get(i.0) {
+            Some(value) => value,
+            None => outside(),
+        }
+    }
+}
+
+impl<T> IndexMut<At> for Vec<T> {
+    #[inline]
+    fn index_mut(&mut self, i: At) -> &mut T {
+        match self.get_mut(i.0) {
+            Some(value) => value,
+            None => outside(),
+        }
+    }
+}
+
+impl<T, const N: usize> Index<At> for [T; N] {
+    type Output = T;
+
+    #[inline]
+    fn index(&self, i: At) -> &T {
+        match self.get(i.0) {
+            Some(value) => value,
+            None => outside(),
+        }
+    }
+}
+
+impl<T, const N: usize> IndexMut<At> for [T; N] {
+    #[inline]
+    fn index_mut(&mut self, i: At) -> &mut T {
+        match self.get_mut(i.0) {
+            Some(value) => value,
+            None => outside(),
+        }
+    }
+}
+
+impl<'a, T> Index<At> for &'a [T] {
+    type Output = T;
+
+    #[inline]
+    fn index(&self, i: At) -> &T {
+        match self.get(i.0) {
+            Some(value) => value,
+            None => outside(),
+        }
+    }
+}
+
+/// One of the two level directions.
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) enum Axis {
+    X,
+    Z,
+}
+
+pub(crate) const AXES: [Axis; 2] = [Axis::X, Axis::Z];
+
+impl Axis {
+    #[inline]
+    #[total]
+    pub(crate) fn number(self) -> usize
+        ensures { result < 2 }
+    {
+        match self {
+            Axis::X => 0,
+            Axis::Z => 1,
+        }
+    }
+
+    #[inline]
+    #[total]
+    pub(crate) fn other(self) -> Self {
+        match self {
+            Axis::X => Axis::Z,
+            Axis::Z => Axis::X,
+        }
+    }
+}
+
+impl<T> Index<Axis> for [T; 2] {
+    type Output = T;
+
+    #[inline]
+    #[total]
+    fn index(&self, axis: Axis) -> &T {
+        &self[axis.number()]
+    }
+}
+
+impl<T> IndexMut<Axis> for [T; 2] {
+    #[inline]
+    #[total]
+    fn index_mut(&mut self, axis: Axis) -> &mut T {
+        &mut self[axis.number()]
+    }
+}
+
+/// Values in rows of equal width, found by row and column.
+#[derive(Drop)]
+pub(crate) struct Table<T: Drop> {
+    cells: Vec<T>,
+    height: usize,
+    width: usize,
+    ghost full: { height * width ≡ length cells },
+}
+
+impl<T: Copy + Drop> Table<T> {
+    #[total]
+    pub(crate) fn empty() -> Self {
+        Self {
+            cells: Vec::new(),
+            height: 0,
+            width: 0,
+        }
+    }
+
+    /// Start over with every cell the same.
+    pub(crate) fn reset(&mut self, height: usize, width: usize, value: T) {
+        let Some(size) = height.checked_mul(width) else {
+            panic!("A table is too large.")
+        };
+        self.cells.clear();
+        self.cells.resize(size, value);
+        self.height = height;
+        self.width = width;
+    }
+}
+
+impl<T: Drop> Index<(usize, usize)> for Table<T> {
+    type Output = T;
+
+    #[inline]
+    fn index(&self, (i, j): (usize, usize)) -> &T {
+        if i >= self.height || j >= self.width {
+            outside()
+        }
+        &self.cells[i * self.width + j]
+    }
+}
+
+impl<T: Drop> IndexMut<(usize, usize)> for Table<T> {
+    #[inline]
+    fn index_mut(&mut self, (i, j): (usize, usize)) -> &mut T {
+        if i >= self.height || j >= self.width {
+            outside()
+        }
+        &mut self.cells[i * self.width + j]
+    }
+}
+
+#[test]
+fn try_it() {
+    let mut t = Table::empty();
+    t.reset(3, 4, 0u8);
+    t[(2, 3)] = 7;
+    let v = vec![1, 2];
+    let s: &[i32] = &v;
+    let a = [5, 6];
+    assert!(t[(2, 3)] == 7 && v[at(1)] == 2 && s[at(0)] == 1 && a[Axis::Z] == 6);
+}

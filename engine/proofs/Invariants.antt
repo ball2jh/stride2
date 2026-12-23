@@ -2,7 +2,8 @@ from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
 
 from Rattle.motion.crate.given use
-    bounds-bank_rows-given, bounds-layered-given, world-impl-Grid-new-given, world-listed-given
+    table-Table-is_parametric-goal, bounds-bank_rows-given, bounds-layered-given, world-impl-Grid-new-given, world-listed-given
+from native.List use length-map
 from Rattle.motion.specs.Ascent use Layers
 from Rattle.motion.specs.Gap use Rows
 from RattleGenerated.Prelude use length, ⊤, ◌*◌, ◌-◌, ◌≡◌, ◌≤◌
@@ -29,3 +30,9 @@ world-listed = record {
     search = λ now. now.hi ≤ length now.blocks.now;
     search-measure = λ now. now.hi - now.lo;
 }
+
+-- The shape of a table says nothing about what its cells hold.
+pub table-Table-is_parametric {𝓁} : table-Table-is_parametric-goal {𝓁}
+table-Table-is_parametric _ _ _ read _ =
+    (λ it. record { lower = record { full = grind (length-map) } },
+     λ it. record { lower = record { full = grind (length-map) } })
