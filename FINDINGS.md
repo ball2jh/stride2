@@ -166,6 +166,37 @@ This is no bound. The grid blurs, and landing zones are widened by a quarter
 block to offset it. A proof would have to round every step in the player's
 favour.
 
+## What cuts the search
+
+Measured with the set search on 337 open courses of every kind. The score is
+the longest time it can rule out, as a share of the best known route. Sets are
+compared in sampled directions, so "ruled out" is strong evidence, not proof.
+The code is on the local branch `study/cut`.
+
+- **A better time left is worth more than a faster search.** A hundred times
+  the work took the score from 74% to 84%. Take away the estimate of time left
+  and it falls from 78% to 35%.
+- **The clock is accurate enough, but not safe.** On the 172 courses where it
+  can be compared, it scored 96% against 83% for the distance map, for the same
+  work on sets. Real maps went from 67% to 94%. Each course had just enough
+  slack that the clock never ruled out its best known route, 2.5 ticks on
+  average. That slack came from knowing the route, and building the clock was
+  not counted.
+- **Judge a time left by the routes it wrongly rules out.** With one tick of
+  slack for all, the clock seemed to close 201 courses. On most of them it had
+  cut off the best known route.
+- **Straight-line time was never too late** on any tick of the 337 routes, but
+  it falls short by 18% of the route on average. The distance map falls short
+  by 17% and is sometimes a tick too late.
+- **Open floor hardly occurs.** No standing set had seven blocks of level floor
+  around it, and one in 25 had a single block. Proving that few jump timings
+  matter on open floor would cut almost nothing.
+- **Dropping covered sets matters little here.** Without it the score falls
+  from 78% to 76%. More than half of the sets kept come from walls, edges and
+  missed landings met in the air.
+- **Wrapping sets that meet in one larger shape did not help.** It is a safe
+  way to rule times out, but the score fell from 78% to about 74%.
+
 ## Planning
 
 - **One spare tick simplifies everything.** On one extreme course the fastest
