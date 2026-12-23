@@ -1,0 +1,175 @@
+//! The world as boxes, for planning. Simulation has the last word, so this
+//! may simplify. Blocks a player moves through by other rules, like water and
+//! ladders, count as murky: something to keep out of when flying past.
+use crate::kind::Nature;
+use crate::real::{real, whole, Real};
+use crate::rules::HEIGHT;
+use crate::shape::Vector;
+use crate::world::{Block, Cell, World};
+
+#[derive(Clone, Copy)]
+pub(crate) struct Slab {
+    pub lo: Vector,
+    pub hi: Vector,
+    /// How its top treats a player, as numbered in the world.
+    pub feel: u16,
+    pub murky: bool,
+}
+
+/// Somewhere a player can be for a while.
+#[derive(Clone, Copy)]
+pub(crate) struct Stand {
+    pub cell: Block,
+    /// From x to x, then z to z.
+    pub rect: [Real; 4],
+    pub top: Real,
+    pub feel: u16,
+    pub hold: Hold,
+}
+
+/// What keeps a player there.
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) enum Hold {
+    Floor,
+    Ladder,
+    Water,
+}
+
+impl World {
+    /// Numbers of the ways floors feel.
+    pub(crate) fn feelings(&self) -> std::ops::Range<u16> {
+        0..u16::try_from(self.feels.len()).unwrap_or(u16::MAX)
+    }
+
+    /// Boxes in one cell.
+    pub(crate) fn slabs(&self, at: Block, out: &mut Vec<Slab>) {
+        let low = [real(at.0), real(at.1), real(at.2)];
+        let high = low.map(|v| v + 1.0);
+        match self.cell(at.0, at.1, at.2) {
+            Cell::Air => (),
+            Cell::Cube => out.push(Slab {
+                lo: low,
+                hi: high,
+                feel: 0,
+                murky: false,
+            }),
+            Cell::Odd(number) => {
+                let Some(kind) = self.kind(number) else {
+                    return;
+                };
+                if kind.murky() {
+                    out.push(Slab {
+                        lo: low,
+                        hi: high,
+                        feel: 0,
+                        murky: true,
+                    });
+                }
+                // Powder snow only catches a long fall.
+                if matches!(kind.nature, Nature::Snow) {
+                    return;
+                }
+                let feel = self.feel.get(number as usize).copied().unwrap_or(0);
+                for part in &kind.shape.parts {
+                    let [a, b, c] = part.lo;
+                    let [d, e, f] = part.hi;
+                    out.push(Slab {
+                        lo: [low[0] + a, low[1] + b, low[2] + c],
+                        hi: [low[0] + d, low[1] + e, low[2] + f],
+                        feel,
+                        murky: false,
+                    });
+                }
+            }
+        }
+    }
+
+    // Whether a body with its feet at this height would hit something above
+    // this spot.
+    fn roofed(&self, x: Real, z: Real, feet: Real) -> bool {
+        let (i, k) = (whole::<i32>(x.floor()), whole::<i32>(z.floor()));
+        let mut near = Vec::new();
+        for j in whole::<i32>(feet.floor()).saturating_sub(1)..=whole::<i32>((feet + HEIGHT).floor()) {
+            self.slabs((i, j, k), &mut near);
+        }
+        near.iter().any(|s| {
+            !s.murky
+                && s.lo[1] < feet + HEIGHT - 1e-6
+                && s.hi[1] > feet + 1e-6
+                && s.lo[0] <= x
+                && x <= s.hi[0]
+                && s.lo[2] <= z
+                && z <= s.hi[2]
+        })
+    }
+
+    /// Everywhere to stand, climb or swim. Cells come in the world's order.
+    pub(crate) fn stands(&self) -> Vec<Stand> {
+        let mut found = Vec::new();
+        for &(x, y, z) in &self.blocks {
+            let clear = if self.odd.is_empty() {
+                !self.contains(x, y.saturating_add(1), z) && !self.contains(x, y.saturating_add(2), z)
+            } else {
+                !self.roofed(real(x) + 0.5, real(z) + 0.5, real(y) + 1.0)
+            };
+            if clear {
+                found.push(Stand {
+                    cell: (x, y, z),
+                    rect: [real(x), real(x) + 1.0, real(z), real(z) + 1.0],
+                    top: real(y) + 1.0,
+                    feel: 0,
+                    hold: Hold::Floor,
+                });
+            }
+        }
+        let mut near = Vec::new();
+        for &(cell, number) in &self.odd {
+            near.clear();
+            self.slabs(cell, &mut near);
+            // One place for each height, around all the parts that reach it.
+            for (i, slab) in near.iter().enumerate() {
+                if slab.murky || near.iter().take(i).any(|s| !s.murky && s.hi[1] == slab.hi[1]) {
+                    continue;
+                }
+                let mut rect = [slab.lo[0], slab.hi[0], slab.lo[2], slab.hi[2]];
+                for s in near.iter().filter(|s| !s.murky && s.hi[1] == slab.hi[1]) {
+                    rect = [
+                        rect[0].min(s.lo[0]),
+                        rect[1].max(s.hi[0]),
+                        rect[2].min(s.lo[2]),
+                        rect[3].max(s.hi[2]),
+                    ];
+                }
+                let top = slab.hi[1];
+                let (x, z) = ((slab.lo[0] + slab.hi[0]) / 2.0, (slab.lo[2] + slab.hi[2]) / 2.0);
+                if !self.roofed(x, z, top) {
+                    found.push(Stand {
+                        cell,
+                        rect,
+                        top,
+                        feel: slab.feel,
+                        hold: Hold::Floor,
+                    });
+                }
+            }
+            let Some(kind) = self.kind(number) else {
+                continue;
+            };
+            let hold = if kind.climb || kind.hatch != 0 {
+                Hold::Ladder
+            } else if kind.fluid.is_some() {
+                Hold::Water
+            } else {
+                continue;
+            };
+            found.push(Stand {
+                cell,
+                rect: [real(cell.0), real(cell.0) + 1.0, real(cell.2), real(cell.2) + 1.0],
+                top: real(cell.1),
+                feel: 0,
+                hold,
+            });
+        }
+        found
+    }
+}

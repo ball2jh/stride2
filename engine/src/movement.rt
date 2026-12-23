@@ -4,7 +4,7 @@
 //! effects, weather or world border.
 use crate::collide::{horizontal2, length2, Body, Stance};
 use crate::fluid::Wet;
-use crate::kind::{Nature, Post, GRIP};
+use crate::kind::{strength, Nature, Post, GRIP};
 use crate::passing::Passage;
 use crate::real::{real, single, whole, Functions, Real, Single};
 use crate::rules::{
@@ -448,7 +448,7 @@ impl World {
             let speed: Real = if afloat {
                 0.019999999552965164
             } else {
-                pace(ground, sprint, grip)
+                strength(ground, sprint, grip)
             };
             v[0] = v[0] + thrust(main.x, side.x, speed, slow, both);
             v[2] = v[2] + thrust(main.z, side.z, speed, slow, both);
@@ -874,24 +874,6 @@ fn feet(place: Vector) -> Block {
         whole::<i32>(place[1].floor()),
         whole::<i32>(place[2].floor()),
     )
-}
-
-// Strength of a push away from stone.
-#[total]
-fn pace(ground: bool, sprint: bool, grip: Single) -> Real {
-    if !ground {
-        return if sprint {
-            0.025999998673796654
-        } else {
-            0.019999999552965164
-        };
-    }
-    let speed: Single = if sprint { 0.13000001 } else { 0.1 };
-    if real(grip) > 0.6 {
-        real(speed * (Single::new(0.21600002) / (grip * grip * grip)))
-    } else {
-        real(speed)
-    }
 }
 
 #[total]

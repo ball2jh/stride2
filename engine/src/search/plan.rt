@@ -7,6 +7,7 @@
 use crate::table::{at, Checked};
 use crate::real::{real, single, Functions, Real};
 use crate::course::Course;
+use crate::kind::Feel;
 use crate::movement::{Input, Keys, Player};
 use crate::reach::{Drive, Limit, Precision, Solver};
 use crate::rules::{DIAGONAL, FORWARD};
@@ -95,6 +96,7 @@ fn follow(
     let mut player = from;
     let mut word = Vec::new();
     let whole = explorer.drive(&set.pushes);
+    let feels = &course.world.feels;
     for (t, &push) in set.pushes.iter().enumerate() {
         if player.motion.grounded != push.ground {
             return None;
@@ -117,8 +119,8 @@ fn follow(
             }
         }
         let wanted = wanted?.first;
-        let choices = realistic(push, wanted);
-        let strength = push.strength();
+        let choices = realistic(push, feels, wanted);
+        let strength = push.strength(feels);
         let mut chosen = None;
         if wanted[0].hypot(wanted[1]) < real(0.998) * strength && t.plus(1) < set.pushes.len() {
             let after = rest(&set.limits, t.plus(1));
@@ -135,7 +137,7 @@ fn follow(
                     } => sign * place[axis] <= bound - 5e-6,
                     _ => true,
                 });
-                let drag = push.drag();
+                let drag = push.drag(feels);
                 let drive = remaining(t.plus(1), place, [drag * moved[0], drag * moved[1]], 1.0003);
                 if meets && solver.furthest(&drive, aim, precision(2e-5)).is_some() {
                     chosen = Some(input);
@@ -155,7 +157,7 @@ fn follow(
 }
 
 // Inputs close to the push we want, nearest first, with what each really does.
-fn realistic(push: Push, wanted: [Real; 2]) -> Vec<(Input, [Real; 2])> {
+fn realistic(push: Push, feels: &[Feel], wanted: [Real; 2]) -> Vec<(Input, [Real; 2])> {
     let want = wanted[0].hypot(wanted[1]);
     let toward = wanted[1].atan2(wanted[0]);
     let speed = |sprint: bool| Push {
@@ -163,7 +165,7 @@ fn realistic(push: Push, wanted: [Real; 2]) -> Vec<(Input, [Real; 2])> {
         sprint,
         ..push
     }
-    .strength();
+    .strength(feels);
     // Keys, their strength, and how far the push turns from the view.
     let mut keys = Vec::new();
     let mut offer = |ahead: i8, strafe: i8, strength: Real, turn: Real| {
@@ -179,7 +181,7 @@ fn realistic(push: Push, wanted: [Real; 2]) -> Vec<(Input, [Real; 2])> {
     if push.jump && push.sprint {
         let along = real(0.2) + DIAGONAL * speed(true);
         let across = DIAGONAL * speed(true);
-        offer(1, 0, push.strength(), 0.0);
+        offer(1, 0, push.strength(feels), 0.0);
         offer(1, 1, along.hypot(across), across.atan2(along).to_degrees());
     } else {
         offer(1, 1, speed(push.sprint), 45.0);
@@ -206,7 +208,7 @@ fn realistic(push: Push, wanted: [Real; 2]) -> Vec<(Input, [Real; 2])> {
                 keys,
             };
             all.push((
-                (strength - want).abs() > real(0.002) * push.strength(),
+                (strength - want).abs() > real(0.002) * push.strength(feels),
                 miss,
                 input,
                 made,

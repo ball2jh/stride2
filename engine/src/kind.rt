@@ -1,6 +1,7 @@
 //! What a block does to a player: its shape, and anything else that sets it
 //! apart from stone.
 use crate::real::{real, Real, Single};
+use crate::rules::{FLY_RUN, FLY_WALK, JUMP, LAUNCH_DRAG, RUN, WALK};
 use crate::shape::{Part, Shape};
 
 #[derive(Drop)]
@@ -70,7 +71,70 @@ impl Fluid {
 
 pub(crate) const GRIP: Single = 0.6;
 
+/// How a floor treats a player on it, for planning.
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) struct Feel {
+    /// Strength of a push, sprinting and walking.
+    pub run: Real,
+    pub walk: Real,
+    pub drag: Real,
+    /// Factor on the speed of a player who ends a move on it.
+    pub toll: Real,
+    /// Speed of a jump.
+    pub jump: Real,
+    pub bounce: Real,
+}
+
+impl Feel {
+    pub(crate) const STONE: Feel = Feel {
+        run: RUN,
+        walk: WALK,
+        drag: LAUNCH_DRAG,
+        toll: 1.0,
+        jump: JUMP,
+        bounce: 0.0,
+    };
+}
+
+/// Strength of a push on the ground or in the air.
+#[total]
+pub(crate) fn strength(ground: bool, sprint: bool, grip: Single) -> Real {
+    if !ground {
+        return if sprint { FLY_RUN } else { FLY_WALK };
+    }
+    let speed: Single = if sprint { 0.13000001 } else { 0.1 };
+    if real(grip) > 0.6 {
+        real(speed * (Single::new(0.21600002) / (grip * grip * grip)))
+    } else {
+        real(speed)
+    }
+}
+
 impl Kind {
+    pub(crate) fn feel(&self) -> Feel {
+        // Slime also slows whoever is not bouncing.
+        let trudge: Real = if matches!(self.nature, Nature::Slime) { 0.41568 } else { 1.0 };
+        Feel {
+            run: strength(true, true, self.grip),
+            walk: strength(true, false, self.grip),
+            drag: real(self.grip * 0.91),
+            toll: real(self.pace) * trudge,
+            jump: real(Single::new(0.42) * self.spring),
+            bounce: if matches!(self.nature, Nature::Honey) { 0.0 } else { real(self.bounce) },
+        }
+    }
+
+    /// Moving through it follows other rules, which only simulation knows.
+    pub(crate) fn murky(&self) -> bool {
+        self.climb
+            || self.hatch != 0
+            || self.fluid.is_some()
+            || matches!(
+                self.nature,
+                Nature::Web | Nature::Bush | Nature::Snow | Nature::Bubbles(_)
+            )
+    }
+
     fn new(shape: Shape) -> Self {
         let sides = shape.sides();
         Self {

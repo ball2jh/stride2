@@ -1,6 +1,6 @@
 //! Which cells hold what. Everything but plain stone comes from `kind`.
-use crate::kind::{Kind, Post, GRIP};
-use crate::real::Single;
+use crate::kind::{Feel, Kind, Post, GRIP};
+use crate::real::{real, Real, Single, INFINITY};
 use crate::shape::Shape;
 
 pub type Block = (i32, i32, i32);
@@ -16,6 +16,12 @@ pub struct World {
     pub(crate) wet: bool,
     /// All that is solid under loose scaffolding.
     pub(crate) plank: Shape,
+    /// How floors treat a player, without repeats. Stone comes first.
+    pub(crate) feels: Vec<Feel>,
+    /// Which of those each kind has.
+    pub(crate) feel: Vec<u16>,
+    /// The lowest place to stand.
+    pub(crate) lowest: Real,
     pub(crate) bottom: i32,
     pub(crate) grid: Grid,
 }
@@ -190,7 +196,29 @@ impl World {
         for &((_, y, _), _) in &odd {
             bottom = bottom.min(y);
         }
+        let mut lowest = INFINITY;
+        for block in &blocks {
+            lowest = lowest.min(real(block.1) + 1.0);
+        }
+        for &((_, y, _), kind) in &odd {
+            for part in kinds.get(kind as usize).iter().flat_map(|kind| kind.shape.parts.iter()) {
+                lowest = lowest.min(real(y) + part.hi[1]);
+            }
+        }
+        let mut feels = vec![Feel::STONE];
+        let mut feel = Vec::new();
+        for kind in &kinds {
+            let one = kind.feel();
+            let known = feels.iter().position(|f| *f == one);
+            feel.push(u16::try_from(known.unwrap_or(feels.len())).unwrap_or(0));
+            if known.is_none() {
+                feels.push(one);
+            }
+        }
         Self {
+            lowest,
+            feels,
+            feel,
             grid: Grid::new(&blocks, &odd),
             bottom: if blocks.is_empty() && odd.is_empty() {
                 0

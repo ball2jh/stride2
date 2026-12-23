@@ -78,7 +78,7 @@ const LOST: Real = 6.0;
 struct Frontier {
     queue: BTreeMap<(i64, i64, u64), Rc<Set>>,
     // By height, fall speed and contact.
-    kept: HashMap<(i64, i64, bool), Vec<Rc<Set>>>,
+    kept: HashMap<(i64, i64, bool, u16), Vec<Rc<Set>>>,
     merge: Real,
     greed: Real,
     added: u64,
@@ -100,6 +100,7 @@ impl Frontier {
             whole::<i64>((set.y * 1e5).round()),
             whole::<i64>((set.vy * 1e5).round()),
             set.grounded,
+            set.feel,
         );
         let merge = self.merge;
         let rivals = self.kept.entry(key).or_insert_with(Vec::new);
@@ -130,6 +131,7 @@ impl Frontier {
             whole::<i64>((set.y * 1e5).round()),
             whole::<i64>((set.vy * 1e5).round()),
             set.grounded,
+            set.feel,
         );
         self.kept
             .entry(key)
@@ -160,8 +162,6 @@ pub(super) fn refine<F: FnMut(u64, &[Input]) + Drop + Unconditional>(
     let mut spent = 0;
     let mut dry = true;
     let way = Way::new(course, from.motion.y);
-    let (x, _, z) = course.goal;
-    let goal = [x, x, z, z];
     let passes: &[Pass] = if clock.is_some() { &TIMED } else { &PASSES };
     for pass in passes {
         let budget = whole::<u64>(real(limit) * pass.share);
@@ -211,7 +211,10 @@ pub(super) fn refine<F: FnMut(u64, &[Input]) + Drop + Unconditional>(
                     {
                         continue;
                     }
-                    if next.grounded && next.y == real(course.goal.1) + 1.0 && next.over(goal) {
+                    for &goal in &course.pads {
+                        if !next.grounded || next.y != course.summit || !next.over(goal) {
+                            continue;
+                        }
                         let mut done = next.clone();
                         done.onto(goal, t, Some(&next));
                         done.far.clear();

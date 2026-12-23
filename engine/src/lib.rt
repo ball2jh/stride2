@@ -12,6 +12,7 @@ mod collide;
 mod fluid;
 mod passing;
 mod movement;
+mod scene;
 mod course;
 mod table;
 mod reach;

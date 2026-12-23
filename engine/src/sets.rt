@@ -8,13 +8,16 @@
 //! `movement` has the real rules. This restates them for sets, following its
 //! order: height first over the old footprint, then the longer sideways axis.
 //! Left out: rounding, speed resets, and any tick that ends with the player
-//! held back by a wall.
+//! held back by a wall. Water, ladders and the like are kept out of, since they
+//! follow other rules. Sneaking is not considered.
 use crate::real::{real, whole, Functions, PI, Real};
 use crate::movement::Player;
+use crate::scene::Slab;
 use crate::reach::{Drive, Limit, Solver, PLANNING};
+use crate::kind::Feel;
 use crate::rules::{
-    gravity, resets, vertical_speed, AIR_DRAG, DIAGONAL, FLY_RUN, FLY_WALK, FORWARD, HALF, HEIGHT,
-    LAUNCH_DRAG, RUN, WALK,
+    gravity, resets, vertical_speed, AIR_DRAG, AIR_FALL, DIAGONAL, FLY_RUN, FLY_WALK, FORWARD, HALF,
+    HEIGHT, STEP,
 };
 use crate::table::{at, AXES, Axis, Checked, Table};
 use crate::world::World;
@@ -26,15 +29,24 @@ pub(crate) struct Push {
     pub jump: bool,
     pub ground: bool,
     pub sprint: bool,
+    /// The floor pushed off from, and the one the move ended on.
+    pub feel: u16,
+    pub after: u16,
+}
+
+// The world numbers how floors feel. Number 0 is stone, and any other is there.
+fn feeling(feels: &[Feel], number: u16) -> Feel {
+    feels.get(number as usize).copied().unwrap_or(Feel::STONE)
 }
 
 impl Push {
     /// The strongest push the keys allow. Forward and left together reach the
     /// full speed. A sprint jump is strongest straight ahead.
-    pub(crate) fn strength(self) -> Real {
+    pub(crate) fn strength(self, feels: &[Feel]) -> Real {
+        let feel = feeling(feels, self.feel);
         let speed = match (self.ground, self.sprint) {
-            (true, true) => RUN,
-            (true, false) => WALK,
+            (true, true) => feel.run,
+            (true, false) => feel.walk,
             (false, true) => FLY_RUN,
             (false, false) => FLY_WALK,
         };
@@ -45,13 +57,24 @@ impl Push {
         }
     }
 
-    pub(crate) fn drag(self) -> Real {
-        if self.ground { LAUNCH_DRAG } else { AIR_DRAG }
+    pub(crate) fn drag(self, feels: &[Feel]) -> Real {
+        let drag = if self.ground { feeling(feels, self.feel).drag } else { AIR_DRAG };
+        drag * feeling(feels, self.after).toll
     }
 }
 
-/// Columns x0 to x1 by z0 to z1, all solid.
-pub(crate) type Patch = [i32; 4];
+/// From x0 to x1 and from z0 to z1, all solid.
+pub(crate) type Patch = [Real; 4];
+
+// Which blocks matter at some moment.
+#[derive(Clone, Copy)]
+enum Slice {
+    /// Tops at this height that feel like this.
+    Top(Real, u16),
+    Bottom(Real),
+    /// Anything between these heights.
+    Body(Real, Real),
+}
 
 #[derive(Drop, Clone)]
 pub(crate) struct Set {
@@ -60,6 +83,8 @@ pub(crate) struct Set {
     pub y: Real,
     pub vy: Real,
     pub grounded: bool,
+    /// How the floor underfoot feels, 0 in the air.
+    pub feel: u16,
     /// Furthest reach in each measured direction, and who gets there.
     pub far: Vec<Real>,
     pub members: Vec<[Real; 4]>,
@@ -151,8 +176,8 @@ impl Set {
 // Places where a footprint overlaps the patch along one axis.
 fn edges(patch: Patch, axis: Axis) -> [Real; 2] {
     [
-        real(patch[2 * axis.number()]) - HALF,
-        real(patch[2 * axis.number() + 1]) + 1.0 + HALF,
+        patch[2 * axis.number()] - HALF,
+        patch[2 * axis.number() + 1] + HALF,
     ]
 }
 
@@ -220,16 +245,33 @@ impl<'a> Explorer<'a> {
             y: p.y,
             vy: p.vy,
             grounded: p.grounded,
+            feel: self.footing(p.x, p.y, p.z),
             far: self.directions.iter().map(score).collect(),
             members: vec![here; self.directions.len()],
             fresh: true,
         }
     }
 
+    // How the floor under the starting player feels.
+    fn footing(&self, x: Real, y: Real, z: Real) -> u16 {
+        if self.world.odd.is_empty() {
+            return 0;
+        }
+        let cell = (
+            whole::<i32>(x.floor()),
+            whole::<i32>((y - 0.500001).floor()),
+            whole::<i32>(z.floor()),
+        );
+        let mut slabs = Vec::new();
+        self.world.slabs(cell, &mut slabs);
+        slabs.iter().find(|s| !s.murky).map_or(0, |s| s.feel)
+    }
+
     pub(crate) fn drive(&self, pushes: &[Push]) -> Drive {
+        let feels = &self.world.feels;
         Drive {
-            push: pushes.iter().map(|p| p.strength()).collect(),
-            drag: pushes.iter().map(|p| p.drag()).collect(),
+            push: pushes.iter().map(|p| p.strength(feels)).collect(),
+            drag: pushes.iter().map(|p| p.drag(feels)).collect(),
             place: self.place,
             speed: self.speed,
         }
@@ -262,68 +304,75 @@ impl<'a> Explorer<'a> {
     pub(crate) fn tick(&mut self, set: &Set, jump: bool) -> Vec<Set> {
         let mut out = Vec::new();
         let t = set.ticks();
-        let push = Push {
-            jump,
-            ground: set.grounded,
-            sprint: t > 0 || !self.start.hard_wall,
+        let sprint = t > 0 || !self.start.hard_wall;
+        let from = feeling(&self.world.feels, set.feel);
+        let vy = if jump && from.jump != Feel::STONE.jump {
+            vertical_speed(set.vy, false).max(from.jump)
+        } else {
+            vertical_speed(set.vy, jump)
         };
-        let vy = vertical_speed(set.vy, jump);
         let y = set.y + vy;
-        let child = |y: Real, vy: Real, grounded: bool, limits: &[Limit]| {
+        let child = |y: Real, vy: Real, grounded: bool, feel: u16, limits: &[Limit]| {
             let mut next = Set {
                 pushes: set.pushes.clone(),
                 limits: set.limits.clone(),
                 y,
                 vy: gravity(vy),
                 grounded,
+                feel,
                 far: Vec::new(),
                 members: Vec::new(),
                 fresh: true,
             };
-            next.pushes.push(push);
+            next.pushes.push(Push {
+                jump,
+                ground: set.grounded,
+                sprint,
+                feel: set.feel,
+                after: feel,
+            });
             for &limit in limits {
                 next.limit(limit);
             }
             next
         };
         // Height first. Blocks are met in order, over the old footprint.
-        let mut met = Vec::new();
-        if vy < 0.0 {
-            let mut top = whole::<i32>((set.y + 1e-9).floor());
-            while real(top) > y + 1e-12 {
-                met.push(top.minus(1));
-                top = top.minus(1);
-            }
+        let met = if vy < 0.0 {
+            self.faces(set, y + 1e-12, set.y + 1e-9, true)
         } else if vy > 0.0 {
-            let mut ceiling = whole::<i32>((set.y + HEIGHT - 1e-6).ceil());
-            while (real(ceiling)) < y + HEIGHT - 1e-9 {
-                met.push(ceiling);
-                ceiling = ceiling.plus(1);
-            }
-        }
+            self.faces(set, set.y + HEIGHT - 1e-6, y + HEIGHT - 1e-9, false)
+        } else {
+            Vec::new()
+        };
         // Ways to have missed every block so far.
         let mut missed: Vec<Vec<Limit>> = vec![Vec::new()];
-        for row in met {
-            let patches = self.beneath(set, row);
-            let stop = if vy < 0.0 {
-                real(row) + 1.0
-            } else {
-                real(row) - HEIGHT
-            };
+        for face in met {
+            let patches = self.beneath(set, face, vy < 0.0);
+            let stop = if vy < 0.0 { face } else { face - HEIGHT };
             for limits in &missed {
-                for &patch in &patches {
-                    let mut next = child(stop, 0.0, vy < 0.0, limits);
+                for &(patch, feel) in &patches {
+                    let bounce = feeling(&self.world.feels, feel).bounce;
+                    let share = (stop - set.y) / vy;
+                    let after: Real = if vy < -0.08 && bounce > 0.0 {
+                        (share * 0.08 - vy) * (share * (AIR_FALL - 1.0) + 1.0) * bounce
+                    } else {
+                        0.0
+                    };
+                    let mut next = child(stop, after, vy < 0.0, feel, limits);
                     if t > 0 {
                         next.onto(patch, t, Some(set));
+                    }
+                    if vy < 0.0 && !self.world.odd.is_empty() {
+                        self.climb(&next, set, stop, &mut out);
                     }
                     self.clear(next, set, &mut out);
                 }
             }
-            if patches.iter().any(|&p| set.inside(p)) {
+            if patches.iter().any(|(p, _)| set.inside(*p)) {
                 return out;
             }
             // Missing them all means standing within one empty rectangle.
-            let rooms = self.rooms(set, row);
+            let rooms = self.rooms(set, face, vy < 0.0);
             let mut further = Vec::new();
             for limits in &missed {
                 for room in &rooms {
@@ -336,8 +385,8 @@ impl<'a> Explorer<'a> {
         }
         for limits in &missed {
             // Below the lowest top there is nothing left to land on.
-            if vy >= 0.0 || y > real(self.world.bottom) + 1.0 {
-                let mut next = child(y, vy, false, limits);
+            if vy >= 0.0 || y > self.world.lowest {
+                let mut next = child(y, vy, false, 0, limits);
                 next.fresh = !limits.is_empty();
                 self.clear(next, set, &mut out);
             }
@@ -351,7 +400,7 @@ impl<'a> Explorer<'a> {
     // When a grounded player's sideways move is blocked, the game retries it
     // at floor height. Running off an edge then carries on over a small gap.
     // Jumping into the edge of a ceiling keeps the push but gains no height.
-    fn step_up<F: Fn(Real, Real, bool, &[Limit]) -> Set + Drop + Unconditional>(
+    fn step_up<F: Fn(Real, Real, bool, u16, &[Limit]) -> Set + Drop + Unconditional>(
         &mut self,
         set: &Set,
         jump: bool,
@@ -360,21 +409,123 @@ impl<'a> Explorer<'a> {
         child: &F,
         out: &mut Vec<Set>,
     ) {
-        let rows = if jump {
-            body(y)
-        } else {
-            let floor = whole::<i32>(set.y.round()).minus(1);
-            (floor, floor)
-        };
         let reach: Real = if jump { 0.75 } else { 0.7 };
-        for patch in self.patches(set, rows, reach) {
-            if jump && set.inside(patch) {
-                continue;
+        let t = set.ticks().plus(1);
+        for feel in self.world.feelings() {
+            let slice = if jump {
+                body(y)
+            } else {
+                Slice::Top(set.y, feel)
+            };
+            for patch in self.patches(set, slice, reach) {
+                if jump && set.inside(patch) {
+                    continue;
+                }
+                let mut next = child(set.y, 0.0, !jump, if jump { 0 } else { feel }, limits);
+                next.onto(patch, t, None);
+                self.clear(next, set, out);
             }
-            let mut next = child(set.y, 0.0, !jump, limits);
-            next.onto(patch, set.ticks().plus(1), None);
-            self.clear(next, set, out);
+            if jump {
+                break;
+            }
         }
+        // Or it steps up onto whatever is in the way.
+        if self.world.odd.is_empty() {
+            return;
+        }
+        for top in self.steps(set, set.y.max(y), set.y + STEP) {
+            for (patch, feel) in self.tops(set, top, reach) {
+                let mut next = child(top, 0.0, !jump, if jump { 0 } else { feel }, limits);
+                next.onto(patch, t, None);
+                self.clear(next, set, out);
+            }
+        }
+    }
+
+    // A player who lands may step up in the same tick.
+    fn climb(&mut self, landed: &Set, old: &Set, floor: Real, out: &mut Vec<Set>) {
+        for top in self.steps(old, floor, floor + STEP) {
+            for (patch, feel) in self.tops(old, top, 0.7) {
+                let mut next = landed.clone();
+                next.y = top;
+                next.vy = gravity(0.0);
+                next.feel = feel;
+                if let Some(push) = next.pushes.last_mut() {
+                    push.after = feel;
+                }
+                next.onto(patch, landed.ticks(), None);
+                self.clear(next, old, out);
+            }
+        }
+    }
+
+    // Heights of tops above `low`, up to `high`, near the set.
+    fn steps(&self, set: &Set, low: Real, high: Real) -> Vec<Real> {
+        let mut found: Vec<Real> = Vec::new();
+        for slab in self.near(set, low - 1.0, high, 0.7) {
+            let top = slab.hi[1];
+            if !slab.murky && top > low + 1e-9 && top <= high && !found.contains(&top) {
+                found.push(top);
+            }
+        }
+        found.sort_by(|a, b| a.order(*b));
+        found
+    }
+
+    // Everything at this height that can be stood on, by feel.
+    fn tops(&self, set: &Set, top: Real, reach: Real) -> Vec<(Patch, u16)> {
+        let mut all = Vec::new();
+        for feel in self.world.feelings() {
+            all.extend(self.patches(set, Slice::Top(top, feel), reach).into_iter().map(|p| (p, feel)));
+        }
+        all
+    }
+
+    // Heights of tops to fall onto, highest first, or of bottoms to hit.
+    fn faces(&self, set: &Set, low: Real, high: Real, tops: bool) -> Vec<Real> {
+        let mut found = Vec::new();
+        if self.world.odd.is_empty() {
+            // Every whole height, met or not.
+            if tops {
+                let mut top = high.floor();
+                while top > low {
+                    found.push(top);
+                    top -= 1.0;
+                }
+            } else {
+                let mut bottom = low.ceil();
+                while bottom < high {
+                    found.push(bottom);
+                    bottom += 1.0;
+                }
+            }
+            return found;
+        }
+        for slab in self.near(set, low - 1.0, high + 1.0, 0.0) {
+            let face = if tops { slab.hi[1] } else { slab.lo[1] };
+            let within = if tops { face > low && face <= high } else { face >= low && face < high };
+            if !slab.murky && within && !found.contains(&face) {
+                found.push(face);
+            }
+        }
+        found.sort_by(|a, b| if tops { b.order(*a) } else { a.order(*b) });
+        found
+    }
+
+    // Boxes that may matter to the set between two heights.
+    fn near(&self, set: &Set, low: Real, high: Real, reach: Real) -> Vec<Slab> {
+        let from = |a: Axis| whole::<i32>((set.low(a) - HALF - reach).floor()).minus(1);
+        let to = |a: Axis| whole::<i32>((set.high(a) + HALF + reach).floor()).plus(1);
+        let mut found = Vec::new();
+        for z in from(Axis::Z)..=to(Axis::Z) {
+            // A block may reach half a block out of its cell.
+            for y in whole::<i32>(low.floor()).minus(1)..=whole::<i32>(high.floor()) {
+                for x in from(Axis::X)..=to(Axis::X) {
+                    self.world.slabs((x, y, z), &mut found);
+                }
+            }
+        }
+        found
     }
 
     // The sideways move. Split on the side of each wall within reach.
@@ -451,40 +602,46 @@ impl<'a> Explorer<'a> {
         out.push(next);
     }
 
-    // Patches the set may be standing over. One that covers all of another's
-    // share replaces it.
-    fn beneath(&self, set: &Set, row: i32) -> Vec<Patch> {
-        let mut found: Vec<(Patch, [Real; 4])> = Vec::new();
-        for patch in self.patches(set, (row, row), 0.0) {
-            if !set.over(patch) {
-                continue;
+    // Patches the set may be over or under, with how they feel. One that covers
+    // all of another's share replaces it.
+    fn beneath(&self, set: &Set, face: Real, tops: bool) -> Vec<(Patch, u16)> {
+        let mut all = Vec::new();
+        for feel in if tops { self.world.feelings() } else { 0..1 } {
+            let slice = if tops { Slice::Top(face, feel) } else { Slice::Bottom(face) };
+            let mut found: Vec<(Patch, [Real; 4])> = Vec::new();
+            for patch in self.patches(set, slice, 0.0) {
+                if !set.over(patch) {
+                    continue;
+                }
+                let ([a, b], [c, d]) = (edges(patch, Axis::X), edges(patch, Axis::Z));
+                let share = [
+                    a.max(set.low(Axis::X)),
+                    -b.min(set.high(Axis::X)),
+                    c.max(set.low(Axis::Z)),
+                    -d.min(set.high(Axis::Z)),
+                ];
+                if set.inside(patch) {
+                    found = vec![(patch, share)];
+                    break;
+                }
+                let covers = |p: &[Real; 4], q: &[Real; 4]| p[0] <= q[0]
+                    && p[1] <= q[1]
+                    && p[2] <= q[2]
+                    && p[3] <= q[3];
+                if found.iter().any(|(_, s)| covers(s, &share)) {
+                    continue;
+                }
+                found.retain(|(_, s)| !covers(&share, s));
+                found.push((patch, share));
             }
-            if set.inside(patch) {
-                return vec![patch];
-            }
-            let ([a, b], [c, d]) = (edges(patch, Axis::X), edges(patch, Axis::Z));
-            let share = [
-                a.max(set.low(Axis::X)),
-                -b.min(set.high(Axis::X)),
-                c.max(set.low(Axis::Z)),
-                -d.min(set.high(Axis::Z)),
-            ];
-            let covers = |p: &[Real; 4], q: &[Real; 4]| p[0] <= q[0]
-                && p[1] <= q[1]
-                && p[2] <= q[2]
-                && p[3] <= q[3];
-            if found.iter().any(|(_, s)| covers(s, &share)) {
-                continue;
-            }
-            found.retain(|(_, s)| !covers(&share, s));
-            found.push((patch, share));
+            all.extend(found.into_iter().map(|(p, _)| (p, feel)));
         }
-        found.into_iter().map(|(p, _)| p).collect()
+        all
     }
 
-    // Maximal solid rectangles near the set, merging these block rows.
-    fn patches(&self, set: &Set, rows: (i32, i32), reach: Real) -> Vec<Patch> {
-        let mut found = self.map(set, rows, reach).rectangles(true);
+    // Maximal solid rectangles near the set.
+    fn patches(&self, set: &Set, slice: Slice, reach: Real) -> Vec<Patch> {
+        let mut found = self.map(set, &[slice], reach).rectangles(true);
         // Distant pieces cannot matter.
         found.retain(|&p| {
             AXES.iter().all(|&a| {
@@ -495,17 +652,22 @@ impl<'a> Explorer<'a> {
         found
     }
 
-    // Limits that keep the footprint off every block in this row, one list
+    // Limits that keep the footprint off every face at this height, one list
     // for each empty rectangle the set could be in.
-    fn rooms(&self, set: &Set, row: i32) -> Vec<Vec<Limit>> {
+    fn rooms(&self, set: &Set, face: Real, tops: bool) -> Vec<Vec<Limit>> {
         let slack = real(2.0) * PLANNING.margin;
         let mut found = Vec::new();
-        for room in self.map(set, (row, row), 0.0).rectangles(false) {
+        let slices: Vec<Slice> = if tops {
+            self.world.feelings().map(|feel| Slice::Top(face, feel)).collect()
+        } else {
+            vec![Slice::Bottom(face)]
+        };
+        for room in self.map(set, &slices, 0.0).rectangles(false) {
             let mut limits = Vec::new();
             let mut possible = true;
             for a in AXES {
-                let low = real(room[2 * a.number()]) + HALF;
-                let high = real(room[2 * a.number() + 1]) + 1.0 - HALF;
+                let low = room[2 * a.number()] + HALF;
+                let high = room[2 * a.number() + 1] - HALF;
                 possible &= set.high(a) > low && set.low(a) < high;
                 if set.high(a) > high - slack {
                     limits.push(side(a, set.ticks(), 1.0, high));
@@ -525,31 +687,95 @@ impl<'a> Explorer<'a> {
         found
     }
 
-    // Which columns hold a block in these rows. The map stops two columns
-    // past the set's reach, where nothing can tell the difference.
-    fn map(&self, set: &Set, rows: (i32, i32), reach: Real) -> Map {
+    // Where any of these slices is solid. The map stops two columns past the
+    // set's reach, where nothing can tell the difference.
+    fn map(&self, set: &Set, slices: &[Slice], reach: Real) -> Map {
         let from = |a: Axis| whole::<i32>((set.low(a) - HALF - reach).floor()).minus(2);
         let to = |a: Axis| whole::<i32>((set.high(a) + HALF + reach).floor()).plus(2);
         let (x, z) = (from(Axis::X), from(Axis::Z));
-        let width = to(Axis::X).minus(x).plus(1).count();
-        let depth = to(Axis::Z).minus(z).plus(1).count();
+        let (x1, z1) = (to(Axis::X), to(Axis::Z));
+        // Every whole coordinate is a grid line, and so is every other edge.
+        let mut xs: Vec<Real> = (x..=x1.plus(1)).map(|v| real(v)).collect();
+        let mut zs: Vec<Real> = (z..=z1.plus(1)).map(|v| real(v)).collect();
         let mut solid = Table::empty();
-        solid.reset(depth, width, false);
-        for i in 0..depth {
-            for j in 0..width {
-                let (x, z) = (x.plus(j.place()), z.plus(i.place()));
-                solid[(i, j)] = (rows.0..=rows.1).any(|y| self.world.contains(x, y, z));
+        if self.world.odd.is_empty() {
+            let (depth, width) = (zs.len().minus(1), xs.len().minus(1));
+            solid.reset(depth, width, false);
+            for slice in slices {
+                let rows = match *slice {
+                    Slice::Top(h, _) => {
+                        let row = whole::<i32>(h.round()).minus(1);
+                        (row, row)
+                    }
+                    Slice::Bottom(h) => (whole::<i32>(h.round()), whole::<i32>(h.round())),
+                    Slice::Body(low, high) => (whole::<i32>(low.floor()), whole::<i32>(high.floor())),
+                };
+                for i in 0..depth {
+                    for j in 0..width {
+                        let (x, z) = (x.plus(j.place()), z.plus(i.place()));
+                        solid[(i, j)] |= (rows.0..=rows.1).any(|y| self.world.contains(x, y, z));
+                    }
+                }
+            }
+            return Map { xs, zs, solid };
+        }
+        let mut slabs = Vec::new();
+        for slice in slices {
+            let (low, high) = match *slice {
+                Slice::Top(h, _) => (h - 1.0, h),
+                Slice::Bottom(h) => (h, h),
+                Slice::Body(low, high) => (low, high),
+            };
+            let wanted = |s: &Slab| match *slice {
+                Slice::Top(h, feel) => !s.murky && s.hi[1] == h && s.feel == feel,
+                Slice::Bottom(h) => !s.murky && s.lo[1] == h,
+                Slice::Body(low, high) => s.lo[1] < high && s.hi[1] > low,
+            };
+            let mut near = Vec::new();
+            for y in whole::<i32>(low.floor()).minus(1)..=whole::<i32>(high.floor()) {
+                for k in z..=z1 {
+                    for i in x..=x1 {
+                        self.world.slabs((i, y, k), &mut near);
+                    }
+                }
+            }
+            near.retain(wanted);
+            slabs.extend(near);
+        }
+        for s in &slabs {
+            for (all, from, to) in [(&mut xs, s.lo[0], s.hi[0]), (&mut zs, s.lo[2], s.hi[2])] {
+                for edge in [from, to] {
+                    if !all.contains(&edge) {
+                        all.push(edge);
+                    }
+                }
             }
         }
-        Map { x, z, solid }
+        xs.sort_by(|a, b| a.order(*b));
+        zs.sort_by(|a, b| a.order(*b));
+        let (depth, width) = (zs.len().minus(1), xs.len().minus(1));
+        solid.reset(depth, width, false);
+        for s in &slabs {
+            for i in 0..depth {
+                if zs[at(i)] < s.lo[2] || zs[at(i.plus(1))] > s.hi[2] {
+                    continue;
+                }
+                for j in 0..width {
+                    if xs[at(j)] >= s.lo[0] && xs[at(j.plus(1))] <= s.hi[0] {
+                        solid[(i, j)] = true;
+                    }
+                }
+            }
+        }
+        Map { xs, zs, solid }
     }
 }
 
-// Rows run along x.
+// Rows run along x. The grid lines may be anywhere.
 #[derive(Drop)]
 struct Map {
-    x: i32,
-    z: i32,
+    xs: Vec<Real>,
+    zs: Vec<Real>,
     solid: Table<bool>,
 }
 
@@ -575,10 +801,10 @@ impl Map {
                         || (left > 0 && (top..=bottom).all(|row| is(row, left.minus(1))));
                     if !grows {
                         found.push([
-                            self.x.plus(left.place()),
-                            self.x.plus(right.place()).minus(1),
-                            self.z.plus(top.place()),
-                            self.z.plus(bottom.place()),
+                            self.xs[at(left)],
+                            self.xs[at(right)],
+                            self.zs[at(top)],
+                            self.zs[at(bottom.plus(1))],
                         ]);
                     }
                 }
@@ -588,12 +814,9 @@ impl Map {
     }
 }
 
-// Block rows a body standing at this height passes through.
-fn body(y: Real) -> (i32, i32) {
-    (
-        whole::<i32>((y + 1e-6).floor()),
-        whole::<i32>((y + HEIGHT - 1e-6).floor()),
-    )
+// What a body standing at this height passes through.
+fn body(y: Real) -> Slice {
+    Slice::Body(y + 1e-6, y + HEIGHT - 1e-6)
 }
 
 fn contradicts(limits: &[Limit]) -> bool {

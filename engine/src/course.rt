@@ -1,8 +1,8 @@
 //! A world with a goal block, read from a course file. The file's start marks
 //! the origin. Searches may begin from any player state.
-use crate::real::{real};
+use crate::real::{real, Real};
 use crate::movement::{Player, START};
-use crate::rules::spans;
+use crate::rules::{overlaps, HALF};
 use crate::kind;
 use crate::world::{Block, World};
 use std::collections::{HashMap, HashSet};
@@ -11,6 +11,9 @@ use std::collections::{HashMap, HashSet};
 pub struct Course {
     pub world: World,
     pub(crate) goal: Block,
+    /// Height of the goal's top, and the rectangles that reach it.
+    pub(crate) summit: Real,
+    pub(crate) pads: Vec<[Real; 4]>,
 }
 
 const MAX_BLOCKS: usize = 1 << 20;
@@ -36,7 +39,28 @@ fn coordinates<'a, I: Iterator<Item = &'a str>>(words: &mut I) -> Result<Block, 
 
 impl Course {
     pub fn new(world: World, goal: Block) -> Self {
-        Self { world, goal }
+        let mut slabs = Vec::new();
+        world.slabs(goal, &mut slabs);
+        slabs.retain(|s| !s.murky);
+        let mut summit = real(goal.1);
+        for s in &slabs {
+            summit = summit.max(s.hi[1]);
+        }
+        slabs.retain(|s| s.hi[1] == summit);
+        let mut pads: Vec<[Real; 4]> =
+            slabs.iter().map(|s| [s.lo[0], s.hi[0], s.lo[2], s.hi[2]]).collect();
+        if pads.is_empty() {
+            // A goal that is not there. Treat it as a cube nobody can reach.
+            let (x, y, z) = (real(goal.0), real(goal.1), real(goal.2));
+            summit = y + 1.0;
+            pads.push([x, x + 1.0, z, z + 1.0]);
+        }
+        Self {
+            world,
+            goal,
+            summit,
+            pads,
+        }
     }
 
     pub fn parse(text: &str) -> Result<Self, &'static str> {
@@ -63,10 +87,17 @@ impl Course {
             }
             // Between two corners. One is enough for a single block.
             let mut words = words.peekable();
+            let mut goal_kind = None;
+            if kind == "goal" {
+                if let Some(&name) = words.peek().and_then(|word| names.get(word)) {
+                    goal_kind = Some(name);
+                    words.next();
+                }
+            }
             let corner = coordinates(&mut words)?;
             let (x, y, z) = corner;
-            let odd_one = names.get(kind).copied();
-            let far = if kind == "fill" || (odd_one.is_some() && words.peek().is_some()) {
+            let odd_one = names.get(kind).copied().or(goal_kind);
+            let far = if kind == "fill" || (kind != "goal" && odd_one.is_some() && words.peek().is_some()) {
                 coordinates(&mut words)?
             } else {
                 corner
@@ -117,8 +148,9 @@ impl Course {
 
     /// On the ground at the goal's top height, with the footprint over it.
     pub fn reached(&self, player: Player) -> bool {
-        let (x, y, z) = self.goal;
         let p = player.motion;
-        p.grounded && p.y == real(y) + 1.0 && spans(p.x, 0.0, real(x)) && spans(p.z, 0.0, real(z))
+        let over = |r: &[Real; 4]| overlaps(p.x - HALF, p.x + HALF, r[0], r[1])
+            && overlaps(p.z - HALF, p.z + HALF, r[2], r[3]);
+        p.grounded && p.y == self.summit && self.pads.iter().any(over)
     }
 }
