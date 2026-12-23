@@ -1,4 +1,3 @@
-
 //! One tick of movement for a whole set of players.
 //!
 //! A set is everyone who made the same choices so far: which ticks jump,
@@ -211,7 +210,10 @@ impl<'a> Explorer<'a> {
     pub(crate) fn start(&self) -> Set {
         let p = self.start.motion;
         let here = [p.x, p.z, self.speed[0], self.speed[1]];
-        let score = |d: &[Real; 4]| d[0] * here[0] + d[1] * here[1] + d[2] * here[2] + d[3] * here[3];
+        let score = |d: &[Real; 4]| d[0] * here[0]
+            + d[1] * here[1]
+            + d[2] * here[2]
+            + d[3] * here[3];
         Set {
             pushes: Vec::new(),
             limits: Vec::new(),
@@ -242,7 +244,10 @@ impl<'a> Explorer<'a> {
         let drive = self.drive(&set.pushes);
         self.solver.load(&set.limits, PLANNING.margin);
         for d in set.far.len()..upto {
-            let Some(reach) = self.solver.furthest(&drive, self.directions[at(d)], PLANNING) else {
+            let Some(reach) = self
+                .solver
+                .furthest(&drive, self.directions[at(d)], PLANNING)
+            else {
                 return false;
             };
             set.far.push(reach.value);
@@ -464,7 +469,10 @@ impl<'a> Explorer<'a> {
                 c.max(set.low(Axis::Z)),
                 -d.min(set.high(Axis::Z)),
             ];
-            let covers = |p: &[Real; 4], q: &[Real; 4]| p[0] <= q[0] && p[1] <= q[1] && p[2] <= q[2] && p[3] <= q[3];
+            let covers = |p: &[Real; 4], q: &[Real; 4]| p[0] <= q[0]
+                && p[1] <= q[1]
+                && p[2] <= q[2]
+                && p[3] <= q[3];
             if found.iter().any(|(_, s)| covers(s, &share)) {
                 continue;
             }

@@ -1,5 +1,4 @@
-#![dialect(Rust)]
-
+use crate::table::{Checked};
 use super::advance;
 use crate::{Course, Player, SPAWN};
 
@@ -31,15 +30,15 @@ fn first_ascent(c: &Course, p: Player, yaw: u8, t: usize, end: usize) -> usize {
         return t;
     }
     if t == end {
-        return end + 1;
+        return end.plus(1);
     }
-    let forward = 8 + (yaw + 1) % 8;
-    let other = if p.motion.grounded { 16 + yaw } else { yaw };
-    first_ascent(c, advance(c, p, forward), yaw, t + 1, end).min(first_ascent(
+    let forward = 8 | (yaw.wrapping_add(1) % 8);
+    let other = if p.motion.grounded { 16 | yaw } else { yaw };
+    first_ascent(c, advance(c, p, forward), yaw, t.plus(1), end).min(first_ascent(
         c,
         advance(c, p, other),
         yaw,
-        t + 1,
+        t.plus(1),
         end,
     ))
 }

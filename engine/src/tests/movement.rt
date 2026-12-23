@@ -1,5 +1,3 @@
-#![dialect(Rust)]
-
 use super::{advance, hold, IDLE, JUMP, RUN};
 use crate::real::Real;
 use crate::{Course, Input, Keys, SPAWN};

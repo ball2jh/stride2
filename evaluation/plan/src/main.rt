@@ -1,8 +1,11 @@
-#![dialect(Rust)]
+#![targets("x86_64-linux")]
 
-use motion::{read_route, read_state, write_route, write_state, Course, Input, Player, MAX_ROUTE, SPAWN};
+use motion::{
+    read_route, read_state, write_route, write_state, Course, Input, Player, MAX_ROUTE, SPAWN,
+};
 use std::process::ExitCode;
 
+#[unconfined]
 fn main() -> ExitCode {
     match run() {
         Ok(()) => ExitCode::SUCCESS,
@@ -16,39 +19,39 @@ fn main() -> ExitCode {
 const USAGE: &str =
     "Expected COURSE [--from STATE] [--limit STEPS] [--horizon TICKS], COURSE [--from STATE] --replay ROUTE or COURSE --verify ROUTE.";
 
+#[unconfined]
 fn run() -> Result<(), &'static str> {
-    let mut args: Vec<String> = std::env::args().skip(1).collect();
-    let file = args.first().ok_or(USAGE)?;
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let mut words = args.iter().map(|word| word.as_str());
+    let file = words.next().ok_or(USAGE)?;
     let text = std::fs::read_to_string(file).map_err(|_| "Cannot read course.")?;
     let course = Course::parse(&text)?;
-    let mut from = SPAWN;
-    // The bounds only cover the usual start.
-    let mut usual = true;
-    if args.len() > 2 && args[1] == "--from" {
-        from = read_state(&args[2])?;
-        args.drain(1..3);
-        usual = false;
-    }
-    if args.len() == 3 && (args[1] == "--replay" || args[1] == "--verify") {
-        let route = read_route(&args[2])?;
-        return if args[1] == "--replay" {
-            replay(&course, from, &route)
-        } else {
-            verify(&course, &route)
-        };
-    }
-    let mut limit = 4000000u64;
-    let mut horizon = MAX_ROUTE;
-    let mut i = 1;
-    while i < args.len() {
-        let value = args.get(i + 1).ok_or(USAGE)?;
-        match args[i].as_str() {
-            "--limit" => limit = value.parse().map_err(|_| "Invalid limit.")?,
-            "--horizon" => horizon = value.parse().map_err(|_| "Invalid horizon.")?,
+    let (mut from, mut limit, mut horizon) = (None, None, None);
+    let (mut old, mut claimed) = (None, None);
+    while let Some(name) = words.next() {
+        let value = words.next().ok_or(USAGE)?;
+        match name {
+            "--from" => from = Some(read_state(value)?),
+            "--limit" => limit = Some(value.parse().map_err(|_| "Invalid limit.")?),
+            "--horizon" => horizon = Some(value.parse().map_err(|_| "Invalid horizon.")?),
+            "--replay" => old = Some(read_route(value)?),
+            "--verify" => claimed = Some(read_route(value)?),
             _ => return Err(USAGE),
         }
-        i += 2;
     }
+    let searching = limit.is_some() || horizon.is_some();
+    match (old, claimed) {
+        (None, None) => (),
+        (Some(route), None) if !searching => {
+            return replay(&course, from.unwrap_or(SPAWN), &route);
+        }
+        (None, Some(route)) if !searching && from.is_none() => return verify(&course, &route),
+        _ => return Err(USAGE),
+    }
+    // The bounds only cover the usual start.
+    let usual = from.is_none();
+    let (from, limit) = (from.unwrap_or(SPAWN), limit.unwrap_or(4000000u64));
+    let horizon = horizon.unwrap_or(MAX_ROUTE);
     let plan = course.plan(from, horizon, limit, |steps, route| {
         println!("route {} at {} --replay {}", route.len(), steps, write_route(route));
     })?;
@@ -75,6 +78,7 @@ fn bound(course: &Course) -> (usize, &'static str) {
 }
 
 // Check a claimed optimum from the course and the route alone.
+#[unconfined]
 fn verify(course: &Course, route: &[Input]) -> Result<(), &'static str> {
     let (lower, kind) = bound(course);
     if lower == 0 || route.len() != lower {
@@ -98,6 +102,7 @@ fn verify(course: &Course, route: &[Input]) -> Result<(), &'static str> {
 }
 
 // Tick, position and velocity bits, ground, sprint, hard wall hit and goal.
+#[unconfined]
 fn replay(course: &Course, from: Player, route: &[Input]) -> Result<(), &'static str> {
     let mut player = from;
     for (t, &input) in route.iter().enumerate() {
@@ -105,7 +110,7 @@ fn replay(course: &Course, from: Player, route: &[Input]) -> Result<(), &'static
             .world
             .tick(player, input)
             .ok_or("Cannot press jump in the air.")?;
-        println!("{} {} {}", t + 1, write_state(player), course.reached(player) as u8);
+        println!("{} {} {}", t.saturating_add(1), write_state(player), course.reached(player) as u8);
     }
     Ok(())
 }

@@ -1,6 +1,3 @@
-
-
-
 //! Shorten a long route in stretches. Aim for a block the route lands on a
 //! while from now, get there sooner, commit to the first half, and carry on
 //! from wherever that leaves the player. Each stretch is short enough for a

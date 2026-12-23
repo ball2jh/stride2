@@ -23,6 +23,9 @@ or use `./stride bazel` for individual targets.
 - Judge a planning idea with `./stride challenge` before and after. Keep it if
   it helps, and delete it with its options if it does not. Confirm a finished
   change on `heldout`. Add a challenge when something new breaks.
+- Write plain Rattle, without the Rust dialect. Prefer a proof to a run-time
+  check, always in the movement layers and where it comes cheaply in the
+  search. Mark a small helper `#[total]` so that it cannot loop by mistake.
 - Let types, code, contracts and executable cases carry what they can.
   Explain surprising behavior and hard-won reasoning once, near its use.
   Remove obsolete explanations as freely as obsolete code.

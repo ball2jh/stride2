@@ -1,7 +1,6 @@
-#![dialect(Rust)]
-
 //! Real players must stay inside the predicted sets.
-use crate::table::Axis;
+use crate::table::{at, Axis, Checked};
+use std::marker::Unconditional;
 use crate::real::{real, single, Real};
 use super::reach::Dice;
 use crate::reach::Limit;
@@ -25,14 +24,14 @@ fn holds(set: &Set, path: &[[Real; 2]]) -> bool {
             tick,
             sign,
             bound,
-        } => sign * path[tick][axis] <= bound + 1e-6,
+        } => sign * path[at(tick)][axis] <= bound + 1e-6,
         Limit::Lead {
             axis,
             tick,
             big,
             small,
         } => {
-            let moved = |a: Axis| path[tick][a] - path[tick - 1][a];
+            let moved = |a: Axis| path[at(tick)][a] - path[at(tick.minus(1))][a];
             small * moved(axis.other()) <= big * moved(axis) + 1e-6
         }
     })
@@ -40,7 +39,10 @@ fn holds(set: &Set, path: &[[Real; 2]]) -> bool {
 
 // Follow a player and the sets that contain it. Returns ticks followed, and
 // whether every one of them had a set.
-fn track<F: FnMut(bool) -> Option<Input>>(course: &Course, mut next_input: F) -> (usize, bool) {
+fn track<F: FnMut(bool) -> Option<Input> + Drop + Unconditional>(
+    course: &Course,
+    mut next_input: F,
+) -> (usize, bool) {
     let mut explorer = Explorer::new(&course.world, SPAWN, 4);
     let mut player = SPAWN;
     let mut path = vec![[SPAWN.motion.x, SPAWN.motion.z]];
@@ -70,7 +72,7 @@ fn track<F: FnMut(bool) -> Option<Input>>(course: &Course, mut next_input: F) ->
         }
         sets = next;
     }
-    (path.len() - 1, true)
+    (path.len().minus(1), true)
 }
 
 #[test]
@@ -83,7 +85,7 @@ fn every_player_is_in_some_set() {
         let mut left = 45;
         let (count, found) = track(&course, |grounded| {
             yaw += real(30.0) * dice.roll();
-            left -= 1;
+            left = left.minus(1);
             let keys = Keys {
                 ahead: 1,
                 strafe: (dice.roll() > 0.0) as i8,
@@ -96,7 +98,7 @@ fn every_player_is_in_some_set() {
             })
         });
         assert!(found);
-        ticks += count;
+        ticks = ticks.plus(count);
     }
     assert!(ticks > 2000);
 }
@@ -112,7 +114,7 @@ fn a_blocked_jump_keeps_its_push() {
     // A hair off straight, so that no speed is exactly zero.
     let (count, found) = track(&course, |_| {
         inputs.next().map(|i| Input {
-            yaw: i.yaw + 0.01,
+            yaw: single(real(i.yaw) + 0.01),
             keys: i.keys,
         })
     });

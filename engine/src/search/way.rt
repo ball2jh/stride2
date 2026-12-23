@@ -1,6 +1,3 @@
-
-
-
 //! The least time a set of players could still need. Distances follow the
 //! ground, and speeds follow the best mix of running and jumping on open
 //! floor. Only a guide: a clever jump can beat the distance map.
@@ -72,7 +69,9 @@ impl Way {
         // Tops of tall walls do not count as another height.
         let level = real(goal.1) + 1.0;
         let flat = (level..level + 1.3).contains(&start)
-            && stands.iter().all(|b| b.1 == goal.1 || b.1 >= goal.1.plus(2));
+            && stands
+                .iter()
+                .all(|b| b.1 == goal.1 || b.1 >= goal.1.plus(2));
         let jump = heights(vertical_speed(0.0, true));
         let fall = heights(gravity(0.0));
         Self {
@@ -180,13 +179,14 @@ impl Way {
             }
         }
         nearest < FAR
-            && real(self.pace.ticks((nearest - 0.3).max(0.0), 0.5, self.falling(set))) < left
+            && real(
+                self.pace
+                    .ticks((nearest - 0.3).max(0.0), 0.5, self.falling(set)),
+            ) < left
     }
 
     fn straight(&self, x: Real, z: Real) -> Real {
-        let off = |c: i32, p: Real| (real(c) - HALF - p)
-            .max(p - real(c) - 1.0 - HALF)
-            .max(0.0);
+        let off = |c: i32, p: Real| (real(c) - HALF - p).max(p - real(c) - 1.0 - HALF).max(0.0);
         off(self.goal.0, x).hypot(off(self.goal.2, z))
     }
 
@@ -264,7 +264,9 @@ fn graph(stands: &[Block], goal: Block, jump: &[Real], fall: &[Real]) -> HashMap
                         let air = if rise > 1 { None } else { flight(rise) };
                         let ticks = match air {
                             _ if walk => (real(2.0) * middle).max(1.0),
-                            Some((long, short)) if gap <= real(1.2) + GLIDE * real(long) => real(short),
+                            Some((long, short)) if gap <= real(1.2) + GLIDE * real(long) => real(
+                                short,
+                            ),
                             _ => continue,
                         };
                         let cost = here + if by_time { ticks } else { middle };
@@ -395,9 +397,7 @@ impl Field {
                 let from = [real(x) / 4.0 + 0.125, real(z) / 4.0 + 0.125];
                 let mut ahead = [real(0.0); 2];
                 for _ in 0..8 {
-                    let Some(next) = via[near] else {
-                        break
-                    };
+                    let Some(next) = via[near] else { break };
                     near = next;
                     let (x, z) = spot(near);
                     ahead = [real(x) / 4.0 - from[0], real(z) / 4.0 - from[1]];
@@ -463,11 +463,19 @@ impl Pace {
         for n in 1..=HORIZON {
             let mut all: Vec<(Real, Real)> = Vec::new();
             for &(p, q) in &mixes[at(n.minus(1))] {
-                all.push((real(1.0) + LAUNCH_DRAG * p, RUN * (real(1.0) + LAUNCH_DRAG * p) + q));
+                all.push((
+                    real(1.0) + LAUNCH_DRAG * p,
+                    RUN * (real(1.0) + LAUNCH_DRAG * p) + q,
+                ));
             }
             for &f in &flights {
                 let m = f.min(n);
-                let (mut carry, mut speed, mut a, mut b) = (real(1.0), real(0.0), real(0.0), real(0.0));
+                let (mut carry, mut speed, mut a, mut b) = (
+                    real(1.0),
+                    real(0.0),
+                    real(0.0),
+                    real(0.0),
+                );
                 for i in 0..m {
                     speed += if i == 0 { launch } else { FLY_RUN };
                     a += carry;
@@ -515,7 +523,9 @@ impl Pace {
         if left <= 0.0 {
             return falling;
         }
-        let reaches = |n: usize| self.mixes[at(n)].iter().any(|&(a, b)| a * speed + b >= left);
+        let reaches = |n: usize| self.mixes[at(n)]
+            .iter()
+            .any(|&(a, b)| a * speed + b >= left);
         let (mut low, mut high) = (0, 1);
         while high < HORIZON && !reaches(high) {
             low = high;
@@ -531,8 +541,9 @@ impl Pace {
         }
         // Past the table, assume its average speed.
         if high == HORIZON && !reaches(HORIZON) {
-            return falling
-                .plus(whole::<usize>(left * real(HORIZON) / self.mixes[at(HORIZON)].last().unwrap().1));
+            return falling.plus(whole::<usize>(
+                left * real(HORIZON) / self.mixes[at(HORIZON)].last().unwrap().1,
+            ));
         }
         falling.plus(high)
     }

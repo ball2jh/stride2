@@ -1,6 +1,5 @@
-#![dialect(Rust)]
-
-use crate::real::{Real};
+use crate::table::{at};
+use crate::real::{real, single, Real};
 use super::{follow, JUMP, RUN};
 use crate::{Course, Input, World, MAX_ROUTE, SPAWN};
 use crate::search::terrain::Terrain;
@@ -10,7 +9,7 @@ fn oblique_landing_window() {
     let course = Course::parse("start 0 0 0\ngoal 2 0 3").unwrap();
     // One view for the whole jump, with only forward held.
     for k in 0..=300 {
-        let yaw = k as f32 * -0.15f32;
+        let yaw = single(real(-0.15) * real(k));
         let mut route = [Input { yaw, keys: RUN }; 12];
         route[0].keys = JUMP;
         let won = course.reached(follow(&course, SPAWN, &route));

@@ -1,4 +1,3 @@
-
 //! Routes as text, one comma-separated entry per tick. Each lists the held
 //! keys, then a view angle in degrees if it changed, as in `wrj-28.65,wr`.
 //! The view starts at 0. An `x` holds no keys and `-` is an empty route.
@@ -66,9 +65,9 @@ pub fn read_route(text: &str) -> Result<Vec<Input>, &'static str> {
             angle = angle.get(1..).unwrap_or("");
         }
         if angle.len() == entry.len() {
-            angle = entry
-                .strip_prefix('x')
-                .ok_or("Expected keys from wasdrj, or x for none, before each angle.")?;
+            angle = entry.strip_prefix('x').ok_or(
+                "Expected keys from wasdrj, or x for none, before each angle.",
+            )?;
         }
         if (held[0] && held[1]) || (held[2] && held[3]) {
             return Err("Opposite keys cancel. Leave both out.");
@@ -114,7 +113,8 @@ fn number(rest: &mut &str) -> Result<i64, &'static str> {
         .split_at_checked(end)
         .ok_or("Expected nine numbers in a state.")?;
     *rest = after;
-    word.parse().map_err(|_| "Expected nine numbers in a state.")
+    word.parse()
+        .map_err(|_| "Expected nine numbers in a state.")
 }
 
 fn value(rest: &mut &str) -> Result<Real, &'static str> {

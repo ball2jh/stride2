@@ -1,5 +1,3 @@
-#![dialect(Rust)]
-
 use crate::{Course, Input, Keys, Player, read_route};
 
 mod bounds;

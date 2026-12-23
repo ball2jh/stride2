@@ -1,5 +1,3 @@
-#![dialect(Rust)]
-
 use super::{IDLE, JUMP, RUN};
 use crate::{Course, Input, Keys, read_route, write_route};
 

@@ -137,10 +137,12 @@ those above it.
 
 | Module | Owns |
 |---|---|
+| [real](engine/src/real.rt) | The number type, and casts that say what they do |
 | [rules](engine/src/rules.rt) | Scalar movement formulas, with proved rounding |
 | [world](engine/src/world.rt) | Which cells are solid |
 | [movement](engine/src/movement.rt) | Player state, inputs, collision and one client tick |
 | [course](engine/src/course.rt) | A world with a goal, and the course file format |
+| [table](engine/src/table.rt) | Look-ups and sums that are checked while running |
 | [reach](engine/src/reach.rt) | How far a fixed timing can carry a player |
 | [sets](engine/src/sets.rt) | One tick of movement for a whole set of players |
 | [search](engine/src/search.rt) | Finding fast routes from any state. It proves nothing |
@@ -155,6 +157,14 @@ cubes. A new planning idea changes only search.
 
 [Findings](FINDINGS.md) lists what we have learned, including ideas that did
 not help.
+
+Everything is plain Rattle, so the build proves that no integer overflows and
+no index is out of bounds. One tick of movement is also proved to finish
+without panicking, for any player, input and world. In the search some of
+those facts would be laborious to prove. There `xs[at(i)]` and `a.plus(b)` are
+checked while running and stop the program if they fail, while a plain `xs[i]`
+or `a + b` is proved. None of this says that a route is fast or that a rule
+matches Minecraft. Replays test that.
 
 [Evaluation](evaluation/) holds the planner and pilot commands, the challenges,
 the [comparison with Minecraft's player code](evaluation/vanilla/) and the

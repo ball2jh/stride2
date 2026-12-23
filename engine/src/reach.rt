@@ -1,4 +1,3 @@
-
 //! How far a player can get when the timing of every push is fixed and only
 //! the directions are free. This ignores rounding and speed resets, so it
 //! guides the search and proves nothing.
@@ -239,7 +238,10 @@ impl Solver {
                 }
             }
         }
-        let mut place = [toward[0] + self.price[at(n)][0], toward[1] + self.price[at(n)][1]];
+        let mut place = [
+            toward[0] + self.price[at(n)][0],
+            toward[1] + self.price[at(n)][1],
+        ];
         let mut speed = [toward[2], toward[3]];
         for t in (0..n).rev() {
             let drag = drive.drag[at(t)];
@@ -336,7 +338,10 @@ impl Solver {
         for i in 0..k {
             for j in 0..=i {
                 let mut sum: Real = 0.0;
-                let (p, q) = (&self.limits[at(active[at(i)])], &self.limits[at(active[at(j)])]);
+                let (p, q) = (
+                    &self.limits[at(active[at(i)])],
+                    &self.limits[at(active[at(j)])],
+                );
                 for u in p.terms() {
                     for v in q.terms() {
                         sum += u.weight * v.weight * self.together(*u, *v);
@@ -524,8 +529,10 @@ impl Solver {
                 continue;
             }
             self.bend(drive, &active);
-let pairs = active.len().saturating_mul(active.len());
-            self.work = self.work.saturating_add(drive.push.len().saturating_add(pairs) as u64);
+            let pairs = active.len().saturating_mul(active.len());
+            self.work = self
+                .work
+                .saturating_add(drive.push.len().saturating_add(pairs) as u64);
             self.newton(&active, &prices, &slope);
             let mut scale: Real = 1.0;
             let mut moved = false;

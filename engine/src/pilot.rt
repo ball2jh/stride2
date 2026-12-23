@@ -1,4 +1,3 @@
-
 //! Steer a moving player, one tick at a time, while better routes are still
 //! being searched for. Time passes during a search, so each one starts from
 //! where the player will be when it has to be done. Short looks ahead answer
@@ -129,7 +128,11 @@ impl<'a> Pilot<'a> {
     /// Searches to start now, among the looks ahead that are free. `pace` is
     /// how many steps a search can take per tick. Starting more work than there
     /// is time for would make every answer late.
-    pub fn jobs<F: Fn(usize) -> bool + Drop + Unconditional>(&mut self, pace: u64, free: F) -> Vec<Job> {
+    pub fn jobs<F: Fn(usize) -> bool + Drop + Unconditional>(
+        &mut self,
+        pace: u64,
+        free: F,
+    ) -> Vec<Job> {
         let mut jobs = Vec::new();
         for i in 0..if self.wins { MOVING } else { LOOKS } {
             let lead = 1 << i;

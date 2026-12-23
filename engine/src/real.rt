@@ -13,7 +13,7 @@ const ONE: Real = 1.0;
 pub(crate) const INFINITY: Real = ONE / 0.0;
 
 /// Anything with a nearest binary64.
-pub(crate) trait Number {
+pub trait Number {
     fn real(self) -> Real;
 }
 
@@ -49,14 +49,15 @@ impl Number for f32 {
 
 #[inline]
 #[total]
-pub(crate) fn real<T: Number>(value: T) -> Real {
+pub fn real<T: Number>(value: T) -> Real {
     value.real()
 }
 
 #[inline]
 #[total]
 pub(crate) fn whole<T>(value: Real) -> T
-    where Real: FloatCast<T>
+where
+    Real: FloatCast<T>,
 {
     FloatCast::cast(value)
 }
@@ -76,7 +77,7 @@ fn plain(value: Real) -> f64 {
 }
 
 /// Functions that the library has only for plain floats.
-pub(crate) trait Functions {
+pub trait Functions {
     fn sin(self) -> Self;
     fn cos(self) -> Self;
     fn acos(self) -> Self;

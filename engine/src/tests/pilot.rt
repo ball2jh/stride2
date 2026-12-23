@@ -1,7 +1,6 @@
-#![dialect(Rust)]
-
 //! The pilot never waits. Each job here finishes exactly when it is due.
 use crate::real::{Real};
+use crate::table::{at, Checked};
 use crate::{Course, Input, Job, Pilot, Player, SPAWN};
 
 const STONES: &str = "start 0 0 0\nstone 0 0 4\nstone 3 0 7\nstone 3 0 11\ngoal 6 0 14";
@@ -20,7 +19,7 @@ fn play(course: &Course, moved: usize, push: Real) -> Option<(usize, usize)> {
         if t == moved {
             player.motion.vx += push;
         }
-        surprises += !pilot.see(player) as usize;
+        surprises = surprises.plus(!pilot.see(player) as usize);
         waiting.retain(|(job, route)| {
             if job.start == t {
                 pilot.offer(*job, route);
@@ -66,7 +65,7 @@ fn a_pilot_recovers_from_a_shove() {
 fn late_or_outdated_routes_are_refused() {
     let course = Course::parse(STONES).unwrap();
     let mut pilot = Pilot::new(&course, SPAWN);
-    let job = pilot.jobs(20000, |_| true)[0];
+    let job = pilot.jobs(20000, |_| true)[at(0)];
     let route = course
         .plan(job.from, 128, 20000, |_, _| ())
         .unwrap()
@@ -80,5 +79,5 @@ fn late_or_outdated_routes_are_refused() {
     assert!(!pilot.offer(job, &route));
     pilot.act();
     pilot.act();
-    assert!(!pilot.offer(job, &route[1..]));
+    assert!(!pilot.offer(job, route.get(1..).unwrap()));
 }

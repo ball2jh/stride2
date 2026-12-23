@@ -1,10 +1,9 @@
-#![dialect(Rust)]
-
 //! The solver against players who really followed the timing.
-use crate::table::{Axis, AXES};
+use crate::table::{at, AXES, Axis, Checked};
 use crate::real::{real, whole, Functions, Real};
 use crate::reach::{Drive, Limit, Solver, PLANNING};
 
+#[derive(Drop)]
 pub(super) struct Dice(pub u64);
 
 impl Dice {
@@ -48,17 +47,17 @@ fn nobody_gets_past_the_furthest_reach() {
                     * drive.push[t]
                     * if a == 0 { heading.cos() } else { heading.sin() };
                 place[a] += speed[a];
-                speed[a] *= drive.drag[t];
+                speed[at(a)] *= drive.drag[at(t)];
             }
             path.push(place);
         }
         let n = drive.push.len();
         let mut limits = Vec::new();
         for i in 0..12 {
-            let tick = 1 + whole::<usize>((dice.roll() + 1.0) * 0.5 * real(n - 1));
+            let tick = whole::<usize>((dice.roll() + 1.0) * 0.5 * real(n.minus(1))).plus(1);
             let axis = AXES[i % 2];
             let sign: Real = if dice.roll() > 0.0 { 1.0 } else { -1.0 };
-            let bound = sign * path[tick][axis] + 0.02 + real(0.3) * dice.roll().abs();
+            let bound = sign * path[at(tick)][axis] + 0.02 + real(0.3) * dice.roll().abs();
             limits.push(Limit::Side {
                 axis,
                 tick,
@@ -72,14 +71,17 @@ fn nobody_gets_past_the_furthest_reach() {
             real(3.0) * dice.roll(),
             real(3.0) * dice.roll(),
         ];
-        let score = |end: [Real; 4]| (0..4).fold(real(0.0), |sum, i| sum + toward[i] * end[i]);
+        let score = |end: [Real; 4]| (0..4).fold(
+            real(0.0),
+            |sum, i| sum + toward[at(i)] * end[at(i)],
+        );
         solver.load(&limits, PLANNING.margin);
         let reach = solver.furthest(&drive, toward, PLANNING).unwrap();
         // An upper bound that its own member nearly attains.
         assert!(score([place[0], place[1], speed[0], speed[1]]) <= reach.value + 1e-9);
         assert!((reach.value - score(reach.end)).abs() < 0.01);
         // Two limits nobody can meet together.
-        let bound = path[n][0] - 8.0;
+        let bound = path[at(n)][0] - 8.0;
         limits.push(Limit::Side {
             axis: Axis::X,
             tick: n,

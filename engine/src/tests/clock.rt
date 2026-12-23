@@ -1,6 +1,5 @@
-#![dialect(Rust)]
-
 //! The time left, against routes that are the fastest known.
+use crate::table::{Checked};
 use crate::real::{real, Real};
 use crate::search::clock::Clock;
 use crate::search::crowd::crowd;
@@ -18,7 +17,7 @@ fn errors(layout: &str, route: &str) -> Vec<Real> {
     let mut errors = Vec::new();
     let mut player = SPAWN;
     for (t, &input) in route.iter().enumerate() {
-        let left = real(route.len() - t);
+        let left = real(route.len().minus(t));
         errors.push((clock.player(player.motion).unwrap() - left).abs());
         player = course.world.tick(player, input).unwrap();
     }

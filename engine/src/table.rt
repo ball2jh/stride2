@@ -4,6 +4,9 @@
 //! stop the program if they are not.
 use std::ops::{Index, IndexMut};
 
+const OUTSIDE: &str = "An index is out of bounds.";
+const TOO_LARGE: &str = "A whole number is out of range.";
+
 /// An index to check at run time.
 #[derive(Clone, Copy)]
 pub(crate) struct At(usize);
@@ -12,16 +15,6 @@ pub(crate) struct At(usize);
 #[total]
 pub(crate) fn at(i: usize) -> At {
     At(i)
-}
-
-#[inline(never)]
-fn outside() -> ! {
-    panic!("An index is out of bounds.")
-}
-
-#[inline(never)]
-fn too_large() -> ! {
-    panic!("A whole number is out of range.")
 }
 
 /// Sums that are checked when they run.
@@ -40,42 +33,27 @@ macro_rules! checked {
         impl Checked for $T {
             #[inline]
             fn plus(self, other: Self) -> Self {
-                match self.checked_add(other) {
-                    Some(sum) => sum,
-                    None => too_large(),
-                }
+                self.checked_add(other).expect(TOO_LARGE)
             }
 
             #[inline]
             fn minus(self, other: Self) -> Self {
-                match self.checked_sub(other) {
-                    Some(difference) => difference,
-                    None => too_large(),
-                }
+                self.checked_sub(other).expect(TOO_LARGE)
             }
 
             #[inline]
             fn times(self, other: Self) -> Self {
-                match self.checked_mul(other) {
-                    Some(product) => product,
-                    None => too_large(),
-                }
+                self.checked_mul(other).expect(TOO_LARGE)
             }
 
             #[inline]
             fn count(self) -> usize {
-                match usize::try_from(self) {
-                    Ok(count) => count,
-                    Err(_) => too_large(),
-                }
+                usize::try_from(self).ok().expect(TOO_LARGE)
             }
 
             #[inline]
             fn place(self) -> i32 {
-                match i32::try_from(self) {
-                    Ok(place) => place,
-                    Err(_) => too_large(),
-                }
+                i32::try_from(self).ok().expect(TOO_LARGE)
             }
         }
     )*};
@@ -88,20 +66,14 @@ impl<T> Index<At> for Vec<T> {
 
     #[inline]
     fn index(&self, i: At) -> &T {
-        match self.get(i.0) {
-            Some(value) => value,
-            None => outside(),
-        }
+        self.get(i.0).expect(OUTSIDE)
     }
 }
 
 impl<T> IndexMut<At> for Vec<T> {
     #[inline]
     fn index_mut(&mut self, i: At) -> &mut T {
-        match self.get_mut(i.0) {
-            Some(value) => value,
-            None => outside(),
-        }
+        self.get_mut(i.0).expect(OUTSIDE)
     }
 }
 
@@ -110,20 +82,14 @@ impl<T, const N: usize> Index<At> for [T; N] {
 
     #[inline]
     fn index(&self, i: At) -> &T {
-        match self.get(i.0) {
-            Some(value) => value,
-            None => outside(),
-        }
+        self.get(i.0).expect(OUTSIDE)
     }
 }
 
 impl<T, const N: usize> IndexMut<At> for [T; N] {
     #[inline]
     fn index_mut(&mut self, i: At) -> &mut T {
-        match self.get_mut(i.0) {
-            Some(value) => value,
-            None => outside(),
-        }
+        self.get_mut(i.0).expect(OUTSIDE)
     }
 }
 
@@ -132,10 +98,7 @@ impl<'a, T> Index<At> for &'a [T] {
 
     #[inline]
     fn index(&self, i: At) -> &T {
-        match self.get(i.0) {
-            Some(value) => value,
-            None => outside(),
-        }
+        self.get(i.0).expect(OUTSIDE)
     }
 }
 
@@ -221,9 +184,7 @@ impl<T: Copy + Drop> Table<T> {
 
     /// Start over with every cell the same.
     pub(crate) fn reset(&mut self, height: usize, width: usize, value: T) {
-        let Some(size) = height.checked_mul(width) else {
-            panic!("A table is too large.")
-        };
+        let size = height.checked_mul(width).expect(TOO_LARGE);
         self.cells.clear();
         self.cells.resize(size, value);
         self.height = height;
@@ -236,30 +197,19 @@ impl<T: Drop> Index<(usize, usize)> for Table<T> {
 
     #[inline]
     fn index(&self, (i, j): (usize, usize)) -> &T {
-        if i >= self.height || j >= self.width {
-            outside()
+        if i < self.height && j < self.width {
+            return &self.cells[i * self.width + j];
         }
-        &self.cells[i * self.width + j]
+        None.expect(OUTSIDE)
     }
 }
 
 impl<T: Drop> IndexMut<(usize, usize)> for Table<T> {
     #[inline]
     fn index_mut(&mut self, (i, j): (usize, usize)) -> &mut T {
-        if i >= self.height || j >= self.width {
-            outside()
+        if i < self.height && j < self.width {
+            return &mut self.cells[i * self.width + j];
         }
-        &mut self.cells[i * self.width + j]
+        None.expect(OUTSIDE)
     }
-}
-
-#[test]
-fn try_it() {
-    let mut t = Table::empty();
-    t.reset(3, 4, 0u8);
-    t[(2, 3)] = 7;
-    let v = vec![1, 2];
-    let s: &[i32] = &v;
-    let a = [5, 6];
-    assert!(t[(2, 3)] == 7 && v[at(1)] == 2 && s[at(0)] == 1 && a[Axis::Z] == 6);
 }

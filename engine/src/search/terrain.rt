@@ -1,6 +1,3 @@
-
-
-
 //! Estimated travel cost to the goal around walls and across gaps. This only
 //! orders the search. Every candidate route still runs through the simulator.
 use crate::table::{Checked};
@@ -203,7 +200,11 @@ impl Terrain {
     pub(crate) fn estimate(&self, course: &Course, p: State) -> Real {
         let x = p.x + real(2.0) * p.vx;
         let z = p.z + real(2.0) * p.vz;
-        let cell = (whole::<i32>(x.floor()), whole::<i32>(p.y.floor()), whole::<i32>(z.floor()));
+        let cell = (
+            whole::<i32>(x.floor()),
+            whole::<i32>(p.y.floor()),
+            whole::<i32>(z.floor()),
+        );
         let known = self.nearest.borrow().get(&cell).copied();
         let target = match known {
             Some(b) => b,

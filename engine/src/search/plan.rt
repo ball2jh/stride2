@@ -1,6 +1,3 @@
-
-
-
 //! Turn a set that ends at the goal into inputs for one real player.
 //!
 //! Aim at the plan again from the true state after every tick, so rounding

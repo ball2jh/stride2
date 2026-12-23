@@ -1,6 +1,3 @@
-
-
-
 //! Search over sets of players, to beat a route already found.
 //!
 //! Sets are taken in order of the ticks they have spent plus the least they
@@ -182,7 +179,10 @@ pub(super) fn refine<F: FnMut(u64, &[Input]) + Drop + Unconditional>(
         let mut rejected = 0;
         frontier.add(Rc::new(explorer.start()), 0.0);
         while let Some((_, set)) = frontier.queue.pop_first() {
-            spent = before.plus(extra).plus(explorer.solver.work / VISITS).plus(frontier.compared / 4);
+            spent = before
+                .plus(extra)
+                .plus(explorer.solver.work / VISITS)
+                .plus(frontier.compared / 4);
             if spent >= budget || rejected == 30 {
                 dry = false;
                 break;
@@ -223,9 +223,9 @@ pub(super) fn refine<F: FnMut(u64, &[Input]) + Drop + Unconditional>(
                                 Some(word) if word.len() < ceiling => {
                                     ceiling = word.len();
                                     spent = before
-                        .plus(extra)
-                        .plus(explorer.solver.work / VISITS)
-                        .plus(frontier.compared / 4);
+                                        .plus(extra)
+                                        .plus(explorer.solver.work / VISITS)
+                                        .plus(frontier.compared / 4);
                                     publish(spent, &word);
                                     best = Some(word);
                                 }
@@ -251,7 +251,10 @@ pub(super) fn refine<F: FnMut(u64, &[Input]) + Drop + Unconditional>(
                 }
             }
         }
-        spent = before.plus(extra).plus(explorer.solver.work / VISITS).plus(frontier.compared / 4);
+        spent = before
+            .plus(extra)
+            .plus(explorer.solver.work / VISITS)
+            .plus(frontier.compared / 4);
     }
     Refined {
         best,

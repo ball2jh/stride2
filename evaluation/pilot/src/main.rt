@@ -1,10 +1,10 @@
-#![dialect(Rust)]
+#![targets("x86_64-linux")]
 
 //! Plan while moving. `live` steers a player it is told about, one line per
 //! tick: state in, keys out, with the ticks left if it knows and whether the
 //! player was somewhere unexpected. `practice` plays the game itself, so a run can be
 //! repeated exactly. There each search is assumed to take all the time it has.
-use motion::{read_state, write_route, Course, Input, Job, Pilot, Real, SPAWN};
+use motion::{read_state, real, write_route, Course, Functions, Input, Job, Pilot, Real, SPAWN};
 use std::io::Write;
 use std::process::ExitCode;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
@@ -14,6 +14,7 @@ use std::time::Instant;
 const USAGE: &str =
     "Expected live COURSE TICKS_PER_SECOND or practice COURSE STEPS_PER_TICK [SHOVE].";
 
+#[unconfined]
 fn main() -> ExitCode {
     match run() {
         Ok(()) => ExitCode::SUCCESS,
@@ -24,18 +25,22 @@ fn main() -> ExitCode {
     }
 }
 
+#[unconfined]
 fn run() -> Result<(), &'static str> {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    if args.len() < 3 || args.len() > 4 {
-        return Err(USAGE);
-    }
-    let text = std::fs::read_to_string(&args[1]).map_err(|_| "Cannot read course.")?;
+    let words: Vec<&str> = args.iter().map(|word| word.as_str()).collect();
+    let (mode, file, pace, shove) = match words[..] {
+        [mode, file, pace] => (mode, file, pace, None),
+        [mode, file, pace, shove] => (mode, file, pace, Some(shove)),
+        _ => return Err(USAGE),
+    };
+    let text = std::fs::read_to_string(file).map_err(|_| "Cannot read course.")?;
     let course = Course::parse(&text)?;
-    let pace = args[2].parse().map_err(|_| "Invalid pace.")?;
+    let pace: u64 = pace.parse().map_err(|_| "Invalid pace.")?;
     if pace == 0 {
         return Err("Invalid pace.");
     }
-    match (args[0].as_str(), args.get(3)) {
+    match (mode, shove) {
         ("live", None) => live(&course, pace),
         ("practice", None) => practice(&course, pace, 0),
         ("practice", Some(shove)) => {
@@ -50,7 +55,7 @@ type Found = Mutex<Vec<(Job, Vec<Input>)>>;
 
 fn search(course: &Course, job: Job, found: &Found) -> u64 {
     let plan = course.plan(job.from, job.horizon, job.limit, |_, route| {
-        found.lock().unwrap().push((job, route.to_vec()));
+        found.lock().push((job, route.to_vec()));
     });
     plan.map_or(0, |p| p.steps)
 }
@@ -61,6 +66,7 @@ const TELLING: u64 = 50000;
 // The percentage of each tick to plan on using. Other work gets in the way.
 const SHARE: u64 = 60;
 
+#[unconfined]
 fn live(course: &Course, rate: u64) -> Result<(), &'static str> {
     let found: Found = Mutex::new(Vec::new());
     let busy: Vec<AtomicBool> = (0..Pilot::LOOKS).map(|_| AtomicBool::new(false)).collect();
@@ -80,26 +86,33 @@ fn live(course: &Course, rate: u64) -> Result<(), &'static str> {
             let player = read_state(&line)?;
             let pilot = pilot.get_or_insert_with(|| Pilot::new(course, player));
             let surprised = !pilot.see(player);
-            for (job, route) in found.lock().unwrap().drain(..) {
+            for (job, route) in found.lock().drain(..) {
                 pilot.offer(job, &route);
             }
-            let pace = speed.load(Relaxed) * SHARE / 100 / rate;
-            for job in pilot.jobs(pace, |look| !busy[look].load(Relaxed)) {
-                let (found, busy, speed) = (&found, &busy[job.look], &speed);
+            let pace = speed.load(Relaxed).saturating_mul(SHARE) / 100 / rate.max(1);
+            for job in pilot.jobs(
+                pace,
+                |look| busy.get(look).is_some_and(|b| !b.load(Relaxed)),
+            ) {
+                let Some(busy) = busy.get(job.look) else {
+                    continue;
+                };
+                let (found, speed) = (&found, &speed);
                 busy.store(true, Relaxed);
                 threads.spawn(move || {
                     let clock = Instant::now();
                     let steps = search(course, job, found);
-                    let micros = clock.elapsed().as_micros() as u64;
+                    let micros = u64::try_from(clock.elapsed().as_micros()).unwrap_or(u64::MAX);
                     if steps > TELLING {
                         // Lean towards what this machine manages right now.
-                        let now = steps * 1000000 / micros.max(1);
-                        speed.store((speed.load(Relaxed) * 3 + now) / 4, Relaxed);
+                        let now = steps.saturating_mul(1000000) / micros.max(1);
+                        let before = speed.load(Relaxed);
+                        speed.store(before.saturating_mul(3).saturating_add(now) / 4, Relaxed);
                     }
                     busy.store(false, Relaxed);
                 });
             }
-            let left = pilot.left().map_or(-1, |t| t as i64);
+            let left = pilot.left().map_or("-1".to_string(), |t| t.to_string());
             println!("{} {left} {}", write_route(&[pilot.act()]), surprised as u8);
             std::io::stdout().flush().map_err(|_| "Cannot write keys.")?;
         }
@@ -109,12 +122,13 @@ fn live(course: &Course, rate: u64) -> Result<(), &'static str> {
 // Sideways speed added every so many ticks, in a direction that keeps changing.
 const SHOVE: Real = 0.1;
 
+#[unconfined]
 fn practice(course: &Course, pace: u64, shove: usize) -> Result<(), &'static str> {
     let mut player = SPAWN;
     let mut pilot = Pilot::new(course, player);
     let mut waiting: Vec<(Job, Vec<Input>)> = Vec::new();
-    let (mut shoves, mut blind) = (0, 0);
-    let mut steps = 0;
+    let (mut shoves, mut blind) = (0usize, 0usize);
+    let mut steps = 0u64;
     let mut route = Vec::new();
     while !course.reached(player) {
         if route.len() == 4000 || player.motion.y < -70.0 {
@@ -132,15 +146,15 @@ fn practice(course: &Course, pace: u64, shove: usize) -> Result<(), &'static str
         let found: Found = Mutex::new(Vec::new());
         std::thread::scope(|threads| {
             for job in pilot.jobs(pace, |_| true) {
-                steps += job.limit;
+                steps = steps.saturating_add(job.limit);
                 let found = &found;
                 threads.spawn(move || search(course, job, found));
             }
         });
-        waiting.append(&mut found.lock().unwrap());
+        waiting.append(&mut found.lock());
         // Threads finish in any order. Offer the shortest first.
         waiting.sort_by_key(|(job, route)| (job.start, route.len()));
-        blind += pilot.left().is_none() as usize;
+        blind = blind.saturating_add(pilot.left().is_none() as usize);
         let input = pilot.act();
         route.push(input);
         player = course
@@ -148,10 +162,10 @@ fn practice(course: &Course, pace: u64, shove: usize) -> Result<(), &'static str
             .tick(player, input)
             .ok_or("Jumped in the air.")?;
         if shove > 0 && route.len() % shove == 0 && !course.reached(player) {
-            let angle = route.len() as f64 * 2.4;
-            player.motion.vx += SHOVE * Real::new(angle.sin());
-            player.motion.vz += SHOVE * Real::new(angle.cos());
-            shoves += 1;
+            let angle = real(route.len()) * 2.4;
+            player.motion.vx += SHOVE * angle.sin();
+            player.motion.vz += SHOVE * angle.cos();
+            shoves = shoves.saturating_add(1);
         }
     }
     println!("{} ticks shoves {shoves} blind {blind} steps {steps}", route.len());

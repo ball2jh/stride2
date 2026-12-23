@@ -1,6 +1,3 @@
-
-
-
 //! Find fast routes. Nothing here can rule a route out. See bounds for that.
 //!
 //! Three searches share the budget. This file guesses for single players,
@@ -160,7 +157,8 @@ impl<'a> Frontier<'a> {
         let cost = real(node.ticks)
             + (if p.grounded { real(0.0) } else { AIRBORNE })
             + self.greed * self.terrain.estimate(self.course, p);
-        self.queue.insert((whole::<i64>(cost * 1000000.0), order), node);
+        self.queue
+            .insert((whole::<i64>(cost * 1000000.0), order), node);
     }
 
     // Hold one aim until something happens, often a whole flight. Return the
@@ -341,7 +339,14 @@ impl Course {
             self.guess(from, &mut ceiling, plan.after(limit, 0.5), plan, publish);
         }
         // Small problems need nothing more than sets.
-        if self.sets(from, &mut ceiling, plan.after(limit, 0.08), None, plan, publish) {
+        if self.sets(
+            from,
+            &mut ceiling,
+            plan.after(limit, 0.08),
+            None,
+            plan,
+            publish,
+        ) {
             return;
         }
         let room = plan.after(limit, 0.5).minus(plan.steps);

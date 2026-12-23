@@ -1,6 +1,3 @@
-
-
-
 //! Angular proposals only. All of them still go through velocity resets,
 //! collisions and the actual goal test in the search.
 //!

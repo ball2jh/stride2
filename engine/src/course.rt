@@ -1,4 +1,3 @@
-
 //! A world with a goal block, read from a course file. The file's start marks
 //! the origin. Searches may begin from any player state.
 use crate::real::{real};
@@ -87,9 +86,6 @@ impl Course {
     pub fn reached(&self, player: Player) -> bool {
         let (x, y, z) = self.goal;
         let p = player.motion;
-        p.grounded
-            && p.y == real(y) + 1.0
-            && spans(p.x, 0.0, real(x))
-            && spans(p.z, 0.0, real(z))
+        p.grounded && p.y == real(y) + 1.0 && spans(p.x, 0.0, real(x)) && spans(p.z, 0.0, real(z))
     }
 }
