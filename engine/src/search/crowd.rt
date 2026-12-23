@@ -65,8 +65,10 @@ pub(crate) fn crowd(
                 let count = if jump { 2 * TURNS } else { TURNS };
                 let turn = real(360.0) * (real(k % count) + lean) / real(count);
                 let input = Input {
+                    pitch: 0.0,
                     yaw: single(turn.rem_euclid(360.0) - 180.0),
                     keys: Keys {
+                        sneak: false,
                         ahead: 1,
                         strafe: !jump as i8,
                         sprint: true,

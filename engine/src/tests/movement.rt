@@ -50,9 +50,14 @@ fn sprint_outlasts_its_key_but_not_forward() {
         assert!(!slow.motion.grounded && hold(&c, slow, 0.0, RUN).sprinting);
     }
     for yaw in [f32::NAN, f32::INFINITY] {
-        assert!(c.world.tick(SPAWN, Input { yaw, keys: RUN }).is_none());
+        assert!(c.world.tick(SPAWN, Input { pitch: 0.0, yaw, keys: RUN }).is_none());
     }
-    assert!(c.world.tick(air, Input { yaw: 0.0, keys: JUMP }).is_none());
+    // Jump may be held in the air. It works again ten ticks after a jump.
+    let mut held = air;
+    for _ in 0..12 {
+        held = hold(&c, held, 0.0, JUMP);
+    }
+    assert!(held.motion.y < 1.0);
 }
 
 #[test]

@@ -46,6 +46,8 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.border.WorldBorder;
 import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.dimension.BuiltinDimensionTypes;
 import net.minecraft.world.level.entity.TransientEntitySectionManager;
@@ -59,6 +61,8 @@ final class JumpWorld extends ClientLevel {
     private static final Options KEYS = keys();
     private Map<Long, BlockState> blocks;
     private WorldBorder border;
+    private LevelChunk chunk;
+    private boolean wet;
 
     private JumpWorld() {
         super(null, null, null, null, 0, 0, null, 0);
@@ -74,6 +78,7 @@ final class JumpWorld extends ClientLevel {
         var world = blank(JumpWorld.class);
         world.blocks = new HashMap<>();
         for (var b : blocks) world.blocks.put(BlockPos.asLong(b.x(), b.y(), b.z()), b.state());
+        world.wet = blocks.stream().anyMatch(b -> !b.state().getFluidState().isEmpty());
         world.border = new WorldBorder();
         set(world, Level.class, "registryAccess", RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY));
         set(world, Level.class, "dimensionTypeRegistration",
@@ -92,11 +97,18 @@ final class JumpWorld extends ClientLevel {
         @Override public void send(Packet<?> packet) {}
     }
 
+    private static final class Quiet extends net.minecraft.client.sounds.SoundManager {
+        private Quiet() { super(null); }
+        @Override public net.minecraft.client.sounds.SoundEngine.PlayResult play(
+                net.minecraft.client.resources.sounds.SoundInstance sound) { return null; }
+    }
+
     LocalPlayer spawn() {
         var game = blank(Minecraft.class);
         set(game, Minecraft.class, "gui", blank(Gui.class));
         set(game, Minecraft.class, "tutorial", blank(Tutorial.class));
         set(game, Minecraft.class, "options", KEYS);
+        set(game, Minecraft.class, "soundManager", blank(Quiet.class));
         var connection = blank(Offline.class);
         var profile = new GameProfile(new UUID(0, 1), "Stride");
         set(connection, ClientPacketListener.class, "localGameProfile", profile);
@@ -124,16 +136,16 @@ final class JumpWorld extends ClientLevel {
     }
 
     // Hold exactly the named keys for one tick. Any view angle is legal.
-    void step(LocalPlayer player, float yaw, String held) {
+    void step(LocalPlayer player, float yaw, float pitch, String held) {
         player.setYRot(yaw);
-        player.setXRot(0);
-        if (held.contains("j") && !player.onGround()) throw new AssertionError("Airborne jump");
+        player.setXRot(pitch);
         KEYS.keyUp.setDown(held.contains("w"));
         KEYS.keyDown.setDown(held.contains("s"));
         KEYS.keyLeft.setDown(held.contains("a"));
         KEYS.keyRight.setDown(held.contains("d"));
         KEYS.keySprint.setDown(held.contains("r"));
         KEYS.keyJump.setDown(held.contains("j"));
+        KEYS.keyShift.setDown(held.contains("c"));
         tickNonPassenger(player);
     }
 
@@ -169,10 +181,35 @@ final class JumpWorld extends ClientLevel {
     @Override public WorldBorder getWorldBorder() { return border; }
     @Override public List<Entity> getPushableEntities(Entity pusher, AABB box) { return List.of(); }
 
-    // The dry world has no fluid sections. Collisions must still query our blocks.
-    @Override public ChunkAccess getChunk(int x, int z, ChunkStatus status, boolean load) { return null; }
+    // The game asks a chunk only whether to look for fluids. Every other query
+    // comes to our blocks.
+    @Override public ChunkAccess getChunk(int x, int z, ChunkStatus status, boolean load) {
+        if (chunk == null) {
+            var section = blank(LevelChunkSection.class);
+            set(section, LevelChunkSection.class, "fluidCount", (short) 1);
+            chunk = blank(LevelChunk.class);
+            var sections = new LevelChunkSection[getSectionsCount()];
+            java.util.Arrays.fill(sections, section);
+            set(chunk, ChunkAccess.class, "sections", sections);
+            set(chunk, ChunkAccess.class, "levelHeightAccessor", this);
+        }
+        return wet ? chunk : null;
+    }
     @Override public BlockGetter getChunkForCollisions(int x, int z) { return this; }
 
+    // The game scans whole chunk sections here, which we do not have.
+    @Override public boolean containsAnyLiquid(AABB box) {
+        for (var pos : BlockPos.betweenClosed(BlockPos.containing(box.minX, box.minY, box.minZ), BlockPos.containing(box.maxX, box.maxY, box.maxZ))) {
+            if (!getFluidState(pos).isEmpty()) return true;
+        }
+        return false;
+    }
+
+    @Override public void playSeededSound(Entity except, double x, double y, double z,
+            net.minecraft.core.Holder<SoundEvent> sound, SoundSource source, float volume, float pitch, long seed) {}
+    @Override public void playSeededSound(Entity except, Entity from,
+            net.minecraft.core.Holder<SoundEvent> sound, SoundSource source, float volume, float pitch, long seed) {}
+    @Override public void levelEvent(Entity source, int type, BlockPos pos, int data) {}
     @Override public void playLocalSound(double x, double y, double z, SoundEvent sound,
             SoundSource source, float volume, float pitch, boolean delay) { random.nextLong(); }
     @Override public void addParticle(ParticleOptions p, double x, double y, double z,

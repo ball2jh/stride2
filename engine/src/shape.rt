@@ -22,7 +22,15 @@ pub struct Shape {
     pub(crate) lines: Vec<Real>,
     /// Sticks out of its own cell.
     pub(crate) large: bool,
+    /// Fills its cell exactly. The game has a quicker rule for these.
+    pub(crate) cube: bool,
 }
+
+// Under unsupported scaffolding.
+const PLANK: Part = Part {
+    lo: [0.0, 0.0, 0.0],
+    hi: [1.0, 0.125, 1.0],
+};
 
 impl Shape {
     pub(crate) fn new(parts: Vec<Part>, lines: Vec<Real>) -> Self {
@@ -32,11 +40,37 @@ impl Shape {
                 large |= part.lo[i] < 0.0 || part.hi[i] > 1.0;
             }
         }
+        let fills = |p: &Part| p.lo.iter().all(|v| *v == 0.0) && p.hi.iter().all(|v| *v == 1.0);
         Self {
+            cube: parts.len() == 1 && parts.iter().all(fills),
             parts,
             lines,
             large,
         }
+    }
+
+    pub(crate) fn plank() -> Self {
+        Self::new(vec![PLANK], (0..=8).map(|i| real(i) / 8.0).collect())
+    }
+
+    /// Whether one part covers the whole north, east, south, west or lower
+    /// side of the cell.
+    pub(crate) fn sides(&self) -> [bool; 5] {
+        let spans = |p: &Part, i: usize| -> bool
+            requires { i < 3 }
+        { p.lo[i] <= 0.0 && p.hi[i] >= 1.0 };
+        let (mut north, mut east, mut south, mut west, mut down) = (
+            false, false, false, false, false,
+        );
+        for p in &self.parts {
+            let (x, y, z) = (spans(p, 0), spans(p, 1), spans(p, 2));
+            north |= x && y && p.lo[2] <= 0.0;
+            south |= x && y && p.hi[2] >= 1.0;
+            west |= z && y && p.lo[0] <= 0.0;
+            east |= z && y && p.hi[0] >= 1.0;
+            down |= x && z && p.lo[1] <= 0.0;
+        }
+        [north, east, south, west, down]
     }
 
     /// Whether the game counts this shape, placed at `at`, as meeting a box.
@@ -100,36 +134,4 @@ impl Shape {
             if gap <= EPS && gap > d { gap } else { d }
         }
     }
-}
-
-fn numbers(text: &str) -> Result<Vec<Real>, &'static str> {
-    let mut all = Vec::new();
-    for word in text.split(',') {
-        let value: f64 = word.parse().map_err(|_| "Invalid size.")?;
-        if !(-16.0..=32.0).contains(&value) {
-            return Err("Expected sizes within a block of the cell.");
-        }
-        all.push(real(value) / 16.0);
-    }
-    Ok(all)
-}
-
-/// Read `LINES BOX...`, in sixteenths of a block. LINES are the heights of the
-/// grid lines, and a BOX is its lowest then highest corner.
-pub(crate) fn read<'a, I: Iterator<Item = &'a str>>(words: &mut I) -> Result<Shape, &'static str> {
-    let lines = numbers(words.next().ok_or("Expected grid lines.")?)?;
-    let mut parts = Vec::new();
-    while let Some(word) = words.next() {
-        let [a, b, c, d, e, f] = numbers(word)?[..] else {
-            return Err("Expected six sizes in a box.");
-        };
-        if a >= d || b >= e || c >= f {
-            return Err("Expected the lowest corner first.");
-        }
-        parts.push(Part {
-            lo: [a, b, c],
-            hi: [d, e, f],
-        });
-    }
-    Ok(Shape::new(parts, lines))
 }

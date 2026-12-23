@@ -1,0 +1,361 @@
+//! Blocks a player passes through: webs, bushes, powder snow, bubbles and the
+//! sides of honey. The game looks at every cell the body crossed, in order.
+use crate::collide::Body;
+use crate::kind::{Kind, Nature};
+use crate::real::{real, whole, Functions, Real};
+use crate::rules::{AIR_FALL, EPS, HALF, TOL};
+use crate::shape::Vector;
+use crate::world::{Block, World};
+
+/// What the blocks crossed do to a player's speed and next move.
+#[derive(Clone, Copy)]
+pub(crate) struct Passage {
+    pub v: Vector,
+    /// Slows the next move by these factors, sideways and up, and then stops
+    /// the player.
+    pub stuck: Option<(Real, Real)>,
+    /// Something broke the fall.
+    pub caught: bool,
+    /// Water or lava was crossed, or is around.
+    pub water: bool,
+    pub lava: bool,
+}
+
+// Blocks met along one leg are visited in this order: level by level, then
+// along the shorter sideways axis fastest.
+#[total]
+fn cells(body: Body, leg: Vector, seen: &mut Vec<Block>) {
+    let step = |i: usize| -> i32
+        requires { i < 3 }
+    { if leg[i] >= 0.0 { 1 } else { -1 } };
+    let ends = |i: usize| -> (i32, i32)
+        requires { i < 3 }
+    {
+        (
+            whole::<i32>(body.lo[i].floor()),
+            whole::<i32>(body.hi[i].floor()),
+        )
+    };
+    let nth = |i: usize, n: i32| -> i32
+        requires { i < 3 }
+    {
+        let (lo, hi) = ends(i);
+        if step(i) > 0 {
+            lo.saturating_add(n)
+        } else {
+            hi.saturating_sub(n)
+        }
+    };
+    let count = |i: usize| -> i32
+        requires { i < 3 }
+    {
+        let (lo, hi) = ends(i);
+        hi.saturating_sub(lo)
+    };
+    let x_last = leg[0].abs() < leg[2].abs();
+    for b in 0..=count(1) {
+        for s in 0..=count(if x_last { 2 } else { 0 }) {
+            for t in 0..=count(if x_last { 0 } else { 2 }) {
+                let (x, z) = if x_last {
+                    (nth(0, t), nth(2, s))
+                } else {
+                    (nth(0, s), nth(2, t))
+                };
+                seen.push((x, nth(1, b), z));
+            }
+        }
+    }
+}
+
+// Whether a body moving by `leg` touches a box, as the game's ray test sees it.
+#[total]
+fn crosses(body: Body, leg: Vector, lo: Vector, hi: Vector) -> bool {
+    let middle = |i: usize| -> Real
+        requires { i < 3 }
+    { body.lo[i] + (body.hi[i] - body.lo[i]) * 0.5 };
+    let from = [middle(0), middle(1), middle(2)];
+    let mut a: Vector = [0.0; 3];
+    let mut b: Vector = [0.0; 3];
+    for i in 0..3 {
+        let half = (body.hi[i] - body.lo[i]) * 0.5 - EPS;
+        a[i] = lo[i] - half;
+        b[i] = hi[i] + half;
+    }
+    let inside = |p: Vector| -> bool {
+        p[0] >= a[0] && p[0] < b[0] && p[1] >= a[1] && p[1] < b[1] && p[2] >= a[2] && p[2] < b[2]
+    };
+    if inside(from) || inside([from[0] + leg[0], from[1] + leg[1], from[2] + leg[2]]) {
+        return true;
+    }
+    enters(from, leg, a, b)
+}
+
+// Whether a ray enters a box through a face before it ends.
+#[total]
+fn enters(from: Vector, leg: Vector, a: Vector, b: Vector) -> bool {
+    for (i, j, k) in [(0usize, 1usize, 2usize), (1, 2, 0), (2, 0, 1)] {
+        let (Some(&d), Some(&dj), Some(&dk)) = (leg.get(i), leg.get(j), leg.get(k)) else {
+            continue;
+        };
+        if d.abs() <= EPS {
+            continue;
+        }
+        let (Some(&low), Some(&high), Some(&start)) = (a.get(i), b.get(i), from.get(i)) else {
+            continue;
+        };
+        let s = ((if d > 0.0 { low } else { high }) - start) / d;
+        let within = |axis: usize, move_by: Real| -> bool {
+            match (a.get(axis), b.get(axis), from.get(axis)) {
+                (Some(&a), Some(&b), Some(&p)) => {
+                    let at = p + s * move_by;
+                    a - EPS < at && at < b + EPS
+                }
+                _ => false,
+            }
+        };
+        if s > 0.0 && s < 1.0 && within(j, dj) && within(k, dk) {
+            return true;
+        }
+    }
+    false
+}
+
+// Whether the middle of the feet passes through a cell.
+#[total]
+fn pierces(from: Vector, leg: Vector, at: Vector) -> bool {
+    if leg[0] * leg[0] + leg[1] * leg[1] + leg[2] * leg[2] < EPS {
+        return false;
+    }
+    let inside = |i: usize| -> bool
+        requires { i < 3 }
+    {
+        let p = from[i] + leg[i] * 0.001 - at[i];
+        p >= 0.0 && p < 1.0
+    };
+    if inside(0) && inside(1) && inside(2) {
+        return true;
+    }
+    enters(from, leg, at, [at[0] + 1.0, at[1] + 1.0, at[2] + 1.0])
+}
+
+// Vertical speed as it was before gravity and drag, and back.
+#[total]
+fn earlier(vy: Real) -> Real {
+    vy / AIR_FALL + 0.08
+}
+
+#[total]
+fn later(vy: Real) -> Real {
+    (vy - 0.08) * AIR_FALL
+}
+
+impl World {
+    /// Cross from `from` by `d`, the longer sideways axis first unless `v`,
+    /// the move wanted, says otherwise.
+    #[total]
+    pub(crate) fn pass(
+        &self,
+        from: Vector,
+        d: Vector,
+        wanted: Vector,
+        height: Real,
+        grounded: bool,
+        fall: Real,
+        v: Vector,
+    ) -> Passage {
+        let mut out = Passage {
+            v,
+            stuck: None,
+            caught: false,
+            water: false,
+            lava: false,
+        };
+        if self.odd.is_empty() {
+            return out;
+        }
+        let end = [from[0] + d[0], from[1] + d[1], from[2] + d[2]];
+        let feet = (
+            whole::<i32>(end[0].floor()),
+            whole::<i32>(end[1].floor()),
+            whole::<i32>(end[2].floor()),
+        );
+        let order = if wanted[0].abs() < wanted[2].abs() {
+            [1usize, 2, 0]
+        } else {
+            [1, 0, 2]
+        };
+        let mut done: Vec<Block> = Vec::new();
+        let mut place = from;
+        let mut moved = false;
+        for i in order {
+            let Some(&step) = d.get(i) else {
+                continue;
+            };
+            if step == 0.0 {
+                continue;
+            }
+            moved = true;
+            let mut leg: Vector = [0.0; 3];
+            if let Some(part) = leg.get_mut(i) {
+                *part = step;
+            }
+            self.along(
+                place, leg, height, grounded, fall, feet, end, &mut done, &mut out,
+            );
+            place = [place[0] + leg[0], place[1] + leg[1], place[2] + leg[2]];
+        }
+        if !moved {
+            self.along(
+                place,
+                [0.0; 3],
+                height,
+                grounded,
+                fall,
+                feet,
+                end,
+                &mut done,
+                &mut out,
+            );
+        }
+        out
+    }
+
+    #[total]
+    fn along(
+        &self,
+        place: Vector,
+        leg: Vector,
+        height: Real,
+        grounded: bool,
+        fall: Real,
+        feet: Block,
+        end: Vector,
+        done: &mut Vec<Block>,
+        out: &mut Passage,
+    ) {
+        let body = Body::of(place, height);
+        let core = body.within(TOL);
+        let far = leg[0] * leg[0] + leg[1] * leg[1] + leg[2] * leg[2] > 0.99998000010000511;
+        // The cells it starts in come first, then the rest of the way.
+        let mut seen = Vec::new();
+        cells(core, leg, &mut seen);
+        cells(core.sweep(leg), leg, &mut seen);
+        for cell in seen {
+            let Some(kind) = self.special(cell) else {
+                continue;
+            };
+            if done.contains(&cell) {
+                continue;
+            }
+            let at = [real(cell.0), real(cell.1), real(cell.2)];
+            let top = [at[0] + 1.0, at[1] + 1.0, at[2] + 1.0];
+            // Snow that catches a fast fall is a little lower.
+            let inside = match kind.nature {
+                Nature::Snow if fall > 2.5 => crosses(
+                    body,
+                    leg,
+                    at,
+                    [top[0], at[1] + 0.8999999761581421, top[2]],
+                ),
+                _ => true,
+            };
+            let soaked = kind.fluid.filter(|&fluid| {
+                let surface = real(self.surface(cell, fluid));
+                crosses(body, leg, at, [top[0], at[1] + surface, top[2]])
+            });
+            if !inside && soaked.is_none() {
+                continue;
+            }
+            done.push(cell);
+            if inside {
+                out.caught |= kind.soft && pierces(place, leg, at);
+                let ends_here = (0..3).all(|i| match (
+                    core.lo.get(i),
+                    core.hi.get(i),
+                    leg.get(i),
+                    at.get(i),
+                ) {
+                    (Some(&lo), Some(&hi), Some(&d), Some(&at)) => lo + d < at + 1.0 && hi + d > at,
+                    _ => false,
+                });
+                self.meet(kind, cell, far || ends_here, grounded, feet, end, out);
+            }
+            if let Some(fluid) = soaked {
+                if fluid.lava {
+                    out.lava = true;
+                } else {
+                    out.water = true;
+                }
+            }
+        }
+    }
+
+    #[total]
+    fn meet(
+        &self,
+        kind: &Kind,
+        cell: Block,
+        // The leg ends in this cell, or was a long one.
+        precise: bool,
+        grounded: bool,
+        feet: Block,
+        end: Vector,
+        out: &mut Passage,
+    ) {
+        match kind.nature {
+            Nature::Web => {
+                out.stuck = Some((0.25, 0.05000000074505806));
+                out.caught = true;
+            }
+            Nature::Bush => {
+                out.stuck = Some((0.800000011920929, 0.75));
+                out.caught = true;
+            }
+            Nature::Snow => {
+                // Only from the middle of the player's feet.
+                if self
+                    .special(feet)
+                    .is_some_and(|k| matches!(k.nature, Nature::Snow))
+                {
+                    out.stuck = Some((0.8999999761581421, 1.5));
+                    out.caught = true;
+                }
+            }
+            Nature::Bubbles(down) if precise => {
+                let above = (cell.0, cell.1.saturating_add(1), cell.2);
+                let open = !self.contains(above.0, above.1, above.2)
+                    && self
+                        .special(above)
+                        .is_none_or(|k| k.fluid.is_none() && k.shape.parts.is_empty());
+                let vy = out.v[1];
+                out.v[1] = match (open, down) {
+                    (true, true) => (vy - 0.03).max(-0.9),
+                    (true, false) => (vy + 0.1).min(1.8),
+                    (false, true) => (vy - 0.03).max(-0.3),
+                    (false, false) => (vy + 0.06).min(0.7),
+                };
+                out.caught |= !open;
+            }
+            Nature::Honey => {
+                let [x, y, z] = end;
+                let reach = real(0.4375) + HALF;
+                let beside = |c: i32, p: Real| (real(c) + 0.5 - p).abs() + EPS > reach;
+                let old = earlier(out.v[1]);
+                if !grounded
+                    && !(y > real(cell.1) + 0.9375 - EPS)
+                    && old < -0.08
+                    && (beside(cell.0, x) || beside(cell.2, z))
+                {
+                    if old < -0.13 {
+                        let slow = real(-0.05) / old;
+                        out.v[0] *= slow;
+                        out.v[2] *= slow;
+                    }
+                    out.v[1] = later(-0.05);
+                    out.caught = true;
+                }
+            }
+            _ => (),
+        }
+    }
+}

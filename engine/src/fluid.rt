@@ -1,0 +1,246 @@
+//! Water and lava: how deep a player is, and which way the current pushes.
+use crate::collide::Body;
+use crate::kind::Fluid;
+use crate::real::{real, whole, Real, Single};
+use crate::rules::TOL;
+use crate::shape::Vector;
+use crate::world::{Block, Cell, World};
+
+/// How a player stands in one fluid.
+#[derive(Clone, Copy)]
+pub(crate) struct Depth {
+    /// From the feet up to the highest surface touched.
+    pub height: Real,
+    /// The eyes are in it.
+    pub eyes: bool,
+}
+
+const DRY: Depth = Depth {
+    height: 0.0,
+    eyes: false,
+};
+
+#[derive(Clone, Copy)]
+pub(crate) struct Wet {
+    pub water: Depth,
+    pub lava: Depth,
+    /// Speed to add. None if no fluid is near, which leaves even the sign of a
+    /// zero alone.
+    pub current: Option<Vector>,
+}
+
+impl Wet {
+    pub(crate) const NO: Wet = Wet {
+        water: DRY,
+        lava: DRY,
+        current: None,
+    };
+
+    #[total]
+    pub(crate) fn any(&self) -> bool {
+        self.water.height > 0.0 || self.lava.height > 0.0
+    }
+
+    #[total]
+    pub(crate) fn deeper(&self, than: Real) -> bool {
+        self.water.height > than || self.lava.height > than
+    }
+}
+
+// North, east, south and west, in the game's order.
+const AROUND: [(i32, i32); 4] = [(0, -1), (1, 0), (0, 1), (-1, 0)];
+
+// The current of one fluid, averaged over the blocks it was met in.
+#[derive(Clone, Copy)]
+struct Stream {
+    sum: Vector,
+    count: i32,
+}
+
+#[total]
+fn normal(v: Vector) -> Vector {
+    let length = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
+    if length < TOL {
+        [0.0; 3]
+    } else {
+        [v[0] / length, v[1] / length, v[2] / length]
+    }
+}
+
+impl World {
+    #[total]
+    pub(crate) fn fluid(&self, at: Block) -> Option<Fluid> {
+        self.special(at).and_then(|kind| kind.fluid)
+    }
+
+    // The surface within its cell. Full under more of the same.
+    #[total]
+    pub(crate) fn surface(&self, at: Block, fluid: Fluid) -> Single {
+        let above = self.fluid((at.0, at.1.saturating_add(1), at.2));
+        if above.is_some_and(|other| other.lava == fluid.lava) {
+            1.0
+        } else {
+            level(fluid)
+        }
+    }
+
+    // Whether this block's side, numbered as in `Kind::sides`, is full.
+    #[total]
+    fn sturdy(&self, at: Block, side: usize) -> bool {
+        match self.cell(at.0, at.1, at.2) {
+            Cell::Air => false,
+            Cell::Cube => true,
+            Cell::Odd(number) => self
+                .kind(number)
+                .is_some_and(|kind| kind.sides.get(side).copied().unwrap_or(false)),
+        }
+    }
+
+    #[total]
+    fn flow(&self, at: Block, fluid: Fluid) -> Vector {
+        let (x, y, z) = at;
+        let mut out = [real(0.0), real(0.0)];
+        let own = level(fluid);
+        for (dx, dz) in AROUND {
+            let (i, k) = (x.saturating_add(dx), z.saturating_add(dz));
+            let beside = self.fluid((i, y, k));
+            let mut fall: Single = 0.0;
+            match beside {
+                Some(other) if other.lava != fluid.lava => continue,
+                Some(other) => fall = own - level(other),
+                None => {
+                    let dam = match self.cell(i, y, k) {
+                        Cell::Air => false,
+                        Cell::Cube => true,
+                        Cell::Odd(number) => self.kind(number).is_some_and(|kind| kind.dam),
+                    };
+                    if !dam {
+                        if let Some(under) = self.fluid((i, y.saturating_sub(1), k)) {
+                            if under.lava == fluid.lava {
+                                fall = own - (level(under) - 0.8888889);
+                            }
+                        }
+                    }
+                }
+            }
+            if fall != 0.0 {
+                out[0] += real(dx) * real(fall);
+                out[1] += real(dz) * real(fall);
+            }
+        }
+        let mut flow = [out[0], 0.0, out[1]];
+        if fluid.falling() {
+            for (side, (dx, dz)) in AROUND.into_iter().enumerate() {
+                let same = |at: Block| self.fluid(at).is_some_and(|f| f.lava == fluid.lava);
+                let solid = |at: Block| !same(at) && self.sturdy(at, side);
+                let (i, k) = (x.saturating_add(dx), z.saturating_add(dz));
+                if solid((i, y, k)) || solid((i, y.saturating_add(1), k)) {
+                    let [a, b, c] = normal(flow);
+                    flow = [a + 0.0, b - 6.0, c + 0.0];
+                    break;
+                }
+            }
+        }
+        normal(flow)
+    }
+
+    /// The fluids around a player with this body and these eyes, moving with
+    /// speed `v`.
+    #[total]
+    pub(crate) fn soak(&self, place: Vector, body: Body, eyes: Real, v: Vector) -> Wet {
+        if !self.wet {
+            return Wet::NO;
+        }
+        let body = body.within(0.001);
+        let feet = place[1];
+        let eye = (
+            whole::<i32>(place[0].floor()),
+            whole::<i32>(place[2].floor()),
+        );
+        let mut depth = [DRY; 2];
+        let still = Stream {
+            sum: [0.0; 3],
+            count: 0,
+        };
+        let mut streams = [still; 2];
+        for x in whole::<i32>(body.lo[0].floor())..whole::<i32>(body.hi[0].ceil()) {
+            for y in whole::<i32>(body.lo[1].floor())..whole::<i32>(body.hi[1].ceil()) {
+                for z in whole::<i32>(body.lo[2].floor())..whole::<i32>(body.hi[2].ceil()) {
+                    let Some(fluid) = self.fluid((x, y, z)) else {
+                        continue;
+                    };
+                    let bottom = real(y);
+                    let surface = self.surface((x, y, z), fluid);
+                    let top = bottom + real(surface);
+                    if top < body.lo[1] {
+                        continue;
+                    }
+                    let i = fluid.lava as usize;
+                    let (Some(depth), Some(stream)) = (depth.get_mut(i), streams.get_mut(i)) else {
+                        continue;
+                    };
+                    if (x, z) == eye && eyes >= bottom {
+                        // A full ceiling hides the last bit of air.
+                        let roofed = fluid.source && self.sturdy((x, y.saturating_add(1), z), 4);
+                        if eyes <= bottom + (if roofed { real(1.0) } else { real(surface) }) {
+                            depth.eyes = true;
+                        }
+                    }
+                    depth.height = depth.height.max(top - feet);
+                    let mut flow = self.flow((x, y, z), fluid);
+                    if depth.height < 0.4 {
+                        flow = [
+                            flow[0] * depth.height,
+                            flow[1] * depth.height,
+                            flow[2] * depth.height,
+                        ];
+                    }
+                    for (sum, part) in stream.sum.iter_mut().zip(flow) {
+                        *sum += part;
+                    }
+                    stream.count = stream.count.saturating_add(1);
+                }
+            }
+        }
+        let [water, lava] = depth;
+        let mut push: Vector = [0.0; 3];
+        let mut met = false;
+        for (stream, scale) in streams
+            .into_iter()
+            .zip([real(0.014), 0.0023333333333333335])
+        {
+            let [a, b, c] = stream.sum;
+            met |= stream.count > 0;
+            if stream.count > 0 && !(a * a + b * b + c * c < TOL) {
+                let share = real(1.0) / real(stream.count);
+                for (total, part) in push.iter_mut().zip(stream.sum) {
+                    *total += part * share * scale;
+                }
+            }
+        }
+        // A weak current still moves a player at rest.
+        let length = (push[0] * push[0] + push[1] * push[1] + push[2] * push[2]).sqrt();
+        let (a, c) = (v[0] + push[0], v[2] + push[2]);
+        if a * a + c * c < 9.0e-6 && length > TOL && length < 0.0045000000000000005 {
+            let [a, b, c] = normal(push);
+            let least: Real = 0.0045000000000000005;
+            push = [a * least, b * least, c * least];
+        }
+        Wet {
+            water,
+            lava,
+            current: met.then_some(push),
+        }
+    }
+}
+
+/// Height of a fluid's own surface.
+#[total]
+pub(crate) fn level(fluid: Fluid) -> Single {
+    single(fluid.amount) / 9.0
+}
+
+#[total]
+fn single(amount: u8) -> Single {
+    Single::new(amount as f32)
+}

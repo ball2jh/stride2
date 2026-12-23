@@ -6,7 +6,11 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Random;
+import java.util.concurrent.Callable;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -72,39 +76,61 @@ final class CheckRoutes {
         System.err.printf("Minecraft matched %d recorded routes and %d random traces (%d ticks)%n", routes, traces, ticks);
     }
 
-    // Random players in cluttered worlds, each full of one shape and dotted
-    // with others.
+    // Random players in cluttered worlds. Some are full of one kind of block and
+    // dotted with others, some mix a few kinds with rules of their own.
     static void shapes(String binary) throws Exception {
-        var random = new Random(26041);
         var all = List.copyOf(Geometry.all());
+        var special = all.stream().filter(s -> Geometry.describe(s).matches(".* [a-z].*")).toList();
+        var worlds = new ArrayList<Callable<Integer>>();
+        for (int trial = 0; trial < TRIALS * all.size(); trial++) {
+            var random = new Random(26041 + trial);
+            var shape = all.get(trial % all.size());
+            worlds.add(() -> clutter(binary, random, List.of(shape), all));
+        }
+        for (int trial = 0; trial < 4 * TRIALS * special.size(); trial++) {
+            var random = new Random(-1 - trial);
+            var some = List.of(special.get(trial % special.size()), special.get(random.nextInt(special.size())),
+                    special.get(random.nextInt(special.size())));
+            worlds.add(() -> clutter(binary, random, some, some));
+        }
+        int ticks = 0, traces = 0;
+        for (var world : worlds) {
+            int length = world.call();
+            ticks += length;
+            if (length > 0) traces++;
+        }
+        System.err.printf("Minecraft matched %d kinds of block in %d random worlds (%d ticks)%n", all.size(), traces, ticks);
+    }
+
+    private static final int TRIALS = Integer.getInteger("trials", 1);
+
+    private static int clutter(String binary, Random random, List<BlockState> main, List<BlockState> other)
+            throws Exception {
         var cube = Blocks.STONE.defaultBlockState();
         var goal = new Stone(40, 0, 40);
-        int ticks = 0, traces = 0;
-        for (var shape : all) {
-            for (int trial = 0; trial < 20; trial++) {
-                var blocks = new ArrayList<Geometry.Block>();
-                for (int x = -5; x <= 5; x++) {
-                    for (int z = -5; z <= 5; z++) {
-                        for (int y = -1; y <= 3; y++) {
-                            if (x == 0 && z == 0 && y >= 0) continue;
-                            int pick = random.nextInt(100), some = y == 0 ? 55 : y == -1 ? 90 : 12;
-                            if (pick >= some) continue;
-                            var state = pick % 10 < 5 ? shape : pick % 10 < 8 ? cube : all.get(random.nextInt(all.size()));
-                            blocks.add(new Geometry.Block(x, y, z, state));
-                        }
-                    }
+        // From an open floor to a shaft packed with blocks.
+        int above = random.nextInt(5) * 14 + 2;
+        var blocks = new ArrayList<Geometry.Block>();
+        for (int x = -5; x <= 5; x++) {
+            for (int z = -5; z <= 5; z++) {
+                for (int y = -1; y <= 3; y++) {
+                    if (x == 0 && z == 0 && y >= 0) continue;
+                    if (random.nextInt(100) >= (y == 0 ? 55 : y == -1 ? 90 : above)) continue;
+                    int pick = random.nextInt(10);
+                    var state = pick < 5 ? main.get(random.nextInt(main.size()))
+                            : pick < 8 ? cube : other.get(random.nextInt(other.size()));
+                    blocks.add(new Geometry.Block(x, y, z, state));
                 }
-                var world = JumpWorld.of(blocks);
-                // Some shapes stick out into the start.
-                if (!world.noCollision(world.spawn())) continue;
-                var file = Files.createTempFile("stride", ".course");
-                Files.writeString(file, Geometry.course(blocks, goal));
-                ticks += compare(binary, file, world, goal, wander(world, random), false);
-                traces++;
-                Files.delete(file);
             }
         }
-        System.err.printf("Minecraft matched %d shapes in %d random worlds (%d ticks)%n", all.size(), traces, ticks);
+        var world = JumpWorld.of(blocks);
+        // Some shapes stick out into the start.
+        if (!world.noCollision(world.spawn())) return 0;
+        var file = Files.createTempFile("stride", ".course");
+        Files.writeString(file, Geometry.course(blocks, goal));
+        int ticks = compare(binary, file, world, goal, wander(world, random), false);
+        Files.delete(file);
+        return ticks;
     }
 
     // Every legal key set, mostly in motion and often into walls. Hold some
@@ -113,18 +139,22 @@ final class CheckRoutes {
         var player = world.spawn();
         var actions = new ArrayList<String>();
         String held = "";
-        float yaw = 0;
+        boolean jump = false;
+        float yaw = 0, pitch = 0;
         for (int t = 0; t < 60; t++) {
             if (t == 0 || random.nextInt(3) == 0) {
                 held = List.of("", "w", "s").get(random.nextInt(3)) + List.of("", "a", "d").get(random.nextInt(3))
-                        + (random.nextBoolean() ? "r" : "");
+                        + (random.nextBoolean() ? "r" : "") + (random.nextInt(4) == 0 ? "c" : "");
             }
             if (random.nextInt(4) == 0) {
                 yaw = random.nextInt(4) == 0 ? 90 * random.nextInt(-4, 5) : random.nextFloat() * 720 - 360;
             }
-            String keys = held + (player.onGround() && random.nextInt(3) == 0 ? "j" : "");
-            actions.add((keys.isEmpty() ? "x" : keys) + yaw);
-            world.step(player, yaw, keys);
+            if (random.nextInt(8) == 0) pitch = random.nextFloat() * 180 - 90;
+            if (random.nextInt(4) == 0) jump = random.nextInt(3) == 0;
+            // Hold jump in the air at times, as a swimmer or climber would.
+            String keys = held + (jump || player.onGround() && random.nextInt(3) == 0 ? "j" : "");
+            actions.add((keys.isEmpty() ? "x" : keys) + yaw + "/" + pitch);
+            world.step(player, yaw, pitch, keys);
         }
         return String.join(",", actions);
     }
@@ -134,6 +164,16 @@ final class CheckRoutes {
         return player.onGround() && player.getY() == goal.y() + 1
                 && box.minX + 1e-7 < goal.x() + 1 && box.maxX - 1e-7 >= goal.x()
                 && box.minZ + 1e-7 < goal.z() + 1 && box.maxZ - 1e-7 >= goal.z();
+    }
+
+    private static boolean wet(LocalPlayer p) {
+        return p.isInLiquid() || p.isEyeInFluid(FluidTags.WATER) || p.isEyeInFluid(FluidTags.LAVA);
+    }
+
+    private static int wait(LocalPlayer player) throws ReflectiveOperationException {
+        var field = LivingEntity.class.getDeclaredField("noJumpDelay");
+        field.setAccessible(true);
+        return field.getInt(player);
     }
 
     // A tick without a number keeps the last view angle, initially zero.
@@ -150,23 +190,28 @@ final class CheckRoutes {
         }
         var actions = route.split(",");
         var p = world.spawn();
-        float yaw = 0;
+        float yaw = 0, pitch = 0;
         for (int i = 0; i < actions.length; ++i) {
             int end = 0;
-            while (end < actions[i].length() && "wasdrjx".indexOf(actions[i].charAt(end)) >= 0) end++;
-            if (end < actions[i].length()) yaw = Float.parseFloat(actions[i].substring(end));
-            world.step(p, yaw, actions[i].substring(0, end));
+            while (end < actions[i].length() && "wasdrjcx".indexOf(actions[i].charAt(end)) >= 0) end++;
+            String[] view = (actions[i].substring(end) + "/").split("/", 3);
+            if (!view[0].isEmpty()) yaw = Float.parseFloat(view[0]);
+            if (!view[1].isEmpty()) pitch = Float.parseFloat(view[1]);
+            world.step(p, yaw, pitch, actions[i].substring(0, end));
             boolean reached = reached(p, goal);
             if (winner && reached != (i + 1 == actions.length)) throw new AssertionError(file + " " + route);
             var v = p.getDeltaMovement();
+            int pose = p.getPose() == Pose.STANDING ? 0 : p.getPose() == Pose.CROUCHING ? 1 : 2;
             String expected = (i + 1) + " " + doubleToRawLongBits(p.getX()) + " " + doubleToRawLongBits(p.getY())
                     + " " + doubleToRawLongBits(p.getZ()) + " " + doubleToRawLongBits(v.x)
                     + " " + doubleToRawLongBits(v.y) + " " + doubleToRawLongBits(v.z)
                     + " " + (p.onGround() ? 1 : 0) + " " + (p.isSprinting() ? 1 : 0)
-                    + " " + (p.horizontalCollision && !p.minorHorizontalCollision ? 1 : 0) + " " + (reached ? 1 : 0);
+                    + " " + (p.horizontalCollision && !p.minorHorizontalCollision ? 1 : 0) + " " + (reached ? 1 : 0)
+                    + " " + (p.isShiftKeyDown() ? 1 : 0) + ":" + pose + ":" + (p.isSwimming() ? 1 : 0) + ":"
+                    + (p.isEyeInFluid(FluidTags.WATER) ? 1 : 0) + ":" + (wet(p) ? 1 : 0) + ":" + wait(p) + ":" + doubleToRawLongBits(p.fallDistance);
             // Stride stops early if it thinks a jump starts in the air.
             String found = i < lines.size() ? lines.get(i) : "nothing";
-            if (!expected.equals(found)) {
+            if (!found.startsWith(expected + ":")) {
                 throw new AssertionError(file + " " + route + "\nvanilla " + expected + "\n stride " + found);
             }
         }

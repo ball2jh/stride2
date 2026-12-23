@@ -168,6 +168,7 @@ fn realistic(push: Push, wanted: [Real; 2]) -> Vec<(Input, [Real; 2])> {
     let mut keys = Vec::new();
     let mut offer = |ahead: i8, strafe: i8, strength: Real, turn: Real| {
         let held = Keys {
+            sneak: false,
             ahead,
             strafe,
             sprint: push.sprint && ahead > 0,
@@ -200,6 +201,7 @@ fn realistic(push: Push, wanted: [Real; 2]) -> Vec<(Input, [Real; 2])> {
             let miss = (made[0] - wanted[0]).hypot(made[1] - wanted[1]);
             let yaw = (-made[0]).atan2(made[1]).to_degrees() + turn;
             let input = Input {
+                pitch: 0.0,
                 yaw: single(yaw),
                 keys,
             };

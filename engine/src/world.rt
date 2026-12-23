@@ -1,15 +1,21 @@
-//! Which cells hold what. Every shape but the full cube comes from `shape`.
+//! Which cells hold what. Everything but plain stone comes from `kind`.
+use crate::kind::{Kind, Post, GRIP};
+use crate::real::Single;
 use crate::shape::Shape;
 
 pub type Block = (i32, i32, i32);
 
-/// Full cubes, and blocks of other shapes. Everything else is air.
+/// Stone cubes and other kinds of block. Everything else is air.
 #[derive(Drop)]
 pub struct World {
-    /// Only the full cubes.
+    /// Only the stone cubes.
     pub(crate) blocks: Vec<Block>,
     pub(crate) odd: Vec<(Block, u16)>,
-    pub(crate) shapes: Vec<Shape>,
+    pub(crate) kinds: Vec<Kind>,
+    /// Some kind is or holds a fluid.
+    pub(crate) wet: bool,
+    /// All that is solid under loose scaffolding.
+    pub(crate) plank: Shape,
     pub(crate) bottom: i32,
     pub(crate) grid: Grid,
 }
@@ -19,7 +25,7 @@ pub struct World {
 pub(crate) enum Cell {
     Air,
     Cube,
-    /// The shape with this number.
+    /// The kind with this number.
     Odd(u16),
 }
 
@@ -166,12 +172,12 @@ impl World {
         Self::with(blocks, Vec::new(), Vec::new())
     }
 
-    /// Blocks of other shapes give the number of theirs. A cell holds one
-    /// block, so nothing may be listed twice.
+    /// Other blocks give the number of their kind. A cell holds one block, so
+    /// nothing may be listed twice.
     pub(crate) fn with(
         mut blocks: Vec<Block>,
         mut odd: Vec<(Block, u16)>,
-        shapes: Vec<Shape>,
+        kinds: Vec<Kind>,
     ) -> Self {
         // Cursor3D visits X fastest. Even the order of snaps can matter.
         blocks.sort_unstable_by_key(|&(x, y, z)| (z, y, x));
@@ -193,11 +199,13 @@ impl World {
             },
             blocks,
             odd,
-            shapes,
+            wet: kinds.iter().any(|kind| kind.fluid.is_some()),
+            kinds,
+            plank: Shape::plank(),
         }
     }
 
-    /// Whether a full cube is here.
+    /// Whether a stone cube is here.
     #[total]
     pub fn contains(&self, x: i32, y: i32, z: i32) -> bool {
         if self.grid.cells.is_empty() {
@@ -225,7 +233,26 @@ impl World {
     }
 
     #[total]
-    pub(crate) fn shape(&self, number: u16) -> Option<&Shape> {
-        self.shapes.get(number as usize)
+    pub(crate) fn kind(&self, number: u16) -> Option<&Kind> {
+        self.kinds.get(number as usize)
+    }
+
+    /// The block here, unless it is stone or air.
+    #[total]
+    pub(crate) fn special(&self, at: Block) -> Option<&Kind> {
+        match self.cell(at.0, at.1, at.2) {
+            Cell::Odd(number) => self.kind(number),
+            _ => None,
+        }
+    }
+
+    #[total]
+    pub(crate) fn grip(&self, at: Block) -> Single {
+        self.special(at).map_or(GRIP, |kind| kind.grip)
+    }
+
+    #[total]
+    pub(crate) fn post(&self, at: Block) -> Post {
+        self.special(at).map_or(Post::No, |kind| kind.post)
     }
 }

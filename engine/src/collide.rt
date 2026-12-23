@@ -1,0 +1,333 @@
+//! Moving a box among blocks, one axis at a time, with the game's rounding.
+use crate::kind::{Kind, Nature};
+use crate::real::{real, single, whole, Functions, Real};
+use crate::rules::{clip_face, floor_hit, overlaps_face, snap, EPS, HALF, STEP, TOL};
+use crate::shape::{Shape, Vector};
+use crate::world::{Block, Cell, World};
+
+/// What a player's shape and habits do to the blocks around it. Scaffolding
+/// and powder snow are only solid to some.
+#[derive(Clone, Copy)]
+pub(crate) struct Stance {
+    pub height: Real,
+    pub sneaking: bool,
+    /// How far it has fallen.
+    pub fall: Real,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct Body {
+    pub lo: Vector,
+    pub hi: Vector,
+}
+
+// A block near the player. Without a shape it is a full cube.
+#[derive(Clone, Copy)]
+struct Piece<'a> {
+    cell: Block,
+    at: Vector,
+    shape: Option<&'a Shape>,
+}
+
+impl World {
+    /// The move left of `v` for a player at `place`.
+    #[total]
+    pub(crate) fn collide(
+        &self,
+        place: Vector,
+        stance: Stance,
+        grounded: bool,
+        v: Vector,
+    ) -> Vector {
+        let mut body = Body::of(place, stance.height);
+        let d = body.resolve(v, &self.near(body.sweep(v), place[1], stance));
+        let landed = floor_hit(v[1], d[1]);
+        if !(grounded || landed) || (v[0] == d[0] && v[2] == d[2]) {
+            return d;
+        }
+        // A player on the ground can step up. This is also how it crosses a
+        // gap, by stepping back up to the floor it left.
+        if landed {
+            body.shift(1, d[1]);
+        }
+        let mut area = body.sweep([v[0], STEP, v[2]]);
+        if !landed {
+            area.lo[1] -= TOL;
+        }
+        let blocks = self.near(area, place[1], stance);
+        for height in heights(&blocks, body.lo[1], d[1]) {
+            let mut up = body.resolve([v[0], height, v[2]], &blocks);
+            if horizontal2(up) > horizontal2(d) {
+                up[1] -= place[1] - body.lo[1];
+                return up;
+            }
+        }
+        d
+    }
+
+    /// Whether nothing solid is inside this box.
+    #[total]
+    pub(crate) fn clear(&self, body: Body, feet: Real, stance: Stance) -> bool {
+        self.near(body, feet, stance).is_empty()
+    }
+
+    /// The block that holds up a player whose box ends in this sliver: the one
+    /// whose center is nearest.
+    #[total]
+    pub(crate) fn support(&self, sliver: Body, place: Vector, stance: Stance) -> Option<Block> {
+        let mut best: Option<(Real, Block)> = None;
+        for piece in self.near(sliver, place[1], stance) {
+            let [x, y, z] = piece.at;
+            let (a, b, c) = (x + 0.5 - place[0], y + 0.5 - place[1], z + 0.5 - place[2]);
+            let distance = a * a + b * b + c * c;
+            let (x, y, z) = piece.cell;
+            let better = best.is_none_or(|(least, (i, j, k))| {
+                distance < least || (distance == least && (j, k, i) < (y, z, x))
+            });
+            if better {
+                best = Some((distance, piece.cell));
+            }
+        }
+        best.map(|(_, cell)| cell)
+    }
+
+    // The shape a player meets here, if any.
+    #[total]
+    fn solid<'a>(
+        &'a self,
+        kind: &'a Kind,
+        y: i32,
+        feet: Real,
+        stance: Stance,
+    ) -> Option<&'a Shape> {
+        let y = real(y);
+        match kind.nature {
+            Nature::Scaffold(bottom) => {
+                if feet > y + 1.0 - TOL && !stance.sneaking {
+                    Some(&kind.shape)
+                } else if bottom && feet > y - TOL {
+                    Some(&self.plank)
+                } else {
+                    None
+                }
+            }
+            Nature::Snow if stance.fall <= 2.5 => None,
+            _ if kind.shape.parts.is_empty() => None,
+            _ => Some(&kind.shape),
+        }
+    }
+
+    // Blocks the box overlaps, X fastest, then Y, then Z. Some stick out of
+    // their cell, so look one cell further, though only across the faces of
+    // the box.
+    #[total]
+    fn near(&self, body: Body, feet: Real, stance: Stance) -> Vec<Piece<'_>> {
+        let (lo, hi) = (body.lo, body.hi);
+        let mut found = Vec::new();
+        if self.odd.is_empty() {
+            for z in whole::<i32>(lo[2].floor())..whole::<i32>(hi[2].ceil()) {
+                for y in whole::<i32>(lo[1].floor())..whole::<i32>(hi[1].ceil()) {
+                    for x in whole::<i32>(lo[0].floor())..whole::<i32>(hi[0].ceil()) {
+                        if self.contains(x, y, z) {
+                            found.push(Piece {
+                                cell: (x, y, z),
+                                at: [real(x), real(y), real(z)],
+                                shape: None,
+                            });
+                        }
+                    }
+                }
+            }
+            return found;
+        }
+        let first = |i: usize| -> i32
+            requires { i < 3 }
+        { whole::<i32>((lo[i] - EPS).floor()).saturating_sub(1) };
+        let last = |i: usize| -> i32
+            requires { i < 3 }
+        { whole::<i32>((hi[i] + EPS).floor()).saturating_add(1) };
+        let (x0, y0, z0) = (first(0), first(1), first(2));
+        let (x1, y1, z1) = (last(0), last(1), last(2));
+        for z in z0..=z1 {
+            for y in y0..=y1 {
+                for x in x0..=x1 {
+                    let outside = (x == x0 || x == x1) as u8
+                        + (y == y0 || y == y1) as u8
+                        + (z == z0 || z == z1) as u8;
+                    let shape = match self.cell(x, y, z) {
+                        Cell::Air => continue,
+                        Cell::Cube => None,
+                        Cell::Odd(number) => {
+                            let Some(shape) = self
+                                .kind(number)
+                                .and_then(|kind| self.solid(kind, y, feet, stance))
+                            else {
+                                continue;
+                            };
+                            if shape.cube { None } else { Some(shape) }
+                        }
+                    };
+                    let at = [real(x), real(y), real(z)];
+                    let met = match shape {
+                        None => {
+                            outside == 0
+                                && lo[0] < at[0] + 1.0
+                                && hi[0] > at[0]
+                                && lo[1] < at[1] + 1.0
+                                && hi[1] > at[1]
+                                && lo[2] < at[2] + 1.0
+                                && hi[2] > at[2]
+                        }
+                        Some(shape) => {
+                            (outside == 0 || (outside == 1 && shape.large))
+                                && shape.meets(at, lo, hi)
+                        }
+                    };
+                    if met {
+                        found.push(Piece {
+                            cell: (x, y, z),
+                            at,
+                            shape,
+                        });
+                    }
+                }
+            }
+        }
+        found
+    }
+}
+
+// Heights worth stepping up to from `low`, lowest first: every grid line of a
+// nearby block within a step, except the one already reached. They are compared
+// as binary32.
+#[total]
+fn heights(blocks: &[Piece<'_>], low: Real, reached: Real) -> Vec<Real> {
+    let mut found = Vec::new();
+    for b in blocks {
+        match b.shape {
+            None => {
+                offer(&mut found, b.at[1] - low, reached);
+                offer(&mut found, b.at[1] + 1.0 - low, reached);
+            }
+            Some(shape) => {
+                for &line in &shape.lines {
+                    offer(&mut found, line + b.at[1] - low, reached);
+                }
+            }
+        }
+    }
+    found.sort_unstable_by(|a, b| a.order(*b));
+    found
+}
+
+#[total]
+fn offer(found: &mut Vec<Real>, height: Real, reached: Real) {
+    let height = real(single(height));
+    if height >= 0.0
+        && height <= STEP
+        && height != real(single(reached))
+        && !found.iter().any(|&h| h == height)
+    {
+        found.push(height);
+    }
+}
+
+#[total]
+pub(crate) fn length2(v: Vector) -> Real {
+    v[0] * v[0] + v[1] * v[1] + v[2] * v[2]
+}
+
+#[total]
+pub(crate) fn horizontal2(v: Vector) -> Real {
+    v[0] * v[0] + v[2] * v[2]
+}
+
+impl Body {
+    #[total]
+    pub(crate) fn of(place: Vector, height: Real) -> Self {
+        let [x, y, z] = place;
+        Self {
+            lo: [x - HALF, y, z - HALF],
+            hi: [x + HALF, y + height, z + HALF],
+        }
+    }
+
+    /// Smaller by this much on every side.
+    #[total]
+    pub(crate) fn within(self, by: Real) -> Self {
+        let (a, b) = (self.lo, self.hi);
+        Self {
+            lo: [a[0] + by, a[1] + by, a[2] + by],
+            hi: [b[0] - by, b[1] - by, b[2] - by],
+        }
+    }
+
+    /// Everything touched while moving by `v`.
+    #[total]
+    pub(crate) fn sweep(self, v: Vector) -> Self {
+        let (a, b) = (self.lo, self.hi);
+        Self {
+            lo: [
+                a[0] + v[0].min(0.0),
+                a[1] + v[1].min(0.0),
+                a[2] + v[2].min(0.0),
+            ],
+            hi: [
+                b[0] + v[0].max(0.0),
+                b[1] + v[1].max(0.0),
+                b[2] + v[2].max(0.0),
+            ],
+        }
+    }
+
+    #[total]
+    pub(crate) fn shift(&mut self, axis: usize, by: Real)
+        requires { axis < 3 }
+    {
+        self.lo[axis] += by;
+        self.hi[axis] += by;
+    }
+
+    // Move along one axis until something is in the way.
+    #[total]
+    fn slide(&mut self, axis: usize, d: &mut Vector, blocks: &[Piece<'_>])
+        requires { axis < 3 }
+    {
+        if d[axis] == 0.0 {
+            return;
+        }
+        let (j, k) = match axis {
+            0 => (1, 2),
+            1 => (0, 2),
+            _ => (0, 1),
+        };
+        for b in blocks {
+            d[axis] = snap(d[axis]);
+            if d[axis] == 0.0 {
+                break;
+            }
+            if let Some(shape) = b.shape {
+                d[axis] = shape.clip(b.at, self.lo, self.hi, (axis, j, k), d[axis]);
+            } else if overlaps_face(self.lo[j], self.hi[j], b.at[j])
+                && overlaps_face(self.lo[k], self.hi[k], b.at[k])
+            {
+                d[axis] = clip_face(self.lo[axis], self.hi[axis], b.at[axis], d[axis]);
+            }
+        }
+        self.shift(axis, d[axis]);
+    }
+
+    #[total]
+    fn resolve(mut self, mut d: Vector, blocks: &[Piece<'_>]) -> Vector {
+        let z_first = d[0].abs() < d[2].abs();
+        self.slide(1, &mut d, blocks);
+        if z_first {
+            self.slide(2, &mut d, blocks);
+            self.slide(0, &mut d, blocks);
+        } else {
+            self.slide(0, &mut d, blocks);
+            self.slide(2, &mut d, blocks);
+        }
+        d
+    }
+}

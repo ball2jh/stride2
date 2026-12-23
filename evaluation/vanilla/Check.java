@@ -5,7 +5,6 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.SharedConstants;
-import net.minecraft.server.Bootstrap;
 
 // Arguments: planner binary, expected version, challenges.
 public final class Check {
@@ -14,8 +13,7 @@ public final class Check {
     }
 
     public static void main(String[] args) throws Exception {
-        SharedConstants.tryDetectVersion();
-        Bootstrap.bootStrap();
+        Geometry.boot();
         String version = SharedConstants.getCurrentVersion().name();
         if (!version.equals(args[1])) throw new AssertionError("Unexpected Minecraft " + version);
         CheckRoutes.shapes(args[0]);

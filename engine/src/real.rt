@@ -7,6 +7,8 @@ use std::num::casts::FloatCast;
 use std::num::MaybeNan;
 
 pub type Real = MaybeNan<f64>;
+/// The same for Java's `float`.
+pub(crate) type Single = MaybeNan<f32>;
 
 pub(crate) const PI: Real = 3.141592653589793;
 const ONE: Real = 1.0;
@@ -36,6 +38,14 @@ impl Number for f64 {
     #[total]
     fn real(self) -> Real {
         Real::new(self)
+    }
+}
+
+impl Number for Single {
+    #[inline]
+    #[total]
+    fn real(self) -> Real {
+        Real::from(self)
     }
 }
 

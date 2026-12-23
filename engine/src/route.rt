@@ -1,18 +1,19 @@
 //! Routes as text, one comma-separated entry per tick. Each lists the held
 //! keys, then a view angle in degrees if it changed, as in `wrj-28.65,wr`.
-//! The view starts at 0. An `x` holds no keys and `-` is an empty route.
-use crate::movement::{Input, Keys, Player, State};
+//! After a slash comes how far down the view tilts, as in `wr90/-20`. Both
+//! start at 0. An `x` holds no keys and `-` is an empty route.
+use crate::movement::{Input, Keys, Memory, Player, Pose, State};
 use crate::real::Real;
 use crate::search::MAX_ROUTE;
 
-const KEYS: &[u8] = b"wsadrj";
+const KEYS: &[u8] = b"wsadrjc";
 
 pub fn write_route(route: &[Input]) -> String {
     if route.is_empty() {
         return "-".to_string();
     }
     let mut text = String::new();
-    let mut view = 0.0f32;
+    let (mut view, mut tilt) = (0.0f32, 0.0f32);
     for (t, input) in route.iter().enumerate() {
         if t > 0 {
             text.push(',');
@@ -25,8 +26,9 @@ pub fn write_route(route: &[Input]) -> String {
             k.strafe < 0,
             k.sprint,
             k.jump,
+            k.sneak,
         ];
-        for i in 0..6 {
+        for i in 0..7 {
             if held[i] {
                 text.push(KEYS[i] as char);
             }
@@ -38,6 +40,11 @@ pub fn write_route(route: &[Input]) -> String {
             text.push_str(&input.yaw.to_string());
             view = input.yaw;
         }
+        if input.pitch.to_bits() != tilt.to_bits() {
+            text.push('/');
+            text.push_str(&input.pitch.to_string());
+            tilt = input.pitch;
+        }
     }
     text
 }
@@ -47,12 +54,12 @@ pub fn read_route(text: &str) -> Result<Vec<Input>, &'static str> {
     if text == "-" {
         return Ok(route);
     }
-    let mut yaw = 0.0f32;
+    let (mut yaw, mut pitch) = (0.0f32, 0.0f32);
     for (t, entry) in text.split(',').enumerate() {
         if t >= MAX_ROUTE {
             return Err("Route exceeds 4096 ticks.");
         }
-        let mut held = [false; 6];
+        let mut held = [false; 7];
         let mut angle = entry;
         while let Some(c) = angle.bytes().next() {
             let Some(k) = KEYS.iter().position(|&v| v == c) else {
@@ -66,11 +73,18 @@ pub fn read_route(text: &str) -> Result<Vec<Input>, &'static str> {
         }
         if angle.len() == entry.len() {
             angle = entry.strip_prefix('x').ok_or(
-                "Expected keys from wasdrj, or x for none, before each angle.",
+                "Expected keys from wasdrjc, or x for none, before each angle.",
             )?;
         }
         if (held[0] && held[1]) || (held[2] && held[3]) {
             return Err("Opposite keys cancel. Leave both out.");
+        }
+        let (angle, down) = angle.split_once('/').unwrap_or((angle, ""));
+        if !down.is_empty() {
+            pitch = down.parse().map_err(|_| "Invalid angle.")?;
+        }
+        if !(-90.0..=90.0).contains(&pitch) {
+            return Err("Expected a tilt between -90 and 90.");
         }
         if !angle.is_empty() {
             yaw = angle.parse().map_err(|_| "Invalid angle.")?;
@@ -83,8 +97,9 @@ pub fn read_route(text: &str) -> Result<Vec<Input>, &'static str> {
             strafe: held[2] as i8 - held[3] as i8,
             sprint: held[4],
             jump: held[5],
+            sneak: held[6],
         };
-        route.push(Input { yaw, keys });
+        route.push(Input { yaw, pitch, keys });
     }
     Ok(route)
 }
@@ -126,7 +141,79 @@ fn value(rest: &mut &str) -> Result<Real, &'static str> {
     }
 }
 
-/// Read a state back.
+/// What else a player carries along, in one word: sneaking, pose, swimming,
+/// eyes under water, in a fluid, ticks until a held jump works, the bits of the distance
+/// fallen, whether nothing seemed to hold it up, then what does, if anything,
+/// and what slows its next move.
+pub fn write_memory(player: Player) -> String {
+    let m = player.memory;
+    let fall = i64::from_ne_bytes(m.fall.to_bits().to_ne_bytes());
+    let pose = match m.pose {
+        Pose::Standing => 0,
+        Pose::Crouching => 1,
+        Pose::Swimming => 2,
+    };
+    let mut text = format!(
+        "{}:{pose}:{}:{}:{}:{}:{fall}:{}:",
+        m.sneaking as u8, m.swimming as u8, m.under as u8, m.wet as u8, m.wait, m.floating as u8
+    );
+    match m.support {
+        Some((x, y, z)) => text.push_str(&format!("{x}:{y}:{z}")),
+        None => text.push_str("-"),
+    }
+    match m.stuck {
+        Some((aside, up)) => {
+            let bits = |v: Real| i64::from_ne_bytes(v.to_bits().to_ne_bytes());
+            text.push_str(&format!(":{}:{}", bits(aside), bits(up)));
+        }
+        None => text.push_str(":-"),
+    }
+    text
+}
+
+fn read_memory(text: &str) -> Option<Memory> {
+    let mut words = text.split(':').peekable();
+    let mut next = || words.next().and_then(|w| w.parse::<i64>().ok());
+    let sneaking = next()? != 0;
+    let pose = match next()? {
+        0 => Pose::Standing,
+        1 => Pose::Crouching,
+        2 => Pose::Swimming,
+        _ => return None,
+    };
+    let swimming = next()? != 0;
+    let under = next()? != 0;
+    let wet = next()? != 0;
+    let wait = u8::try_from(next()?).ok()?;
+    let bits = |n: i64| Real::new(f64::from_ne_bytes(n.to_ne_bytes()));
+    let fall = bits(next()?);
+    let floating = next()? != 0;
+    let support = match next() {
+        None => None,
+        Some(x) => {
+            let y = i32::try_from(next()?).ok()?;
+            Some((i32::try_from(x).ok()?, y, i32::try_from(next()?).ok()?))
+        }
+    };
+    let stuck = match next() {
+        None => None,
+        Some(aside) => Some((bits(aside), bits(next()?))),
+    };
+    Some(Memory {
+        sneaking,
+        pose,
+        swimming,
+        under,
+        wet,
+        wait,
+        fall,
+        support,
+        floating,
+        stuck,
+    })
+}
+
+/// Read a state back, with or without what else it remembers.
 pub fn read_state(text: &str) -> Result<Player, &'static str> {
     let mut rest = text;
     let motion = State {
@@ -138,13 +225,11 @@ pub fn read_state(text: &str) -> Result<Player, &'static str> {
         vz: value(&mut rest)?,
         grounded: number(&mut rest)? != 0,
     };
-    let player = Player {
-        motion,
-        sprinting: number(&mut rest)? != 0,
-        hard_wall: number(&mut rest)? != 0,
-    };
-    if !rest.trim().is_empty() {
-        return Err("Expected nine numbers in a state.");
+    let sprinting = number(&mut rest)? != 0;
+    let mut player = Player::seen(motion, sprinting, number(&mut rest)? != 0);
+    let rest = rest.trim_matches([',', ' ', '\n']);
+    if !rest.is_empty() {
+        player.memory = read_memory(rest).ok_or("Expected nine numbers in a state.")?;
     }
     Ok(player)
 }

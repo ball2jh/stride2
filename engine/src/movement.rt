@@ -1,15 +1,18 @@
-//! One client tick on a dry world. Any view angle, with forward, back, left,
-//! right, sprint and jump. Auto-jump and the sprint window are off. Blocks may
-//! have any shape, but all grip like stone. No sneaking, entities, effects,
-//! fluids or world border.
-use crate::real::{real, single, whole, Functions, Real};
+//! One client tick, in the game's own order. Any view angle, with forward,
+//! back, left, right, sprint, jump and sneak, among still blocks. Auto-jump
+//! and the sprint window are off, and the player wears nothing. No entities,
+//! effects, weather or world border.
+use crate::collide::{horizontal2, length2, Body, Stance};
+use crate::fluid::Wet;
+use crate::kind::{Nature, Post, GRIP};
+use crate::passing::Passage;
+use crate::real::{real, single, whole, Functions, Real, Single};
 use crate::rules::{
-    HALF, HEIGHT, STEP, EPS, TOL, FORWARD, DIAGONAL, damp, drive, floor_hit, gravity,
-    overlaps_face, resets, snap, clip_face, vertical_speed,
+    damp, drive, floor_hit, gravity, resets, vertical_speed, AIR_FALL, CROUCH, DIAGONAL, EPS,
+    FORWARD, HEIGHT, SNEAK, STEP, TOL,
 };
-use crate::shape::{Shape, Vector};
-use crate::world::{Cell, World};
-use std::num::MaybeNan;
+use crate::shape::Vector;
+use crate::world::{Block, World};
 
 #[derive(Clone, Copy)]
 pub struct State {
@@ -48,16 +51,130 @@ pub(crate) const START: State = State {
 };
 
 #[derive(Clone, Copy)]
+pub(crate) enum Pose {
+    Standing,
+    Crouching,
+    Swimming,
+}
+
+impl Pose {
+    #[total]
+    fn is(self, other: Self) -> bool {
+        matches!(
+            (self, other),
+            (Pose::Standing, Pose::Standing)
+                | (Pose::Crouching, Pose::Crouching)
+                | (Pose::Swimming, Pose::Swimming)
+        )
+    }
+
+    #[total]
+    fn height(self) -> Real {
+        match self {
+            Pose::Standing => HEIGHT,
+            Pose::Crouching => CROUCH,
+            Pose::Swimming => STEP,
+        }
+    }
+
+    // Eye height, from Java's floats.
+    #[total]
+    fn eyes(self) -> Real {
+        match self {
+            Pose::Standing => 1.6200000047683716,
+            Pose::Crouching => 1.2699999809265137,
+            Pose::Swimming => 0.4000000059604645,
+        }
+    }
+}
+
+/// What else the game remembers from one tick to the next. On stone, without
+/// sneaking, none of it matters.
+#[derive(Clone, Copy)]
+pub(crate) struct Memory {
+    pub sneaking: bool,
+    pub pose: Pose,
+    pub swimming: bool,
+    /// The eyes were under water.
+    pub under: bool,
+    /// It was in a fluid, which the game takes a tick to forget.
+    pub wet: bool,
+    /// Ticks before a held jump key works again.
+    pub wait: u8,
+    pub fall: Real,
+    /// The block that holds the player up, and whether nothing seemed to.
+    pub support: Option<Block>,
+    pub floating: bool,
+    /// Slows the next move, sideways and up, and then stops the player.
+    pub stuck: Option<(Real, Real)>,
+}
+
+const FRESH: Memory = Memory {
+    sneaking: false,
+    pose: Pose::Standing,
+    swimming: false,
+    under: false,
+    wet: false,
+    wait: 0,
+    fall: 0.0,
+    support: None,
+    floating: false,
+    stuck: None,
+};
+
+impl Memory {
+    #[total]
+    fn same(self, other: Self) -> bool {
+        let stuck = match (self.stuck, other.stuck) {
+            (None, None) => true,
+            (Some(a), Some(b)) => a.0 == b.0 && a.1 == b.1,
+            _ => false,
+        };
+        stuck
+            && self.sneaking == other.sneaking
+            && self.pose.is(other.pose)
+            && self.swimming == other.swimming
+            && self.under == other.under
+            && self.wet == other.wet
+            && self.wait == other.wait
+            && self.fall.to_bits() == other.fall.to_bits()
+            && match (self.support, other.support) {
+                (None, None) => true,
+                (Some((x, y, z)), Some((a, b, c))) => x == a && y == b && z == c,
+                _ => false,
+            }
+            && self.floating == other.floating
+    }
+}
+
+#[derive(Clone, Copy)]
 pub struct Player {
     pub motion: State,
     pub sprinting: bool,
     pub hard_wall: bool,
+    pub(crate) memory: Memory,
 }
 
 impl Player {
     /// Equal to the last bit, so the same inputs lead to the same future.
     #[total]
     pub fn same(self, other: Self) -> bool {
+        self.looks(other) && self.memory.same(other.memory)
+    }
+
+    /// Someone last seen moving like this, with nothing else to remember.
+    pub fn seen(motion: State, sprinting: bool, hard_wall: bool) -> Self {
+        Self {
+            motion,
+            sprinting,
+            hard_wall,
+            memory: FRESH,
+        }
+    }
+
+    /// Equal in everything but what only the game's own memory tells.
+    #[total]
+    pub fn looks(self, other: Self) -> bool {
         self.motion.same(other.motion)
             && self.sprinting == other.sprinting
             && self.hard_wall == other.hard_wall
@@ -68,6 +185,7 @@ pub const SPAWN: Player = Player {
     motion: START,
     sprinting: false,
     hard_wall: false,
+    memory: FRESH,
 };
 
 #[derive(Clone, Copy)]
@@ -94,13 +212,16 @@ pub struct Keys {
     pub strafe: i8,
     pub sprint: bool,
     pub jump: bool,
+    pub sneak: bool,
 }
 
 /// One tick of control. The view may point anywhere, so no earlier tick
-/// limits it. Zero degrees faces south and 90 faces west.
+/// limits it. A yaw of zero faces south and 90 faces west. A pitch of 90 looks
+/// straight down. It only matters while swimming.
 #[derive(Clone, Copy, PartialEq)]
 pub struct Input {
     pub yaw: f32,
+    pub pitch: f32,
     pub keys: Keys,
 }
 
@@ -117,9 +238,17 @@ fn sine(index: Real) -> Real {
     }
 }
 
+// Height of the point one block ahead of the eyes.
+#[total]
+fn look(pitch: f32) -> Real {
+    let radians = Single::new(pitch) * 0.017453292;
+    let sin = sine(Real::from(radians.abs()) * SCALE + 0.5);
+    if radians < 0.0 { sin } else { -sin }
+}
+
 #[total]
 fn direction(yaw: f32) -> Direction {
-    let radians = MaybeNan::<f32>::new(yaw) * 0.017453292;
+    let radians = Single::new(yaw) * 0.017453292;
     let index = Real::from(radians.abs()) * SCALE;
     let sin = sine(index + 0.5);
     Direction {
@@ -167,241 +296,615 @@ impl Input {
     }
 }
 
+// Speed gained along one axis from a move that is not a plain step on stone.
+#[total]
+fn thrust(forward: Real, side: Real, speed: Real, slow: bool, both: bool) -> Real {
+    let component = match (slow, both) {
+        (true, _) => SNEAK,
+        (false, true) => DIAGONAL,
+        (false, false) => FORWARD,
+    };
+    let a = component * speed;
+    let lateral: Real = if both { a } else { 0.0 };
+    a * forward + lateral * side
+}
+
+// The outcome of one move among blocks.
+#[derive(Clone, Copy)]
+struct Moved {
+    place: Vector,
+    // How far it went, and how far it meant to.
+    by: Vector,
+    wanted: Vector,
+    v: Vector,
+    grounded: bool,
+    hit: bool,
+    hard_wall: bool,
+}
+
 impl World {
-    /// One client tick. None if the angle is not finite or jump is pressed
-    /// in the air. Anything else always gives an answer.
+    /// One client tick. None if a view angle is not finite. Anything else
+    /// always gives an answer.
     #[total]
     pub fn tick(&self, player: Player, input: Input) -> Option<Player> {
-        let mut p = player.motion;
-        let ground = p.grounded;
-        let keys = input.keys;
-        if !input.yaw.is_finite() || (keys.jump && !ground) {
+        if !input.yaw.is_finite() || !input.pitch.is_finite() {
             return None;
         }
+        let keys = input.keys;
+        let p = player.motion;
+        let mut memory = player.memory;
+        let ground = p.grounded;
+        let place = [p.x, p.y, p.z];
+        let mut v = [p.vx, p.vy, p.vz];
+
+        // Fluids first. They use the pose and sprint of the last tick.
+        let under = memory.under;
+        let pose = memory.pose;
+        let wet = self.soak(place, Body::of(place, pose.height()), p.y + pose.eyes(), v);
+        if let Some(current) = wet.current {
+            v = [v[0] + current[0], v[1] + current[1], v[2] + current[2]];
+        } else if memory.wet {
+            v = [v[0] + 0.0, v[1] + 0.0, v[2] + 0.0];
+        }
+        let submerged = wet.water.height > 0.0;
+        let swimming = player.sprinting
+            && if memory.swimming {
+                submerged
+            } else {
+                wet.water.eyes && self.fluid(feet(place)).is_some_and(|fluid| !fluid.lava)
+            };
+
+        // Sneaking slows a player down a tick late.
+        let slow = {
+            let old = Stance {
+                height: pose.height(),
+                sneaking: memory.sneaking,
+                fall: memory.fall,
+            };
+            let crouching = !swimming
+                && (memory.sneaking
+                    || !(pose.is(Pose::Standing) || self.fits(place, Pose::Standing, old)))
+                && self.fits(place, Pose::Crouching, old);
+            crouching || (pose.is(Pose::Swimming) && !submerged)
+        };
+
         // Sprint outlasts its key. Releasing forward or last tick's hard hit
         // stops it, even while the key is held. It can restart in the air.
-        let sprint = keys.ahead > 0 && !player.hard_wall && (player.sprinting || keys.sprint);
-        if resets(p.vx, p.vz) {
-            p.vx = 0.0;
-            p.vz = 0.0;
+        let shallow = submerged && !under;
+        let starts = keys.sprint && keys.ahead > 0 && !shallow && (!slow || wet.water.eyes);
+        let mut sprint = player.sprinting || starts;
+        if swimming {
+            sprint &= submerged && (keys.ahead > 0 || ground || keys.sneak);
+        } else {
+            sprint &= !shallow && keys.ahead > 0 && !player.hard_wall;
         }
-        p.vy = vertical_speed(p.vy, keys.jump);
+
+        if submerged && keys.sneak {
+            v = lift(v, -0.03999999910593033);
+        }
+        if resets(v[0], v[2]) {
+            v[0] = 0.0;
+            v[2] = 0.0;
+        }
+        memory.wait = memory.wait.saturating_sub(1);
+        // Fluid deep enough to push up from replaces the jump.
+        let shallows: Real = if ground { 0.4 } else { 0.0 };
+        let paddles = keys.jump && wet.deeper(shallows);
+        let jumps = keys.jump && !paddles && ground && memory.wait == 0;
+        if !keys.jump {
+            memory.wait = 0;
+        } else if jumps {
+            memory.wait = 10;
+        }
+        let spring: Single = if jumps {
+            self.spring(place, memory.support)
+        } else {
+            1.0
+        };
+        if spring == 1.0 {
+            v[1] = vertical_speed(v[1], jumps);
+        } else {
+            let power = real(Single::new(0.42) * spring);
+            v[1] = vertical_speed(v[1], false);
+            if power > TOL {
+                v[1] = v[1].max(power);
+            }
+        }
+        if paddles {
+            v = lift(v, 0.03999999910593033);
+        }
+        if swimming {
+            let look = look(input.pitch);
+            let above = feet([p.x, p.y + 1.0 - 0.1, p.z]);
+            if look <= 0.0 || keys.jump || self.fluid(above).is_some() {
+                v = lift(
+                    v,
+                    (look - v[1]) * (if look < -0.2 { real(0.085) } else { real(0.06) }),
+                );
+            }
+        }
+
+        // The push from the keys.
         let push = input.push();
         let zero = Direction { x: 0.0, z: 0.0 };
         let (main, side, both) = match push {
             Some(q) => (q.main, q.side, q.both),
             None => (zero, zero, false),
         };
-        let x = drive(p.vx, main.x, side.x, ground, sprint, both, keys.jump);
-        let z = drive(p.vz, main.z, side.z, ground, sprint, both, keys.jump);
-        let v = [x, p.vy, z];
-        let d = self.collide(p, v);
-        let moved = length2(d);
-        if moved > EPS || length2(v) - moved < EPS {
-            p.x += d[0];
-            p.y += d[1];
-            p.z += d[2];
+        let afloat = wet.any();
+        let grip = if ground && !afloat {
+            self.grip(self.underfoot(place, memory.support, 0.5000010132789612))
+        } else {
+            GRIP
+        };
+        if !afloat && !slow && grip == GRIP && (spring == 1.0 || !sprint) {
+            v[0] = drive(v[0], main.x, side.x, ground, sprint, both, jumps);
+            v[2] = drive(v[2], main.z, side.z, ground, sprint, both, jumps);
+        } else {
+            if jumps && sprint {
+                v[0] = v[0] + main.x * 0.2;
+                v[2] = v[2] + main.z * 0.2;
+            }
+            let speed: Real = if afloat {
+                0.019999999552965164
+            } else {
+                pace(ground, sprint, grip)
+            };
+            v[0] = v[0] + thrust(main.x, side.x, speed, slow, both);
+            v[2] = v[2] + thrust(main.z, side.z, speed, slow, both);
         }
-        let hit_x = (x - d[0]).abs() >= TOL;
-        let hit_z = (z - d[2]).abs() >= TOL;
-        let vertical = p.vy != d[1];
-        p.grounded = floor_hit(p.vy, d[1]);
-        p.vy = gravity(if vertical { 0.0 } else { p.vy });
-        p.vx = damp(if hit_x { -x * 0.0 } else { x }, ground);
-        p.vz = damp(if hit_z { -z * 0.0 } else { z }, ground);
+
+        memory.sneaking = keys.sneak;
+        if !afloat && self.climbs(place) {
+            memory.fall = 0.0;
+            let most: Real = 0.15000000596046448;
+            v[0] = v[0].min(most).max(-most);
+            v[2] = v[2].min(most).max(-most);
+            v[1] = v[1].max(-most);
+            let loose = matches!(
+                self.special(feet(place)).map(|kind| kind.nature),
+                Some(Nature::Scaffold(_))
+            );
+            if v[1] < 0.0 && keys.sneak && !loose {
+                v[1] = 0.0;
+            }
+        }
+        let moved = self.go(place, v, ground, pose, push, slow, &mut memory);
+        v = moved.v;
+        let climbing = (moved.hit || (keys.jump && !afloat)) && self.climbs(moved.place);
+        if climbing && (!afloat || submerged) {
+            v[1] = 0.2;
+        }
+
+        if !afloat {
+            v[1] = gravity(v[1]);
+            if grip == GRIP {
+                v[0] = damp(v[0], ground);
+                v[2] = damp(v[2], ground);
+            } else {
+                let drag = real(grip * 0.91);
+                v[0] = v[0] * drag;
+                v[2] = v[2] * drag;
+            }
+        } else {
+            v = self.sink(v, submerged, wet, sprint);
+            // Climb out of the fluid onto whatever is in the way.
+            if (keys.jump || swimming) && moved.hit {
+                let mut there = Body::of(moved.place, pose.height());
+                there.shift(0, v[0]);
+                there.shift(1, v[1] + 0.6000000238418579 - moved.place[1] + p.y);
+                there.shift(2, v[2]);
+                let stance = Stance {
+                    height: pose.height(),
+                    sneaking: keys.sneak,
+                    fall: memory.fall,
+                };
+                if self.clear(there, moved.place[1], stance) && self.dry(there) {
+                    v[1] = 0.30000001192092896;
+                }
+            }
+        }
+
+        // Then the blocks it stands on and went through.
+        if moved.grounded && !keys.sneak && !self.odd.is_empty() {
+            let below = self.underfoot(moved.place, memory.support, 0.20000000298023224);
+            if self
+                .special(below)
+                .is_some_and(|kind| matches!(kind.nature, Nature::Slime))
+                && v[1].abs() < 0.1
+            {
+                let scale = real(0.4) + v[1].abs() * 0.2;
+                v[0] *= scale;
+                v[2] *= scale;
+            }
+        }
+        let passage: Passage = self.pass(
+            place,
+            moved.by,
+            moved.wanted,
+            pose.height(),
+            moved.grounded,
+            memory.fall,
+            v,
+        );
+        v = passage.v;
+        memory.stuck = passage.stuck;
+        if passage.caught {
+            memory.fall = 0.0;
+        }
+        if moved.by[1] < 0.0 {
+            memory.fall -= moved.by[1];
+        }
+        if passage.water || submerged || moved.grounded {
+            memory.fall = 0.0;
+        } else if wet.lava.height > 0.0 {
+            memory.fall = memory.fall * 0.5;
+        }
+
+        memory.under = wet.water.eyes;
+        memory.wet = afloat || wet.water.eyes || wet.lava.eyes;
+        memory.swimming = swimming;
+        memory.pose = self.stand(moved.place, pose, swimming, memory);
         Some(Player {
-            motion: p,
+            motion: State {
+                x: moved.place[0],
+                y: moved.place[1],
+                z: moved.place[2],
+                vx: v[0],
+                vy: v[1],
+                vz: v[2],
+                grounded: moved.grounded,
+            },
             sprinting: sprint,
-            hard_wall: (hit_x || hit_z) && !minor(push, d),
+            hard_wall: moved.hard_wall,
+            memory,
         })
     }
 
-    /// Whether a player could be here, touching nothing but surfaces.
-    pub(crate) fn fits(&self, p: State) -> bool {
-        let body = Body::of(p);
-        let still = [real(0.0); 3];
-        self.collect(body, still, 0.0)
-            .iter()
-            .all(|b| b.shape.is_none() && !Self::holds(body, b.at))
+    /// Whether a player could be here, inside nothing.
+    pub(crate) fn free(&self, p: State) -> bool {
+        self.fits(
+            [p.x, p.y, p.z],
+            Pose::Standing,
+            Stance {
+                height: HEIGHT,
+                sneaking: false,
+                fall: 0.0,
+            },
+        )
     }
 
-    fn holds(body: Body, at: Vector) -> bool {
-        for i in 0..3 {
-            if body.lo[i] + EPS >= at[i] + 1.0 || body.hi[i] - EPS <= at[i] {
-                return false;
+    #[total]
+    fn fits(&self, place: Vector, pose: Pose, stance: Stance) -> bool {
+        self.clear(Body::of(place, pose.height()).within(EPS), place[1], stance)
+    }
+
+    // The pose for the next tick: the one wanted, or the tallest that fits.
+    #[total]
+    fn stand(&self, place: Vector, pose: Pose, swimming: bool, memory: Memory) -> Pose {
+        let wanted = if swimming {
+            Pose::Swimming
+        } else if memory.sneaking {
+            Pose::Crouching
+        } else {
+            Pose::Standing
+        };
+        // A standing player among plain cubes has just moved without touching.
+        if wanted.is(pose) && self.odd.is_empty() {
+            return pose;
+        }
+        let stance = Stance {
+            height: pose.height(),
+            sneaking: memory.sneaking,
+            fall: memory.fall,
+        };
+        if !self.fits(place, Pose::Swimming, stance) {
+            pose
+        } else if self.fits(place, wanted, stance) {
+            wanted
+        } else if self.fits(place, Pose::Crouching, stance) {
+            Pose::Crouching
+        } else {
+            Pose::Swimming
+        }
+    }
+
+    // The block this far below that counts as the one underfoot.
+    #[total]
+    fn underfoot(&self, place: Vector, support: Option<Block>, below: Real) -> Block {
+        let y = whole::<i32>((place[1] - below).floor());
+        let Some(at) = support else {
+            let (x, _, z) = feet(place);
+            return (x, y, z);
+        };
+        match self.post(at) {
+            Post::Wall => at,
+            Post::Fence if below <= 0.5 => at,
+            _ => (at.0, y, at.2),
+        }
+    }
+
+    // A factor from the block the feet are in, or else the one underfoot.
+    #[total]
+    fn spring(&self, place: Vector, support: Option<Block>) -> Single {
+        if self.odd.is_empty() {
+            return 1.0;
+        }
+        let here = self
+            .special(feet(place))
+            .map_or(Single::new(1.0), |kind| kind.spring);
+        if here == 1.0 {
+            self.special(self.underfoot(place, support, 0.5000010132789612))
+                .map_or(1.0, |kind| kind.spring)
+        } else {
+            here
+        }
+    }
+
+    #[total]
+    fn pace(&self, place: Vector, support: Option<Block>) -> Single {
+        let here = self.special(feet(place));
+        let factor = here.map_or(Single::new(1.0), |kind| kind.pace);
+        if factor == 1.0 && !here.is_some_and(|kind| kind.pool) {
+            self.special(self.underfoot(place, support, 0.5000010132789612))
+                .map_or(1.0, |kind| kind.pace)
+        } else {
+            factor
+        }
+    }
+
+    // On a ladder or the like, or in an open trapdoor right above one.
+    #[total]
+    fn climbs(&self, place: Vector) -> bool {
+        let at = feet(place);
+        self.special(at).is_some_and(|kind| {
+            kind.climb
+                || (kind.hatch != 0
+                    && self
+                        .special((at.0, at.1.saturating_sub(1), at.2))
+                        .is_some_and(|below| below.ladder == kind.hatch))
+        })
+    }
+
+    // No fluid in any cell this box is in.
+    #[total]
+    fn dry(&self, body: Body) -> bool {
+        for x in whole::<i32>(body.lo[0].floor())..=whole::<i32>(body.hi[0].floor()) {
+            for y in whole::<i32>(body.lo[1].floor())..=whole::<i32>(body.hi[1].floor()) {
+                for z in whole::<i32>(body.lo[2].floor())..=whole::<i32>(body.hi[2].floor()) {
+                    if self.fluid((x, y, z)).is_some() {
+                        return false;
+                    }
+                }
             }
         }
         true
     }
 
+    // Drag and buoyancy in water, or in lava.
     #[total]
-    fn collect(&self, body: Body, v: Vector, below: Real) -> Vec<Piece<'_>> {
+    fn sink(&self, v: Vector, water: bool, wet: Wet, sprint: bool) -> Vector {
+        let settle = |vy: Real| -> Real { if sprint { vy } else { vy - 0.005 } };
+        if water {
+            let slow = if sprint {
+                real(0.8999999761581421)
+            } else {
+                real(0.800000011920929)
+            };
+            [v[0] * slow, settle(v[1] * 0.800000011920929), v[2] * slow]
+        } else {
+            let vy = if wet.lava.height > 0.4 {
+                v[1] * 0.5
+            } else {
+                settle(v[1] * 0.800000011920929)
+            };
+            lift([v[0] * 0.5, vy, v[2] * 0.5], -0.02)
+        }
+    }
+
+    // Sneaking keeps a player from walking off an edge it could not step back
+    // up. Shorten the move a little at a time until there is floor.
+    #[total]
+    fn hold_back(&self, place: Vector, v: Vector, ground: bool, stance: Stance) -> Vector {
+        let body = Body::of(place, stance.height);
+        let falls = |dx: Real, dz: Real, by: Real| -> bool {
+            let (a, b) = (body.lo, body.hi);
+            let gap = Body {
+                lo: [a[0] + EPS + dx, a[1] - by - EPS, a[2] + EPS + dz],
+                hi: [b[0] - EPS + dx, a[1], b[2] - EPS + dz],
+            };
+            self.clear(gap, place[1], stance)
+        };
+        if v[1] > 0.0 || !(ground || (stance.fall < STEP && !falls(0.0, 0.0, STEP - stance.fall))) {
+            return v;
+        }
+        let nudge = |d: Real| -> Real {
+            if d.abs() <= 0.05 {
+                0.0
+            } else if d > 0.0 {
+                d - 0.05
+            } else {
+                d + 0.05
+            }
+        };
+        let (mut x, mut z) = (v[0], v[2]);
+        // Enough for any speed the game can reach.
+        for _ in 0..2000 {
+            if x == 0.0 || !falls(x, 0.0, STEP) {
+                break;
+            }
+            x = nudge(x);
+        }
+        for _ in 0..2000 {
+            if z == 0.0 || !falls(0.0, z, STEP) {
+                break;
+            }
+            z = nudge(z);
+        }
+        for _ in 0..2000 {
+            if x == 0.0 || z == 0.0 || !falls(x, z, STEP) {
+                break;
+            }
+            x = nudge(x);
+            z = nudge(z);
+        }
+        [x, v[1], z]
+    }
+
+    // Move by `v`, as far as the blocks allow, and see what that does to it.
+    #[total]
+    fn go(
+        &self,
+        place: Vector,
+        mut v: Vector,
+        ground: bool,
+        pose: Pose,
+        push: Option<Push>,
+        slow: bool,
+        memory: &mut Memory,
+    ) -> Moved {
+        let stance = Stance {
+            height: pose.height(),
+            sneaking: memory.sneaking,
+            fall: memory.fall,
+        };
+        let mut wanted = v;
+        if let Some((aside, up)) = memory.stuck {
+            wanted = [v[0] * aside, v[1] * up, v[2] * aside];
+            v = [0.0; 3];
+            memory.stuck = None;
+        }
+        if memory.sneaking {
+            wanted = self.hold_back(place, wanted, ground, stance);
+        }
+        let d = self.collide(place, stance, ground, wanted);
+        let far = length2(d);
+        let mut end = place;
+        let mut by = [real(0.0); 3];
+        if far > EPS || length2(wanted) - far < EPS {
+            end = [place[0] + d[0], place[1] + d[1], place[2] + d[2]];
+            // The game works this back from the rounded places.
+            by = [end[0] - place[0], end[1] - place[1], end[2] - place[2]];
+        }
+        let hit_x = (wanted[0] - d[0]).abs() >= TOL;
+        let hit_z = (wanted[2] - d[2]).abs() >= TOL;
+        let vertical = wanted[1] != d[1];
+        let grounded = floor_hit(wanted[1], d[1]);
+        self.rest(end, d, grounded, stance, memory);
+
+        if hit_x {
+            v[0] = -v[0] * 0.0;
+        }
+        if hit_z {
+            v[2] = -v[2] * 0.0;
+        }
+        if vertical {
+            v[1] = self.rebound(end, v[1], d[1], grounded, *memory);
+        }
         if !self.odd.is_empty() {
-            return self.gather(body, v, below);
+            let pace = real(self.pace(end, memory.support));
+            v[0] = v[0] * pace;
+            v[2] = v[2] * pace;
         }
-        // Integer cells strictly inside the swept box, X fastest.
-        let from = |lo: Real, v: Real| whole::<i32>((lo + v.min(0.0)).floor());
-        let to = |hi: Real, v: Real| whole::<i32>((hi + v.max(0.0)).ceil());
-        let bottom = whole::<i32>((body.lo[1] + v[1].min(0.0) - below).floor());
-        let mut blocks = Vec::new();
-        for z in from(body.lo[2], v[2])..to(body.hi[2], v[2]) {
-            for y in bottom..to(body.hi[1], v[1]) {
-                for x in from(body.lo[0], v[0])..to(body.hi[0], v[0]) {
-                    if self.contains(x, y, z) {
-                        blocks.push(Piece {
-                            at: [real(x), real(y), real(z)],
-                            shape: None,
-                        });
-                    }
-                }
-            }
+        Moved {
+            place: end,
+            by,
+            wanted,
+            v,
+            grounded,
+            hit: hit_x || hit_z,
+            hard_wall: (hit_x || hit_z) && !minor(push, slow, d),
         }
-        blocks
     }
 
-    // The same with blocks of any shape. Some stick out of their cell, so look
-    // one cell further, though only across the faces of the box.
+    // Vertical speed after hitting a floor or ceiling.
     #[total]
-    fn gather(&self, body: Body, v: Vector, below: Real) -> Vec<Piece<'_>> {
-        let mut lo: Vector = [0.0; 3];
-        let mut hi: Vector = [0.0; 3];
-        for i in 0..3 {
-            lo[i] = body.lo[i] + v[i].min(0.0);
-            hi[i] = body.hi[i] + v[i].max(0.0);
+    fn rebound(&self, place: Vector, vy: Real, dy: Real, floor: bool, memory: Memory) -> Real {
+        // Hitting a ceiling leaves a negative zero.
+        let still = (real(0.0) - vy) * 0.0;
+        if !floor || memory.sneaking || -vy <= 0.08 || self.odd.is_empty() {
+            return still;
         }
-        lo[1] = lo[1] - below;
-        let first = |i: usize| -> i32
-            requires { i < 3 }
-        { whole::<i32>((lo[i] - EPS).floor()).saturating_sub(1) };
-        let last = |i: usize| -> i32
-            requires { i < 3 }
-        { whole::<i32>((hi[i] + EPS).floor()).saturating_add(1) };
-        let (x0, y0, z0) = (first(0), first(1), first(2));
-        let (x1, y1, z1) = (last(0), last(1), last(2));
-        let mut found = Vec::new();
-        for z in z0..=z1 {
-            for y in y0..=y1 {
-                for x in x0..=x1 {
-                    let outside = (x == x0 || x == x1) as u8
-                        + (y == y0 || y == y1) as u8
-                        + (z == z0 || z == z1) as u8;
-                    let at = [real(x), real(y), real(z)];
-                    match self.cell(x, y, z) {
-                        Cell::Air => (),
-                        Cell::Cube => {
-                            let inside = lo[0] < at[0] + 1.0
-                                && hi[0] > at[0]
-                                && lo[1] < at[1] + 1.0
-                                && hi[1] > at[1]
-                                && lo[2] < at[2] + 1.0
-                                && hi[2] > at[2];
-                            if outside == 0 && inside {
-                                found.push(Piece { at, shape: None });
-                            }
-                        }
-                        Cell::Odd(number) => {
-                            if let Some(shape) = self.shape(number) {
-                                if (outside == 0 || (outside == 1 && shape.large))
-                                    && shape.meets(at, lo, hi)
-                                {
-                                    found.push(Piece {
-                                        at,
-                                        shape: Some(shape),
-                                    });
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+        let below = self.underfoot(place, memory.support, 0.20000000298023224);
+        let Some(kind) = self.special(below) else {
+            return still;
+        };
+        if matches!(kind.nature, Nature::Honey) || !(kind.bounce > 0.0) {
+            return still;
         }
-        found
+        let share = dy / vy;
+        (share * 0.08 - vy) * (share * (AIR_FALL - 1.0) + 1.0) * real(kind.bounce)
     }
 
+    // Find the block that holds the player up. Without one, look where the
+    // move started, but only once.
     #[total]
-    fn collide(&self, p: State, v: Vector) -> Vector {
-        let mut body = Body::of(p);
-        let d = body.resolve(v, &self.collect(body, v, 0.0));
-        let landed = floor_hit(v[1], d[1]);
-        if !(p.grounded || landed) || (v[0] == d[0] && v[2] == d[2]) {
-            return d;
+    fn rest(&self, place: Vector, d: Vector, grounded: bool, stance: Stance, memory: &mut Memory) {
+        if self.odd.is_empty() {
+            return;
         }
-        // A player on the ground can step up. This is also how it crosses a
-        // gap, by stepping back up to the floor it left.
-        if landed {
-            body.shift(1, d[1]);
+        if !grounded {
+            memory.floating = false;
+            memory.support = None;
+            return;
         }
-        let blocks = self.collect(body, [v[0], STEP, v[2]], if landed { 0.0 } else { TOL });
-        for height in heights(&blocks, body.lo[1], d[1]) {
-            let mut up = body.resolve([v[0], height, v[2]], &blocks);
-            if horizontal2(up) > horizontal2(d) {
-                up[1] -= p.y - body.lo[1];
-                return up;
-            }
+        let mut sliver = Body::of(place, 0.0);
+        sliver.lo[1] -= 1.0e-6;
+        let mut found = self.support(sliver, place, stance);
+        if found.is_none() && !memory.floating {
+            sliver.shift(0, -d[0]);
+            sliver.shift(2, -d[2]);
+            found = self.support(sliver, place, stance);
         }
-        d
+        memory.support = found;
+        memory.floating = found.is_none();
     }
 }
 
-// A block near the player. Without a shape it is a full cube.
-#[derive(Clone, Copy)]
-struct Piece<'a> {
-    at: Vector,
-    shape: Option<&'a Shape>,
+// Adding to the vertical speed also turns a sideways -0 into 0.
+#[total]
+fn lift(v: Vector, by: Real) -> Vector {
+    [v[0] + 0.0, v[1] + by, v[2] + 0.0]
 }
 
-// Heights worth stepping up to from `low`, lowest first: every grid line of a
-// nearby block within a step, except the one already reached. They are compared
-// as binary32.
 #[total]
-fn heights(blocks: &[Piece<'_>], low: Real, reached: Real) -> Vec<Real> {
-    let mut found = Vec::new();
-    for b in blocks {
-        match b.shape {
-            None => {
-                offer(&mut found, b.at[1] - low, reached);
-                offer(&mut found, b.at[1] + 1.0 - low, reached);
-            }
-            Some(shape) => {
-                for &line in &shape.lines {
-                    offer(&mut found, line + b.at[1] - low, reached);
-                }
-            }
-        }
+fn feet(place: Vector) -> Block {
+    (
+        whole::<i32>(place[0].floor()),
+        whole::<i32>(place[1].floor()),
+        whole::<i32>(place[2].floor()),
+    )
+}
+
+// Strength of a push away from stone.
+#[total]
+fn pace(ground: bool, sprint: bool, grip: Single) -> Real {
+    if !ground {
+        return if sprint {
+            0.025999998673796654
+        } else {
+            0.019999999552965164
+        };
     }
-    found.sort_unstable_by(|a, b| a.order(*b));
-    found
-}
-
-#[total]
-fn offer(found: &mut Vec<Real>, height: Real, reached: Real) {
-    let height = real(single(height));
-    if height >= 0.0
-        && height <= STEP
-        && height != real(single(reached))
-        && !found.iter().any(|&h| h == height)
-    {
-        found.push(height);
+    let speed: Single = if sprint { 0.13000001 } else { 0.1 };
+    if real(grip) > 0.6 {
+        real(speed * (Single::new(0.21600002) / (grip * grip * grip)))
+    } else {
+        real(speed)
     }
 }
 
 #[total]
-fn length2(v: Vector) -> Real {
-    v[0] * v[0] + v[1] * v[1] + v[2] * v[2]
-}
-
-#[total]
-fn horizontal2(v: Vector) -> Real {
-    v[0] * v[0] + v[2] * v[2]
-}
-
-#[total]
-fn minor(push: Option<Push>, d: Vector) -> bool {
+fn minor(push: Option<Push>, slow: bool, d: Vector) -> bool {
     let Push { main, side, both } = match push {
         Some(push) => push,
         None => return false,
     };
-    let f = if both { DIAGONAL } else { FORWARD };
+    let f = match (slow, both) {
+        (true, _) => SNEAK,
+        (false, true) => DIAGONAL,
+        (false, false) => FORWARD,
+    };
     let l: Real = if both { f } else { 0.0 };
     let x = f * main.x + l * side.x;
     let z = f * main.z + l * side.z;
@@ -411,71 +914,4 @@ fn minor(push: Option<Push>, d: Vector) -> bool {
     }
     let cosine = (x * d[0] + z * d[2]) / ((x * x + z * z) * m).sqrt();
     cosine <= 1.0 && cosine >= -1.0 && cosine.acos_nearest() < 0.13962633907794952
-}
-
-#[derive(Clone, Copy)]
-struct Body {
-    lo: Vector,
-    hi: Vector,
-}
-
-impl Body {
-    #[total]
-    fn of(p: State) -> Self {
-        Self {
-            lo: [p.x - HALF, p.y, p.z - HALF],
-            hi: [p.x + HALF, p.y + HEIGHT, p.z + HALF],
-        }
-    }
-
-    #[total]
-    fn shift(&mut self, axis: usize, by: Real)
-        requires { axis < 3 }
-    {
-        self.lo[axis] += by;
-        self.hi[axis] += by;
-    }
-
-    // Move along one axis until something is in the way.
-    #[total]
-    fn slide(&mut self, axis: usize, d: &mut Vector, blocks: &[Piece<'_>])
-        requires { axis < 3 }
-    {
-        if d[axis] == 0.0 {
-            return;
-        }
-        let (j, k) = match axis {
-            0 => (1, 2),
-            1 => (0, 2),
-            _ => (0, 1),
-        };
-        for b in blocks {
-            d[axis] = snap(d[axis]);
-            if d[axis] == 0.0 {
-                break;
-            }
-            if let Some(shape) = b.shape {
-                d[axis] = shape.clip(b.at, self.lo, self.hi, (axis, j, k), d[axis]);
-            } else if overlaps_face(self.lo[j], self.hi[j], b.at[j])
-                && overlaps_face(self.lo[k], self.hi[k], b.at[k])
-            {
-                d[axis] = clip_face(self.lo[axis], self.hi[axis], b.at[axis], d[axis]);
-            }
-        }
-        self.shift(axis, d[axis]);
-    }
-
-    #[total]
-    fn resolve(mut self, mut d: Vector, blocks: &[Piece<'_>]) -> Vector {
-        let z_first = d[0].abs() < d[2].abs();
-        self.slide(1, &mut d, blocks);
-        if z_first {
-            self.slide(2, &mut d, blocks);
-            self.slide(0, &mut d, blocks);
-        } else {
-            self.slide(0, &mut d, blocks);
-            self.slide(2, &mut d, blocks);
-        }
-        d
-    }
 }

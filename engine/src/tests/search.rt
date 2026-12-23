@@ -10,7 +10,11 @@ fn oblique_landing_window() {
     // One view for the whole jump, with only forward held.
     for k in 0..=300 {
         let yaw = single(real(-0.15) * real(k));
-        let mut route = [Input { yaw, keys: RUN }; 12];
+        let mut route = [Input {
+            pitch: 0.0,
+            yaw,
+            keys: RUN,
+        }; 12];
         route[0].keys = JUMP;
         let won = course.reached(follow(&course, SPAWN, &route));
         assert!(won == (182 <= k && k <= 220));
@@ -107,7 +111,17 @@ fn sets_of_players_beat_the_guess() {
     let mut p = SPAWN;
     for t in 0..5 {
         let keys = if t == 0 { JUMP } else { RUN };
-        p = c.world.tick(p, Input { yaw: -10.0, keys }).unwrap();
+        p = c
+            .world
+            .tick(
+                p,
+                Input {
+                    pitch: 0.0,
+                    yaw: -10.0,
+                    keys,
+                },
+            )
+            .unwrap();
     }
     let rest = c.plan(p, 128, 400000, |_, _| ()).unwrap().best.unwrap();
     assert!(rest.len() <= 24 && c.reached(follow(&c, p, &rest)));

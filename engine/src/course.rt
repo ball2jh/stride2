@@ -3,7 +3,7 @@
 use crate::real::{real};
 use crate::movement::{Player, START};
 use crate::rules::spans;
-use crate::shape;
+use crate::kind;
 use crate::world::{Block, World};
 use std::collections::{HashMap, HashSet};
 
@@ -55,7 +55,7 @@ impl Course {
             if kind == "shape" {
                 let name = words.next().ok_or("Expected a shape's name.")?;
                 let number = u16::try_from(shapes.len()).map_err(|_| "Too many shapes.")?;
-                shapes.push(shape::read(&mut words)?);
+                shapes.push(kind::read(&mut words)?);
                 if names.insert(name, number).is_some() {
                     return Err("A shape is defined twice.");
                 }
@@ -109,7 +109,7 @@ impl Course {
             return Err("Two shapes in one place.");
         }
         let world = World::with(blocks, odd, shapes);
-        if !world.fits(START) {
+        if !world.free(START) {
             return Err("Obstructed spawn.");
         }
         Ok(Self::new(world, goal.ok_or("Missing goal.")?))

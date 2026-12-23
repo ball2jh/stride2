@@ -30,6 +30,6 @@ classpath=$(cut -f3 artifacts | paste -sd: -)
 if (($#)); then
     exec "$jdk/bin/java" -cp "classes:$classpath" com.nettarion.stride.oracle.ShapeLines "$@" 2>/dev/null
 fi
-exec "$jdk/bin/java" -Xmx2g -cp "classes:$classpath" com.nettarion.stride.oracle.Check \
+exec "$jdk/bin/java" -Xmx2g ${TRIALS:+-Dtrials=$TRIALS} -cp "classes:$classpath" com.nettarion.stride.oracle.Check \
     "$root/scratch/bazel-bin/evaluation/plan/plan" "$version" \
     "$root/evaluation/challenges"

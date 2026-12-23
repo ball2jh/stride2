@@ -29,8 +29,10 @@ const MOVING: usize = 6;
 const FURTHEST: usize = 1 << (LOOKS - 1);
 
 const IDLE: Input = Input {
+    pitch: 0.0,
     yaw: 0.0,
     keys: Keys {
+        sneak: false,
         ahead: 0,
         strafe: 0,
         sprint: false,

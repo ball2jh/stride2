@@ -51,18 +51,22 @@ fn routes_survive_text() {
     };
     let route = [
         Input {
+            pitch: 0.0,
             yaw: -28.65,
             keys: JUMP,
         },
         Input {
+            pitch: 0.0,
             yaw: -28.65,
             keys: RUN,
         },
         Input {
+            pitch: 0.0,
             yaw: 0.0,
             keys: IDLE,
         },
         Input {
+            pitch: 0.0,
             yaw: 123.45679,
             keys: back,
         },
@@ -71,7 +75,7 @@ fn routes_survive_text() {
     assert!(text == "wrj-28.65,wr,x0,sd123.45679");
     assert!(read_route(&text).unwrap() == route);
     // Order does not matter when reading. The view starts at zero.
-    assert!(read_route("jrw,rw").unwrap() == [Input { yaw: 0.0, keys: JUMP }, Input { yaw: 0.0, keys: RUN }]);
+    assert!(read_route("jrw,rw").unwrap() == [Input { pitch: 0.0, yaw: 0.0, keys: JUMP }, Input { pitch: 0.0, yaw: 0.0, keys: RUN }]);
     assert!(read_route("-").unwrap().is_empty() && write_route(&[]) == "-");
     for text in [
         "",

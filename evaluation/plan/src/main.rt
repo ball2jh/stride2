@@ -1,7 +1,8 @@
 #![targets("x86_64-linux")]
 
 use motion::{
-    read_route, read_state, write_route, write_state, Course, Input, Player, MAX_ROUTE, SPAWN,
+    read_route, read_state, write_memory, write_route, write_state, Course, Input, Player,
+    MAX_ROUTE, SPAWN,
 };
 use std::process::ExitCode;
 
@@ -89,10 +90,7 @@ fn verify(course: &Course, route: &[Input]) -> Result<(), &'static str> {
         if course.reached(player) {
             return Err("Goal reached before the last input.");
         }
-        player = course
-            .world
-            .tick(player, input)
-            .ok_or("Cannot press jump in the air.")?;
+        player = course.world.tick(player, input).ok_or("Invalid angle.")?;
     }
     if !course.reached(player) {
         return Err("Replay missed the goal.");
@@ -101,16 +99,20 @@ fn verify(course: &Course, route: &[Input]) -> Result<(), &'static str> {
     Ok(())
 }
 
-// Tick, position and velocity bits, ground, sprint, hard wall hit and goal.
+// Tick, position and velocity bits, ground, sprint, hard wall hit, goal and
+// what else the game remembers.
 #[unconfined]
 fn replay(course: &Course, from: Player, route: &[Input]) -> Result<(), &'static str> {
     let mut player = from;
     for (t, &input) in route.iter().enumerate() {
-        player = course
-            .world
-            .tick(player, input)
-            .ok_or("Cannot press jump in the air.")?;
-        println!("{} {} {}", t.saturating_add(1), write_state(player), course.reached(player) as u8);
+        player = course.world.tick(player, input).ok_or("Invalid angle.")?;
+        println!(
+            "{} {} {} {}",
+            t.saturating_add(1),
+            write_state(player),
+            course.reached(player) as u8,
+            write_memory(player)
+        );
     }
     Ok(())
 }

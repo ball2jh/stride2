@@ -1,0 +1,201 @@
+//! What a block does to a player: its shape, and anything else that sets it
+//! apart from stone.
+use crate::real::{real, Real, Single};
+use crate::shape::{Part, Shape};
+
+#[derive(Drop)]
+pub struct Kind {
+    pub(crate) shape: Shape,
+    pub(crate) grip: Single,
+    /// Factors on running speed and on jumps.
+    pub(crate) pace: Single,
+    pub(crate) spring: Single,
+    pub(crate) bounce: Single,
+    pub(crate) climb: bool,
+    /// The way a ladder faces, and the ladder an open trapdoor extends.
+    pub(crate) ladder: u8,
+    pub(crate) hatch: u8,
+    pub(crate) fluid: Option<Fluid>,
+    pub(crate) nature: Nature,
+    pub(crate) post: Post,
+    /// Full sides facing north, east, south and west, as flowing water sees
+    /// them, then down.
+    pub(crate) sides: [bool; 5],
+    /// Water itself, not a block holding some.
+    pub(crate) pool: bool,
+    /// Passing through it breaks a fall.
+    pub(crate) soft: bool,
+    /// Keeps water beside it from flowing over it.
+    pub(crate) dam: bool,
+}
+
+/// Blocks with rules of their own.
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) enum Nature {
+    Plain,
+    Slime,
+    Honey,
+    Web,
+    Bush,
+    /// Powder snow, for a player without leather boots.
+    Snow,
+    /// True for a bottom block that nothing holds up.
+    Scaffold(bool),
+    /// A bubble column. True if it pulls down.
+    Bubbles(bool),
+}
+
+/// Tall blocks that count as underfoot even from well above.
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) enum Post {
+    No,
+    Fence,
+    Wall,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct Fluid {
+    pub lava: bool,
+    /// From 1 to 8. A source and falling fluid are both 8.
+    pub amount: u8,
+    pub source: bool,
+}
+
+impl Fluid {
+    #[total]
+    pub(crate) fn falling(self) -> bool {
+        !self.source && self.amount == 8
+    }
+}
+
+pub(crate) const GRIP: Single = 0.6;
+
+impl Kind {
+    fn new(shape: Shape) -> Self {
+        let sides = shape.sides();
+        Self {
+            dam: !shape.parts.is_empty(),
+            shape,
+            grip: GRIP,
+            pace: 1.0,
+            spring: 1.0,
+            bounce: 0.0,
+            climb: false,
+            ladder: 0,
+            hatch: 0,
+            fluid: None,
+            nature: Nature::Plain,
+            post: Post::No,
+            sides,
+            pool: false,
+            soft: false,
+        }
+    }
+
+    // One word after the shape, like `climb` or `grip=0.98`.
+    fn set(&mut self, word: &str) -> Result<(), &'static str> {
+        const UNKNOWN: &str = "Unknown word in a shape.";
+        let (name, value) = word.split_once('=').unwrap_or((word, ""));
+        let number = || -> Result<Single, &'static str> {
+            let n: f32 = value.parse().map_err(|_| UNKNOWN)?;
+            Ok(Single::new(n))
+        };
+        match name {
+            "grip" => self.grip = number()?,
+            "pace" => self.pace = number()?,
+            "spring" => self.spring = number()?,
+            "bounce" => self.bounce = number()?,
+            "climb" => self.climb = true,
+            "ladder" => self.ladder = compass(value).ok_or(UNKNOWN)?,
+            "hatch" => self.hatch = compass(value).ok_or(UNKNOWN)?,
+            "water" | "lava" => {
+                self.fluid = Some(Fluid {
+                    lava: name == "lava",
+                    source: value == "source",
+                    amount: match value {
+                        "source" | "falling" => 8,
+                        _ => value
+                            .parse()
+                            .ok()
+                            .filter(|n| (1..8).contains(n))
+                            .ok_or(UNKNOWN)?,
+                    },
+                });
+            }
+            "soft" => self.soft = true,
+            "pool" => self.pool = true,
+            "slime" => self.nature = Nature::Slime,
+            "honey" => self.nature = Nature::Honey,
+            "web" => self.nature = Nature::Web,
+            "bush" => self.nature = Nature::Bush,
+            "snow" => self.nature = Nature::Snow,
+            "scaffold" => self.nature = Nature::Scaffold(value == "bottom"),
+            "bubbles" => self.nature = Nature::Bubbles(value == "down"),
+            "fence" => self.post = Post::Fence,
+            "wall" => self.post = Post::Wall,
+            "sides" => {
+                for (side, letter) in self.sides.iter_mut().zip(['n', 'e', 's', 'w', 'd']) {
+                    *side = value.contains(letter);
+                }
+            }
+            "dam" => self.dam = value != "no",
+            _ => return Err(UNKNOWN),
+        }
+        Ok(())
+    }
+}
+
+fn compass(value: &str) -> Option<u8> {
+    match value {
+        "north" => Some(1),
+        "east" => Some(2),
+        "south" => Some(3),
+        "west" => Some(4),
+        _ => None,
+    }
+}
+
+fn numbers(text: &str) -> Result<Vec<Real>, &'static str> {
+    let mut all = Vec::new();
+    for word in text.split(',') {
+        let value: f64 = word.parse().map_err(|_| "Invalid size.")?;
+        if !(-16.0..=32.0).contains(&value) {
+            return Err("Expected sizes within a block of the cell.");
+        }
+        all.push(real(value) / 16.0);
+    }
+    Ok(all)
+}
+
+/// Read `LINES BOX... WORD...`. LINES are the heights of the shape's grid
+/// lines, or `-` if nothing is solid. A BOX is its lowest then highest corner.
+/// Both are in sixteenths of a block. A WORD says how it differs from stone.
+pub(crate) fn read<'a, I: Iterator<Item = &'a str>>(words: &mut I) -> Result<Kind, &'static str> {
+    let lines = match words.next().ok_or("Expected grid lines.")? {
+        "-" => Vec::new(),
+        text => numbers(text)?,
+    };
+    let mut parts = Vec::new();
+    let mut rest = Vec::new();
+    while let Some(word) = words.next() {
+        if word.starts_with(|c: char| c.is_ascii_alphabetic()) {
+            rest.push(word);
+            continue;
+        }
+        let [a, b, c, d, e, f] = numbers(word)?[..] else {
+            return Err("Expected six sizes in a box.");
+        };
+        if a >= d || b >= e || c >= f {
+            return Err("Expected the lowest corner first.");
+        }
+        parts.push(Part {
+            lo: [a, b, c],
+            hi: [d, e, f],
+        });
+    }
+    let mut kind = Kind::new(Shape::new(parts, lines));
+    for word in rest {
+        kind.set(word)?;
+    }
+    Ok(kind)
+}

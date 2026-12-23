@@ -87,12 +87,14 @@ fn every_player_is_in_some_set() {
             yaw += real(30.0) * dice.roll();
             left = left.minus(1);
             let keys = Keys {
+                sneak: false,
                 ahead: 1,
                 strafe: (dice.roll() > 0.0) as i8,
                 sprint: true,
                 jump: grounded && dice.roll() > 0.3,
             };
             (left > 0).then_some(Input {
+                pitch: 0.0,
                 yaw: single(yaw),
                 keys,
             })
@@ -114,6 +116,7 @@ fn a_blocked_jump_keeps_its_push() {
     // A hair off straight, so that no speed is exactly zero.
     let (count, found) = track(&course, |_| {
         inputs.next().map(|i| Input {
+            pitch: 0.0,
             yaw: single(real(i.yaw) + 0.01),
             keys: i.keys,
         })

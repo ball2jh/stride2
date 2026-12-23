@@ -18,6 +18,11 @@ wr10=wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
 flying=$("$plan" "$courses/turn.course" --replay "wrj-10,war35,war,war,war" | tail -1 | cut -d' ' -f2-10 | tr ' ' ,)
 route=$("$plan" "$courses/turn.course" --from "$flying" --limit 100000 | sed -n 's/^route .*--replay //p' | tail -1)
 "$plan" "$courses/turn.course" --from "$flying" --replay "$route" | awk 'END {exit !$11}'
+# With the last word too, the rest of a replay is the same to the last bit.
+held="wrj-10,warc35,warcj,sac,wj,warcj,wrj/20,wr"
+half=$("$plan" "$courses/turn.course" --replay "$held" | awk 'NR==4 {print $2,$3,$4,$5,$6,$7,$8,$9,$10,$12}')
+diff <("$plan" "$courses/turn.course" --replay "$held" | tail -4 | cut -d' ' -f2-) \
+    <("$plan" "$courses/turn.course" --from "$half" --replay "wj35,warcj,wrj/20,wr" | cut -d' ' -f2-)
 
 # Verification needs only the course and the route.
 [[ $("$plan" "$oblique" --verify "wrj-28.65,wr,$wr10") == 'conditional flat lower 12 upper 12 gap 0' ]]
@@ -30,7 +35,7 @@ jump=wrj-31.95,wr,$wr10
 "$plan" "$oblique" --verify "$jump"
 if "$plan" "$courses/bridge.course" --verify "$jump"; then exit 1; fi
 
-for args in "--limit" "--horizon 4097" "--replay w --limit 5" "--limit 5 --replay w" "--grid" "--replay wrj,wrj" "--replay ws"; do
+for args in "--limit" "--horizon 4097" "--replay w --limit 5" "--limit 5 --replay w" "--grid" "--replay wr/91" "--replay ws"; do
     if "$plan" "$oblique" $args; then exit 1; fi
 done
 
