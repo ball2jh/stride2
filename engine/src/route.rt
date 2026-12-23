@@ -3,7 +3,8 @@
 //! Routes as text, one comma-separated entry per tick. Each lists the held
 //! keys, then a view angle in degrees if it changed, as in `wrj-28.65,wr`.
 //! The view starts at 0. An `x` holds no keys and `-` is an empty route.
-use crate::movement::{Input, Keys};
+use crate::movement::{Input, Keys, Player, State};
+use crate::real::Real;
 use crate::search::MAX_ROUTE;
 
 const KEYS: &[u8] = b"wsadrj";
@@ -89,4 +90,53 @@ pub fn read_route(text: &str) -> Result<Vec<Input>, &'static str> {
         route.push(Input { yaw, keys });
     }
     Ok(route)
+}
+
+/// A player as text: the bits of position and velocity as signed integers, then
+/// ground, sprint and hard wall hit as 0 or 1.
+pub fn write_state(player: Player) -> String {
+    let p = player.motion;
+    let mut text = String::new();
+    for value in [p.x, p.y, p.z, p.vx, p.vy, p.vz] {
+        text.push_str(&(value.to_bits() as i64).to_string());
+        text.push(' ');
+    }
+    for (i, flag) in [p.grounded, player.sprinting, player.hard_wall].into_iter().enumerate() {
+        if i > 0 {
+            text.push(' ');
+        }
+        text.push(if flag { '1' } else { '0' });
+    }
+    text
+}
+
+/// Read a state back, with commas or spaces between its nine numbers.
+pub fn read_state(text: &str) -> Result<Player, &'static str> {
+    let mut numbers = Vec::new();
+    for word in text.split(|c: char| c == ',' || c.is_whitespace()) {
+        if !word.is_empty() {
+            numbers.push(word.parse::<i64>().map_err(|_| "Invalid state.")?);
+        }
+    }
+    let [x, y, z, vx, vy, vz, grounded, sprinting, hard_wall] = numbers[..] else {
+        return Err("Expected nine numbers in a state.");
+    };
+    let real = |bits: i64| Real::new(f64::from_bits(bits as u64));
+    let motion = State {
+        x: real(x),
+        y: real(y),
+        z: real(z),
+        vx: real(vx),
+        vy: real(vy),
+        vz: real(vz),
+        grounded: grounded != 0,
+    };
+    if [x, y, z, vx, vy, vz].iter().any(|&bits| !f64::from_bits(bits as u64).is_finite()) {
+        return Err("Invalid state.");
+    }
+    Ok(Player {
+        motion,
+        sprinting: sprinting != 0,
+        hard_wall: hard_wall != 0,
+    })
 }

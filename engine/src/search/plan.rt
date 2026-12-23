@@ -6,6 +6,7 @@
 //! never builds up. The plan sometimes wants a weaker push than any key
 //! gives. Then try real pushes, turned either way so that the useful part
 //! stays the same, and take the first that leaves the rest possible.
+use crate::real::{real, single, Functions, Real};
 use crate::course::Course;
 use crate::movement::{Input, Keys, Player};
 use crate::reach::{Drive, Limit, Precision, Solver};
@@ -14,9 +15,9 @@ use crate::sets::{Explorer, Push, Set};
 use super::refine::VISITS;
 
 // Limits get easier to meet, as rounding eats into the margin planned for.
-const TRIES: [(f64, f64); 3] = [(8e-5, 1.0003), (3e-5, 1.0006), (5e-6, 1.002)];
+const TRIES: [(Real, Real); 3] = [(8e-5, 1.0003), (3e-5, 1.0006), (5e-6, 1.002)];
 
-const AIMS: [[f64; 4]; 6] = [
+const AIMS: [[Real; 4]; 6] = [
     [1.0, 0.0, 0.0, 0.0],
     [-1.0, 0.0, 0.0, 0.0],
     [0.0, 1.0, 0.0, 0.0],
@@ -25,7 +26,7 @@ const AIMS: [[f64; 4]; 6] = [
     [-0.7, -0.7, -1.0, -1.0],
 ];
 
-fn precision(margin: f64) -> Precision {
+fn precision(margin: Real) -> Precision {
     Precision {
         margin,
         smooth: 1e-4,
@@ -88,7 +89,7 @@ fn follow(
     from: Player,
     explorer: &Explorer,
     set: &Set,
-    aim: [f64; 4],
+    aim: [Real; 4],
     solver: &mut Solver,
     steps: &mut u64,
 ) -> Option<Vec<Input>> {
@@ -100,7 +101,7 @@ fn follow(
             return None;
         }
         let p = player.motion;
-        let remaining = |after: usize, place: [f64; 2], speed: [f64; 2], slack: f64| Drive {
+        let remaining = |after: usize, place: [Real; 2], speed: [Real; 2], slack: Real| Drive {
             push: whole.push[after..].iter().map(|s| s * slack).collect(),
             drag: whole.drag[after..].to_vec(),
             place,
@@ -120,7 +121,7 @@ fn follow(
         let choices = realistic(push, wanted);
         let strength = push.strength();
         let mut chosen = None;
-        if wanted[0].hypot(wanted[1]) < 0.998 * strength && t + 1 < set.pushes.len() {
+        if wanted[0].hypot(wanted[1]) < real(0.998) * strength && t + 1 < set.pushes.len() {
             let after = rest(&set.limits, t + 1);
             solver.load(&after, 2e-5);
             for &(input, real) in &choices {
@@ -155,7 +156,7 @@ fn follow(
 }
 
 // Inputs close to the push we want, nearest first, with what each really does.
-fn realistic(push: Push, wanted: [f64; 2]) -> Vec<(Input, [f64; 2])> {
+fn realistic(push: Push, wanted: [Real; 2]) -> Vec<(Input, [Real; 2])> {
     let want = wanted[0].hypot(wanted[1]);
     let toward = wanted[1].atan2(wanted[0]);
     let speed = |sprint: bool| Push {
@@ -166,7 +167,7 @@ fn realistic(push: Push, wanted: [f64; 2]) -> Vec<(Input, [f64; 2])> {
     .strength();
     // Keys, their strength, and how far the push turns from the view.
     let mut keys = Vec::new();
-    let mut offer = |ahead: i8, strafe: i8, strength: f64, turn: f64| {
+    let mut offer = |ahead: i8, strafe: i8, strength: Real, turn: Real| {
         let held = Keys {
             ahead,
             strafe,
@@ -176,7 +177,7 @@ fn realistic(push: Push, wanted: [f64; 2]) -> Vec<(Input, [f64; 2])> {
         keys.push((held, strength, turn));
     };
     if push.jump && push.sprint {
-        let along = 0.2 + DIAGONAL * speed(true);
+        let along = real(0.2) + DIAGONAL * speed(true);
         let across = DIAGONAL * speed(true);
         offer(1, 0, push.strength(), 0.0);
         offer(1, 1, along.hypot(across), across.atan2(along).to_degrees());
@@ -189,30 +190,30 @@ fn realistic(push: Push, wanted: [f64; 2]) -> Vec<(Input, [f64; 2])> {
     let mut all = Vec::new();
     for (keys, strength, turn) in keys {
         let near = strength <= want * 1.001 || strength == 0.0;
-        let swing = if near { 0.0 } else { (want / strength).acos() };
+        let swing: Real = if near { 0.0 } else { (want / strength).acos() };
         for swing in if near {
-            vec![0.0]
+            vec![real(0.0)]
         } else {
             vec![swing, -swing, 0.0]
         } {
             let a = toward + swing;
-            let real = [strength * a.cos(), strength * a.sin()];
-            let miss = (real[0] - wanted[0]).hypot(real[1] - wanted[1]);
-            let yaw = (-real[0]).atan2(real[1]).to_degrees() + turn;
+            let made = [strength * a.cos(), strength * a.sin()];
+            let miss = (made[0] - wanted[0]).hypot(made[1] - wanted[1]);
+            let yaw = (-made[0]).atan2(made[1]).to_degrees() + turn;
             let input = Input {
-                yaw: yaw as f32,
+                yaw: single(yaw),
                 keys,
             };
             all.push((
-                (strength - want).abs() > 0.002 * push.strength(),
+                (strength - want).abs() > real(0.002) * push.strength(),
                 miss,
                 input,
-                real,
+                made,
             ));
         }
     }
-    all.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
+    all.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.order(b.1)));
     all.into_iter()
-        .map(|(_, _, input, real)| (input, real))
+        .map(|(_, _, input, made)| (input, made))
         .collect()
 }

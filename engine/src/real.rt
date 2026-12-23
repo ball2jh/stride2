@@ -1,0 +1,153 @@
+//! The engine's numbers. A `Real` is a binary64 float that may be a NaN, so
+//! its arithmetic needs no proof that it isn't one, and gives exactly the
+//! results of Java's `double`. Casts say what they do: `whole` drops the
+//! fraction and stops at the ends of its type, like Java's `(int)`.
+use std::cmp::Ordering;
+use std::num::casts::FloatCast;
+use std::num::MaybeNan;
+
+pub type Real = MaybeNan<f64>;
+
+pub(crate) const PI: Real = 3.141592653589793;
+const ONE: Real = 1.0;
+pub(crate) const INFINITY: Real = ONE / 0.0;
+
+/// Anything with a nearest binary64.
+pub(crate) trait Number {
+    fn real(self) -> Real;
+}
+
+macro_rules! numbers {
+    ($($T:ident)*) => {$(
+        impl Number for $T {
+            #[inline]
+            #[total]
+            fn real(self) -> Real {
+                FloatCast::cast(self)
+            }
+        }
+    )*};
+}
+
+numbers!(i8 u8 i32 u32 i64 u64 usize);
+
+impl Number for f64 {
+    #[inline]
+    #[total]
+    fn real(self) -> Real {
+        Real::new(self)
+    }
+}
+
+impl Number for f32 {
+    #[inline]
+    #[total]
+    fn real(self) -> Real {
+        Real::from(MaybeNan::<f32>::new(self))
+    }
+}
+
+#[inline]
+#[total]
+pub(crate) fn real<T: Number>(value: T) -> Real {
+    value.real()
+}
+
+#[inline]
+#[total]
+pub(crate) fn whole<T>(value: Real) -> T
+    where Real: FloatCast<T>
+{
+    FloatCast::cast(value)
+}
+
+/// The nearest binary32.
+#[inline]
+#[total]
+pub(crate) fn single(value: Real) -> f32 {
+    let narrow: MaybeNan<f32> = FloatCast::cast(value);
+    f32::from_bits(narrow.to_bits())
+}
+
+#[inline]
+#[total]
+fn plain(value: Real) -> f64 {
+    f64::from_bits(value.to_bits())
+}
+
+/// Functions that the library has only for plain floats.
+pub(crate) trait Functions {
+    fn sin(self) -> Self;
+    fn cos(self) -> Self;
+    fn acos(self) -> Self;
+    fn acos_nearest(self) -> Self;
+    fn atan2(self, x: Self) -> Self;
+    fn hypot(self, other: Self) -> Self;
+    fn to_degrees(self) -> Self;
+    fn to_radians(self) -> Self;
+    fn rem_euclid(self, other: Self) -> Self;
+    fn order(self, other: Self) -> Ordering;
+}
+
+impl Functions for Real {
+    #[inline]
+    #[total]
+    fn sin(self) -> Self {
+        Real::new(plain(self).sin())
+    }
+
+    #[inline]
+    #[total]
+    fn cos(self) -> Self {
+        Real::new(plain(self).cos())
+    }
+
+    #[inline]
+    #[total]
+    fn acos(self) -> Self {
+        Real::new(plain(self).acos())
+    }
+
+    #[inline]
+    #[total]
+    fn acos_nearest(self) -> Self {
+        Real::new(plain(self).acos_nearest())
+    }
+
+    #[inline]
+    #[total]
+    fn atan2(self, x: Self) -> Self {
+        Real::new(plain(self).atan2(plain(x)))
+    }
+
+    #[inline]
+    #[total]
+    fn hypot(self, other: Self) -> Self {
+        Real::new(plain(self).hypot(plain(other)))
+    }
+
+    #[inline]
+    #[total]
+    fn to_degrees(self) -> Self {
+        Real::new(plain(self).to_degrees())
+    }
+
+    #[inline]
+    #[total]
+    fn to_radians(self) -> Self {
+        Real::new(plain(self).to_radians())
+    }
+
+    #[inline]
+    #[total]
+    fn rem_euclid(self, other: Self) -> Self {
+        Real::new(plain(self).rem_euclid(plain(other)))
+    }
+
+    /// Every pair of numbers has an order, with zeros told apart.
+    #[inline]
+    #[total]
+    fn order(self, other: Self) -> Ordering {
+        plain(self).total_cmp(&plain(other))
+    }
+}

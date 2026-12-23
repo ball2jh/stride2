@@ -14,6 +14,8 @@
 //! Curvature comes from carrying a small covariance forward through the same
 //! ticks, so a Newton step costs one pass over the route.
 
+use crate::real::{real, Real};
+
 /// Something every member of a set must do.
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) enum Limit {
@@ -21,8 +23,8 @@ pub(crate) enum Limit {
     Side {
         axis: usize,
         tick: usize,
-        sign: f64,
-        bound: f64,
+        sign: Real,
+        bound: Real,
     },
     /// During the move ending at `tick`, this axis moves by at least
     /// `small` times the other, going the way `big` points. Collisions
@@ -30,33 +32,33 @@ pub(crate) enum Limit {
     Lead {
         axis: usize,
         tick: usize,
-        big: f64,
-        small: f64,
+        big: Real,
+        small: Real,
     },
 }
 
 /// Strongest push and drag of each tick, from a starting place and speed.
 pub(crate) struct Drive {
-    pub push: Vec<f64>,
-    pub drag: Vec<f64>,
-    pub place: [f64; 2],
-    pub speed: [f64; 2],
+    pub push: Vec<Real>,
+    pub drag: Vec<Real>,
+    pub place: [Real; 2],
+    pub speed: [Real; 2],
 }
 
 #[derive(Clone, Copy)]
 pub(crate) struct Reach {
-    pub value: f64,
+    pub value: Real,
     /// Place and speed of a member that reaches it.
-    pub end: [f64; 4],
-    pub first: [f64; 2],
+    pub end: [Real; 4],
+    pub first: [Real; 2],
 }
 
 /// How exactly to solve. Limits hold with `margin` to spare.
 #[derive(Clone, Copy)]
 pub(crate) struct Precision {
-    pub margin: f64,
-    pub smooth: f64,
-    pub tight: f64,
+    pub margin: Real,
+    pub smooth: Real,
+    pub tight: Real,
 }
 
 pub(crate) const PLANNING: Precision = Precision {
@@ -70,7 +72,7 @@ pub(crate) const PLANNING: Precision = Precision {
 struct Term {
     tick: usize,
     axis: usize,
-    weight: f64,
+    weight: Real,
 }
 
 const NOTHING: Term = Term {
@@ -82,7 +84,7 @@ const NOTHING: Term = Term {
 struct Priced {
     terms: [Term; 4],
     count: usize,
-    bound: f64,
+    bound: Real,
 }
 
 // The common case, kept small: one place on one side of a line.
@@ -90,11 +92,11 @@ struct Priced {
 struct Single {
     tick: u32,
     axis: u32,
-    sign: f64,
-    bound: f64,
+    sign: Real,
+    bound: Real,
 }
 
-fn priced(limit: Limit, margin: f64) -> Priced {
+fn priced(limit: Limit, margin: Real) -> Priced {
     match limit {
         Limit::Side {
             axis,
@@ -130,7 +132,7 @@ fn priced(limit: Limit, margin: f64) -> Priced {
                     term(tick - 1, 1 - axis, -small),
                 ],
                 count: 4,
-                bound: -0.1 * margin,
+                bound: -real(0.1) * margin,
             }
         }
     }
@@ -138,7 +140,7 @@ fn priced(limit: Limit, margin: f64) -> Priced {
 
 // Covariance of place and speed as each push turns: place xx xz zz, then
 // place by speed xx xz zx zz.
-type Spread = [f64; 7];
+type Spread = [Real; 7];
 
 /// Working memory, kept between problems.
 pub(crate) struct Solver {
@@ -147,16 +149,16 @@ pub(crate) struct Solver {
     limits: Vec<Priced>,
     // Limits before this index have a single term, repeated in `singles`.
     singles: Vec<Single>,
-    wants: Vec<[f64; 2]>,
-    size: Vec<f64>,
-    price: Vec<[f64; 2]>,
-    place: Vec<[f64; 2]>,
+    wants: Vec<[Real; 2]>,
+    size: Vec<Real>,
+    price: Vec<[Real; 2]>,
+    place: Vec<[Real; 2]>,
     spread: Vec<Spread>,
     ticks: Vec<usize>,
-    carry: Vec<f64>,
-    curve: Vec<f64>,
-    factor: Vec<f64>,
-    step: Vec<f64>,
+    carry: Vec<Real>,
+    curve: Vec<Real>,
+    factor: Vec<Real>,
+    step: Vec<Real>,
 }
 
 impl Solver {
@@ -178,7 +180,7 @@ impl Solver {
         }
     }
 
-    pub(crate) fn load(&mut self, limits: &[Limit], margin: f64) {
+    pub(crate) fn load(&mut self, limits: &[Limit], margin: Real) {
         self.limits.clear();
         self.singles.clear();
         for &limit in limits {
@@ -207,14 +209,14 @@ impl Solver {
 
     // The dual value at these prices. Leaves the price each push meets in
     // `wants` and its smoothed length in `size`.
-    fn dual(&mut self, drive: &Drive, toward: [f64; 4], prices: &[f64], smooth: f64) -> f64 {
+    fn dual(&mut self, drive: &Drive, toward: [Real; 4], prices: &[Real], smooth: Real) -> Real {
         let n = drive.push.len();
         self.work += n as u64;
         self.price.clear();
         self.price.resize(n + 1, [0.0; 2]);
         self.wants.resize(n, [0.0; 2]);
         self.size.resize(n, 0.0);
-        let mut total = 0.0;
+        let mut total: Real = 0.0;
         for (i, &p) in prices.iter().enumerate() {
             if p > 0.0 {
                 let limit = &self.limits[i];
@@ -244,7 +246,7 @@ impl Solver {
     }
 
     // Follow the pushes these prices ask for.
-    fn follow(&mut self, drive: &Drive) -> [f64; 4] {
+    fn follow(&mut self, drive: &Drive) -> [Real; 4] {
         let [mut x, mut z] = drive.place;
         let [mut vx, mut vz] = drive.speed;
         self.place.clear();
@@ -264,9 +266,9 @@ impl Solver {
 
     // How places at different ticks move together when the pushes turn.
     fn bend(&mut self, drive: &Drive, active: &[usize]) {
-        let mut a = [0.0f64; 3];
-        let mut b = [0.0f64; 4];
-        let mut c = [0.0f64; 3];
+        let mut a = [real(0.0); 3];
+        let mut b = [real(0.0); 4];
+        let mut c = [real(0.0); 3];
         self.spread.clear();
         self.spread.push([0.0; 7]);
         for t in 0..drive.push.len() {
@@ -275,12 +277,12 @@ impl Solver {
                 self.wants[t][0] / self.size[t],
                 self.wants[t][1] / self.size[t],
             );
-            c[0] += k * (1.0 - hx * hx);
+            c[0] += k * (real(1.0) - hx * hx);
             c[1] -= k * hx * hz;
-            c[2] += k * (1.0 - hz * hz);
-            a[0] += 2.0 * b[0] + c[0];
+            c[2] += k * (real(1.0) - hz * hz);
+            a[0] += real(2.0) * b[0] + c[0];
             a[1] += b[1] + b[2] + c[1];
-            a[2] += 2.0 * b[3] + c[2];
+            a[2] += real(2.0) * b[3] + c[2];
             let g = drive.drag[t];
             b = [
                 g * (b[0] + c[0]),
@@ -305,7 +307,7 @@ impl Solver {
         self.carry.clear();
         self.carry.resize(m * m, 0.0);
         for i in 0..m {
-            let (mut far, mut speed) = (0.0, 1.0);
+            let (mut far, mut speed) = (real(0.0), real(1.0));
             let mut j = i;
             for t in self.ticks[i]..self.ticks[m - 1] {
                 far += speed;
@@ -321,7 +323,7 @@ impl Solver {
         self.curve.resize(k * k, 0.0);
         for i in 0..k {
             for j in 0..=i {
-                let mut sum = 0.0;
+                let mut sum: Real = 0.0;
                 let (p, q) = (&self.limits[active[i]], &self.limits[active[j]]);
                 for u in &p.terms[..p.count] {
                     for v in &q.terms[..q.count] {
@@ -334,7 +336,7 @@ impl Solver {
         }
     }
 
-    fn together(&self, u: Term, v: Term) -> f64 {
+    fn together(&self, u: Term, v: Term) -> Real {
         let (u, v) = if u.tick <= v.tick { (u, v) } else { (v, u) };
         let s = &self.spread[u.tick];
         let same = s[u.axis + v.axis];
@@ -348,14 +350,14 @@ impl Solver {
 
     // Minimize the local quadratic model while every price stays at zero or
     // above. Clipping a free Newton step instead zigzags between limits.
-    fn newton(&mut self, active: &[usize], prices: &[f64], slope: &[f64]) {
+    fn newton(&mut self, active: &[usize], prices: &[Real], slope: &[Real]) {
         let k = active.len();
-        let mut top = 1e-12f64;
+        let mut top: Real = 1e-12;
         for i in 0..k {
             top = top.max(self.curve[i * k + i]);
         }
         for i in 0..k {
-            self.curve[i * k + i] += 1e-7 * self.curve[i * k + i] + 1e-9 * top;
+            self.curve[i * k + i] += real(1e-7) * self.curve[i * k + i] + real(1e-9) * top;
         }
         let mut pinned = vec![false; k];
         self.step.clear();
@@ -370,7 +372,7 @@ impl Solver {
             let m = free.len();
             self.factor.clear();
             self.factor.resize(m * m, 0.0);
-            let mut y = vec![0.0; m];
+            let mut y = vec![real(0.0); m];
             for i in 0..m {
                 let mut s = -slope[active[free[i]]];
                 for j in 0..k {
@@ -384,7 +386,7 @@ impl Solver {
                         h -= self.factor[i * m + c] * self.factor[j * m + c];
                     }
                     self.factor[i * m + j] = if i == j {
-                        h.max(1e-10 * top).sqrt()
+                        h.max(real(1e-10) * top).sqrt()
                     } else {
                         h / self.factor[j * m + j]
                     };
@@ -400,7 +402,7 @@ impl Solver {
                 }
                 y[i] /= self.factor[i * m + i];
             }
-            let mut worst = -1e-12;
+            let mut worst: Real = -1e-12;
             let mut change = None;
             for i in 0..m {
                 self.step[free[i]] = y[i];
@@ -414,7 +416,7 @@ impl Solver {
                 pinned[i] = true;
                 continue;
             }
-            let mut least = -1e-9;
+            let mut least: Real = -1e-9;
             for i in 0..k {
                 if pinned[i] {
                     let mut s = slope[active[i]];
@@ -439,30 +441,30 @@ impl Solver {
     pub(crate) fn furthest(
         &mut self,
         drive: &Drive,
-        toward: [f64; 4],
+        toward: [Real; 4],
         how: Precision,
     ) -> Option<Reach> {
         let m = self.limits.len();
-        let mut prices = vec![0.0; m];
-        let mut trial = vec![0.0; m];
-        let mut slope = vec![0.0; m];
+        let mut prices = vec![real(0.0); m];
+        let mut trial = vec![real(0.0); m];
+        let mut slope = vec![real(0.0); m];
         let mut active = Vec::new();
         // No member can do worse than pushing the wrong way throughout. Prices
         // that promise less than that show there is no member.
         let mut worst = self.dual(drive, toward, &prices, 0.0);
         for t in 0..drive.push.len() {
-            worst -= 2.0 * drive.push[t] * self.size[t];
+            worst -= real(2.0) * drive.push[t] * self.size[t];
         }
         let mut smooth = how.smooth.max(0.1);
         let mut value = self.dual(drive, toward, &prices, smooth);
-        let mut end = [0.0; 4];
+        let mut end = [real(0.0); 4];
         for _ in 0..200 {
             if value < worst - 1e-9 {
                 return None;
             }
             end = self.follow(drive);
             active.clear();
-            let mut error = 0.0f64;
+            let mut error = real(0.0);
             let mut broken = [(how.tight.min(5e-6), usize::MAX); 4];
             self.work += self.limits.len() as u64 / 4;
             for (i, one) in self.singles.iter().enumerate() {
@@ -506,18 +508,18 @@ impl Solver {
                 if !rough {
                     break;
                 }
-                smooth = how.smooth.max(0.03 * smooth);
+                smooth = how.smooth.max(real(0.03) * smooth);
                 value = self.dual(drive, toward, &prices, smooth);
                 continue;
             }
             self.bend(drive, &active);
             self.work += (drive.push.len() + active.len() * active.len()) as u64;
             self.newton(&active, &prices, &slope);
-            let mut scale = 1.0;
+            let mut scale: Real = 1.0;
             let mut moved = false;
             for _ in 0..40 {
                 trial.copy_from_slice(&prices);
-                let mut promise = 0.0;
+                let mut promise: Real = 0.0;
                 for (j, &i) in active.iter().enumerate() {
                     trial[i] = (prices[i] + scale * self.step[j]).max(0.0);
                     promise += slope[i] * (trial[i] - prices[i]);
@@ -526,7 +528,7 @@ impl Solver {
                     break;
                 }
                 let next = self.dual(drive, toward, &trial, smooth);
-                if next <= value + 1e-4 * promise + 1e-14 * value.abs() {
+                if next <= value + real(1e-4) * promise + real(1e-14) * value.abs() {
                     core::mem::swap(&mut prices, &mut trial);
                     value = next;
                     moved = true;
@@ -538,7 +540,7 @@ impl Solver {
                 if !rough {
                     break;
                 }
-                smooth = how.smooth.max(0.03 * smooth);
+                smooth = how.smooth.max(real(0.03) * smooth);
                 value = self.dual(drive, toward, &prices, smooth);
             }
         }
@@ -547,7 +549,7 @@ impl Solver {
             return None;
         }
         self.dual(drive, toward, &prices, how.smooth);
-        let mut first = [0.0; 2];
+        let mut first = [real(0.0); 2];
         if !drive.push.is_empty() {
             let k = drive.push[0] / self.size[0];
             first = [k * self.wants[0][0], k * self.wants[0][1]];

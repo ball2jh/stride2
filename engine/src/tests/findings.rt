@@ -2,6 +2,7 @@
 
 //! Surprising movement, each pinned by the smallest pair that shows it.
 //! FINDINGS.md explains why. Minecraft 26.4.1 agreed with every trace.
+use crate::real::{real};
 use super::{advance, hold, run, IDLE};
 use crate::{Block, Course, World, SPAWN};
 
@@ -46,7 +47,7 @@ fn impact(shift: i32, word: &str) -> bool {
     let blocks: Vec<Block> = [at(0, 0, 0), at(3, -1, 0), at(4, 0, 0), at(3, 0, 2)].to_vec();
     let c = Course::new(World::new(blocks), at(3, 0, 2));
     let mut p = SPAWN;
-    p.motion.x += shift as f64;
+    p.motion.x += real(shift);
     c.reached(run(&c, p, word))
 }
 

@@ -4,7 +4,7 @@
 //! tick: state in, keys out, with the ticks left if it knows and whether the
 //! player was somewhere unexpected. `practice` plays the game itself, so a run can be
 //! repeated exactly. There each search is assumed to take all the time it has.
-use motion::{Course, Input, Job, Pilot, Player, State, SPAWN, write_route};
+use motion::{read_state, write_route, Course, Input, Job, Pilot, Real, SPAWN};
 use std::io::Write;
 use std::process::ExitCode;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
@@ -77,7 +77,7 @@ fn live(course: &Course, rate: u64) -> Result<(), &'static str> {
             {
                 return Ok(());
             }
-            let player = state(&line)?;
+            let player = read_state(&line)?;
             let pilot = pilot.get_or_insert_with(|| Pilot::new(course, player));
             let surprised = !pilot.see(player);
             for (job, route) in found.lock().unwrap().drain(..) {
@@ -107,7 +107,7 @@ fn live(course: &Course, rate: u64) -> Result<(), &'static str> {
 }
 
 // Sideways speed added every so many ticks, in a direction that keeps changing.
-const SHOVE: f64 = 0.1;
+const SHOVE: Real = 0.1;
 
 fn practice(course: &Course, pace: u64, shove: usize) -> Result<(), &'static str> {
     let mut player = SPAWN;
@@ -149,8 +149,8 @@ fn practice(course: &Course, pace: u64, shove: usize) -> Result<(), &'static str
             .ok_or("Jumped in the air.")?;
         if shove > 0 && route.len() % shove == 0 && !course.reached(player) {
             let angle = route.len() as f64 * 2.4;
-            player.motion.vx += SHOVE * angle.sin();
-            player.motion.vz += SHOVE * angle.cos();
+            player.motion.vx += SHOVE * Real::new(angle.sin());
+            player.motion.vz += SHOVE * Real::new(angle.cos());
             shoves += 1;
         }
     }
@@ -159,31 +159,4 @@ fn practice(course: &Course, pace: u64, shove: usize) -> Result<(), &'static str
         println!("--replay {}", write_route(&route));
     }
     Ok(())
-}
-
-// Position and velocity bits, then ground, sprint and hard wall hit.
-fn state(text: &str) -> Result<Player, &'static str> {
-    let mut bits = [0i64; 9];
-    let mut words = text.split_whitespace();
-    for b in &mut bits {
-        *b = words
-            .next()
-            .ok_or("Short state.")?
-            .parse()
-            .map_err(|_| "Invalid state.")?;
-    }
-    let real = |i: usize| f64::from_bits(bits[i] as u64);
-    Ok(Player {
-        motion: State {
-            x: real(0),
-            y: real(1),
-            z: real(2),
-            vx: real(3),
-            vy: real(4),
-            vz: real(5),
-            grounded: bits[6] != 0,
-        },
-        sprinting: bits[7] != 0,
-        hard_wall: bits[8] != 0,
-    })
 }

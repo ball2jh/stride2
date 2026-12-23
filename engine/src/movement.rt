@@ -1,23 +1,36 @@
-#![dialect(Rust)]
-
 //! One client tick on a dry world. Any view angle, with forward, back, left,
 //! right, sprint and jump. Auto-jump and the sprint window are off. No sneaking,
 //! entities, effects, fluids or world border.
+use crate::real::{real, single, whole, Functions, Real};
 use crate::rules::{
     HALF, HEIGHT, STEP, EPS, TOL, FORWARD, DIAGONAL, damp, drive, floor_hit, gravity,
     overlaps_face, resets, snap, clip_face, vertical_speed,
 };
 use crate::world::World;
+use std::num::MaybeNan;
 
 #[derive(Clone, Copy)]
 pub struct State {
-    pub x: f64,
-    pub y: f64,
-    pub z: f64,
-    pub vx: f64,
-    pub vy: f64,
-    pub vz: f64,
+    pub x: Real,
+    pub y: Real,
+    pub z: Real,
+    pub vx: Real,
+    pub vy: Real,
+    pub vz: Real,
     pub grounded: bool,
+}
+
+impl State {
+    #[total]
+    fn same(self, other: Self) -> bool {
+        self.x.to_bits() == other.x.to_bits()
+            && self.y.to_bits() == other.y.to_bits()
+            && self.z.to_bits() == other.z.to_bits()
+            && self.vx.to_bits() == other.vx.to_bits()
+            && self.vy.to_bits() == other.vy.to_bits()
+            && self.vz.to_bits() == other.vz.to_bits()
+            && self.grounded == other.grounded
+    }
 }
 
 // Standing still. Gravity pulls on a standing player too, and the floor holds
@@ -41,10 +54,9 @@ pub struct Player {
 
 impl Player {
     /// Equal to the last bit, so the same inputs lead to the same future.
+    #[total]
     pub fn same(self, other: Self) -> bool {
-        let bits = |p: State| { [p.x, p.y, p.z, p.vx, p.vy, p.vz].map(|v| v.to_bits()) };
-        bits(self.motion) == bits(other.motion)
-            && self.motion.grounded == other.motion.grounded
+        self.motion.same(other.motion)
             && self.sprinting == other.sprinting
             && self.hard_wall == other.hard_wall
     }
@@ -58,15 +70,16 @@ pub const SPAWN: Player = Player {
 
 #[derive(Clone, Copy)]
 struct Direction {
-    x: f64,
-    z: f64,
+    x: Real,
+    z: Real,
 }
 
 impl Direction {
+    #[total]
     fn times(self, sign: i8) -> Self {
         Self {
-            x: self.x * sign as f64,
-            z: self.z * sign as f64,
+            x: self.x * real(sign),
+            z: self.z * real(sign),
         }
     }
 }
@@ -90,20 +103,22 @@ pub struct Input {
 }
 
 // Generate only the requested entries of Mth.SIN, including its exact zeros.
-const SCALE: f64 = 10430.378350470453;
+const SCALE: Real = 10430.378350470453;
 
-fn sine(index: f64) -> f64 {
-    let i = (index as i64) & 65535;
+#[total]
+fn sine(index: Real) -> Real {
+    let i = whole::<i64>(index) & 65535;
     if i % 32768 == 0 {
         0.0
     } else {
-        (i as f64 / SCALE).sin() as f32 as f64
+        real(single((real(i) / SCALE).sin()))
     }
 }
 
+#[total]
 fn direction(yaw: f32) -> Direction {
-    let radians = yaw * 0.017453292f32;
-    let index = radians.abs() as f64 * SCALE;
+    let radians = MaybeNan::<f32>::new(yaw) * 0.017453292;
+    let index = Real::from(radians.abs()) * SCALE;
     let sin = sine(index + 0.5);
     Direction {
         x: if radians < 0.0 { sin } else { -sin },
@@ -113,6 +128,7 @@ fn direction(yaw: f32) -> Direction {
 
 // The rotated thrust before scaling by speed. Two held keys use the smaller
 // component. A single key still carries the other axis's signed zero.
+#[derive(Clone, Copy)]
 struct Push {
     main: Direction,
     side: Direction,
@@ -121,6 +137,7 @@ struct Push {
 
 impl Input {
     // None when no direction key is held.
+    #[total]
     fn push(self) -> Option<Push> {
         let k = self.keys;
         let h = direction(self.yaw);
@@ -150,7 +167,8 @@ impl Input {
 
 impl World {
     /// One client tick. None if the angle is not finite or jump is pressed
-    /// in the air.
+    /// in the air. Anything else always gives an answer.
+    #[total]
     pub fn tick(&self, player: Player, input: Input) -> Option<Player> {
         let mut p = player.motion;
         let ground = p.grounded;
@@ -168,7 +186,7 @@ impl World {
         p.vy = vertical_speed(p.vy, keys.jump);
         let push = input.push();
         let zero = Direction { x: 0.0, z: 0.0 };
-        let (main, side, both) = match &push {
+        let (main, side, both) = match push {
             Some(q) => (q.main, q.side, q.both),
             None => (zero, zero, false),
         };
@@ -196,21 +214,18 @@ impl World {
         })
     }
 
-    fn collect(&self, body: Body, v: Vector, below: f64) -> Vec<Vector> {
+    #[total]
+    fn collect(&self, body: Body, v: Vector, below: Real) -> Vec<Vector> {
         // Integer cells strictly inside the swept box, X fastest.
-        let mut lo = [0i32; 3];
-        let mut hi = [0i32; 3];
-        for i in 0..3 {
-            let drop = if i == 1 { below } else { 0.0 };
-            lo[i] = (body.lo[i] + v[i].min(0.0) - drop).floor() as i32;
-            hi[i] = (body.hi[i] + v[i].max(0.0)).ceil() as i32;
-        }
+        let from = |lo: Real, v: Real| whole::<i32>((lo + v.min(0.0)).floor());
+        let to = |hi: Real, v: Real| whole::<i32>((hi + v.max(0.0)).ceil());
+        let bottom = whole::<i32>((body.lo[1] + v[1].min(0.0) - below).floor());
         let mut blocks = Vec::new();
-        for z in lo[2]..hi[2] {
-            for y in lo[1]..hi[1] {
-                for x in lo[0]..hi[0] {
+        for z in from(body.lo[2], v[2])..to(body.hi[2], v[2]) {
+            for y in bottom..to(body.hi[1], v[1]) {
+                for x in from(body.lo[0], v[0])..to(body.hi[0], v[0]) {
                     if self.contains(x, y, z) {
-                        blocks.push([x as f64, y as f64, z as f64]);
+                        blocks.push([real(x), real(y), real(z)]);
                     }
                 }
             }
@@ -218,6 +233,7 @@ impl World {
         blocks
     }
 
+    #[total]
     fn collide(&self, p: State, v: Vector) -> Vector {
         let mut body = Body {
             lo: [p.x - HALF, p.y, p.z - HALF],
@@ -236,9 +252,10 @@ impl World {
         let blocks = self.collect(body, [v[0], STEP, v[2]], if landed { 0.0 } else { TOL });
         for b in &blocks {
             for face in [b[1], b[1] + 1.0] {
-                let height = (face - body.lo[1]) as f32;
-                if height >= 0.0 && height <= 0.6 && height != d[1] as f32 {
-                    let mut up = body.resolve([v[0], height as f64, v[2]], &blocks);
+                // Heights are compared as binary32.
+                let height = real(single(face - body.lo[1]));
+                if height >= 0.0 && height <= STEP && height != real(single(d[1])) {
+                    let mut up = body.resolve([v[0], height, v[2]], &blocks);
                     if horizontal2(up) > horizontal2(d) {
                         up[1] -= p.y - body.lo[1];
                         return up;
@@ -251,22 +268,26 @@ impl World {
     }
 }
 
-type Vector = [f64; 3];
+type Vector = [Real; 3];
 
-fn length2(v: Vector) -> f64 {
+#[total]
+fn length2(v: Vector) -> Real {
     v[0] * v[0] + v[1] * v[1] + v[2] * v[2]
 }
 
-fn horizontal2(v: Vector) -> f64 {
+#[total]
+fn horizontal2(v: Vector) -> Real {
     v[0] * v[0] + v[2] * v[2]
 }
 
+#[total]
 fn minor(push: Option<Push>, d: Vector) -> bool {
-    let Some(Push { main, side, both }) = push else {
-        return false;
+    let Push { main, side, both } = match push {
+        Some(push) => push,
+        None => return false,
     };
     let f = if both { DIAGONAL } else { FORWARD };
-    let l = if both { f } else { 0.0 };
+    let l: Real = if both { f } else { 0.0 };
     let x = f * main.x + l * side.x;
     let z = f * main.z + l * side.z;
     let m = horizontal2(d);
@@ -284,32 +305,51 @@ struct Body {
 }
 
 impl Body {
-    fn shift(&mut self, axis: usize, by: f64) {
+    #[total]
+    fn shift(&mut self, axis: usize, by: Real)
+        requires { axis < 3 }
+    {
         self.lo[axis] += by;
         self.hi[axis] += by;
     }
 
-    fn resolve(mut self, mut d: Vector, blocks: &[Vector]) -> Vector {
-        let order = if d[0].abs() < d[2].abs() {
-            [1, 2, 0]
-        } else {
-            [1, 0, 2]
+    // Move along one axis until something is in the way.
+    #[total]
+    fn slide(&mut self, axis: usize, d: &mut Vector, blocks: &[Vector])
+        requires { axis < 3 }
+    {
+        if d[axis] == 0.0 {
+            return;
+        }
+        let (j, k) = match axis {
+            0 => (1, 2),
+            1 => (0, 2),
+            _ => (0, 1),
         };
-        for i in order {
-            if d[i] == 0.0 {
-                continue;
+        for b in blocks {
+            d[axis] = snap(d[axis]);
+            if d[axis] == 0.0 {
+                break;
             }
-            for b in blocks {
-                d[i] = snap(d[i]);
-                if d[i] == 0.0 {
-                    break;
-                }
-                if !(0..3).all(|j| i == j || overlaps_face(self.lo[j], self.hi[j], b[j])) {
-                    continue;
-                }
-                d[i] = clip_face(self.lo[i], self.hi[i], b[i], d[i]);
+            if overlaps_face(self.lo[j], self.hi[j], b[j])
+                && overlaps_face(self.lo[k], self.hi[k], b[k])
+            {
+                d[axis] = clip_face(self.lo[axis], self.hi[axis], b[axis], d[axis]);
             }
-            self.shift(i, d[i]);
+        }
+        self.shift(axis, d[axis]);
+    }
+
+    #[total]
+    fn resolve(mut self, mut d: Vector, blocks: &[Vector]) -> Vector {
+        let z_first = d[0].abs() < d[2].abs();
+        self.slide(1, &mut d, blocks);
+        if z_first {
+            self.slide(2, &mut d, blocks);
+            self.slide(0, &mut d, blocks);
+        } else {
+            self.slide(0, &mut d, blocks);
+            self.slide(2, &mut d, blocks);
         }
         d
     }

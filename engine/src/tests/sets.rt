@@ -1,6 +1,7 @@
 #![dialect(Rust)]
 
 //! Real players must stay inside the predicted sets.
+use crate::real::{real, single, Real};
 use super::reach::Dice;
 use crate::reach::Limit;
 use crate::sets::{Explorer, Set};
@@ -16,7 +17,7 @@ const PLACES: [&str; 6] = [
     "start 0 0 0\nfill -2 0 0 2 0 6\nfill -2 4 1 2 4 3\nfill 1 1 2 1 1 3\ngoal 0 0 9",
 ];
 
-fn holds(set: &Set, path: &[[f64; 2]]) -> bool {
+fn holds(set: &Set, path: &[[Real; 2]]) -> bool {
     set.limits.iter().all(|&limit| match limit {
         Limit::Side {
             axis,
@@ -41,14 +42,14 @@ fn holds(set: &Set, path: &[[f64; 2]]) -> bool {
 fn track<F: FnMut(bool) -> Option<Input>>(course: &Course, mut next_input: F) -> (usize, bool) {
     let mut explorer = Explorer::new(&course.world, SPAWN, 4);
     let mut player = SPAWN;
-    let mut path = vec![[0.5, 0.5]];
+    let mut path = vec![[SPAWN.motion.x, SPAWN.motion.z]];
     let mut sets = vec![explorer.start()];
     while let Some(input) = next_input(player.motion.grounded) {
         player = course.world.tick(player, input).unwrap();
         let p = player.motion;
         // A wall that holds the player back is outside the model. Players
         // who fall below every floor are dropped on purpose.
-        let sunk = !p.grounded && p.y < course.world.bottom as f64 + 1.0;
+        let sunk = !p.grounded && p.y < real(course.world.bottom) + 1.0;
         if p.vx == 0.0 || p.vz == 0.0 || sunk {
             break;
         }
@@ -77,10 +78,10 @@ fn every_player_is_in_some_set() {
     let mut ticks = 0;
     for round in 0..300 {
         let course = Course::parse(PLACES[round % 6]).unwrap();
-        let mut yaw = 180.0 * dice.roll();
+        let mut yaw = real(180.0) * dice.roll();
         let mut left = 45;
         let (count, found) = track(&course, |grounded| {
-            yaw += 30.0 * dice.roll();
+            yaw += real(30.0) * dice.roll();
             left -= 1;
             let keys = Keys {
                 ahead: 1,
@@ -89,7 +90,7 @@ fn every_player_is_in_some_set() {
                 jump: grounded && dice.roll() > 0.3,
             };
             (left > 0).then_some(Input {
-                yaw: yaw as f32,
+                yaw: single(yaw),
                 keys,
             })
         });

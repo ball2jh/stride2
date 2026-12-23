@@ -2,6 +2,7 @@
 
 //! A world with a goal block, read from a course file. The file's start marks
 //! the origin. Searches may begin from any player state.
+use crate::real::{real};
 use crate::movement::Player;
 use crate::rules::spans;
 use crate::world::{Block, World};
@@ -87,8 +88,8 @@ impl Course {
         let (x, y, z) = self.goal;
         let p = player.motion;
         p.grounded
-            && p.y == y as f64 + 1.0
-            && spans(p.x, 0.0, x as f64)
-            && spans(p.z, 0.0, z as f64)
+            && p.y == real(y) + 1.0
+            && spans(p.x, 0.0, real(x))
+            && spans(p.z, 0.0, real(z))
     }
 }

@@ -30,7 +30,7 @@ fn fill_covers_both_corners() {
     assert!(c.world.blocks.len() == 6 && !c.world.contains(0, 0, 3) && !c.world.contains(2, 1, 4));
     // Far-apart worlds skip the dense grid but keep the same answers.
     let c = parse("stone 20000000 9 -20000000\nfill 1 0 3 1 1 3").unwrap();
-    assert!(c.world.grid.cells.is_empty() && c.world.contains(20000000, 9, -20000000));
+    assert!(c.world.grid.is_empty() && c.world.contains(20000000, 9, -20000000));
     assert!(c.world.contains(1, 1, 3) && !c.world.contains(1, 2, 3));
     for text in [
         "fill 1 1 1",

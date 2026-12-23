@@ -1,9 +1,11 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
 
-from Rattle.motion.crate.given use bounds-layered-given, bounds-bank_rows-given
+from Rattle.motion.crate.given use
+    bounds-bank_rows-given, bounds-layered-given, world-impl-Grid-new-given, world-listed-given
 from Rattle.motion.specs.Ascent use Layers
 from Rattle.motion.specs.Gap use Rows
+from RattleGenerated.Prelude use length, ⊤, ◌*◌, ◌-◌, ◌≡◌, ◌≤◌
 
 abbrev pub bounds-layered {𝓁} : bounds-layered-given {𝓁, _}
 bounds-layered = record {
@@ -13,4 +15,17 @@ bounds-layered = record {
 abbrev pub bounds-bank_rows {𝓁} : bounds-bank_rows-given {𝓁, _}
 bounds-bank_rows = record {
     loop-block = λ now. Rows now.x_axis now.block-iterator → Rows now.x_axis now.blocks.now;
+}
+
+-- Filling the grid never changes its size.
+abbrev pub world-impl-Grid-new {𝓁} : world-impl-Grid-new-given {𝓁, _}
+world-impl-Grid-new = record {
+    loop-x = λ now. ⊤;
+    fill = λ now. length now.cells ≡ now.bounds.width * now.bounds.height * now.bounds.depth;
+}
+
+abbrev pub world-listed {𝓁} : world-listed-given {𝓁, _}
+world-listed = record {
+    search = λ now. now.hi ≤ length now.blocks.now;
+    search-measure = λ now. now.hi - now.lo;
 }

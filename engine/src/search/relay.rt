@@ -5,15 +5,16 @@
 //! from wherever that leaves the player. Each stretch is short enough for a
 //! set search. What it misses is that arriving later could pay off further
 //! on than one stretch can see.
+use crate::real::{real, whole, Functions, INFINITY, Real};
 use crate::course::Course;
 use crate::movement::{Input, Player};
 use crate::rules::spans;
 use crate::world::{Block, World};
 
 // Blocks around the stretch that a detour may use.
-const ASIDE: f64 = 9.0;
-const BELOW: f64 = 14.0;
-const ABOVE: f64 = 6.0;
+const ASIDE: Real = 9.0;
+const BELOW: Real = 14.0;
+const ABOVE: Real = 6.0;
 
 /// The player after every tick, starting before the first.
 pub(super) fn replay(course: &Course, from: Player, route: &[Input]) -> Vec<Player> {
@@ -31,14 +32,14 @@ fn under(world: &World, player: Player) -> Option<Block> {
     if !p.grounded {
         return None;
     }
-    let y = p.y.round() as i32 - 1;
+    let y = whole::<i32>(p.y.round()) - 1;
     let mut best = None;
-    let mut least = f64::INFINITY;
-    for x in (p.x - 0.31).floor() as i32..=(p.x + 0.31).floor() as i32 {
-        for z in (p.z - 0.31).floor() as i32..=(p.z + 0.31).floor() as i32 {
-            let far = (x as f64 + 0.5 - p.x).hypot(z as f64 + 0.5 - p.z);
-            let over = spans(p.x, 0.0, x as f64) && spans(p.z, 0.0, z as f64);
-            if over && far < least && world.contains(x, y, z) && p.y == y as f64 + 1.0 {
+    let mut least = INFINITY;
+    for x in whole::<i32>((p.x - 0.31).floor())..=whole::<i32>((p.x + 0.31).floor()) {
+        for z in whole::<i32>((p.z - 0.31).floor())..=whole::<i32>((p.z + 0.31).floor()) {
+            let far = (real(x) + 0.5 - p.x).hypot(real(z) + 0.5 - p.z);
+            let over = spans(p.x, 0.0, real(x)) && spans(p.z, 0.0, real(z));
+            if over && far < least && world.contains(x, y, z) && p.y == real(y) + 1.0 {
                 least = far;
                 best = Some((x, y, z));
             }
@@ -49,8 +50,8 @@ fn under(world: &World, player: Player) -> Option<Block> {
 
 // Only the part of the world near these players.
 fn nearby(course: &Course, path: &[Player], goal: Block) -> Course {
-    let mut low = [f64::INFINITY; 3];
-    let mut high = [f64::NEG_INFINITY; 3];
+    let mut low = [INFINITY; 3];
+    let mut high = [-INFINITY; 3];
     for p in path {
         for (i, v) in [p.motion.x, p.motion.y, p.motion.z].into_iter().enumerate() {
             low[i] = low[i].min(v);
@@ -58,7 +59,7 @@ fn nearby(course: &Course, path: &[Player], goal: Block) -> Course {
         }
     }
     let within = |b: &&Block| {
-        let (x, y, z) = (b.0 as f64, b.1 as f64, b.2 as f64);
+        let (x, y, z) = (real(b.0), real(b.1), real(b.2));
         x > low[0] - ASIDE
             && x < high[0] + ASIDE
             && z > low[2] - ASIDE
@@ -106,8 +107,8 @@ pub(super) fn relay(
         let left = total - now;
         let stretch = end - now;
         let local = nearby(course, &old[now..=end], goal);
-        let budget = (limit.saturating_sub(spent) as f64
-            * (0.7 * stretch as f64 / left as f64).min(1.0)) as u64;
+        let share = (real(0.7) * real(stretch) / real(left)).min(1.0);
+        let budget = whole::<u64>(real(limit.saturating_sub(spent)) * share);
         // Losing some of the lead is better than giving up.
         let ceiling = stretch + if same { 0 } else { ahead };
         let (found, steps) = local.dash(player, ceiling, budget);

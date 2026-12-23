@@ -9,6 +9,7 @@
 //! everything it can. Places and speeds are compared in sampled directions
 //! with some tolerance, so running out of sets is strong evidence that nothing
 //! faster exists, but no proof.
+use crate::real::{real, whole, Real};
 use super::plan::exact;
 use super::clock::{at_least, Clock};
 use super::way::Way;
@@ -24,9 +25,9 @@ use std::rc::Rc;
 struct Pass {
     directions: usize,
     // How much further than the others a set must reach to be kept.
-    merge: f64,
-    greed: f64,
-    share: f64,
+    merge: Real,
+    greed: Real,
+    share: Real,
 }
 
 const PASSES: [Pass; 3] = [
@@ -70,32 +71,32 @@ const TIMED: [Pass; 2] = [
 pub(super) const VISITS: u64 = 12;
 
 // How much later to look at sets the clock does not know.
-const LOST: f64 = 6.0;
+const LOST: Real = 6.0;
 
 struct Frontier {
     queue: BTreeMap<(i64, i64, u64), Rc<Set>>,
     // By height, fall speed and contact.
     kept: HashMap<(i64, i64, bool), Vec<Rc<Set>>>,
-    merge: f64,
-    greed: f64,
+    merge: Real,
+    greed: Real,
     added: u64,
     // Comparisons made, counted as effort.
     compared: u64,
 }
 
 impl Frontier {
-    fn add(&mut self, set: Rc<Set>, order: f64) {
+    fn add(&mut self, set: Rc<Set>, order: Real) {
         self.added += 1;
         let ticks = set.ticks() as i64;
         self.queue
-            .insert(((order * 1000.0) as i64, -ticks, self.added), set);
+            .insert((whole::<i64>(order * 1000.0), -ticks, self.added), set);
     }
 
     // One kept set, or several together, already reach everything this does.
-    fn covered(&mut self, set: &Set, directions: &[[f64; 4]]) -> bool {
+    fn covered(&mut self, set: &Set, directions: &[[Real; 4]]) -> bool {
         let key = (
-            (set.y * 1e5).round() as i64,
-            (set.vy * 1e5).round() as i64,
+            whole::<i64>((set.y * 1e5).round()),
+            whole::<i64>((set.vy * 1e5).round()),
             set.grounded,
         );
         let merge = self.merge;
@@ -106,7 +107,7 @@ impl Frontier {
         if rivals.iter().rev().filter(ready).any(within) {
             return true;
         }
-        let holds = |k: &Rc<Set>, m: &[f64; 4]| {
+        let holds = |k: &Rc<Set>, m: &[Real; 4]| {
             directions.iter().zip(&k.far).all(|(d, far)| d[0] * m[0]
                 + d[1] * m[1]
                 + d[2] * m[2]
@@ -124,8 +125,8 @@ impl Frontier {
 
     fn keep(&mut self, set: &Rc<Set>) {
         let key = (
-            (set.y * 1e5).round() as i64,
-            (set.vy * 1e5).round() as i64,
+            whole::<i64>((set.y * 1e5).round()),
+            whole::<i64>((set.vy * 1e5).round()),
             set.grounded,
         );
         self.kept
@@ -160,7 +161,7 @@ pub(super) fn refine<F: FnMut(u64, &[Input])>(
     let goal = [x, x, z, z];
     let passes: &[Pass] = if clock.is_some() { &TIMED } else { &PASSES };
     for pass in passes {
-        let budget = (limit as f64 * pass.share) as u64;
+        let budget = whole::<u64>(real(limit) * pass.share);
         let mut explorer = Explorer::new(&course.world, from, pass.directions);
         let mut frontier = Frontier {
             queue: BTreeMap::new(),
@@ -191,20 +192,20 @@ pub(super) fn refine<F: FnMut(u64, &[Input])>(
                     let t = next.ticks();
                     // Nothing happened. Fly on.
                     if !next.fresh && !next.grounded {
-                        frontier.add(Rc::new(next), t as f64);
+                        frontier.add(Rc::new(next), real(t));
                         continue;
                     }
                     // A shorter route may have turned up since this set was taken.
                     if t >= ceiling {
                         continue;
                     }
-                    let left = (ceiling - t) as f64;
+                    let left = real(ceiling - t);
                     if (clock.is_none() && !way.hopeful(&next, left))
                         || !explorer.measure(&mut next, pass.directions)
                     {
                         continue;
                     }
-                    if next.grounded && next.y == course.goal.1 as f64 + 1.0 && next.over(goal) {
+                    if next.grounded && next.y == real(course.goal.1) + 1.0 && next.over(goal) {
                         let mut done = next.clone();
                         done.onto(goal, t, Some(&next));
                         done.far.clear();
@@ -230,17 +231,17 @@ pub(super) fn refine<F: FnMut(u64, &[Input])>(
                         Some(s) if s < 1e5 => (s, s - at_least(s)),
                         // The clock gave up on it. It may still be useful.
                         Some(_) => (way.soonest(&next) + LOST, LOST),
-                        None => (way.soonest(&next), 0.0),
+                        None => (way.soonest(&next), real(0.0)),
                     };
                     extra += 40;
-                    if t as f64 + soonest - slack >= ceiling as f64
+                    if real(t) + soonest - slack >= real(ceiling)
                         || frontier.covered(&next, &explorer.directions)
                     {
                         continue;
                     }
                     let next = Rc::new(next);
                     frontier.keep(&next);
-                    frontier.add(next, t as f64 + frontier.greed * soonest);
+                    frontier.add(next, real(t) + frontier.greed * soonest);
                 }
             }
         }

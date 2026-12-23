@@ -1,6 +1,6 @@
 #![dialect(Rust)]
 
-use motion::{Course, Input, Player, State, SPAWN, MAX_ROUTE, read_route, write_route};
+use motion::{read_route, read_state, write_route, write_state, Course, Input, Player, MAX_ROUTE, SPAWN};
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
@@ -25,7 +25,7 @@ fn run() -> Result<(), &'static str> {
     // The bounds only cover the usual start.
     let mut usual = true;
     if args.len() > 2 && args[1] == "--from" {
-        from = state(&args[2])?;
+        from = read_state(&args[2])?;
         args.drain(1..3);
         usual = false;
     }
@@ -97,37 +97,6 @@ fn verify(course: &Course, route: &[Input]) -> Result<(), &'static str> {
     Ok(())
 }
 
-// A player as replay prints it: position and velocity bits, then ground,
-// sprint and hard wall hit.
-fn state(text: &str) -> Result<Player, &'static str> {
-    let mut words = text.split(',');
-    let mut bits = [0i64; 9];
-    for b in &mut bits {
-        *b = words
-            .next()
-            .ok_or(USAGE)?
-            .parse()
-            .map_err(|_| "Invalid state.")?;
-    }
-    let real = |i: usize| f64::from_bits(bits[i] as u64);
-    if words.next().is_some() || (0..6).any(|i| !real(i).is_finite()) {
-        return Err("Invalid state.");
-    }
-    Ok(Player {
-        motion: State {
-            x: real(0),
-            y: real(1),
-            z: real(2),
-            vx: real(3),
-            vy: real(4),
-            vz: real(5),
-            grounded: bits[6] != 0,
-        },
-        sprinting: bits[7] != 0,
-        hard_wall: bits[8] != 0,
-    })
-}
-
 // Tick, position and velocity bits, ground, sprint, hard wall hit and goal.
 fn replay(course: &Course, from: Player, route: &[Input]) -> Result<(), &'static str> {
     let mut player = from;
@@ -136,11 +105,7 @@ fn replay(course: &Course, from: Player, route: &[Input]) -> Result<(), &'static
             .world
             .tick(player, input)
             .ok_or("Cannot press jump in the air.")?;
-        let p = player.motion;
-        println!("{} {} {} {} {} {} {} {} {} {} {}", t + 1,
-            p.x.to_bits() as i64, p.y.to_bits() as i64, p.z.to_bits() as i64,
-            p.vx.to_bits() as i64, p.vy.to_bits() as i64, p.vz.to_bits() as i64,
-            p.grounded as u8, player.sprinting as u8, player.hard_wall as u8, course.reached(player) as u8);
+        println!("{} {} {}", t + 1, write_state(player), course.reached(player) as u8);
     }
     Ok(())
 }

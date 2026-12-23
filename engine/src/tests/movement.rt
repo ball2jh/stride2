@@ -1,6 +1,7 @@
 #![dialect(Rust)]
 
 use super::{advance, hold, IDLE, JUMP, RUN};
+use crate::real::Real;
 use crate::{Course, Input, Keys, SPAWN};
 
 #[test]
@@ -64,7 +65,7 @@ fn takeoffs_differ_only_in_push() {
         assert!(p.y > 1.4 && !p.grounded);
         ((p.x - 0.5) * (p.x - 0.5) + (p.z - 0.5) * (p.z - 0.5)).sqrt()
     };
-    let near = |a: f64, b: f64| (a - b).abs() < 1e-4;
+    let near = |a: Real, b: Real| (a - b).abs() < 1e-4;
     assert!(near(speed(JUMP), 0.3274));
     assert!(near(speed(Keys { strafe: 1, ..JUMP }), 0.3060));
     assert!(near(speed(Keys { strafe: -1, ..JUMP }), 0.3060));
@@ -79,6 +80,6 @@ fn coasting_adds_no_thrust() {
     for yaw in [0.0, 90.0, -135.0] {
         let v = p.motion.vz;
         p = hold(&c, p, yaw, IDLE);
-        assert!(p.motion.vz == v * 0.91f32 as f64 && p.motion.vx == 0.0);
+        assert!(p.motion.vz == v * 0.9100000262260437 && p.motion.vx == 0.0);
     }
 }

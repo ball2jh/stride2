@@ -1,8 +1,9 @@
-#![dialect(Rust)]
+#![targets("x86_64-linux")]
 
 //! Movement and route planning for Java Edition 26.4.1. Later modules build on
 //! earlier ones, never the reverse.
 
+mod real;
 mod rules;
 mod world;
 mod movement;
@@ -17,7 +18,8 @@ mod pilot;
 pub use course::Course;
 pub use movement::{Input, Keys, Player, State, SPAWN};
 pub use pilot::{Job, Pilot};
-pub use route::{read_route, write_route};
+pub use real::Real;
+pub use route::{read_route, read_state, write_route, write_state};
 pub use search::{Route, MAX_ROUTE};
 pub use world::{Block, World};
 

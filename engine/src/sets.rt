@@ -11,6 +11,7 @@
 //! order: height first over the old footprint, then the longer sideways axis.
 //! Left out: rounding, speed resets, and any tick that ends with the player
 //! held back by a wall.
+use crate::real::{real, whole, Functions, PI, Real};
 use crate::movement::Player;
 use crate::reach::{Drive, Limit, Solver, PLANNING};
 use crate::rules::{
@@ -30,7 +31,7 @@ pub(crate) struct Push {
 impl Push {
     /// The strongest push the keys allow. Forward and left together reach the
     /// full speed. A sprint jump is strongest straight ahead.
-    pub(crate) fn strength(self) -> f64 {
+    pub(crate) fn strength(self) -> Real {
         let speed = match (self.ground, self.sprint) {
             (true, true) => RUN,
             (true, false) => WALK,
@@ -38,13 +39,13 @@ impl Push {
             (false, false) => FLY_WALK,
         };
         if self.jump && self.sprint {
-            0.2 + FORWARD * speed
+            real(0.2) + FORWARD * speed
         } else {
-            DIAGONAL * 2.0f64.sqrt() * speed
+            DIAGONAL * real(2.0).sqrt() * speed
         }
     }
 
-    pub(crate) fn drag(self) -> f64 {
+    pub(crate) fn drag(self) -> Real {
         if self.ground { LAUNCH_DRAG } else { AIR_DRAG }
     }
 }
@@ -56,12 +57,12 @@ pub(crate) type Patch = [i32; 4];
 pub(crate) struct Set {
     pub pushes: Vec<Push>,
     pub limits: Vec<Limit>,
-    pub y: f64,
-    pub vy: f64,
+    pub y: Real,
+    pub vy: Real,
     pub grounded: bool,
     /// Furthest reach in each measured direction, and who gets there.
-    pub far: Vec<f64>,
-    pub members: Vec<[f64; 4]>,
+    pub far: Vec<Real>,
+    pub members: Vec<[Real; 4]>,
     /// Cut by a limit or standing on a floor since it was last compared.
     pub fresh: bool,
 }
@@ -72,11 +73,11 @@ impl Set {
     }
 
     // The first four directions are +x, -x, +z and -z.
-    pub(crate) fn high(&self, axis: usize) -> f64 {
+    pub(crate) fn high(&self, axis: usize) -> Real {
         self.far[2 * axis]
     }
 
-    pub(crate) fn low(&self, axis: usize) -> f64 {
+    pub(crate) fn low(&self, axis: usize) -> Real {
         -self.far[2 * axis + 1]
     }
 
@@ -111,7 +112,7 @@ impl Set {
 
     // Some member's footprint is over the patch.
     pub(crate) fn over(&self, patch: Patch) -> bool {
-        let slack = if self.pushes.is_empty() {
+        let slack: Real = if self.pushes.is_empty() {
             1e-7
         } else {
             PLANNING.margin
@@ -134,7 +135,7 @@ impl Set {
     /// Require the footprint to be over the patch at this tick. Skip what
     /// `known`, the set at that tick, already meets.
     pub(crate) fn onto(&mut self, patch: Patch, tick: usize, known: Option<&Set>) {
-        let slack = 2.0 * PLANNING.margin;
+        let slack = real(2.0) * PLANNING.margin;
         for axis in 0..2 {
             let [low, high] = edges(patch, axis);
             if known.is_none_or(|k| k.high(axis) > high - slack) {
@@ -148,15 +149,15 @@ impl Set {
 }
 
 // Places where a footprint overlaps the patch along one axis.
-fn edges(patch: Patch, axis: usize) -> [f64; 2] {
+fn edges(patch: Patch, axis: usize) -> [Real; 2] {
     [
-        patch[2 * axis] as f64 - HALF,
-        patch[2 * axis + 1] as f64 + 1.0 + HALF,
+        real(patch[2 * axis]) - HALF,
+        real(patch[2 * axis + 1]) + 1.0 + HALF,
     ]
 }
 
 // At most `at` for a positive sign, at least `at` for a negative one.
-fn side(axis: usize, tick: usize, sign: f64, at: f64) -> Limit {
+fn side(axis: usize, tick: usize, sign: Real, at: Real) -> Limit {
     Limit::Side {
         axis,
         tick,
@@ -166,7 +167,7 @@ fn side(axis: usize, tick: usize, sign: f64, at: f64) -> Limit {
 }
 
 // The four ways to stay off a patch: before or past it on either axis.
-fn around(patch: Patch) -> [(usize, f64, f64); 4] {
+fn around(patch: Patch) -> [(usize, Real, Real); 4] {
     let ([a, b], [c, d]) = (edges(patch, 0), edges(patch, 1));
     [(0, 1.0, a), (0, -1.0, b), (1, 1.0, c), (1, -1.0, d)]
 }
@@ -175,16 +176,16 @@ fn around(patch: Patch) -> [(usize, f64, f64); 4] {
 pub(crate) struct Explorer<'a> {
     pub world: &'a World,
     pub solver: Solver,
-    pub directions: Vec<[f64; 4]>,
+    pub directions: Vec<[Real; 4]>,
     start: Player,
-    place: [f64; 2],
-    speed: [f64; 2],
+    place: [Real; 2],
+    speed: [Real; 2],
 }
 
 impl<'a> Explorer<'a> {
     pub(crate) fn new(world: &'a World, start: Player, directions: usize) -> Self {
         let p = start.motion;
-        let speed = if resets(p.vx, p.vz) {
+        let speed: [Real; 2] = if resets(p.vx, p.vz) {
             [0.0; 2]
         } else {
             [p.vx, p.vz]
@@ -203,7 +204,7 @@ impl<'a> Explorer<'a> {
     pub(crate) fn start(&self) -> Set {
         let p = self.start.motion;
         let here = [p.x, p.z, self.speed[0], self.speed[1]];
-        let score = |d: &[f64; 4]| (0..4).map(|i| d[i] * here[i]).sum::<f64>();
+        let score = |d: &[Real; 4]| (0..4).fold(real(0.0), |sum, i| sum + d[i] * here[i]);
         Set {
             pushes: Vec::new(),
             limits: Vec::new(),
@@ -256,7 +257,7 @@ impl<'a> Explorer<'a> {
         };
         let vy = vertical_speed(set.vy, jump);
         let y = set.y + vy;
-        let child = |y: f64, vy: f64, grounded: bool, limits: &[Limit]| {
+        let child = |y: Real, vy: Real, grounded: bool, limits: &[Limit]| {
             let mut next = Set {
                 pushes: set.pushes.clone(),
                 limits: set.limits.clone(),
@@ -276,14 +277,14 @@ impl<'a> Explorer<'a> {
         // Height first. Blocks are met in order, over the old footprint.
         let mut met = Vec::new();
         if vy < 0.0 {
-            let mut top = (set.y + 1e-9).floor() as i32;
-            while top as f64 > y + 1e-12 {
+            let mut top = whole::<i32>((set.y + 1e-9).floor());
+            while real(top) > y + 1e-12 {
                 met.push(top - 1);
                 top -= 1;
             }
         } else if vy > 0.0 {
-            let mut ceiling = (set.y + HEIGHT - 1e-6).ceil() as i32;
-            while (ceiling as f64) < y + HEIGHT - 1e-9 {
+            let mut ceiling = whole::<i32>((set.y + HEIGHT - 1e-6).ceil());
+            while (real(ceiling)) < y + HEIGHT - 1e-9 {
                 met.push(ceiling);
                 ceiling += 1;
             }
@@ -293,9 +294,9 @@ impl<'a> Explorer<'a> {
         for row in met {
             let patches = self.beneath(set, row);
             let stop = if vy < 0.0 {
-                row as f64 + 1.0
+                real(row) + 1.0
             } else {
-                row as f64 - HEIGHT
+                real(row) - HEIGHT
             };
             for limits in &missed {
                 for &patch in &patches {
@@ -323,7 +324,7 @@ impl<'a> Explorer<'a> {
         }
         for limits in &missed {
             // Below the lowest top there is nothing left to land on.
-            if vy >= 0.0 || y > self.world.bottom as f64 + 1.0 {
+            if vy >= 0.0 || y > real(self.world.bottom) + 1.0 {
                 let mut next = child(y, vy, false, limits);
                 next.fresh = !limits.is_empty();
                 self.clear(next, set, &mut out);
@@ -338,11 +339,11 @@ impl<'a> Explorer<'a> {
     // When a grounded player's sideways move is blocked, the game retries it
     // at floor height. Running off an edge then carries on over a small gap.
     // Jumping into the edge of a ceiling keeps the push but gains no height.
-    fn step_up<F: Fn(f64, f64, bool, &[Limit]) -> Set>(
+    fn step_up<F: Fn(Real, Real, bool, &[Limit]) -> Set>(
         &mut self,
         set: &Set,
         jump: bool,
-        y: f64,
+        y: Real,
         limits: &[Limit],
         child: &F,
         out: &mut Vec<Set>,
@@ -350,10 +351,10 @@ impl<'a> Explorer<'a> {
         let rows = if jump {
             body(y)
         } else {
-            let floor = set.y.round() as i32 - 1;
+            let floor = whole::<i32>(set.y.round()) - 1;
             (floor, floor)
         };
-        let reach = if jump { 0.75 } else { 0.7 };
+        let reach: Real = if jump { 0.75 } else { 0.7 };
         for patch in self.patches(set, rows, reach) {
             if jump && set.inside(patch) {
                 continue;
@@ -370,10 +371,10 @@ impl<'a> Explorer<'a> {
             return;
         }
         let t = next.ticks();
-        let slack = 3.0 * PLANNING.margin;
+        let slack = real(3.0) * PLANNING.margin;
         for patch in self.patches(&next, body(next.y), 0.0) {
             let sides = around(patch);
-            let split = |&(axis, sign, at): &(usize, f64, f64)| next
+            let split = |&(axis, sign, at): &(usize, Real, Real)| next
                 .limits
                 .contains(&side(axis, t, sign, at));
             if !next.over(patch) || sides.iter().any(split) {
@@ -422,7 +423,7 @@ impl<'a> Explorer<'a> {
                     turned.fresh = true;
                     turned.limit(side(axis, t, sign, at));
                     turned.limit(side(axis, t - 1, -sign, at - sign * slack));
-                    for small in [1.0, -1.0] {
+                    for small in [real(1.0), real(-1.0)] {
                         turned.limit(Limit::Lead {
                             axis,
                             tick: t,
@@ -441,7 +442,7 @@ impl<'a> Explorer<'a> {
     // Patches the set may be standing over. One that covers all of another's
     // share replaces it.
     fn beneath(&self, set: &Set, row: i32) -> Vec<Patch> {
-        let mut found: Vec<(Patch, [f64; 4])> = Vec::new();
+        let mut found: Vec<(Patch, [Real; 4])> = Vec::new();
         for patch in self.patches(set, (row, row), 0.0) {
             if !set.over(patch) {
                 continue;
@@ -456,7 +457,7 @@ impl<'a> Explorer<'a> {
                 c.max(set.low(1)),
                 -d.min(set.high(1)),
             ];
-            let covers = |p: &[f64; 4], q: &[f64; 4]| (0..4).all(|i| p[i] <= q[i]);
+            let covers = |p: &[Real; 4], q: &[Real; 4]| (0..4).all(|i| p[i] <= q[i]);
             if found.iter().any(|(_, s)| covers(s, &share)) {
                 continue;
             }
@@ -467,7 +468,7 @@ impl<'a> Explorer<'a> {
     }
 
     // Maximal solid rectangles near the set, merging these block rows.
-    fn patches(&self, set: &Set, rows: (i32, i32), reach: f64) -> Vec<Patch> {
+    fn patches(&self, set: &Set, rows: (i32, i32), reach: Real) -> Vec<Patch> {
         let mut found = self.map(set, rows, reach).rectangles(true);
         // Distant pieces cannot matter.
         found.retain(|&p| {
@@ -482,14 +483,14 @@ impl<'a> Explorer<'a> {
     // Limits that keep the footprint off every block in this row, one list
     // for each empty rectangle the set could be in.
     fn rooms(&self, set: &Set, row: i32) -> Vec<Vec<Limit>> {
-        let slack = 2.0 * PLANNING.margin;
+        let slack = real(2.0) * PLANNING.margin;
         let mut found = Vec::new();
         for room in self.map(set, (row, row), 0.0).rectangles(false) {
             let mut limits = Vec::new();
             let mut possible = true;
             for a in 0..2 {
-                let low = room[2 * a] as f64 + HALF;
-                let high = room[2 * a + 1] as f64 + 1.0 - HALF;
+                let low = real(room[2 * a]) + HALF;
+                let high = real(room[2 * a + 1]) + 1.0 - HALF;
                 possible &= set.high(a) > low && set.low(a) < high;
                 if set.high(a) > high - slack {
                     limits.push(side(a, set.ticks(), 1.0, high));
@@ -511,9 +512,9 @@ impl<'a> Explorer<'a> {
 
     // Which columns hold a block in these rows. The map stops two columns
     // past the set's reach, where nothing can tell the difference.
-    fn map(&self, set: &Set, rows: (i32, i32), reach: f64) -> Map {
-        let from = |a: usize| (set.low(a) - HALF - reach).floor() as i32 - 2;
-        let to = |a: usize| (set.high(a) + HALF + reach).floor() as i32 + 2;
+    fn map(&self, set: &Set, rows: (i32, i32), reach: Real) -> Map {
+        let from = |a: usize| whole::<i32>((set.low(a) - HALF - reach).floor()) - 2;
+        let to = |a: usize| whole::<i32>((set.high(a) + HALF + reach).floor()) + 2;
         let (x, z) = (from(0), from(1));
         let (width, depth) = ((to(0) - x + 1) as usize, (to(1) - z + 1) as usize);
         let solid = (0..width * depth)
@@ -579,10 +580,10 @@ impl Map {
 }
 
 // Block rows a body standing at this height passes through.
-fn body(y: f64) -> (i32, i32) {
+fn body(y: Real) -> (i32, i32) {
     (
-        (y + 1e-6).floor() as i32,
-        (y + HEIGHT - 1e-6).floor() as i32,
+        whole::<i32>((y + 1e-6).floor()),
+        whole::<i32>((y + HEIGHT - 1e-6).floor()),
     )
 }
 
@@ -606,7 +607,7 @@ fn contradicts(limits: &[Limit]) -> bool {
                 && tick == when
                 && sign > 0.0
                 && against < 0.0
-                && bound + least < 2.0 * PLANNING.margin,
+                && bound + least < real(2.0) * PLANNING.margin,
             _ => false,
         })
     })
@@ -615,27 +616,27 @@ fn contradicts(limits: &[Limit]) -> bool {
 // Directions to measure a set in: the axes, then places and speeds together,
 // spread evenly over the sphere in four dimensions. A block per tick of speed
 // counts as five blocks of place, about what it is worth over one jump.
-fn compass(count: usize) -> Vec<[f64; 4]> {
-    let mut all =
+fn compass(count: usize) -> Vec<[Real; 4]> {
+    let mut all: Vec<[Real; 4]> =
         vec![[1.0, 0.0, 0.0, 0.0], [-1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, -1.0, 0.0, 0.0]];
-    let turn = |k: f64| {
-        let a = 2.0 * core::f64::consts::PI * k;
+    let turn = |k: Real| {
+        let a = real(2.0) * PI * k;
         [a.cos(), a.sin()]
     };
     for k in 0..4 {
-        let [x, z] = turn((k as f64 + 0.5) / 4.0);
+        let [x, z] = turn((real(k) + 0.5) / 4.0);
         all.push([x, z, 0.0, 0.0]);
     }
     for k in 0..8 {
-        let [x, z] = turn(k as f64 / 8.0);
-        all.push([0.0, 0.0, 4.0 * x, 4.0 * z]);
+        let [x, z] = turn(real(k) / 8.0);
+        all.push([0.0, 0.0, real(4.0) * x, real(4.0) * z]);
     }
     let rest = count.saturating_sub(all.len());
     for i in 0..rest {
-        let share = (i as f64 + 0.5) / rest as f64;
-        let [a, b] = turn(i as f64 * 0.7548776662466927);
-        let [c, d] = turn(i as f64 * 0.5698402909980532);
-        let (p, v) = (share.sqrt(), 5.0 * (1.0 - share).sqrt());
+        let share = (real(i) + 0.5) / real(rest);
+        let [a, b] = turn(real(i) * 0.7548776662466927);
+        let [c, d] = turn(real(i) * 0.5698402909980532);
+        let (p, v) = (share.sqrt(), real(5.0) * (real(1.0) - share).sqrt());
         all.push([p * a, p * b, v * c, v * d]);
     }
     all.truncate(count.max(4));
