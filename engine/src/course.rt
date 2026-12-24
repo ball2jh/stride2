@@ -69,30 +69,37 @@ impl Course {
         }
     }
 
-    pub fn parse(text: &str) -> Result<Self, &'static str> {
-        Self::read(text, false)
-    }
-
-    /// The course once its `later` lines have come true, and the cells they
-    /// change. None if it has none.
-    pub fn later(text: &str) -> Result<Option<(Self, Vec<Block>)>, &'static str> {
-        let mut places = Vec::new();
+    /// Stone that comes and cells that empty while the player is on the way.
+    pub fn later(text: &str) -> Result<(Vec<Block>, Vec<Block>), &'static str> {
+        let (mut come, mut gone) = (Vec::new(), Vec::new());
         for line in text.lines() {
             let mut words = line.split('#').next().unwrap().split_whitespace();
-            if words.next() == Some("later") {
-                words.next();
-                places.push(coordinates(&mut words)?);
+            if words.next() != Some("later") {
+                continue;
+            }
+            let kind = words.next();
+            let place = coordinates(&mut words)?;
+            match kind {
+                Some("stone") => come.push(place),
+                Some("air") => gone.push(place),
+                _ => return Err("Expected later stone or later air."),
             }
         }
-        if places.is_empty() {
-            return Ok(None);
-        }
-        Ok(Some((Self::read(text, true)?, places)))
+        Ok((come, gone))
     }
 
-    fn read(text: &str, late: bool) -> Result<Self, &'static str> {
+    /// The same course after stone came to these cells and others were emptied.
+    pub fn change(&self, come: &[Block], gone: &[Block]) -> Self {
+        let world = &self.world;
+        let kept = |b: &Block| !gone.contains(b) && !come.contains(b);
+        let mut blocks: Vec<Block> = world.blocks.iter().filter(|b| kept(*b)).copied().collect();
+        blocks.extend_from_slice(come);
+        let odd = world.odd.iter().filter(|o| kept(&o.0)).copied().collect();
+        Self::new(World::with(blocks, odd, world.kinds.clone()), self.goal)
+    }
+
+    pub fn parse(text: &str) -> Result<Self, &'static str> {
         let mut blocks = Vec::new();
-        let (mut come, mut gone) = (Vec::new(), Vec::new());
         let mut odd: Vec<(Block, u16)> = Vec::new();
         let mut shapes = Vec::new();
         let mut names: HashMap<&str, u16> = HashMap::new();
@@ -104,15 +111,8 @@ impl Course {
             let Some(kind) = words.next() else {
                 continue;
             };
-            // Stone that comes or goes while the player is on the way.
+            // See `later`.
             if kind == "later" {
-                let kind = words.next();
-                let place = coordinates(&mut words)?;
-                match kind {
-                    Some("stone") => come.push(place),
-                    Some("air") => gone.push(place),
-                    _ => return Err("Expected later stone or later air."),
-                }
                 continue;
             }
             if kind == "shape" {
@@ -179,11 +179,6 @@ impl Course {
         }
         if blocks.iter().any(|b| taken.contains(b)) {
             return Err("Two shapes in one place.");
-        }
-        if late {
-            blocks.retain(|b| !gone.contains(b));
-            odd.retain(|o| !gone.contains(&o.0) && !come.contains(&o.0));
-            blocks.append(&mut come);
         }
         let world = World::with(blocks, odd, shapes);
         if !world.free(START) {

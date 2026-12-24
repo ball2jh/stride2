@@ -1,0 +1,63 @@
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌ as ◌+ℕ◌, ◌≤◌ as ◌≤ℕ◌
+from Rattle.motion.specs.Shapes use
+    Arrives, Backward, Band, Between, Comes, Forward, Limit, Pair, Past, Stone, Within, along, moved,
+    reach, slowed
+from RattleFloats.Solve.Rat use atom, follows, lin, multiple, ◌&◌, ◌✕◌
+from reals.Rational.Rat use abs, computes, neg, ℚ, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌//◌, ◌≤◌
+from reals.Rational.RatLaws use ℚ_algebra
+from reals.Solver.Order use neg-≤-abs, ≤-abs
+from std.Path use ◌≡◌
+
+-- A push along a heading, times anything, is at most this.
+shove : (u s most size : ℚ) → s ≤ size → neg size ≤ s → u ≤ most → neg most ≤ u → s * u ≤ size * most
+shove u s most size a b h k = lin ((a & b) ✕ (h & k)) (reify atom) unfold follows in tt
+
+shift : (d p v u : Pair) (s k far extra : ℚ)
+    → reach d (𝟙 + k * s) p v ≤ far → (𝟙 + k * s) * along d u ≤ extra
+    → reach d s (moved p v u) (slowed k v u) ≤ far + extra
+shift d p v u s k far extra r h = lin (r & h) (reify atom) unfold follows in tt
+
+low : (s : ℚ) → neg (abs s) ≤ s
+low s = lin (neg-≤-abs ℚ_algebra s) (reify atom) unfold follows in tt
+
+forward : Forward
+forward d p v u s k far most h r = shift d p v u s k far _ r
+    (shove (along d u) (𝟙 + k * s) most _ (≤-abs ℚ_algebra _) (low _) h.0 h.1)
+
+unshift : (d p v u : Pair) (s r k far extra : ℚ) → k * r ≡ s - 𝟙
+    → reach d r (moved p v u) (slowed k v u) ≤ far → neg s * along d u ≤ extra
+    → reach d s p v ≤ far + extra
+unshift d p v u s r k far extra e f h =
+    lin (f & h & multiple (along d v) e & multiple (along d u) e) (reify atom) unfold follows in tt
+
+backward : Backward
+backward d p v u s r k far most h e f = unshift d p v u s r k far _ e f
+    (shove (along d u) (neg s) most (abs s)
+        (lin (low s) (reify atom) unfold follows in tt)
+        (lin (≤-abs ℚ_algebra s) (reify atom) unfold follows in tt)
+        h.0 h.1)
+
+between : Between
+between d p v a b t near far h k m n =
+    lin (h ✕ n & k ✕ m) (reify atom) unfold follows in tt
+
+past : Past
+past d p v a more far quick h m n = lin (m & h ✕ n) (reify atom) unfold follows in tt
+
+limit : Limit
+limit d v u k most cap h m c n = lin (c & h ✕ (m & n)) (reify atom) unfold follows in tt
+
+stones : Stone
+unfolding computes
+stones = (tt, tt, tt)
+
+band : {State Room : Type 0} (step : State → State → Type 0) (goal : State → Type 0)
+    (room : State → Room) (soon : Room → ℕ) (start : State) (last : ℕ)
+    → Band step goal room soon start last
+band step goal room soon start last Found early arrive undo = go
+  where
+    go : (n t : ℕ) (s : _) → Comes step goal room soon start last t s
+        → Arrives step goal room soon start last n s → t +ℕ n ≤ℕ last → Found n s
+    go zero t s c g h = arrive s g (omega (early t s c, h))
+    go (suc n) t s c a h =
+        undo n s a.0 a.1 (go n (suc t) a.0 (s, c, a.1) a.2 (omega h)) (omega (early t s c, h))

@@ -156,6 +156,11 @@ impl Kind {
         }
     }
 
+    /// A ladder or the like, or perhaps a trapdoor above one.
+    pub(crate) fn climbable(&self) -> bool {
+        self.climb || self.hatch != 0
+    }
+
     /// Moving through it follows other rules, which only simulation knows.
     pub(crate) fn murky(&self) -> bool {
         self.climb

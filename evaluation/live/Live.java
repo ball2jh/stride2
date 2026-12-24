@@ -44,7 +44,9 @@ import static java.lang.Double.doubleToRawLongBits;
 public final class Live implements ClientModInitializer {
     record Input(String keys, float yaw, float pitch, long[] state, boolean ground) {}
 
-    record Course(String name, Map<BlockPos, BlockState> blocks, BlockPos goal, List<Input> route) {}
+    /** `later` holds what changes once the player comes near any of it. */
+    record Course(String name, Map<BlockPos, BlockState> blocks, BlockPos goal, List<Input> route,
+            Map<BlockPos, BlockState> later) {}
 
     private enum Phase { LOADING, BUILDING, SETTLING, RUNNING, DONE }
 
@@ -66,6 +68,10 @@ public final class Live implements ClientModInitializer {
     private static Process pilot;
     private static BufferedReader keys;
     private static int blind, surprises;
+    // Changes the player has not seen yet, and whether they are on their way.
+    private static final Map<BlockPos, BlockState> hidden = new HashMap<>();
+    private static boolean sprung;
+    private static final double SIGHT = 5;
     private static boolean sprinted;
     // Ticks since a teleport arrived. The server repeats one it thinks was
     // lost, and a repeat arriving late would spoil a run.
@@ -120,7 +126,8 @@ public final class Live implements ClientModInitializer {
         }
         var blocks = course.blocks;
         var last = old;
-        old = blocks;
+        old = new HashMap<>(blocks);
+        old.putAll(course.later);
         var server = game.getSingleplayerServer();
         building = CompletableFuture.runAsync(() -> build(server, last, blocks), server);
         phase = Phase.BUILDING;
@@ -256,15 +263,40 @@ public final class Live implements ClientModInitializer {
                     .redirectError(ProcessBuilder.Redirect.INHERIT).start();
             keys = pilot.inputReader();
             blind = surprises = 0;
+            hidden.clear();
+            hidden.putAll(course.later);
+            sprung = false;
         } catch (IOException e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    // The world changes once the player is near, and the pilot hears of it when
+    // the client does.
+    private static void spring(Minecraft game, LocalPlayer player, StringBuilder line) {
+        if (hidden.isEmpty()) return;
+        if (!sprung && hidden.keySet().stream().anyMatch(p ->
+                Math.hypot(p.getX() + 0.5 - player.getX(), p.getZ() + 0.5 - player.getZ()) < SIGHT)) {
+            sprung = true;
+            var server = game.getSingleplayerServer();
+            var changes = course.later;
+            server.execute(() -> changes.forEach((p, state) -> server.overworld().setBlock(p, state,
+                    Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE)));
+        }
+        hidden.entrySet().removeIf(change -> {
+            var p = change.getKey();
+            if (!sprung || !player.level().getBlockState(p).equals(change.getValue())) return false;
+            line.append(change.getValue().isAir() ? "air " : "stone ")
+                    .append(p.getX()).append(' ').append(p.getY()).append(' ').append(p.getZ()).append('\n');
+            return true;
+        });
     }
 
     // Say exactly where the player is. Hear what to press now.
     private static void ask(Minecraft game, LocalPlayer player) {
         var v = player.getDeltaMovement();
         var line = new StringBuilder();
+        spring(game, player, line);
         for (double d : new double[] {player.getX(), player.getY(), player.getZ(), v.x, v.y, v.z}) {
             line.append(doubleToRawLongBits(d)).append(' ');
         }
@@ -330,11 +362,17 @@ public final class Live implements ClientModInitializer {
         var shapes = new HashMap<String, BlockState>();
         BlockPos goal = null;
         String route = null;
+        var later = new HashMap<BlockPos, BlockState>();
         for (String line : Files.readAllLines(file)) {
             if (line.startsWith("# best ") && !line.equals("# best unknown")) route = line.split(" ")[3];
             String text = line.split("#", 2)[0].trim();
             if (text.isEmpty()) continue;
             String[] parts = text.split("\\s+");
+            if (parts[0].equals("later")) {
+                var p = new BlockPos(Integer.parseInt(parts[2]), Integer.parseInt(parts[3]), Integer.parseInt(parts[4]));
+                later.put(p, (parts[1].equals("air") ? Blocks.AIR : Blocks.STONE).defaultBlockState());
+                continue;
+            }
             if (parts[0].equals("shape")) {
                 shapes.put(parts[1], BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK, parts[1], false).blockState());
                 continue;
@@ -348,6 +386,8 @@ public final class Live implements ClientModInitializer {
             }
             if (parts[0].equals("goal")) goal = new BlockPos(v[0], v[1], v[2]);
         }
+        // A course that changes has none.
+        if (route == null) return new Course(file.toString(), blocks, goal, List.of(), later);
         var process = new ProcessBuilder(PLAN, file.toString(), "--replay", route)
                 .redirectError(ProcessBuilder.Redirect.INHERIT).start();
         var expected = new String(process.getInputStream().readAllBytes()).lines().toList();
@@ -365,6 +405,6 @@ public final class Live implements ClientModInitializer {
             for (int i = 0; i < 6; i++) state[i] = Long.parseLong(parts[i + 1]);
             inputs.add(new Input(keys, yaw, pitch, state, parts[7].equals("1")));
         }
-        return new Course(file.toString(), blocks, goal, inputs);
+        return new Course(file.toString(), blocks, goal, inputs, later);
     }
 }

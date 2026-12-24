@@ -74,7 +74,12 @@ pub(super) struct Stage {
     pub grounded: bool,
     pub feel: u16,
     pub low: bool,
+    /// The height and fall speed are not exact, as after climbing.
+    pub rough: bool,
 }
+
+/// How far apart heights and fall speeds are that count as nearly the same.
+pub(super) const NEAR: [Real; 2] = [0.08, 0.037];
 
 // Stages that match but for rounding.
 pub(super) type Key = (i64, i64, bool, u16, bool);
@@ -100,7 +105,23 @@ impl Stage {
             grounded: set.grounded,
             feel: set.feel,
             low: set.low,
+            rough: false,
         }
+    }
+
+    /// Whether these are nearly the same, as good as a rough one gets.
+    pub(super) fn like(&self, other: &Self) -> bool {
+        // Whoever falls fast passes many heights, so little depends on one. Up to
+        // twice as far apart.
+        let wide = (real(0.4) + self.vy.abs() * 3.0).max(1.0).min(2.0);
+        self.grounded == other.grounded
+            && self.feel == other.feel
+            && self.low == other.low
+            && (self.y - other.y).abs() < NEAR[0] * wide
+            && (self.vy - other.vy).abs() < NEAR[1] * wide
+            && (!self.grounded || self.y == other.y)
+            // Either both clear a ledge or neither does.
+            && (self.y * 2.0).floor() == (other.y * 2.0).floor()
     }
 
     pub(super) fn key(&self) -> Key {
@@ -645,6 +666,7 @@ impl Course {
                     grounded: m.grounded,
                     feel,
                     low,
+                    rough: false,
                 };
                 let node = Node {
                     stage,

@@ -1,0 +1,124 @@
+//! What ladders, water, webs and the like do to a player, learnt by trying.
+//!
+//! Each follows its own rules, and `movement` has them all. So put a player in
+//! the middle and at the sides of such a place, press keys for one tick and see.
+//! Sideways every one of them comes down to a push and a drag. That is not exact,
+//! and heights that are nearly the same count as one. Good
+//! enough to tell the way, not to prove anything.
+use super::flood::Stage;
+use crate::movement::{Input, Keys, Player, State};
+use crate::real::{real, whole, Functions, Real};
+use crate::sets::Explorer;
+
+/// The floor number of anyone in such a place.
+pub(super) const SOAK: u16 = u16::MAX;
+/// One thing that may happen in a tick.
+#[derive(Clone, Copy)]
+pub(super) struct Drift {
+    pub stage: Stage,
+    pub push: Real,
+    pub drag: Real,
+}
+
+fn keys(ahead: bool, jump: bool, sneak: bool, pitch: f32) -> Input {
+    Input {
+        yaw: 0.0,
+        pitch,
+        keys: Keys {
+            ahead: ahead as i8,
+            strafe: 0,
+            sprint: ahead,
+            jump,
+            sneak,
+        },
+    }
+}
+
+const TRIES: [(bool, bool, bool, f32); 8] = [
+    (false, false, false, 0.0),
+    (false, true, false, 0.0),
+    (false, false, true, 0.0),
+    (true, false, false, 0.0),
+    (true, true, false, 0.0),
+    (true, false, true, 0.0),
+    (true, false, false, -90.0),
+    (true, false, false, 90.0),
+];
+
+/// All that may happen to someone at this height within a rectangle.
+pub(super) fn tries(explorer: &Explorer, stage: Stage, r: [Real; 4]) -> Vec<Drift> {
+    let world = explorer.world;
+    let (x, z) = ((r[0] + r[1]) / 2.0, (r[2] + r[3]) / 2.0);
+    let mut all: Vec<Drift> = Vec::new();
+    for [x, z] in [[x, z], [r[0], z], [r[1], z], [x, r[2]], [x, r[3]]] {
+        let motion = State {
+            x,
+            y: stage.y,
+            z,
+            vx: 0.0,
+            vy: stage.vy,
+            vz: 0.0,
+            grounded: stage.grounded,
+        };
+        if !world.free(motion) {
+            continue;
+        }
+        let fresh = Player::seen(motion, true, false);
+        // The game takes a tick to notice where the player is.
+        let Some(mut settled) = world.tick(fresh, keys(false, false, false, 0.0)) else {
+            continue;
+        };
+        settled.motion = motion;
+        settled.sprinting = true;
+        for (n, player) in [settled, settled.swims()].into_iter().enumerate() {
+            if n > 0 && !player.wades() {
+                break;
+            }
+            for (ahead, jump, sneak, pitch) in TRIES {
+                for turn in 0..if ahead { 4 } else { 1 } {
+                    let mut input = keys(ahead, jump, sneak, pitch);
+                    input.yaw = [0.0, 90.0, 180.0, -90.0][turn];
+                    let Some(next) = world.tick(player, input) else {
+                        continue;
+                    };
+                    let p = next.motion;
+                    // The same with some speed tells the drag.
+                    let mut quick = player;
+                    (quick.motion.vx, quick.motion.vz) = if turn % 2 == 0 {
+                        (real(0.0), if turn == 0 { real(0.14) } else { real(-0.14) })
+                    } else {
+                        (if turn == 1 { real(-0.14) } else { real(0.14) }, real(0.0))
+                    };
+                    let kept = world.tick(quick, input).map_or(real(0.0), |q| {
+                        let q = q.motion;
+                        ((q.vx - p.vx).hypot(q.vz - p.vz) / 0.14).max(0.0)
+                    });
+                    let to = Stage {
+                        y: p.y,
+                        vy: p.vy,
+                        grounded: p.grounded,
+                        feel: if p.grounded {
+                            explorer.footing(p.x, p.y, p.z)
+                        } else {
+                            0
+                        },
+                        low: false,
+                        rough: !p.grounded,
+                    };
+                    let drift = Drift {
+                        stage: to,
+                        push: (p.x - x).hypot(p.z - z) + 1e-3,
+                        drag: kept.max(0.1).min(1.0),
+                    };
+                    match all.iter_mut().find(|d| d.stage.like(&to)) {
+                        Some(d) => {
+                            (d.push, d.drag) = (d.push.max(drift.push), d.drag.max(drift.drag));
+                        }
+                        None => all.push(drift),
+                    }
+                }
+            }
+        }
+    }
+    all
+}

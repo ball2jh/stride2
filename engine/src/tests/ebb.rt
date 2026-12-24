@@ -1,16 +1,25 @@
 //! The map of time left, against routes that are the fastest known.
-use crate::movement::Player;
-use crate::real::real;
-use crate::search::ebb::Ebb;
+use crate::movement::{Input, Keys, Player};
+use crate::real::{real, single};
+use crate::search::crowd::{crowd, Size};
+use crate::search::ebb::{Ebb, Trips};
 use crate::table::Checked;
 use crate::{Course, SPAWN};
 
 // Around a pillar, with one block of floor at a time.
 const NEO: &str = "start 0 0 0\ngoal 0 0 7\nfill 0 0 1 0 0 5\nfill 0 0 8 0 0 11\nfill 0 1 6 1 2 6";
 
-fn map(course: &Course, from: Player, last: Option<usize>) -> Ebb {
+fn trips(from: Player, most: usize) -> Trips {
+    Trips {
+        from,
+        most,
+        track: Vec::new(),
+    }
+}
+
+fn map(course: &Course, from: Player, most: usize) -> Ebb {
     let mut steps = 0;
-    Ebb::new(course, from, last, 100_000_000, 1, &mut steps).unwrap()
+    Ebb::new(course, &trips(from, most), 100_000_000, 1, &mut steps).unwrap()
 }
 
 // Whatever route anyone takes, the map never claims more time than it took.
@@ -26,7 +35,7 @@ fn time_left_is_never_too_high() {
             .unwrap()
             .best
             .unwrap();
-        let map = map(&course, SPAWN, Some(route.len()));
+        let map = map(&course, SPAWN, route.len());
         let mut player = SPAWN;
         let mut close = 0usize;
         for (t, &input) in route.iter().enumerate() {
@@ -47,7 +56,7 @@ fn time_left_is_never_too_high() {
 #[test]
 fn a_map_grows_until_it_finds_the_player() {
     let course = Course::parse(NEO).unwrap();
-    let map = map(&course, SPAWN, None);
+    let map = map(&course, SPAWN, 400);
     let left = map.player(SPAWN.motion).unwrap();
     assert!(left > 18.0 && left < 26.0);
 }
@@ -56,6 +65,107 @@ fn a_map_grows_until_it_finds_the_player() {
 fn a_map_that_costs_too_much_is_left_alone() {
     let course = Course::parse(NEO).unwrap();
     let mut steps = 0;
-    assert!(Ebb::new(&course, SPAWN, Some(30), 1000, 1, &mut steps).is_none());
+    assert!(Ebb::new(&course, &trips(SPAWN, 30), 1000, 1, &mut steps).is_none());
     assert!(steps < 20_000);
+}
+
+// Whatever changes, looking again at the rooms nearby is as good as starting
+// over. Tries many small worlds with blocks that come and go at random.
+#[test]
+fn a_map_follows_the_world() {
+    let mut state = 7u64;
+    let mut roll = |sides: u64| -> u64 {
+        state = state
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
+        (state >> 33).checked_rem(sides).unwrap_or(0)
+    };
+    let mut compared = 0usize;
+    for _ in 0..12 {
+        let mut layout = "start 0 0 0\ngoal 0 0 9\nfill -1 0 1 1 0 8".to_string();
+        for _ in 0..6 {
+            let (x, y, z) = (roll(3), 1 + roll(3), 2 + roll(6));
+            layout += &format!("\nstone {} {y} {z}", x as i64 - 1);
+        }
+        let before = Course::parse(&layout).unwrap();
+        let (mut come, mut gone) = (Vec::new(), Vec::new());
+        for _ in 0..1 + roll(4) {
+            let (x, z) = (roll(3) as i32 - 1, roll(7) as i32 + 2);
+            if roll(2) == 0 {
+                come.push((x, roll(3) as i32 + 1, z));
+            } else {
+                gone.push((x, roll(2) as i32, z));
+            }
+        }
+        gone.retain(|b| !come.contains(b));
+        let after = before.change(&come, &gone);
+        let mut changed = come;
+        changed.extend_from_slice(&gone);
+        let (mut steps, trips) = (0, trips(SPAWN, 45));
+        let room = 100_000_000;
+        let Some(old) = Ebb::new(&before, &trips, room, 1, &mut steps) else {
+            continue;
+        };
+        let patched = old.again(&after, &changed, &trips, room, 1, &mut steps);
+        let fresh = Ebb::new(&after, &trips, room, 1, &mut steps);
+        assert!(patched.is_some() == fresh.is_some());
+        let (Some(patched), Some(fresh)) = (patched, fresh) else {
+            continue;
+        };
+        // Send some players across, who jump and turn at random.
+        for _ in 0..8 {
+            let mut player = SPAWN;
+            for _ in 0..30 {
+                let (a, b) = (patched.player(player.motion), fresh.player(player.motion));
+                assert!(a.is_some() == b.is_some());
+                let (a, b) = (a.unwrap_or(real(0.0)), b.unwrap_or(real(0.0)));
+                assert!((a - b).abs() < 1e-9);
+                compared = compared.plus(1);
+                let yaw = real(roll(120) as i32) - 60.0;
+                let keys = Keys {
+                    ahead: 1,
+                    strafe: 0,
+                    sprint: true,
+                    jump: player.motion.grounded && roll(3) == 0,
+                    sneak: false,
+                };
+                let input = Input {
+                    yaw: single(yaw),
+                    pitch: 0.0,
+                    keys,
+                };
+                player = after.world.tick(player, input).unwrap();
+            }
+        }
+    }
+    assert!(compared > 1000);
+}
+
+// Straight on is a dead end. The way round starts by going back.
+#[test]
+fn a_crowd_finds_its_way_out() {
+    let walls = "fill -3 1 5 3 3 5\nfill -3 1 0 -3 3 5\nfill 3 1 -4 3 3 5";
+    let layout = String::from("start 0 0 0\nfill -8 0 -8 8 0 12\ngoal 0 0 10\n") + walls;
+    let course = Course::parse(&layout).unwrap();
+    let mut steps = 0;
+    let map = map(&course, SPAWN, 200);
+    let route = crowd(
+        &course,
+        SPAWN,
+        &map,
+        200,
+        Size {
+            width: 100,
+            cell: [0.3, 0.1],
+        },
+        u64::MAX / 2,
+        &mut steps,
+    )
+    .unwrap();
+    let mut player = SPAWN;
+    for &input in &route {
+        player = course.world.tick(player, input).unwrap();
+    }
+    assert!(course.reached(player));
+    assert!(map.player(SPAWN.motion).unwrap() <= real(route.len()));
 }

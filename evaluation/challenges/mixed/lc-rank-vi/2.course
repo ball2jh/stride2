@@ -1,7 +1,7 @@
 # LC Rank VI 2
 # Real map section. The start block is 372 11 -997 in "LC Rank VI".
 # Cut automatically, so it may not follow the intended path.
-# best 34 war-180,war,war135,war,war-135,wr135,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,war-180,war,war135,war-180,war-135,wr162.7001,wrj-180,wr,wr,wr,wr,wr,wr,wr,wr
+# best 33 war203.67693,war199.39343,war193.5334,war186.7709,war180.38708,war175.3939,war171.97684,war169.89394,war167.82872,war165.79593,war163.8082,war161.87807,war160.01276,war158.22566,war156.51373,war155.06258,war157.17435,war160.06035,war164.19649,war170.48996,war180.8125,war190.09268,war204.26375,war203.93927,wrj158.53174,war203.16379,war202.77788,war202.23393,war201.4151,war200.06906,war197.44128,war190.22906,war135
 start 0 0 0
 goal -5 -6 -7
 shape lime_carpet 0,1 0,0,0,16,1,16 dam=no

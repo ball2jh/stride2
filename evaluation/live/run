@@ -1,27 +1,31 @@
 #!/usr/bin/env bash
 # Play recorded routes in a real Minecraft client and server, off screen.
-#   run [--rate TPS] [--jobs N] [--damage] [--watch] [--pilot] [COURSE]...
+#   run [--rate TPS] [--jobs N] [--damage] [--watch] [--soft] [--pilot] [COURSE]...
 # Each job is a separate copy of the game, with its own folder in scratch/live.
-# --watch opens a window instead. --pilot plans live instead of following the
+# --watch opens a window instead. --soft draws without the graphics card. --pilot plans live instead of following the
 # recorded route.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 root=$PWD
 jdk=${STRIDE_JDK:-/usr/lib/jvm/java-25-openjdk}
 version=26.4.1
-rate=20 jobs=1 damage=false watch=false pilot= paths=()
+rate=20 jobs=1 damage=false watch=false soft=false pilot= paths=()
 while (($#)); do
     case $1 in
         --rate) rate=$2; shift 2 ;;
         --jobs) jobs=$2; shift 2 ;;
         --damage) damage=true; shift ;;
         --watch) watch=true; shift ;;
+        --soft) soft=true; shift ;;
         --pilot) pilot=$root/scratch/bazel-bin/evaluation/pilot/pilot; shift ;;
         *) if [[ -e evaluation/challenges/$1 ]]; then paths+=("evaluation/challenges/$1"); else paths+=("$1"); fi; shift ;;
     esac
 done
 ((${#paths[@]})) || paths=(evaluation/challenges)
-mapfile -t courses < <(find "${paths[@]}" -name '*.course' -exec grep -lE '^# best [0-9]' {} + | sort | xargs -r realpath)
+wanted='^# best [0-9]'
+# Courses that change on the way have no recorded route, so only a pilot plays them.
+if [[ -n $pilot ]]; then wanted+='|^later '; fi
+mapfile -t courses < <(find "${paths[@]}" -name '*.course' -exec grep -lE "$wanted" {} + | sort | xargs -r realpath)
 ((${#courses[@]})) || { echo "live: no recorded routes in ${paths[*]}" >&2; exit 2; }
 live=$root/scratch/live
 game=$root/scratch/vanilla/$version
@@ -76,6 +80,14 @@ OPTIONS
     printf '%s\n' "${courses[@]}" | awk -v n="$jobs" -v i="$1" 'NR % n == i' >"$dir/courses"
     show=(gamescope --backend headless -W 854 -H 480 --)
     if $watch; then show=(); fi
+    if $soft; then
+        # Without a device to find, no driver can get in the way.
+        show=(bwrap --dev-bind / / --dev /dev --tmpfs /dev/shm env -u WAYLAND_DISPLAY
+            LIBGL_ALWAYS_SOFTWARE=1 LP_NUM_THREADS=2 __GLX_VENDOR_LIBRARY_NAME=mesa
+            VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json
+            __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json
+            SDL_VIDEO_FORCE_EGL=1 SDL_VIDEO_X11_FORCE_EGL=1 xvfb-run -a -s "-screen 0 854x480x24 +iglx")
+    fi
     cd "$dir"
     # gamescope may crash on the way out.
     { "${show[@]}" "$jdk/bin/java" -Xmx3g -XX:StackShadowPages=32 --enable-native-access=ALL-UNNAMED \
@@ -92,7 +104,7 @@ for ((i = 0; i < jobs; i++)); do play "$i" & done
 wait
 for ((i = 0; i < jobs; i++)); do cat "$live/game$i/report" 2>/dev/null || true; done >"$live/report"
 if [[ -n $pilot ]]; then
-    awk -F'\t' -v all=${#courses[@]} '{ n++; if ($4 == "reached") { won++; took += $3; best += $2 } else print "missed " $1 ": " $5 " " $6 }
+    awk -F'\t' -v all=${#courses[@]} '{ n++; if ($4 == "reached") { won++; if ($2) { took += $3; best += $2 } } else print "missed " $1 ": " $5 " " $6 }
         END { printf "%d of %d courses played, %d reached the goal", n, all, won
               if (best) printf ", %.1f%% over best known with thinking time included", 100 * (took / best - 1)
               print ""; exit n != all }' "$live/report"

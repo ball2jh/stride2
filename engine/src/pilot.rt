@@ -9,6 +9,7 @@ use crate::course::Course;
 use crate::movement::{Input, Keys, Player};
 use crate::search::MAX_ROUTE;
 use std::collections::VecDeque;
+use std::sync::Arc;
 use std::marker::Unconditional;
 
 /// A search worth running now. Its route is only of use before `start`.
@@ -47,8 +48,8 @@ struct Step {
 }
 
 #[derive(Drop)]
-pub struct Pilot<'a> {
-    course: &'a Course,
+pub struct Pilot {
+    course: Arc<Course>,
     now: usize,
     // What the player is about to do, and the state each tick should find.
     // Ends at the goal if it wins, otherwise it runs past the furthest look.
@@ -58,10 +59,10 @@ pub struct Pilot<'a> {
     due: [usize; LOOKS],
 }
 
-impl<'a> Pilot<'a> {
+impl Pilot {
     pub const LOOKS: usize = LOOKS;
 
-    pub fn new(course: &'a Course, player: Player) -> Self {
+    pub fn new(course: Arc<Course>, player: Player) -> Self {
         let mut pilot = Self {
             course,
             now: 0,
@@ -85,6 +86,16 @@ impl<'a> Pilot<'a> {
         } else {
             None
         }
+    }
+
+    /// The way there from some ticks ahead, if it is known.
+    pub fn route(&self, ahead: usize) -> Option<Vec<Input>> {
+        self.wins.then(|| self
+            .path
+            .iter()
+            .skip(ahead)
+            .map(|step| step.input)
+            .collect())
     }
 
     // Follow these inputs from here, as far as the goal. A jump planned for a
@@ -127,6 +138,17 @@ impl<'a> Pilot<'a> {
         self.fly(player, inputs);
         self.due = [self.now; LOOKS];
         false
+    }
+
+    /// The world changed. Keep going the same way for as long as it still works.
+    pub fn change(&mut self, course: Arc<Course>) {
+        self.course = course;
+        let Some(here) = self.path.front().map(|step| step.before) else {
+            return;
+        };
+        let inputs = self.path.iter().map(|step| step.input).collect();
+        self.fly(here, inputs);
+        self.due = [self.now; LOOKS];
     }
 
     /// Searches to start now, among the looks ahead that are free. `pace` is
@@ -176,7 +198,13 @@ impl<'a> Pilot<'a> {
         let mut inputs: Vec<Input> = self.path.iter().take(lead).map(|s| s.input).collect();
         inputs.extend_from_slice(route);
         let here = self.path[0].before;
+        let (path, won) = (self.path.clone(), self.wins);
         self.fly(here, inputs);
+        // The world may have changed since that search began.
+        if !self.wins {
+            (self.path, self.wins) = (path, won);
+            return false;
+        }
         true
     }
 

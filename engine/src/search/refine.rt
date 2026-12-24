@@ -10,8 +10,7 @@
 use crate::table::{Checked};
 use crate::real::{real, whole, Real};
 use super::plan::exact;
-use super::clock::at_least;
-use super::Guide;
+use super::ebb::Ebb;
 use super::way::Way;
 use crate::course::Course;
 use crate::movement::{Input, Player};
@@ -53,27 +52,8 @@ const PASSES: [Pass; 3] = [
     },
 ];
 
-// With a clock there is less need to rush ahead.
-const TIMED: [Pass; 2] = [
-    Pass {
-        directions: 16,
-        merge: 0.3,
-        greed: 1.3,
-        share: 0.4,
-    },
-    Pass {
-        directions: 16,
-        merge: 0.1,
-        greed: 1.1,
-        share: 1.0,
-    },
-];
-
 // The solver visits this many ticks in the time the simulator takes for one.
 pub(super) const VISITS: u64 = 12;
-
-// How much later to look at sets the clock does not know.
-const LOST: Real = 6.0;
 
 #[derive(Drop)]
 pub(super) struct Frontier {
@@ -179,7 +159,7 @@ pub(super) fn refine<F: FnMut(u64, &[Input]) + Drop + Unconditional>(
     from: Player,
     mut ceiling: usize,
     limit: u64,
-    clock: Option<Guide>,
+    guide: Option<&Ebb>,
     ducks: bool,
     publish: &mut F,
 ) -> Refined {
@@ -187,12 +167,7 @@ pub(super) fn refine<F: FnMut(u64, &[Input]) + Drop + Unconditional>(
     let mut spent = 0;
     let mut dry = true;
     let way = Way::new(course, from.motion.y);
-    let passes: &[Pass] = if matches!(clock, Some(Guide::Clock(_))) {
-        &TIMED
-    } else {
-        &PASSES
-    };
-    for pass in passes {
+    for pass in PASSES {
         let budget = whole::<u64>(real(limit) * pass.share);
         let mut explorer = Explorer::new(&course.world, from, pass.directions);
         let mut frontier = Frontier::new(pass.merge, pass.greed);
@@ -232,7 +207,7 @@ pub(super) fn refine<F: FnMut(u64, &[Input]) + Drop + Unconditional>(
                         continue;
                     }
                     let left = real(ceiling - t);
-                    if (clock.is_none() && !way.hopeful(&next, left))
+                    if (guide.is_none() && !way.hopeful(&next, left))
                         || !explorer.measure(&mut next, pass.directions)
                     {
                         continue;
@@ -262,21 +237,11 @@ pub(super) fn refine<F: FnMut(u64, &[Input]) + Drop + Unconditional>(
                             }
                         }
                     }
-                    let known = match clock {
-                        Some(Guide::Map(map)) => map.soonest(&next).map(|s| (s, real(0.0))),
-                        Some(Guide::Clock(clock)) => clock
-                            .soonest(&next)
-                            .map(|s| (s, s - at_least(s))),
-                        None => None,
-                    };
-                    let (soonest, slack) = match known {
-                        Some((s, slack)) if s < 1e5 => (s, slack),
-                        // The clock gave up on it. It may still be useful.
-                        Some(_) => (way.soonest(&next) + LOST, LOST),
-                        None => (way.soonest(&next), real(0.0)),
-                    };
+                    let soonest = guide
+                        .and_then(|map| map.soonest(&next))
+                        .unwrap_or_else(|| way.soonest(&next));
                     extra = extra.plus(40);
-                    if real(t) + soonest - slack >= real(ceiling)
+                    if real(t) + soonest >= real(ceiling)
                         || frontier.covered(&next, &explorer.directions)
                     {
                         continue;

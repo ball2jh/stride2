@@ -1,7 +1,7 @@
 # LC Rank I 2
 # Real map section. The start block is 722 8 -1115 in "LC Rank I".
 # Cut automatically, so it may not follow the intended path.
-# best 93 wrj-110.12156,war-118.23901,war,war,war,war,war,war,war,war-45,wrj-79.18577,war-125.11561,war,war,war,war,war,war,war,wrj-145.34163,war-100.34163,war,war,war,war,war,war,war,wrj-139.68056,war-94.68056,war,war,war,war,war,war,war,war,war,war,wrj-139.38365,war-94.38366,war,war,war,war,war,war,war,war,war,war,wrj-170.09343,war-109.62306,war,war,war,war,war,war,war,wrj-126.8342,war-81.8342,war,war,war,war,war,war,war,war,war,war,wrj-106.65166,war-61.651657,war,war,war,war,war,war,war,war,war,war,war-90,war-122.08855,war,war,war,war,war,war
+# best 86 wrj-99.466194,wr,wr,wr,wr,wr,wr,wr,wr,wrj-157.36365,war-112.36365,war,war,war,war,war,war,war,wrj-136.2302,war-91.230194,war,war,war,war,war,war,war,wrj-133.15135,war-88.151344,war,war,war,war,war,war,war,war,war,war,wrj-135.2425,war-90.24249,war,war,war,war,war,war,war,war,war,war,wrj-141.37013,war-96.370125,war,war,war,war,war,war,war,wrj-138.3871,war-93.38709,war,war,war,war,war,war,war,war,war,war,wrj-125.27599,war-80.276,war,war,war,war,war,war,war,war,war,war,war-135,war
 start 0 0 0
 goal 20 4 -21
 shape dark_oak_slab[type=bottom,waterlogged=false] 0,8,16 0,0,0,16,8,16

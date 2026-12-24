@@ -1,7 +1,7 @@
 # LC Bonus 7 2
 # Real map section. The start block is 322 19 -356 in "LC Bonus 7".
 # Cut automatically, so it may not follow the intended path.
-# best 50 war-135,war,war,war,wrj-136.31812,war-141.42903,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj175.7625,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj-166.15526,war155.43188,war,war,war,war,war,war,war,war,war,war
+# best 48 wr-162.20528,war-118.8377,wrj-165.48097,war-121.926155,war-122.89867,war-123.99231,war-125.22444,war-126.61553,war-128.18599,war-129.96358,war-131.98091,war-134.26984,war223.14081,war220.20447,war220.2088,war220.21391,war220.22005,war220.22751,war220.23674,war220.24796,war220.26195,war220.27983,war220.30247,war220.33229,wr175.37273,wr175.4368,wrj175.52222,wr175.36243,wr175.5324,wr175.75261,wr176.0546,wr176.50494,sa312.279,sa313.74847,wr-179.45872,sa-39.058605,saj-40.446957,wr-169.93584,wr-173.86331,wr-178.79486,wr176.10124,sa311.299,sa311.5059,sa311.82434,sa312.36493,sa313.54575,x0,x
 start 0 0 0
 goal 0 -10 -14
 shape oak_slab[type=top,waterlogged=false] 0,8,16 0,8,0,16,16,16

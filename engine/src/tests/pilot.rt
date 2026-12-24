@@ -2,14 +2,15 @@
 use crate::real::{Real};
 use crate::table::{at, Checked};
 use crate::{Course, Input, Job, Pilot, Player, SPAWN};
+use std::sync::Arc;
 
 const STONES: &str = "start 0 0 0\nstone 0 0 4\nstone 3 0 7\nstone 3 0 11\ngoal 6 0 14";
 
 // Play until the goal, moving the player by `push` before one tick. Returns
 // the ticks it took and how often the player was somewhere unexpected.
-fn play(course: &Course, moved: usize, push: Real) -> Option<(usize, usize)> {
+fn play(course: &Arc<Course>, moved: usize, push: Real) -> Option<(usize, usize)> {
     let mut player: Player = SPAWN;
-    let mut pilot = Pilot::new(course, player);
+    let mut pilot = Pilot::new(course.clone(), player);
     let mut waiting: Vec<(Job, Vec<Input>)> = Vec::new();
     let mut surprises = 0;
     for t in 0..200 {
@@ -41,7 +42,7 @@ fn play(course: &Course, moved: usize, push: Real) -> Option<(usize, usize)> {
 
 #[test]
 fn a_pilot_arrives_without_waiting_for_a_plan() {
-    let course = Course::parse(STONES).unwrap();
+    let course = Arc::new(Course::parse(STONES).unwrap());
     let (ticks, surprises) = play(&course, 200, 0.0).unwrap();
     let best = course
         .plan(SPAWN, 128, 200000, |_, _| ())
@@ -54,7 +55,7 @@ fn a_pilot_arrives_without_waiting_for_a_plan() {
 
 #[test]
 fn a_pilot_recovers_from_a_shove() {
-    let course = Course::parse(STONES).unwrap();
+    let course = Arc::new(Course::parse(STONES).unwrap());
     for moved in 1..12 {
         let (_, surprises) = play(&course, moved, 0.03).unwrap();
         assert!(surprises == 1);
@@ -63,8 +64,8 @@ fn a_pilot_recovers_from_a_shove() {
 
 #[test]
 fn late_or_outdated_routes_are_refused() {
-    let course = Course::parse(STONES).unwrap();
-    let mut pilot = Pilot::new(&course, SPAWN);
+    let course = Arc::new(Course::parse(STONES).unwrap());
+    let mut pilot = Pilot::new(course.clone(), SPAWN);
     let job = pilot.jobs(20000, |_| true)[at(0)];
     let route = course
         .plan(job.from, 128, 20000, |_, _| ())

@@ -1,7 +1,7 @@
 # Blue Parkour - Stride Void (26.2) 1
 # Real map section. The start block is 59 15 278 in "Blue Parkour - Stride Void (26.2)".
 # Cut automatically, so it may not follow the intended path.
-# best 61 wrj122.00539,war167.00539,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj90,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj102.11663,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,war128.72726,war,war,war,war123.33324,war,war,war,war90,war,war,war,war,war,war
+# best 53 wrj120.35738,war165.38673,war165.40256,war165.42027,war165.44037,war165.46352,war165.48921,war165.51901,war165.55264,war165.59148,war165.63654,war165.68935,war165.75099,war165.82462,war165.91388,war166.02127,war166.15608,war166.32582,war166.54723,war166.84941,war167.28104,wrj122.89349,war165.27928,wrj117.38622,war157.10759,wrj106.40721,war141.5983,wrj87.113235,war118.64776,wrj73.66192,war118.66587,war118.678764,war118.69358,war118.71094,war118.73175,war118.75734,war118.78818,war118.82592,war118.87306,war118.933846,war119.01373,war119.12102,war119.273926,war119.50446,war119.88769,war120.63892,war122.7298,war127.61309,war142.3263,war160.38464,war-54.69075,war-46.630543,war-45
 start 0 0 0
 goal -16 -8 -4
 shape glass_pane[east=false,north=false,south=false,waterlogged=false,west=false] 0,16 7,0,7,9,16,9

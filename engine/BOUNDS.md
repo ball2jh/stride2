@@ -40,6 +40,19 @@ rounding, and players are left out if they could not make it even running
 straight at the goal at the pace of the [time estimate](src/search/way.rt),
 which has never been too slow for a recorded route.
 
+The arithmetic at its heart is proved. [Shapes](specs/Shapes.antt) states, and the
+[proof](proofs/Shapes.antt) shows, for exact numbers:
+
+- Whoever is in a shape is in the next one after a tick, whatever they press.
+- Whoever ends a tick in a shape was in the one before it, run backwards.
+- Nobody on stone carries more than 0.395 blocks a tick into the next.
+- A map worked back from the goal still finds everyone who is on time if each
+  place is left alone once a trip through it would be too long.
+
+The proof is about formulas and takes for granted that the ways to move between
+places are complete. That part, the rounding, and that the code follows the
+formulas are tested, not proved.
+
 The proved bounds below are for special cases and exclude the sneak key.
 
 ## Check a flat gap at any steering angle

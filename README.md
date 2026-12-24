@@ -115,15 +115,17 @@ counts.
 
 From 6,000,000 steps up, the planner first works out how long every place still
 needs. The [map](engine/src/search/ebb.rt) runs whole crowds of players backwards
-from the goal, one tick at a time, and is never too high. It only looks at places
-that a trip faster than the best route could pass. A
-[crowd](engine/src/search/crowd.rt) of simulated players then follows it, and the
-sets use it to leave out whoever is too late.
+from the goal, one tick at a time. A quick pass from the player on tells how soon
+each place can be reached, so the map only looks where a trip faster than the best
+route could pass. If that is still too much, it looks around the best route first
+and widens from there. The guess, a [crowd](engine/src/search/crowd.rt) of
+simulated players and the sets then follow it.
 
-The map leaves out sneaking, so sets that duck do without it. On courses with
-ladders, water, webs or honey, and where a map would take too long, an older
-[clock](engine/src/search/clock.rt) takes its place. It can be wrong, so there
-the last share goes to sets without it.
+Everything the map knows of a place depends on the blocks nearby. That makes it
+quick to mend when some of them change. Ladders, water, webs and the like follow
+rules of their own, so the map [tries them out](engine/src/search/soak.rt) on
+single players. There it is only roughly right, and the last share of the time
+goes to sets without it.
 
 ## Play live
 
@@ -137,8 +139,12 @@ planning as it goes. Time passes during a search, so each one starts from
 where the player will be 1, 2, 4, 8, 16 or 32 ticks later. A better route is
 taken up if the player is still on the way to where it starts. If the game
 moves the player somewhere unexpected, the old keys carry on until a new
-search answers. The [changing](evaluation/challenges/changing/) courses gain or
-lose blocks as the player comes near, and `practice` plays them. The [mod](evaluation/live/Live.java) only reports the player's
+search answers. Meanwhile some threads draw the map of the time left, which every
+search shares once it is there. When blocks change, the map is mended and the old
+route kept for as long as it still works.
+
+The [changing](evaluation/challenges/changing/) courses gain or lose blocks as the
+player comes near. `./stride live --pilot changing` plays them. The [mod](evaluation/live/Live.java) only reports the player's
 state and presses the keys it is told. `practice` in
 [evaluation/pilot](evaluation/pilot/src/main.rt) runs the same pilot without
 Minecraft, and gives the same answer every time.
@@ -156,7 +162,8 @@ fastest known route. `./stride vanilla` replays every one in Minecraft's player
 code, and sends random players through cluttered worlds of every kind of block.
 `TRIALS=7 ./stride vanilla` tries seven times as many. `./stride live --rate 100 --jobs 6` plays them in the whole game, a real
 client joined to a real server, in about two minutes. It keeps its own copy of
-the game in `scratch/live` and needs gamescope and a JDK 25. The player starts
+the game in `scratch/live` and needs gamescope and a JDK 25. `--soft` draws without
+the graphics card, which needs bubblewrap and Xvfb instead. The player starts
 standing still. Every tick must match the planner to the last bit.
 
 ## Find your way around
@@ -191,7 +198,7 @@ restates movement for sets. A test follows random players to keep the two in
 step. The sets behind the [bounds](engine/BOUNDS.md) must miss nobody, and
 `./stride bound --players 200` tests that. A new planning idea changes only
 search. Sets of players keep out of ladders, water and webs, and sneak only to
-duck under things. There only the guess finds the way.
+duck under things. There only the guess and the crowd find the way.
 
 [Findings](FINDINGS.md) lists what we have learned, including ideas that did
 not help.

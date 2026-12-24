@@ -1,7 +1,7 @@
 # LC Bonus 10 3
 # Real map section. The start block is 600 18 -467 in "LC Bonus 10".
 # Cut automatically, so it may not follow the intended path.
-# best 32 wrj19.421776,war155.51077,war,war,war,war,war,war,war,war90,wrj,wr,war-180,wrj158.10938,war-131.09198,war,wrj103.80218,war148.80219,wrj93.83082,war138.83081,war,war,war,war139.69594,war,war,war,war,war,war,war,war
+# best 30 warj38.60003,war132.90009,war133.55255,war134.33345,war135.27534,war136.43236,war137.87529,war139.72015,war142.13535,wrj100.39096,war166.8594,wrj134.45341,war174.79715,war171.11806,wrj121.42916,war159.85341,wrj110.856926,war149.33275,war147.98975,war146.21826,war143.79982,war140.32678,war135,war,war,war,sa45,sa,x0,war-45
 start 0 0 0
 goal -9 -1 -1
 shape water[level=0] - water=source pool

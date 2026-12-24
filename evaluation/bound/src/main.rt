@@ -46,13 +46,13 @@ fn run() -> Result<(), &'static str> {
         }
     }
     let best = record(&text)?;
-    if !course.floods() {
+    if !course.floods() && !map {
         println!("declined");
         return Ok(());
     }
     if map {
         let begun = std::time::Instant::now();
-        let Some(r) = course.chart(&best, Some(best.len()), u64::MAX / 2, threads) else {
+        let Some(r) = course.chart(&best, best.len(), threads) else {
             return Err("No map.");
         };
         let took = begun.elapsed();

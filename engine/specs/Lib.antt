@@ -1,5 +1,6 @@
 pub mod Ascent
 pub mod Gap
+pub mod Shapes
 
 from Rattle.core.specs.Numbers.F64 use abs
 from RattleIeee.Arithmetic use add, mul, sub

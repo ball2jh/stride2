@@ -1,7 +1,7 @@
 # LC Rank X 1
 # Real map section. The start block is 1119 65 9 in "LC Rank X".
 # Cut automatically, so it may not follow the intended path.
-# best 70 wrj170.53381,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj-117.32602,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj-100.3131,war-55.313103,war,war,war,war,war,war,war,war,war,war,wrj-81.99688,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,war135,war,war,war,war,war,war,war,war,war,war,war,war,war
+# best 68 war-135,wrj-175.67754,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr-109.23126,wrj-94.18193,war-44.39025,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj-102.02489,war-57.024883,war,war,war,war,war,war,war,war,war,war,wrj-54.849728,war-151.46155,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war
 start 0 0 0
 goal 12 -13 -8
 shape brick_slab[type=top,waterlogged=false] 0,8,16 0,8,0,16,16,16

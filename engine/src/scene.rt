@@ -14,6 +14,10 @@ pub(crate) struct Slab {
     /// How its top treats a player, as numbered in the world.
     pub feel: u16,
     pub murky: bool,
+    /// Only the middle of the feet counts, as for ladders.
+    pub feet: bool,
+    /// A floor to stand on and nothing else, as on scaffolding.
+    pub hollow: bool,
     /// How slow it is to move through: ticks lost for each block.
     pub thick: Real,
 }
@@ -54,6 +58,8 @@ impl World {
                 hi: high,
                 feel: 0,
                 murky: false,
+                feet: false,
+                hollow: false,
                 thick: 0.0,
             }),
             Cell::Odd(number) => {
@@ -66,6 +72,8 @@ impl World {
                         hi: high,
                         feel: 0,
                         murky: true,
+                        feet: kind.climbable(),
+                        hollow: false,
                         thick: match kind.nature {
                             Nature::Web => 28.0,
                             Nature::Bush => 7.0,
@@ -86,6 +94,8 @@ impl World {
                         hi: [low[0] + d, low[1] + e, low[2] + f],
                         feel: self.footing(at, number, e),
                         murky: false,
+                        feet: false,
+                        hollow: matches!(kind.nature, Nature::Scaffold(_)),
                         thick: 0.0,
                     });
                 }

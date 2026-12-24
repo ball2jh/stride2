@@ -1,0 +1,496 @@
+//! Every way to move through a course for one tick.
+//!
+//! A room is a stretch of open space at one height and fall speed. A
+//! [`Recipe`] is one way on from there: landing, falling, jumping or stopped by
+//! a wall. Each depends only on the blocks nearby, so when some block changes
+//! only the rooms around it have to be looked at again.
+use super::flood::{Key, Stage, NEAR};
+use super::soak::{tries, SOAK};
+use crate::course::Course;
+use crate::movement::{Player, State};
+use crate::real::{real, whole, Functions, Real};
+use crate::rules::{HEIGHT, LAUNCH_DRAG};
+use crate::sets::{Explorer, Recipe};
+use crate::table::{at, Checked, AXES};
+use crate::world::Block;
+use std::collections::{HashMap, HashSet};
+use std::marker::Unconditional;
+use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
+use std::sync::{Arc, Mutex};
+
+// Cells only keep shapes from growing too long. What matters is that each covers
+// one stretch of open space.
+const SIZE: Real = 4.0;
+// Nobody goes faster after a tick, on stone or on ice.
+const CAP: Real = 0.395;
+const SLICK: Real = 0.9;
+
+pub(super) type Spot = [i32; 2];
+pub(super) type Rect = [Real; 4];
+
+#[derive(Drop, Clone)]
+pub(super) struct Room {
+    pub stage: Stage,
+    pub rect: Rect,
+    /// Where players go from here, and how. None if nobody looked yet.
+    pub to: Option<Vec<(u32, u32)>>,
+}
+
+#[derive(Drop, Clone)]
+pub(super) struct Chart {
+    pub rooms: Vec<Room>,
+    pub recipes: Vec<Recipe>,
+    pub index: HashMap<(Key, Spot), Vec<u32>>,
+    pub stages: HashSet<Key>,
+    // Those in the air, by rounded height and fall speed.
+    drifts: HashMap<[i32; 2], Vec<Stage>>,
+    // Cells with ladders, water or the like nearby.
+    wet: HashSet<Spot>,
+}
+
+fn bin(stage: Stage) -> [i32; 2] {
+    [
+        whole::<i32>((stage.y / NEAR[0]).floor()),
+        whole::<i32>((stage.vy / NEAR[1]).floor()),
+    ]
+}
+
+// Do this for every stretch of up to 32 numbers below `count`, sharing the work.
+// Results keep their order.
+pub(super) fn spread<T: Send + Drop, F: Fn(usize, usize) -> Vec<T> + Sync + Unconditional>(
+    count: usize,
+    threads: usize,
+    work: &F,
+) -> Vec<T> {
+    const SHARE: usize = 32;
+    if threads < 2 || count < 2 * SHARE {
+        return work(0, count);
+    }
+    let next = AtomicUsize::new(0);
+    let found: Mutex<Vec<(usize, Vec<T>)>> = Mutex::new(Vec::new());
+    std::thread::scope(|scope| {
+        for _ in 0..threads.min(count / SHARE + 1) {
+            let (next, found) = (&next, &found);
+            scope.spawn(move || loop {
+                let from = next.fetch_add(SHARE, Relaxed);
+                if from >= count {
+                    break;
+                }
+                let some = work(from, SHARE.min(count - from));
+                found.lock().push((from, some));
+            });
+        }
+    });
+    let mut all = found.into_inner();
+    all.sort_by_key(|(from, _)| *from);
+    all.into_iter().flat_map(|(_, some)| some).collect()
+}
+
+fn across(low: Real, high: Real) -> (i32, i32) {
+    let first = whole::<i32>((low / SIZE).floor());
+    (
+        first,
+        whole::<i32>((high / SIZE).ceil()).minus(1).max(first),
+    )
+}
+
+pub(super) fn spots(r: Rect) -> Vec<Spot> {
+    let (xs, zs) = (across(r[0], r[1]), across(r[2], r[3]));
+    let mut all = Vec::new();
+    for x in xs.0..=xs.1 {
+        for z in zs.0..=zs.1 {
+            all.push([x, z]);
+        }
+    }
+    all
+}
+
+/// The cell that holds a room.
+pub(super) fn spot(r: Rect) -> Spot {
+    let along = |low: Real, high: Real| whole::<i32>(((low + high) / 2.0 / SIZE).floor());
+    [along(r[0], r[1]), along(r[2], r[3])]
+}
+
+fn square([x, z]: Spot) -> Rect {
+    let (x, z) = (real(x) * SIZE, real(z) * SIZE);
+    [x, x + SIZE, z, z + SIZE]
+}
+
+// Rectangles that cover the open space of a cell, large ones first.
+fn open(explorer: &mut Explorer, stage: Stage, spot: Spot) -> Vec<Rect> {
+    let cell = square(spot);
+    let mut set = explorer.start();
+    stage.give(&mut set);
+    set.blur(Arc::new(explorer.fan.room(cell, 0.0)));
+    let within = |r: Rect, cell: Rect| {
+        let r = [
+            r[0].max(cell[0]),
+            r[1].min(cell[1]),
+            r[2].max(cell[2]),
+            r[3].min(cell[3]),
+        ];
+        (r[0] <= r[1] && r[2] <= r[3]).then_some(r)
+    };
+    explorer.wade = stage.feel == SOAK;
+    let free = explorer.free(&set, stage.low);
+    explorer.wade = false;
+    let mut all: Vec<Rect> = free.into_iter().filter_map(|r| within(r, cell)).collect();
+    if stage.feel == SOAK {
+        let wet = explorer.soaked(stage.y, cell);
+        all = all
+            .iter()
+            .flat_map(|r| wet.iter().filter_map(|w| within(*r, *w)))
+            .collect();
+    }
+    if stage.low {
+        // Wherever a standing player fits, crouching makes no difference.
+        let tall: Vec<Rect> = explorer
+            .free(&set, false)
+            .into_iter()
+            .filter_map(|r| within(r, cell))
+            .collect();
+        let inside = |r: &Rect, t: &Rect| t[0] <= r[0]
+            && r[1] <= t[1]
+            && t[2] <= r[2]
+            && r[3] <= t[3];
+        all.retain(|r| !tall.iter().any(|t| inside(r, t)));
+    }
+    if all.len() < 2 {
+        return all;
+    }
+    let area = |r: &Rect| (r[1] - r[0]) * (r[3] - r[2]);
+    all.sort_by(|a, b| area(b).order(area(a)));
+    // Every side and the middle between any two tell all places apart.
+    let lines = |k: usize| {
+        let mut lines: Vec<Real> = all
+            .iter()
+            .flat_map(|r| [r[at(k)], r[at(k.plus(1))]])
+            .collect();
+        lines.sort_by(|a, b| a.order(*b));
+        lines.dedup();
+        let middles: Vec<Real> = lines
+            .iter()
+            .zip(lines.iter().skip(1))
+            .map(|(a, b)| (*a + *b) / 2.0)
+            .collect();
+        lines.extend(middles);
+        lines
+    };
+    let zs = lines(2);
+    let mut left: Vec<[Real; 2]> = lines(0)
+        .into_iter()
+        .flat_map(|x| zs.iter().map(move |z| [x, *z]))
+        .collect();
+    all.retain(|r| {
+        let before = left.len();
+        left.retain(|p| p[0] < r[0] || p[0] > r[1] || p[1] < r[2] || p[1] > r[3]);
+        left.len() < before
+    });
+    all
+}
+
+// One way on from a room: how, to which height, and where they may end up.
+#[derive(Drop)]
+struct Move {
+    recipe: Recipe,
+    stage: Stage,
+    reach: Rect,
+}
+
+fn moves(explorer: &mut Explorer, node: &Room, cap: Real, wet: &HashSet<Spot>) -> Vec<Move> {
+    let mut all = Vec::new();
+    if node.stage.feel == SOAK {
+        for drift in tries(explorer, node.stage, node.rect) {
+            let far = cap + drift.push;
+            let [a, b, c, d] = node.rect;
+            for feel in [drift.stage.feel, SOAK] {
+                all.push(Move {
+                    recipe: Recipe {
+                        before: Vec::new(),
+                        after: Vec::new(),
+                        stops: Vec::new(),
+                        push: drift.push,
+                        drag: drift.drag,
+                    },
+                    stage: Stage {
+                        feel,
+                        ..drift.stage
+                    },
+                    reach: [a - far, b + far, c - far, d + far],
+                });
+            }
+        }
+        return all;
+    }
+    let mut set = explorer.start();
+    node.stage.give(&mut set);
+    set.blur(Arc::new(explorer.fan.room(node.rect, cap)));
+    let ducks = explorer.minds(&set);
+    for (jump, sneak) in [(true, false), (false, false), (true, true), (false, true)] {
+        if (jump && !set.grounded) || (sneak && !ducks) {
+            continue;
+        }
+        // Whoever crouches does so a tick ahead, when it changes nothing yet.
+        set.low = node.stage.low || sneak;
+        for next in explorer.drift(&set, jump, sneak) {
+            let (Some(recipe), Some(span)) = (next.recipe(explorer), next.span()) else {
+                continue;
+            };
+            let [x, z] = AXES;
+            let mut stage = Stage::of(&next);
+            if sneak && !stage.low {
+                continue;
+            }
+            stage.rough = node.stage.rough && !stage.grounded;
+            let reach = [span.low(x), span.high(x), span.low(z), span.high(z)];
+            // Into a ladder, water or the like.
+            if !stage.low
+                && recipe.stops.is_empty()
+                && spots(reach).iter().any(|spot| wet.contains(spot))
+            {
+                all.push(Move {
+                    recipe: recipe.clone(),
+                    stage: Stage {
+                        feel: SOAK,
+                        rough: !stage.grounded,
+                        ..stage
+                    },
+                    reach,
+                });
+            }
+            all.push(Move {
+                recipe,
+                stage,
+                reach,
+            });
+        }
+    }
+    all
+}
+
+// A move that only touches a room counts as going there.
+const HAIR: Real = 1e-6;
+
+impl Chart {
+    pub(super) fn new(course: &Course) -> Self {
+        let mut wet = HashSet::new();
+        for &((x, _, z), number) in &course.world.odd {
+            if course.world.kind(number).is_some_and(|k| k.murky()) {
+                let (x, z) = (real(x), real(z));
+                wet.extend(spots([x - 1.0, x + 2.0, z - 1.0, z + 2.0]));
+            }
+        }
+        Self {
+            drifts: HashMap::new(),
+            wet,
+            rooms: Vec::new(),
+            recipes: Vec::new(),
+            index: HashMap::new(),
+            stages: HashSet::new(),
+        }
+    }
+
+    // The nearest stage that is known already and nearly the same.
+    fn known(&self, stage: Stage) -> Option<Stage> {
+        let [y, vy] = bin(stage);
+        let mut best: Option<(Real, Stage)> = None;
+        for i in -2..=2 {
+            for j in -2..=2 {
+                let all = self.drifts.get(&[y.plus(i), vy.plus(j)]);
+                for &s in all.into_iter().flatten().filter(|s| s.like(&stage)) {
+                    let off = (s.y - stage.y).abs() + (s.vy - stage.vy).abs();
+                    if best.is_none_or(|(least, _)| off < least) {
+                        best = Some((off, s));
+                    }
+                }
+            }
+        }
+        best.map(|(_, s)| s)
+    }
+
+    /// The stages a player may be in: on either floor of a seam, crouched, or
+    /// held by a ladder or water.
+    pub(super) fn stages(&self, p: State, feels: u16) -> Vec<Key> {
+        let stage = |feel: u16, low: bool| Stage {
+            y: p.y,
+            vy: p.vy,
+            grounded: p.grounded,
+            feel,
+            low,
+            rough: false,
+        };
+        let mut all = Vec::new();
+        for feel in 0..if p.grounded { feels } else { 1 } {
+            for low in [false, true] {
+                all.push(stage(feel, low).key());
+            }
+        }
+        if p.grounded {
+            all.push(stage(SOAK, false).key());
+        }
+        all.retain(|key| self.stages.contains(key));
+        if !self.wet.is_empty() && !p.grounded {
+            all.extend(self.known(stage(SOAK, false)).map(|s| s.key()));
+            if !self.stages.contains(&stage(0, false).key()) {
+                // Someone who let go of a ladder may be at any height.
+                all.extend(self.known(stage(0, false)).map(|s| s.key()));
+            }
+        }
+        all
+    }
+
+    /// Find all the rooms of these cells that nobody asked for before.
+    pub(super) fn find(
+        &mut self,
+        course: &Course,
+        from: Player,
+        mut wanted: Vec<(Stage, Spot)>,
+        threads: usize,
+    ) {
+        let mut asked: HashSet<(Key, Spot)> = HashSet::new();
+        wanted.retain(|(stage, spot)| {
+            let name = (stage.key(), *spot);
+            !self.index.contains_key(&name) && asked.insert(name)
+        });
+        let rects = spread(
+            wanted.len(),
+            threads,
+            &|first, count| {
+                let mut explorer = explorer(course, from);
+                wanted
+                    .iter()
+                    .skip(first)
+                    .take(count)
+                    .map(|&(stage, spot)| open(&mut explorer, stage, spot))
+                    .collect()
+            },
+        );
+        for ((stage, spot), rects) in wanted.into_iter().zip(rects) {
+            let mut all = Vec::new();
+            for rect in rects {
+                all.push(u32::try_from(self.rooms.len()).unwrap_or(u32::MAX));
+                self.rooms.push(Room {
+                    stage,
+                    rect,
+                    to: None,
+                });
+            }
+            if self.stages.insert(stage.key()) && !stage.grounded && !self.wet.is_empty() {
+                self.drifts
+                    .entry(bin(stage))
+                    .or_insert_with(Vec::new)
+                    .push(stage);
+            }
+            self.index.insert((stage.key(), spot), all);
+        }
+    }
+
+    /// These blocks came or went. Forget the rooms around them, and the ways on
+    /// from any room that led there.
+    pub(super) fn forget(&mut self, blocks: &[Block]) {
+        // No move looks further than this, sideways or up and down.
+        const REACH: Real = 2.5;
+        let near = |stage: &Stage, spot: Spot, most: Real| {
+            let [a, b, c, d] = square(spot);
+            let off = |low: Real, high: Real, p: i32| (low - real(p) - 1.0).max(real(p) - high);
+            blocks.iter().any(|&(x, y, z)| {
+                off(a, b, x).max(off(c, d, z)) < most
+                    && off(
+                        stage.y + stage.vy.min(0.0),
+                        stage.y + HEIGHT + stage.vy.max(0.0),
+                        y,
+                    ) < REACH
+            })
+        };
+        let mut gone = vec![false; self.rooms.len()];
+        let mut close = gone.clone();
+        for (&(_, spot), rooms) in &self.index {
+            for &n in rooms {
+                gone[at(n as usize)] = near(&self.rooms[at(n as usize)].stage, spot, REACH);
+                // It may lead to a cell that had no room, and now has.
+                close[at(n as usize)] = near(&self.rooms[at(n as usize)].stage, spot, REACH + SIZE);
+            }
+        }
+        // A cell without any open space may have some now.
+        self.index.retain(|_, rooms| !rooms.is_empty()
+            && !rooms.iter().any(|&n| gone[at(n as usize)]));
+        for (n, room) in self.rooms.iter_mut().enumerate() {
+            let led = |to: &Vec<(u32, u32)>| to.iter().any(|&(to, _)| gone[at(to as usize)]);
+            if close[at(n)] || room.to.as_ref().is_some_and(led) {
+                room.to = None;
+            }
+        }
+    }
+
+    /// List the ways on from these rooms. Returns how many there are.
+    pub(super) fn list(
+        &mut self,
+        course: &Course,
+        from: Player,
+        rooms: &[u32],
+        threads: usize,
+    ) -> usize {
+        let slick = course.world.feels.iter().any(|f| f.drag > LAUNCH_DRAG);
+        let cap = if slick { SLICK } else { CAP };
+        let mut found = spread(
+            rooms.len(),
+            threads,
+            &|first, count| {
+                let mut explorer = explorer(course, from);
+                rooms
+                    .iter()
+                    .skip(first)
+                    .take(count)
+                    .map(|&n| moves(&mut explorer, &self.rooms[at(n as usize)], cap, &self.wet))
+                    .collect()
+            },
+        );
+        // Stages that are nearly the same become one.
+        let mut fresh: Vec<Stage> = Vec::new();
+        for m in found.iter_mut().flatten().filter(|m| m.stage.rough) {
+            let known = self
+                .known(m.stage)
+                .or_else(|| fresh.iter().find(|s| s.like(&m.stage)).copied());
+            match known {
+                Some(stage) => m.stage = stage,
+                None => fresh.push(m.stage),
+            }
+        }
+        let wanted = found
+            .iter()
+            .flatten()
+            .flat_map(|m| spots(m.reach).into_iter().map(move |spot| (m.stage, spot)))
+            .collect();
+        self.find(course, from, wanted, threads);
+        let mut count = 0;
+        for (&n, all) in rooms.iter().zip(found) {
+            let mut to = Vec::new();
+            for m in all {
+                let number = u32::try_from(self.recipes.len()).unwrap_or(u32::MAX);
+                for spot in spots(m.reach) {
+                    for &room in self.index.get(&(m.stage.key(), spot)).into_iter().flatten() {
+                        let r = self.rooms[at(room as usize)].rect;
+                        let meets = r[0] <= m.reach[1] + HAIR
+                            && r[1] >= m.reach[0] - HAIR
+                            && r[2] <= m.reach[3] + HAIR
+                            && r[3] >= m.reach[2] - HAIR;
+                        // Touching is not standing, so this has to fit exactly.
+                        if meets && m.recipe.fits(r) {
+                            to.push((room, number));
+                        }
+                    }
+                }
+                self.recipes.push(m.recipe);
+                count = count.plus(1);
+            }
+            self.rooms[at(n as usize)].to = Some(to);
+        }
+        count
+    }
+}
+
+fn explorer(course: &Course, from: Player) -> Explorer {
+    let mut explorer = Explorer::new(&course.world, from, 4);
+    explorer.bare = true;
+    explorer
+}

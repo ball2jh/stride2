@@ -1,7 +1,7 @@
 # LC Bonus 1 2
 # Real map section. The start block is 15 55 96 in "LC Bonus 1".
 # Cut automatically, so it may not follow the intended path.
-# best 30 wrj126.869896,war171.8699,wrj131.2238,war106.39719,war,war,war,war,war,war,war,war,war,war,wr30.07158,wr27.815561,war71.44227,war,war,war,wrj24.319155,war69.31915,war,war,war,war,war,war,war,war
+# best 28 war212.11528,wrj134.29352,war147.9207,wrj87.35014,war120.640915,war115.09856,war113.78141,war112.21757,war110.34077,war108.06768,war105.280235,war101.81578,war97.45812,war91.90587,war84.86256,war84.159775,war82.59072,war80.284,wrj32.301888,war73.98599,war71.027145,war66.809135,war60.425156,war50.07262,war32.37771,war30.916393,war26.63801,war-45
 start 0 0 0
 goal -6 -4 3
 shape oak_trapdoor[facing=east,half=bottom,open=true,powered=false,waterlogged=false] 0,16 0,0,0,3,16,16 hatch=east

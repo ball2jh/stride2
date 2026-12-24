@@ -24,7 +24,7 @@ use crate::rules::{
 };
 use crate::span::Fan;
 use crate::table::{at, AXES, Axis, Checked, Table};
-use crate::world::World;
+use crate::world::{Cell, World};
 use std::marker::Unconditional;
 
 mod loose;
@@ -270,6 +270,8 @@ pub(crate) struct Explorer<'a> {
     pub fine: bool,
     /// Leave open space around walls to whoever asks for a loose set's moves.
     pub bare: bool,
+    /// Move through ladders, water and the like instead of keeping out.
+    pub wade: bool,
     /// Rules to leave out of loose sets, to check that tests miss them.
     pub off: u32,
 }
@@ -292,6 +294,7 @@ impl<'a> Explorer<'a> {
             fan: Fan::new(),
             fine: false,
             bare: false,
+            wade: false,
             off: 0,
         }
     }
@@ -329,7 +332,7 @@ impl<'a> Explorer<'a> {
     }
 
     // How the floor under the starting player feels.
-    fn footing(&self, x: Real, y: Real, z: Real) -> u16 {
+    pub(crate) fn footing(&self, x: Real, y: Real, z: Real) -> u16 {
         if self.world.odd.is_empty() {
             return 0;
         }
@@ -838,6 +841,52 @@ impl<'a> Explorer<'a> {
         both.rectangles(true)
     }
 
+    /// Where ladders, water and the like take hold of a player at this height,
+    /// within a rectangle.
+    pub(crate) fn soaked(&self, y: Real, [a, b, c, d]: Patch) -> Vec<Patch> {
+        let mut kinds: Vec<(u16, Vec<Patch>)> = Vec::new();
+        let (low, high) = (whole::<i32>(y.floor()), whole::<i32>((y + HEIGHT).floor()));
+        for x in whole::<i32>((a - HALF).floor())..=whole::<i32>((b + HALF).floor()) {
+            for z in whole::<i32>((c - HALF).floor())..=whole::<i32>((d + HALF).floor()) {
+                for row in low..=high {
+                    let Cell::Odd(number) = self.world.cell(x, row, z) else {
+                        continue;
+                    };
+                    let Some(kind) = self.world.kind(number).filter(|k| k.murky()) else {
+                        continue;
+                    };
+                    // Climbing goes by the middle of the feet, and all else by
+                    // the whole body.
+                    let feet = kind.climbable();
+                    if feet && row > low {
+                        continue;
+                    }
+                    let by: Real = if feet { 0.0 } else { HALF };
+                    let patch = [
+                        real(x) - by,
+                        real(x) + 1.0 + by,
+                        real(z) - by,
+                        real(z) + 1.0 + by,
+                    ];
+                    match kinds.iter_mut().find(|(n, _)| *n == number) {
+                        Some((_, all)) if !all.contains(&patch) => all.push(patch),
+                        Some(_) => (),
+                        None => kinds.push((number, vec![patch])),
+                    }
+                }
+            }
+        }
+        let mut found = Vec::new();
+        for (_, all) in kinds {
+            found.extend(merged(&all));
+        }
+        found
+            .into_iter()
+            .map(|r| [r[0].max(a), r[1].min(b), r[2].max(c), r[3].min(d)])
+            .filter(|r| r[0] <= r[1] && r[2] <= r[3])
+            .collect()
+    }
+
     // Limits that keep the footprint off every face at this height, one list
     // for each empty rectangle the set could be in.
     fn rooms(&self, set: &Set, face: Real, tops: bool) -> Vec<Vec<Limit>> {
@@ -923,7 +972,12 @@ impl<'a> Explorer<'a> {
             let wanted = |s: &Slab| match *slice {
                 Slice::Top(h, feel) => !s.murky && s.hi[1] == h && s.feel == feel,
                 Slice::Bottom(h) => !s.murky && s.lo[1] == h,
-                Slice::Body(low, high) => s.lo[1] < high && s.hi[1] > low,
+                Slice::Body(low, high) => {
+                    s.lo[1] < high
+                        && s.hi[1] > low
+                        && !s.hollow
+                        && !(s.murky && (self.wade || (self.bare && s.feet && s.lo[1] > low)))
+                }
             };
             let mut near = Vec::new();
             for y in whole::<i32>(low.floor()).minus(1)..=whole::<i32>(high.floor()) {
@@ -934,6 +988,11 @@ impl<'a> Explorer<'a> {
                 }
             }
             near.retain(wanted);
+            for s in near.iter_mut().filter(|s| self.bare && s.feet) {
+                // Bodies are kept half their width away, so this leaves the cell.
+                (s.lo[0], s.hi[0]) = (s.lo[0] + HALF, s.hi[0] - HALF);
+                (s.lo[2], s.hi[2]) = (s.lo[2] + HALF, s.hi[2] - HALF);
+            }
             slabs.extend(near);
         }
         for s in &slabs {
@@ -1029,6 +1088,33 @@ impl Map {
         }
         found
     }
+}
+
+// The largest rectangles within the union of these.
+fn merged(all: &[Patch]) -> Vec<Patch> {
+    let lines = |k: usize| {
+        let mut lines: Vec<Real> = all
+            .iter()
+            .flat_map(|r| [r[at(k)], r[at(k.plus(1))]])
+            .collect();
+        lines.sort_by(|a, b| a.order(*b));
+        lines.dedup();
+        lines
+    };
+    let (xs, zs) = (lines(0), lines(2));
+    let (depth, width) = (zs.len().saturating_sub(1), xs.len().saturating_sub(1));
+    let mut solid = Table::empty();
+    solid.reset(depth, width, false);
+    for i in 0..depth {
+        for j in 0..width {
+            let x = (xs[at(j)] + xs[at(j.plus(1))]) / 2.0;
+            let z = (zs[at(i)] + zs[at(i.plus(1))]) / 2.0;
+            solid[(i, j)] = all
+                .iter()
+                .any(|r| r[0] < x && x < r[1] && r[2] < z && z < r[3]);
+        }
+    }
+    Map { xs, zs, solid }.rectangles(true)
 }
 
 // What a body standing at this height passes through.

@@ -8,24 +8,24 @@ use crate::real::{real, whole, Real};
 use crate::course::Course;
 use crate::movement::{Input, Player, State};
 use crate::rules::{gravity, CROUCH, HEIGHT};
-use crate::world::Cell;
+use crate::world::{Block, Cell};
 use std::collections::{BTreeMap, HashMap};
 
 mod aim;
-pub(crate) mod clock;
+mod chart;
 pub(crate) mod crowd;
 mod plan;
 mod refine;
 mod relay;
+mod soak;
 pub(crate) mod flood;
 pub(crate) mod ebb;
 pub(crate) mod terrain;
 mod way;
 
 use aim::Aim;
-use clock::Clock;
 use crowd::Size;
-use ebb::Ebb;
+use ebb::{Ebb, Trips};
 use terrain::Terrain;
 use std::marker::Unconditional;
 
@@ -77,6 +77,47 @@ const SNEAKING: [Pass; 1] = [Pass {
 // overrate long gaps, so this stays well below an honest pace.
 const FASTEST: Real = 0.35;
 
+// With a map, start in a hurry and become more careful. Each pass stops at its
+// first route.
+const GUIDED: [Pass; 6] = [
+    Pass {
+        chain: true,
+        greed: 8.0,
+        share: 0.15,
+        sneaks: false,
+    },
+    Pass {
+        chain: false,
+        greed: 8.0,
+        share: 0.2,
+        sneaks: false,
+    },
+    Pass {
+        chain: false,
+        greed: 5.0,
+        share: 0.25,
+        sneaks: false,
+    },
+    Pass {
+        chain: false,
+        greed: 3.0,
+        share: 0.35,
+        sneaks: false,
+    },
+    Pass {
+        chain: false,
+        greed: 2.0,
+        share: 0.5,
+        sneaks: false,
+    },
+    Pass {
+        chain: false,
+        greed: 1.5,
+        share: 1.0,
+        sneaks: false,
+    },
+];
+
 // Extra cost of stopping mid-flight. A one-tick takeoff competes with fully
 // simulated landings, which are usually worth expanding first.
 const AIRBORNE: Real = 6.0;
@@ -97,6 +138,20 @@ impl Route {
     fn after(&self, limit: u64, share: Real) -> u64 {
         let left = real(limit.saturating_sub(self.steps));
         self.steps.plus(whole::<u64>(left * share))
+    }
+}
+
+/// Time left all over a course.
+#[derive(Drop)]
+pub struct Map {
+    ebb: Ebb,
+    pub steps: u64,
+}
+
+impl Map {
+    /// Whether this player is among those it covers.
+    pub fn holds(&self, player: Player) -> bool {
+        self.ebb.holds(player.motion)
     }
 }
 
@@ -130,6 +185,7 @@ fn bucket(player: Player) -> [i32; 7] {
 struct Frontier<'a> {
     course: &'a Course,
     terrain: &'a Terrain,
+    guide: Option<&'a Ebb>,
     greed: Real,
     queue: BTreeMap<(i64, u64), Node>,
     trail: Vec<(usize, Input)>,
@@ -137,7 +193,13 @@ struct Frontier<'a> {
 }
 
 impl<'a> Frontier<'a> {
-    fn new(course: &'a Course, terrain: &'a Terrain, greed: Real, player: Player) -> Self {
+    fn new(
+        course: &'a Course,
+        terrain: &'a Terrain,
+        guide: Option<&'a Ebb>,
+        greed: Real,
+        player: Player,
+    ) -> Self {
         let mut queue = BTreeMap::new();
         queue.insert(
             (0, 0),
@@ -150,6 +212,7 @@ impl<'a> Frontier<'a> {
         Self {
             course,
             terrain,
+            guide,
             greed,
             queue,
             trail: Vec::new(),
@@ -178,7 +241,10 @@ impl<'a> Frontier<'a> {
         let p = node.player.motion;
         let cost = real(node.ticks)
             + (if p.grounded { real(0.0) } else { AIRBORNE })
-            + self.greed * self.terrain.estimate(self.course, p);
+            + match self.guide.and_then(|g| g.player(p)) {
+                Some(left) => self.greed * left,
+                None => self.greed * self.terrain.estimate(self.course, p),
+            };
         self.queue
             .insert((whole::<i64>(cost * 1000000.0), order), node);
     }
@@ -269,23 +335,6 @@ impl<'a> Frontier<'a> {
 const QUICK: u64 = 100_000;
 // From here on it pays to work out the time left everywhere.
 const AMPLE: u64 = 6_000_000;
-// What tells the time left. The map is never too late but only knows worlds
-// without ladders and water. The clock knows all, and can be wrong.
-#[derive(Clone, Copy)]
-pub(crate) enum Guide<'a> {
-    Map(&'a Ebb),
-    Clock(&'a Clock),
-}
-
-impl<'a> Guide<'a> {
-    fn player(self, p: State) -> Option<Real> {
-        match self {
-            Guide::Map(map) => map.player(p),
-            Guide::Clock(clock) => clock.player(p),
-        }
-    }
-}
-
 // Crowds that follow the guide: the share of what is left for each, and how far
 // apart its players are. The first finds a way, the others a fast one.
 const CROWDS: [(Real, [Real; 2]); 3] = [
@@ -330,6 +379,106 @@ impl Course {
             self.attempt(from, horizon + 1, limit, true, &mut plan, &mut publish);
         }
         Ok(plan)
+    }
+
+    /// Work out the time left all over the course, for anyone from here who is
+    /// faster than this route. Without one, cover any trip. With a map from
+    /// before some blocks changed, keep what is still true. None if it takes more
+    /// than `room` steps.
+    pub fn map(
+        &self,
+        from: Player,
+        route: Option<&[Input]>,
+        room: u64,
+        threads: usize,
+        before: Option<(&Map, &[Block])>,
+    ) -> Option<Map> {
+        let mut steps = 0;
+        let trips = self.trips(from, route);
+        let ebb = match before {
+            Some((map, changed)) => map
+                .ebb
+                .again(self, changed, &trips, room, threads, &mut steps),
+            None => Ebb::new(self, &trips, room, threads, &mut steps),
+        }?;
+        Some(Map { ebb, steps })
+    }
+
+    fn trips(&self, from: Player, route: Option<&[Input]>) -> Trips {
+        let mut track = Vec::new();
+        if let Some(route) = route {
+            for player in relay::replay(self, from, route) {
+                track.push([player.motion.x, player.motion.z]);
+            }
+        }
+        Trips {
+            from,
+            most: route.map_or(MAX_ROUTE, |r| r.len().minus(1).max(1)),
+            track,
+        }
+    }
+
+    /// Search with little time but with a map in hand, for something faster than
+    /// the route that is known, if there is one.
+    pub fn follow<F: FnMut(u64, &[Input]) + Drop + Unconditional>(
+        &self,
+        map: &Map,
+        from: Player,
+        known: Option<Vec<Input>>,
+        limit: u64,
+        mut publish: F,
+    ) -> Route {
+        let mut ceiling = known.as_ref().map_or(MAX_ROUTE + 1, |r| r.len());
+        let mut plan = Route {
+            best: known,
+            steps: 0,
+        };
+        if self.reached(from) {
+            publish(0, &[]);
+            plan.best = Some(Vec::new());
+            return plan;
+        }
+        let publish = &mut publish;
+        let guide = &map.ebb;
+        self.guess(
+            from,
+            &mut ceiling,
+            limit / 2,
+            &GUIDED,
+            Some(guide),
+            &mut plan,
+            publish,
+        );
+        if plan.best.is_none() {
+            // Something the map leads astray on.
+            self.guess(
+                from,
+                &mut ceiling,
+                plan.after(limit, 0.7),
+                &PASSES,
+                None,
+                &mut plan,
+                publish,
+            );
+        }
+        self.mend(
+            from,
+            &mut ceiling,
+            plan.after(limit, 0.7),
+            guide,
+            &mut plan,
+            publish,
+        );
+        self.sets(
+            from,
+            &mut ceiling,
+            limit,
+            Some(guide),
+            false,
+            &mut plan,
+            publish,
+        );
+        plan
     }
 
     // Work through the best route in stretches of different lengths, for as
@@ -380,7 +529,7 @@ impl Course {
         publish: &mut F,
     ) {
         let half = QUICK.max(limit / 2).min(limit);
-        self.guess(from, &mut ceiling, half, &PASSES, plan, publish);
+        self.guess(from, &mut ceiling, half, &PASSES, None, plan, publish);
         self.shorten(from, limit, plan, publish);
         ceiling = plan.best.as_ref().map_or(ceiling, |r| r.len());
         let low = self.low();
@@ -402,13 +551,14 @@ impl Course {
         plan: &mut Route,
         publish: &mut F,
     ) {
-        self.guess(from, &mut ceiling, limit / 10, &PASSES, plan, publish);
+        self.guess(from, &mut ceiling, limit / 10, &PASSES, None, plan, publish);
         if plan.best.is_none() {
             self.guess(
                 from,
                 &mut ceiling,
                 plan.after(limit, 0.5),
                 &PASSES,
+                None,
                 plan,
                 publish,
             );
@@ -429,22 +579,21 @@ impl Course {
             return;
         }
         let room = plan.after(limit, 0.5).minus(plan.steps);
-        let (mut map, mut clock) = (None, None);
-        if self.floods() {
-            // Only what could still beat the best route matters.
-            let last = plan.best.as_ref().map(|r| r.len().minus(1));
-            map = Ebb::new(self, from, last, room, 1, &mut plan.steps);
-        }
-        if map.is_none() {
-            let room = plan.after(limit, 0.5).minus(plan.steps);
-            clock = Clock::new(self, from, ceiling.plus(4), room, &mut plan.steps);
-        }
-        let guide = match (&map, &clock) {
-            (Some(map), _) => Some(Guide::Map(map)),
-            (_, Some(clock)) => Some(Guide::Clock(clock)),
-            _ => None,
-        };
-        if let Some(guide) = guide {
+        // Only what could still beat the best route matters.
+        let mut trips = self.trips(from, plan.best.as_deref());
+        trips.most = ceiling.minus(1);
+        let map = Ebb::new(self, &trips, room, 1, &mut plan.steps);
+        if let Some(guide) = &map {
+            let share = plan.after(limit, 0.05);
+            self.guess(
+                from,
+                &mut ceiling,
+                share,
+                &GUIDED,
+                Some(guide),
+                plan,
+                publish,
+            );
             for (share, cell) in CROWDS {
                 let room = plan.after(limit, share).minus(plan.steps);
                 // Without a route the length is anyone's guess.
@@ -465,7 +614,7 @@ impl Course {
             self.sets(
                 from,
                 &mut ceiling,
-                plan.after(limit, if map.is_some() { 0.85 } else { 0.7 }),
+                plan.after(limit, 0.85),
                 Some(guide),
                 false,
                 plan,
@@ -478,6 +627,7 @@ impl Course {
                 &mut ceiling,
                 plan.after(limit, 0.5),
                 &PASSES,
+                None,
                 plan,
                 publish,
             );
@@ -488,14 +638,67 @@ impl Course {
         }
         if plan.best.is_some() {
             let share = plan.after(limit, if map.is_some() { 0.8 } else { 0.4 });
-            self.guess(from, &mut ceiling, share, &SNEAKING, plan, publish);
+            self.guess(from, &mut ceiling, share, &SNEAKING, None, plan, publish);
             if self.low() {
                 let share = plan.after(limit, 0.5);
                 self.sets(from, &mut ceiling, share, None, true, plan, publish);
             }
         }
-        // The clock can be wrong, so the last word goes to sets without it.
+        // The map can be wrong about ladders and water, so the last word goes to
+        // sets without it.
         self.sets(from, &mut ceiling, limit, None, false, plan, publish);
+    }
+
+    // Send crowds on from points along the best route, the last ones first.
+    fn mend<F: FnMut(u64, &[Input]) + Drop + Unconditional>(
+        &self,
+        from: Player,
+        ceiling: &mut usize,
+        stop: u64,
+        guide: &Ebb,
+        plan: &mut Route,
+        publish: &mut F,
+    ) {
+        const PARTS: usize = 6;
+        let Some(route) = plan.best.clone() else {
+            return;
+        };
+        let mut route = route;
+        for part in 1..PARTS {
+            let t = route.len().times(PARTS.minus(part)) / PARTS;
+            let mut player = from;
+            for &input in route.iter().take(t) {
+                let Some(next) = self.world.tick(player, input) else {
+                    return
+                };
+                player = next;
+            }
+            let left = route.len().minus(t);
+            let room = stop.saturating_sub(plan.steps) / (PARTS.minus(part) as u64).max(1);
+            let width = usize::try_from(room).unwrap_or(0) / left.times(TURN).max(1);
+            if width < 10 {
+                continue;
+            }
+            let size = Size {
+                width: width.min(4000),
+                cell: [0.2, 0.06],
+            };
+            if let Some(rest) = crowd::crowd(
+                self,
+                player,
+                guide,
+                left,
+                size,
+                room.times(2),
+                &mut plan.steps,
+            ) {
+                route.truncate(t);
+                route.extend_from_slice(&rest);
+                *ceiling = route.len();
+                publish(plan.steps, &route);
+                plan.best = Some(route.clone());
+            }
+        }
     }
 
     // Whether something hangs low enough over a floor to duck under.
@@ -520,7 +723,7 @@ impl Course {
         from: Player,
         ceiling: &mut usize,
         stop: u64,
-        clock: Option<Guide>,
+        guide: Option<&Ebb>,
         ducks: bool,
         plan: &mut Route,
         publish: &mut F,
@@ -534,7 +737,7 @@ impl Course {
             from,
             *ceiling,
             stop - before,
-            clock,
+            guide,
             ducks,
             &mut |spent, word: &[Input]| publish(before.plus(spent), word),
         );
@@ -555,7 +758,7 @@ impl Course {
         let quiet = &mut |_, _: &[Input]| ();
         if limit < AMPLE / 4 {
             let mut bound = ceiling;
-            self.guess(from, &mut bound, limit / 8, &PASSES, &mut plan, quiet);
+            self.guess(from, &mut bound, limit / 8, &PASSES, None, &mut plan, quiet);
             self.sets(from, &mut bound, limit, None, false, &mut plan, quiet);
         } else {
             self.attempt(from, ceiling, limit, false, &mut plan, quiet);
@@ -571,6 +774,7 @@ impl Course {
         ceiling: &mut usize,
         limit: u64,
         passes: &[Pass],
+        guide: Option<&Ebb>,
         plan: &mut Route,
         publish: &mut F,
     ) {
@@ -581,20 +785,26 @@ impl Course {
             if pass.chain && share < 12 {
                 continue;
             }
-            let mut frontier = Frontier::new(self, &terrain, pass.greed, from);
+            let before = *ceiling;
+            let mut frontier = Frontier::new(self, &terrain, guide, pass.greed, from);
             loop {
                 // A chain stops at its first route. Without any route yet,
                 // the next pass may use everything that is left.
                 let found = plan.best.is_some();
                 let budget = if pass.chain || found { share } else { limit };
-                if plan.steps >= budget || (pass.chain && found) {
+                if plan.steps >= budget
+                    || (pass.chain && found)
+                    || (guide.is_some() && *ceiling < before)
+                {
                     break;
                 }
                 let Some(node) = frontier.take(*ceiling) else {
                     break
                 };
                 let p = node.player.motion;
-                let left = FASTEST * terrain.estimate(self, p);
+                let left = guide
+                    .and_then(|g| g.player(p))
+                    .unwrap_or_else(|| FASTEST * terrain.estimate(self, p));
                 if found && real(node.ticks) + left >= real(*ceiling) {
                     continue;
                 }

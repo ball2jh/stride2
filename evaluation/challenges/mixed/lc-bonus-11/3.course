@@ -1,7 +1,7 @@
 # LC Bonus 11 3
 # Real map section. The start block is -2306 32 1926 in "LC Bonus 11".
 # Cut automatically, so it may not follow the intended path.
-# best 68 wrj14.036243,war59.036243,war,wrj12.455216,wr,wr,wr,wr,wr,wr,wr,wr,wr,war52.414692,war,war,war,wrj30.86984,war75.86984,war,war,war,war,war,war,war,wrj-84.90033,war78.51094,war,war,war,war,war,war,war,war45,war,war,wrj6.3829384,war51.38294,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj0,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
+# best 63 wrj,wr,wr,wrj13.449613,war58.44961,war,war,war,war,war,war,war,war,war45,wr8.672409,wrj13.740264,wr,wr,wr,wr,wr,wr,wr,wr,wrj-26.721632,war86.99144,war,war,war,war,war,war,war,wrj15.680256,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj5.6715508,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
 start 0 0 0
 goal -3 -5 20
 shape oak_door[facing=west,half=lower,hinge=right,open=true,powered=false] 0,16 0,0,0,16,16,3

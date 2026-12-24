@@ -175,43 +175,26 @@ not found them combined for a whole route.
 
 ## Working backwards
 
-How long does a player at this place and speed still need? The
-[clock](engine/src/search/clock.rt) answers for the whole course at once, by
-working back from the goal over a grid of places and speeds.
+How long does a player at this place and speed still need? The first answer for a
+whole course was a clock: ticks left on a grid of places and speeds, from the goal
+back. The map below has replaced it. What it taught still holds.
 
-- **It is close to the truth.** Over 382 recorded routes it was off by 3.1
-  ticks on average, where the distance estimate was off by 14.3. On a real map
-  it stayed within 0.2 ticks for the last 60. It reads late on jumps near the
-  limit of reach, by up to a dozen ticks.
 - **Settle place and speed together.** Shakey's older bounds found that separate
   estimates of distance and flight time each take a different imaginary route.
-- **Our maze records were poor.** A crowd of 100 players that follows the clock
-  took `maze/1` from 193 ticks to 167 within a second. Mazes had looked like
-  the clock's worst error.
-- **Do the same work in bulk.** A move shifts every place alike. Plain loops
-  over whole rows ran 20 to 40 times faster than tracking which places changed.
-- **Traces of the impossible spread.** Averaging in a corner nobody can reach,
-  even at 0.04%, turned 25 ticks into 437. Leave out small shares.
-- **Generous landings suit pruning, honest ones suit following.** A crowd led by
-  widened landing zones steers for places just out of reach and falls together.
-- **Never let it decide alone.** With 3 ticks and a tenth to spare it still
-  rules out some moment of 45 of those routes. Sets get the last word
-  without it.
-- **It pays from about a second.** On 78 fresh courses at four seconds, routes
-  were 1.0% shorter than before even when the old planner got a quarter more
-  steps, with 27 better and 6 worse. At half a second it costs more than it
-  gives, so it stays off.
-
-This is no bound. The grid blurs, and landing zones are widened by a quarter
-block to offset it. A proof would have to round every step in the player's
-favour.
+  The clock was off by 3.1 ticks over 382 recorded routes, where the distance
+  estimate was off by 14.3.
+- **A grid blurs.** Generous landings suit pruning, honest ones suit following. A
+  crowd led by widened landing zones steers for places just out of reach and
+  falls together. Averaging in a corner nobody can reach, even at 0.04%, turned
+  25 ticks into 437.
+- **Never let a guess decide alone.** With 3 ticks and a tenth to spare the clock
+  still ruled out some moment of 45 of those routes.
 
 ## A map that runs backwards
 
 The [map](engine/src/search/ebb.rt) gives the least time left from any place and
-speed. It replaced the clock where it applies. With ten million steps it took
-held-out courses from 4.2% over the best known times to 1.9%, and with twenty
-million from 2.1% to 0.4%, in less time. Below six million it does not pay.
+speed. With ten million steps it took held-out courses from 4.2% over the best
+known times to 1.9%, and with twenty million from 2.1% to 0.4%, in less time.
 
 - **Run it from the goal, not from everywhere.** Movement can be undone: one tick
   back turns `place + s * speed` into `place + (s - 1) / drag * speed`, less the
@@ -235,8 +218,32 @@ million from 2.1% to 0.4%, in less time. Below six million it does not pay.
   for the same work. Close together they find faster routes, but fewer.
 - **Sets may rush when the guide is never too late.** Settings made for the clock
   held them back.
+- **Only look where the player can be in time.** A cheap pass from the start tells
+  how soon each place can be reached. From there a trip has only so many ticks
+  left, and the map need not go back further. This made it 5 to 10 times
+  cheaper, 30 times on some courses, and it stays as sharp. We have
+  [proved](engine/proofs/Shapes.antt) that it drops nobody who is on time.
+- **The same pass tells the top speed of each place.** One limit for all, even the
+  true 0.395 on stone, took a course from 159 of its 166 ticks to 134.
+- **Do not trust the first route for the length.** It may take twice as long as
+  the best, and the map then covers four times too much. A guess of its own, 1.2
+  times what the map says of the start, was enough.
+- **A map helps even a quick search.** Steering the guess by it halved the time
+  lost with a million steps, from 10.5% to 5.4%. Hurry at first: weighing the time
+  left eight times found the most routes, and honest weights the fewest. Without
+  a route yet, a crowd of the same cost finds far fewer.
 - **A change stays local.** After one block came or went, 94% to 100% of the places
-  that were there before kept their time.
+  that were there before kept their time. Listing again what is within 2.5 blocks
+  gives the same map as starting over.
+- **Let the simulator explain odd blocks.** Ladders, water, webs, snow and bubbles
+  each have rules of their own. Trying eight sets of keys for a tick and noting
+  the push and the drag covered them all in 150 lines. It is not exact. Heights
+  have to be merged when nearly the same, or one ladder makes 140,000 places. Never
+  merge two that differ by a tick of gravity, or players hover, and never across
+  the top of a block.
+- **Crouching matters only where a standing player does not fit.** Leaving it out
+  everywhere else took two thirds off its cost. Now the map is never too late on
+  any tick of the 434 recorded routes without ladders and the like.
 
 Tried and left out:
 
@@ -247,6 +254,8 @@ Tried and left out:
 | Aiming each player at the angle with the most room | Half again the work for nothing |
 | Listing only places that are reached | Same speed, and the rules for height written out a third time |
 | Fewer rectangles for solid ground | None were spare |
+| Ignoring growth under 0.002 blocks | No fewer steps. Shapes grow for real |
+| Larger crowds, or a larger share for them | No gain on 91 maps. They fail where the map is too hopeful |
 
 ## What cuts the search
 
@@ -384,9 +393,16 @@ real game at 20 ticks a second, four at a time on 16 cores.
   offline planner also misses in a normal search.
 - **Replanning rides out damage.** On the 40 courses with painful falls, 38
   arrived with damage on, 16% over the best known.
-- **It climbs and swims too.** On ice, slime, ladders, water and three real maps,
-  24 of 24 courses reached the goal, but 60% over the best known. Short searches
-  are much weaker there than on stone.
+- **One map for all searches.** With it the pilot takes 18% more than the best
+  known time on 19 courses at 100,000 steps a tick, down from 22%. On 9 courses with
+  ladders and water it takes 7%, down from 12%, most of it from one long ladder.
+  Shoved hard every 15 ticks, about half the runs still fall, as before.
+- **When the world changes, mend the map and keep the old route while it works.**
+  On the 40 changing courses all arrive, where 37 did when it forgot everything,
+  and what is lost against a player who knew falls from 6.9% to 3.0%. In the real
+  game 40 of 40 arrive too, and not one tick differed from the simulation.
+- **It climbs and swims too.** Before it had a map, 24 of 24 courses with ice, slime,
+  ladders, water and three real maps reached the goal, but 60% over the best known.
 - **The first steps cost the most.** With the same total work, one long search
   before moving beat the pilot on 17 of 18 courses, by 7%. A longer look ahead
   cannot take back a wrong turn already made.

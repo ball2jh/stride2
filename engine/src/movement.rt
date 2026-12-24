@@ -172,6 +172,15 @@ impl Player {
         }
     }
 
+    /// The same player in the middle of a swim, for planning.
+    pub(crate) fn swims(mut self) -> Self {
+        self.memory.swimming = true;
+        self.memory.under = true;
+        self.memory.pose = Pose::Swimming;
+        self.sprinting = true;
+        self
+    }
+
     /// In water or lava.
     pub(crate) fn wades(self) -> bool {
         self.memory.wet

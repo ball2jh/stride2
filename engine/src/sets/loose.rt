@@ -171,6 +171,42 @@ impl Recipe {
             && span.high(z) + far >= rect[2]
     }
 
+    /// Where players from this rectangle may be a tick later, and how fast.
+    pub(crate) fn carry(&self, [a, b, c, d]: Patch, speed: Real) -> Option<(Patch, Real)> {
+        let mut now = [[a, b], [c, d]];
+        let cut = |now: &mut [[Real; 2]; 2], sides: &[Side]| {
+            for &(axis, sign, bound) in sides {
+                let [low, high] = &mut now[axis];
+                if sign > 0.0 {
+                    *high = (*high).min(bound);
+                } else {
+                    *low = (*low).max(-bound);
+                }
+            }
+            now.iter().all(|[low, high]| low <= high)
+        };
+        if !cut(&mut now, &self.before) {
+            return None;
+        }
+        let speed = speed + self.push;
+        for [low, high] in &mut now {
+            (*low, *high) = (*low - speed, *high + speed);
+        }
+        for &(axis, _, edge) in &self.stops {
+            let [low, high] = &mut now[axis];
+            if *low > edge || *high < edge {
+                return None;
+            }
+            (*low, *high) = (edge, edge);
+        }
+        let [[a, b], [c, d]] = if cut(&mut now, &self.after) {
+            now
+        } else {
+            return None
+        };
+        Some(([a, b, c, d], speed * self.drag))
+    }
+
     /// Everyone from this rectangle who ends up in `span` this way. None if they
     /// are all in `known` already.
     pub(crate) fn undo(

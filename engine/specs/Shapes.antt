@@ -1,0 +1,88 @@
+-- The arithmetic of `span` and the bookkeeping of `ebb`, without rounding.
+-- The code allows for rounding with small margins, which tests check.
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌ as ◌+ℕ◌, ◌≤◌ as ◌≤ℕ◌
+from reals.Rational.Rat use abs, neg, ℚ, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌//◌, ◌≤◌
+from std.Path use ◌≡◌
+
+-- A place, a speed, a push or a heading: along x and along z.
+abbrev pub Pair : Type 0
+Pair = ℚ × ℚ
+
+abbrev pub along : Pair → Pair → ℚ
+along d a = d.0 * a.0 + d.1 * a.1
+
+-- How far along a heading someone gets, looking `s` ticks of this speed ahead.
+-- A shape keeps the furthest of these for many headings and many `s`.
+abbrev pub reach : Pair → ℚ → Pair → Pair → ℚ
+reach d s place speed = along d place + s * along d speed
+
+-- One tick: the push adds to the speed, the player moves, the drag takes some.
+abbrev pub moved : Pair → Pair → Pair → Pair
+moved place speed push = (place.0 + (speed.0 + push.0), place.1 + (speed.1 + push.1))
+
+abbrev pub slowed : ℚ → Pair → Pair → Pair
+slowed drag speed push = (drag * (speed.0 + push.0), drag * (speed.1 + push.1))
+
+-- No push gets further than this along a heading, either way.
+abbrev pub Within : Pair → Pair → ℚ → Type 0
+Within d push most = (along d push ≤ most) × (neg most ≤ along d push)
+
+-- Whoever is in a shape is in its next one.
+abbrev pub Forward : Type 0
+Forward = (d place speed push : Pair) (s drag far most : ℚ) → Within d push most
+    → reach d (𝟙 + drag * s) place speed ≤ far
+    → reach d s (moved place speed push) (slowed drag speed push) ≤ far + abs (𝟙 + drag * s) * most
+
+-- Whoever ends in a shape was in the one before. Here `r` is (s - 1) / drag.
+abbrev pub Backward : Type 0
+Backward = (d place speed push : Pair) (s r drag far most : ℚ) → Within d push most
+    → drag * r ≡ s - 𝟙
+    → reach d r (moved place speed push) (slowed drag speed push) ≤ far
+    → reach d s place speed ≤ far + abs s * most
+
+-- A look between two known ones, or past the last.
+abbrev pub Between : Type 0
+Between = (d place speed : Pair) (a b t near far : ℚ) → 𝟘 ≤ t → t ≤ 𝟙
+    → reach d a place speed ≤ near → reach d b place speed ≤ far
+    → reach d ((𝟙 - t) * a + t * b) place speed ≤ (𝟙 - t) * near + t * far
+
+abbrev pub Past : Type 0
+Past = (d place speed : Pair) (a more far quick : ℚ) → 𝟘 ≤ more
+    → reach d a place speed ≤ far → along d speed ≤ quick
+    → reach d (a + more) place speed ≤ far + more * quick
+
+-- A limit that one tick respects holds for good.
+abbrev pub Limit : Type 0
+Limit = (d speed push : Pair) (drag most limit : ℚ) → 𝟘 ≤ drag
+    → along d push ≤ most → drag * (limit + most) ≤ limit
+    → along d speed ≤ limit → along d (slowed drag speed push) ≤ limit
+
+-- On stone that is 0.395 blocks a tick, from a sprint jump, a run or in the air.
+-- Pushes and drags are rounded up.
+abbrev pub stone : ℚ
+stone = 395 // 1000
+
+abbrev pub Stone : Type 0
+Stone = (5461 // 10000 * (stone + 3275 // 10000) ≤ stone)
+    × (5461 // 10000 * (stone + 1301 // 10000) ≤ stone)
+    × (9101 // 10000 * (stone + 261 // 10000) ≤ stone)
+
+-- Work back from the goal, one tick at a time, but in each room only for as many
+-- ticks as a trip of `last` has left once anyone can be there. Then everyone
+-- who is on such a trip is found, with the ticks they still take.
+mod _ {State Room : Type 0} (step : State → State → Type 0) (goal : State → Type 0)
+    (room : State → Room) (soon : Room → ℕ) (start : State) (last : ℕ) where
+  abbrev pub Arrives : ℕ → State → Type 0
+  Arrives zero s = goal s
+  Arrives (suc n) s = (t : State) × step s t × Arrives n t
+
+  abbrev pub Comes : ℕ → State → Type 0
+  Comes zero s = start ≡ s
+  Comes (suc n) s = (r : State) × Comes n r × step r s
+
+  abbrev pub Band : Type 1
+  Band = (Found : ℕ → State → Type 0)
+      → ((t : ℕ) (s : State) → Comes t s → soon (room s) ≤ℕ t)
+      → ((s : State) → goal s → soon (room s) ≤ℕ last → Found zero s)
+      → ((n : ℕ) (s t : State) → step s t → Found n t → soon (room s) +ℕ suc n ≤ℕ last → Found (suc n) s)
+      → (n t : ℕ) (s : State) → Comes t s → Arrives n s → t +ℕ n ≤ℕ last → Found n s
