@@ -233,7 +233,7 @@ fn haul(aims: &mut Vec<Aim>, course: &Course, player: Player, wet: bool) {
     push(0.0, 0.0, Keys { ahead: 0, ..keys(false, true) });
 }
 
-pub(super) fn choices(course: &Course, player: Player, probe: bool) -> Vec<Aim> {
+pub(super) fn choices(course: &Course, player: Player, probe: bool, sneaks: bool) -> Vec<Aim> {
     let mut aims = Vec::new();
     let p = player.motion;
     let world = &course.world;
@@ -302,6 +302,14 @@ pub(super) fn choices(course: &Course, player: Player, probe: bool) -> Vec<Aim> 
             for k in 0..8 {
                 aims.push(Aim { run, ..hold(real(k) * 45.0, true, false) });
             }
+        }
+    }
+    if sneaks && p.grounded {
+        // Sneaking stops a player at an edge and lets it keep its speed.
+        for k in 0..8 {
+            let mut still = hold(real(k) * 45.0, false, false);
+            still.first.keys.sneak = true;
+            aims.push(still);
         }
     }
     // Preserve the event planner's run-ups and separate takeoff decisions.

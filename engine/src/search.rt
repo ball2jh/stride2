@@ -36,6 +36,7 @@ struct Pass {
     chain: bool,
     greed: Real,
     share: Real,
+    sneaks: bool,
 }
 
 const PASSES: [Pass; 3] = [
@@ -43,18 +44,29 @@ const PASSES: [Pass; 3] = [
         chain: true,
         greed: 1.0,
         share: 0.2,
+        sneaks: false,
     },
     Pass {
         chain: false,
         greed: 1.0,
         share: 0.25,
+        sneaks: false,
     },
     Pass {
         chain: false,
         greed: 0.5,
         share: 1.0,
+        sneaks: false,
     },
 ];
+
+// Sneaking seldom helps, but now and then it beats everything else.
+const SNEAKING: [Pass; 1] = [Pass {
+    chain: false,
+    greed: 0.5,
+    share: 1.0,
+    sneaks: true,
+}];
 
 // Once a route exists, skip states too slow to beat it. The terrain map can
 // overrate long gaps, so this stays well below an honest pace.
@@ -338,7 +350,7 @@ impl Course {
         publish: &mut F,
     ) {
         let half = QUICK.max(limit / 2).min(limit);
-        self.guess(from, &mut ceiling, half, plan, publish);
+        self.guess(from, &mut ceiling, half, &PASSES, plan, publish);
         self.shorten(from, limit, plan, publish);
         ceiling = plan.best.as_ref().map_or(ceiling, |r| r.len());
         self.sets(from, &mut ceiling, limit, None, plan, publish);
@@ -355,9 +367,9 @@ impl Course {
         plan: &mut Route,
         publish: &mut F,
     ) {
-        self.guess(from, &mut ceiling, limit / 10, plan, publish);
+        self.guess(from, &mut ceiling, limit / 10, &PASSES, plan, publish);
         if plan.best.is_none() {
-            self.guess(from, &mut ceiling, plan.after(limit, 0.5), plan, publish);
+            self.guess(from, &mut ceiling, plan.after(limit, 0.5), &PASSES, plan, publish);
         }
         // Small problems need nothing more than sets.
         if self.sets(
@@ -392,11 +404,15 @@ impl Course {
             );
         } else {
             // Too large to see all at once.
-            self.guess(from, &mut ceiling, plan.after(limit, 0.5), plan, publish);
+            self.guess(from, &mut ceiling, plan.after(limit, 0.5), &PASSES, plan, publish);
             if whole {
                 self.shorten(from, limit, plan, publish);
                 ceiling = plan.best.as_ref().map_or(ceiling, |r| r.len());
             }
+        }
+        if plan.best.is_some() {
+            let share = plan.after(limit, 0.4);
+            self.guess(from, &mut ceiling, share, &SNEAKING, plan, publish);
         }
         // The clock can be wrong, so the last word goes to sets without it.
         self.sets(from, &mut ceiling, limit, None, plan, publish);
@@ -441,7 +457,7 @@ impl Course {
         let quiet = &mut |_, _: &[Input]| ();
         if limit < AMPLE / 4 {
             let mut bound = ceiling;
-            self.guess(from, &mut bound, limit / 8, &mut plan, quiet);
+            self.guess(from, &mut bound, limit / 8, &PASSES, &mut plan, quiet);
             self.sets(from, &mut bound, limit, None, &mut plan, quiet);
         } else {
             self.attempt(from, ceiling, limit, false, &mut plan, quiet);
@@ -456,12 +472,13 @@ impl Course {
         from: Player,
         ceiling: &mut usize,
         limit: u64,
+        passes: &[Pass],
         plan: &mut Route,
         publish: &mut F,
     ) {
         let terrain = Terrain::new(self);
         let begin = plan.steps;
-        for pass in PASSES {
+        for pass in passes {
             let share = begin.plus(whole::<u64>(real(limit.saturating_sub(begin)) * pass.share));
             if pass.chain && share < 12 {
                 continue;
@@ -483,7 +500,7 @@ impl Course {
                 if found && real(node.ticks) + left >= real(*ceiling) {
                     continue;
                 }
-                for aim in aim::choices(self, node.player, pass.chain) {
+                for aim in aim::choices(self, node.player, pass.chain, pass.sneaks) {
                     if plan.steps == budget || node.ticks.plus(1) >= *ceiling {
                         break;
                     }
