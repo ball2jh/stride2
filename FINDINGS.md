@@ -363,6 +363,40 @@ with a tolerance.
   where `flood` says 60%, with more steps. On short jumps `flood` settles 90 of
   152 and the map 23, since only `flood` knows where the player starts.
 
+## A walk through the map's rooms
+
+The local branch `study/ways` has a search that moves whole shapes of players through
+the rooms of the map, with the map telling who may still be in time. It uses the map's
+own list of moves and a formula for each tick, where the set search works out both
+again with a solver. It is not in the planner yet.
+
+- **It is much the better way to find a limit.** With 15 seconds on 63 courses it
+  showed for 31 that its moves allow nothing faster than the record. `flood` settled 22.
+  On sections of real maps the limit is 91% of the record on average, against 43%. It
+  still lacks one rule, players who sneak to stay on an edge, so this is a weaker claim.
+- **It is not yet a better planner.** Instead of the set search it did better at ten
+  million steps on one half of a sample, 1.5% over the best known against 1.7%, and worse
+  on the other, 3.7% against 3.2%, and on held-out courses, 2.9% against 2.0%. Long
+  winding routes lose. Half a sample was not enough to judge by.
+- **When a path fails, find out where.** Asking the solver for the shortest beginning
+  that nobody can follow, and dropping all that starts that way, took one course of 89
+  ticks from 7 seconds to 0.75.
+- **Runners look better than they are.** The map hopes for the best jump at any
+  moment, and takes that back once someone jumps, up to 8 ticks at once. A search that
+  goes by it keeps putting off the jump. Give each phase of a jump places of its own.
+- **Say when you will jump: no gain.** One shape for each time to the next jump cost
+  twice as much and sharpened the map by a tick or two.
+- **Several shapes to a room help the map where players have different plans.** With up
+  to 16, merged only when alike, a hairpin went from 102 to 114 of its 122 ticks for four
+  times the work. In the planner that work was better spent elsewhere.
+- **Check corners in the walk, not in the map.** Players slide along one axis and then
+  the other. Without that rule the walk finds routes that cut corners, and the map
+  hardly changes.
+- **Beyond the map does not mean out of reach.** A map covers trips up to some length.
+  Ruling out everything past that hid the best routes of two courses.
+- **Never give the solver the same limit twice.** It copes badly with two that say the
+  same.
+
 ## Proving the rules
 
 What a tick does among cubes is proved from the code up, in
