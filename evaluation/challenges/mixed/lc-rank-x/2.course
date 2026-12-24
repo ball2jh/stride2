@@ -1,0 +1,30 @@
+# LC Rank X 2
+# Real map section. The start block is 1187 58 27 in "LC Rank X".
+# Cut automatically, so it may not follow the intended path.
+# best 73 war45,wr4.789465,wrj4.8037558,war49.803757,war,war,war,war,war,war,war,war,war,war,wrj-14.3849,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj28.695286,wr,wr,wr,wr,wr,wr,wr,wr,wrj-3.570433,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj18.316996,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj0,wr,wr,wr,wr,wr,wr,wr,wr
+start 0 0 0
+goal -2 -1 24
+shape brick_slab[type=top,waterlogged=false] 0,8,16 0,8,0,16,16,16
+shape cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] 0,24 4,0,4,12,24,12 wall
+shape spruce_fence[east=false,north=false,south=false,waterlogged=false,west=false] 0,24 6,0,6,10,24,10 fence
+shape water[level=0] - water=source pool
+shape iron_bars[east=true,north=false,south=false,waterlogged=false,west=false] 0,16 7,0,7,16,16,9
+shape iron_bars[east=false,north=false,south=false,waterlogged=false,west=true] 0,16 0,0,7,9,16,9
+stone 0 -2 16
+stone -2 -2 20
+stone -1 0 4
+stone 1 0 8
+stone -1 1 11
+stone -4 4 24
+stone -4 6 24
+brick_slab[type=top,waterlogged=false] 0 -3 16
+brick_slab[type=top,waterlogged=false] 0 -1 0
+brick_slab[type=top,waterlogged=false] -1 -1 4
+brick_slab[type=top,waterlogged=false] 1 -1 8
+brick_slab[type=top,waterlogged=false] -1 0 11
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] -2 -3 20
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] -2 -2 24
+spruce_fence[east=false,north=false,south=false,waterlogged=false,west=false] -2 -3 24
+water[level=0] -5 5 14
+iron_bars[east=true,north=false,south=false,waterlogged=false,west=false] -5 5 24
+iron_bars[east=false,north=false,south=false,waterlogged=false,west=true] -4 5 24

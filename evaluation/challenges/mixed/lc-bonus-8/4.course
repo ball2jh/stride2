@@ -1,0 +1,57 @@
+# LC Bonus 8 4
+# Real map section. The start block is -199 17 -642 in "LC Bonus 8".
+# Cut automatically, so it may not follow the intended path.
+# best 44 wrj-3.485683,war41.56477,war41.570927,war41.577232,war41.58352,war41.589836,war41.596146,war41.60249,war41.608643,war41.614803,war41.6208,war41.626667,war41.63236,war41.637745,war41.642776,wrj-3.3531117,war41.72728,war41.736683,war41.74573,war41.75513,war41.764164,war41.772663,war41.780857,war41.78814,wrj-3.2059634,war41.968998,war41.988842,war42.011307,war42.03209,war42.056408,war42.07969,war42.102665,war42.12599,war42.14752,war42.164074,war42.17931,war42.184185,war42.172035,war42.122032,war42.12351,war42.439125,war42.390434,war42.03892,war-45
+start 0 0 0
+goal 1 -3 14
+shape iron_trapdoor[facing=north,half=bottom,open=true,powered=false,waterlogged=false] 0,16 0,0,13,16,16,16 hatch=north
+shape quartz_stairs[facing=west,half=top,shape=straight,waterlogged=false] 0,8,16 0,0,0,8,16,16 8,8,0,16,16,16
+shape quartz_stairs[facing=east,half=top,shape=straight,waterlogged=false] 0,8,16 8,0,0,16,16,16 0,8,0,8,16,16
+shape quartz_stairs[facing=west,half=bottom,shape=straight,waterlogged=false] 0,8,16 0,0,0,16,8,16 0,8,0,8,16,16 sides=wd
+shape smooth_stone_slab[type=bottom,waterlogged=false] 0,8,16 0,0,0,16,8,16
+shape quartz_stairs[facing=east,half=bottom,shape=straight,waterlogged=false] 0,8,16 0,0,0,16,8,16 8,8,0,16,16,16 sides=ed
+shape cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] 0,24 4,0,4,12,24,12 wall
+shape smooth_stone_slab[type=top,waterlogged=false] 0,8,16 0,8,0,16,16,16
+shape water[level=0] - water=source pool
+shape ladder[facing=west,waterlogged=false] 0,16 13,0,0,16,16,16 climb soft ladder=west dam=no
+shape ladder[facing=east,waterlogged=false] 0,16 0,0,0,3,16,16 climb soft ladder=east dam=no
+fill -3 -4 -1  -1 -4 -1
+fill 3 -4 -1  4 -4 -1
+fill -3 -3 -1  -1 -3 -1
+fill 3 -3 -1  4 -3 -1
+fill 1 -3 15  1 -3 17
+fill -3 -2 -1  -1 -2 -1
+fill 3 -2 -1  4 -2 -1
+fill 0 -2 4  2 -2 4
+fill 0 -2 11  2 -2 11
+fill -3 -1 -1  -1 -1 -1
+fill 3 -1 -1  4 -1 -1
+fill 0 -1 7  2 -1 7
+fill -3 0 -1  4 0 -1
+fill 1 0 0  2 0 0
+fill -3 1 -1  4 1 -1
+fill -3 2 -2  4 2 -1
+fill -3 3 -2  4 3 -1
+fill -3 4 -2  4 4 -1
+fill -3 5 -2  4 5 -1
+stone -2 5 0
+stone 1 5 0
+stone 4 5 0
+iron_trapdoor[facing=north,half=bottom,open=true,powered=false,waterlogged=false] 0 -4 -2  2 -4 -2
+quartz_stairs[facing=west,half=top,shape=straight,waterlogged=false] 0 -4 -1
+quartz_stairs[facing=west,half=top,shape=straight,waterlogged=false] 0 -1 -1
+quartz_stairs[facing=east,half=top,shape=straight,waterlogged=false] 1 -4 -1  2 -4 -1
+quartz_stairs[facing=east,half=top,shape=straight,waterlogged=false] 2 -1 -1
+quartz_stairs[facing=west,half=bottom,shape=straight,waterlogged=false] 0 -3 -1
+smooth_stone_slab[type=bottom,waterlogged=false] 1 -3 -1
+quartz_stairs[facing=east,half=bottom,shape=straight,waterlogged=false] 2 -3 -1
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] -3 -2 -3
+smooth_stone_slab[type=top,waterlogged=false] 1 -1 -1
+smooth_stone_slab[type=top,waterlogged=false] -3 1 -2  4 1 -2
+smooth_stone_slab[type=top,waterlogged=false] 0 5 0
+smooth_stone_slab[type=top,waterlogged=false] 2 5 0
+water[level=0] -3 -1 0
+ladder[facing=west,waterlogged=false] -1 -1 0
+ladder[facing=west,waterlogged=false] -1 0 0
+ladder[facing=east,waterlogged=false] 3 -1 0
+ladder[facing=east,waterlogged=false] 3 0 0

@@ -1,0 +1,181 @@
+# Evil XIV 4
+# Real map section. The start block is 436 89 248 in "Evil XIV".
+# Cut automatically, so it may not follow the intended path.
+# best 159 war45,war,war135,war,war,war,war45,war,war,war,war,war,war,war,war,war,war,war,wrj-27.290447,wr,wr,wr,wr,war90,war,war45,wrj-67.900085,war117.90959,war,wrj10.075225,war55.075222,war,wrj13.381779,wr,wr,wrj33.796127,wr,wr,war90,war,wrj-14.630932,wr,wr,wr,wr,war0,war,war,war,war,war,wrj14.436377,war59.43638,war,war,war,war,war,war,war,war,war,war,wrj9.834947,wr,wr,wr,wr,war45,war90,war,war,war,war,wrj-5.269045,war39.730953,war,war,war,war,war,war,war,war,war,war,war0,war,war-45,wrj-5.3662295,war39.63377,war,war,war,wr-5.0868425,wr,wr,wr,wr,wr,wrj4.9390345,war49.939034,war,war,war,war,war,war,war,war,war,war,war,war,wrj-14.982805,wr,wr,wr,wr,wr,wr,wr,wr,wrj56.84043,war18.444868,war,war,war,war,war,war,war,war,war,war,war,war,wrj0,wr,wr,wr,wr,wr,wr,wr,wr,war19.072363,war,war,war,wrj-33.493416,war11.506584,war,war,war,war,war134.98997,war,war
+start 0 0 0
+goal 1 -2 45
+shape cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] 0,24 4,0,4,12,24,12 wall
+shape hopper[enabled=false,facing=down] 0,4,10,11,16 6,0,6,10,11,10 4,4,4,6,11,12 6,4,4,12,11,6 6,4,10,12,11,12 10,4,6,12,11,10 0,10,0,4,11,16 4,10,0,16,11,4 4,10,12,16,11,16 12,10,4,16,11,12 0,11,0,2,16,16 2,11,0,16,16,2 2,11,14,16,16,16 14,11,2,16,16,14
+fill -4 -4 -2  -4 -4 -1
+fill 2 -4 -2  2 -4 -1
+fill -3 -4 -1  1 -4 -1
+fill -4 -4 2  2 -4 2
+fill -4 -4 3  -3 -4 3
+fill 1 -4 3  2 -4 3
+fill -4 -4 4  -4 -4 8
+fill 2 -4 4  2 -4 8
+stone -1 -4 5
+fill -3 -4 7  -3 -4 8
+fill 1 -4 7  1 -4 8
+fill -2 -4 8  0 -4 8
+fill -3 -4 10  1 -4 10
+fill -3 -4 11  -3 -4 45
+fill 1 -4 11  1 -4 45
+fill -2 -4 17  0 -4 17
+fill -2 -4 24  0 -4 24
+fill -2 -4 31  0 -4 31
+fill -2 -4 38  0 -4 38
+fill -1 -4 44  -1 -4 45
+stone -2 -4 45
+stone 0 -4 45
+stone -3 -3 -3
+stone 1 -3 -3
+stone -4 -3 -1
+fill -2 -3 -1  0 -3 -1
+stone 2 -3 -1
+fill -2 -3 0  -2 -3 45
+fill 0 -3 0  0 -3 45
+stone -4 -3 2
+stone 2 -3 2
+stone -3 -3 3
+stone 1 -3 3
+stone -1 -3 5
+stone -3 -3 7
+stone 1 -3 7
+stone -4 -3 8
+stone 2 -3 8
+stone -3 -3 10
+stone 1 -3 10
+stone -3 -3 17
+stone 1 -3 17
+stone -3 -3 24
+stone 1 -3 24
+stone -3 -3 31
+stone 1 -3 31
+stone -3 -3 38
+stone 1 -3 38
+stone -1 -3 44
+stone -3 -3 45
+stone 1 -3 45
+stone -4 -2 -1
+stone -1 -2 -1
+stone 2 -2 -1
+stone -4 -2 2
+stone 2 -2 2
+stone -3 -2 3
+stone 1 -2 3
+stone -1 -2 5
+stone -3 -2 7
+stone 1 -2 7
+stone -4 -2 8
+stone 2 -2 8
+stone -3 -2 10
+stone 1 -2 10
+stone -3 -2 17
+stone 1 -2 17
+stone -3 -2 24
+stone 1 -2 24
+stone -3 -2 31
+stone 1 -2 31
+stone -3 -2 38
+stone 1 -2 38
+stone -1 -2 44
+stone -3 -2 45
+fill -1 -1 -3  -1 -1 -1
+fill -4 -1 -1  -2 -1 -1
+fill 0 -1 -1  2 -1 -1
+fill -4 -1 2  -4 -1 8
+fill 2 -1 2  2 -1 8
+stone -5 -1 3
+stone -3 -1 3
+stone 1 -1 3
+stone 3 -1 3
+stone -5 -1 5
+stone -1 -1 5
+stone 3 -1 5
+stone -5 -1 7
+stone -3 -1 7
+stone 1 -1 7
+stone 3 -1 7
+stone -2 -1 10
+stone 0 -1 10
+stone -2 -1 17
+stone 0 -1 17
+stone -2 -1 24
+stone 0 -1 24
+stone -2 -1 31
+stone 0 -1 31
+stone -2 -1 38
+stone 0 -1 38
+stone -1 -1 44
+stone -2 -1 45
+stone 0 -1 45
+stone -4 0 -1
+fill -2 0 -1  0 0 -1
+stone 2 0 -1
+fill -2 0 0  -2 0 10
+fill 0 0 1  0 0 10
+stone -4 0 2
+stone 2 0 2
+stone -3 0 3
+stone 1 0 3
+stone -1 0 5
+stone -3 0 7
+stone 1 0 7
+stone -4 0 8
+stone 2 0 8
+stone -2 0 17
+stone 0 0 17
+stone -2 0 24
+stone 0 0 24
+stone -2 0 31
+stone 0 0 31
+stone -2 0 38
+stone 0 0 38
+stone -1 0 44
+stone -2 0 45
+stone 0 0 45
+stone -3 1 -3
+stone 1 1 -3
+stone -4 1 -1
+stone -1 1 -1
+stone 2 1 -1
+stone -4 1 2
+fill -1 1 2  -1 1 8
+stone 2 1 2
+fill -3 1 3  -2 1 3
+fill 0 1 3  1 1 3
+fill -3 1 4  -3 1 7
+fill 1 1 4  1 1 7
+stone -2 1 7
+stone 0 1 7
+stone -4 1 8
+stone 2 1 8
+stone -1 1 10
+stone -1 1 17
+stone -1 1 24
+stone -1 1 31
+stone -1 1 38
+fill -1 1 44  -1 1 45
+fill -4 2 -2  -4 2 -1
+fill 2 2 -2  2 2 -1
+fill -3 2 -1  1 2 -1
+fill -4 2 2  2 2 2
+fill -4 2 3  -4 2 8
+stone -1 2 3
+fill 2 2 3  2 2 8
+fill -1 2 7  -1 2 45
+fill -3 2 8  -2 2 8
+fill 0 2 8  1 2 8
+stone -2 2 44
+stone 0 2 44
+stone -1 3 10
+stone -1 3 17
+stone -1 3 24
+stone -1 3 31
+stone -1 3 38
+stone -1 3 45
+stone -1 4 5
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] -1 2 5
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] -1 5 5
+hopper[enabled=false,facing=down] -1 3 5

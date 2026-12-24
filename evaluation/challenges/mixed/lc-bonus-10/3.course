@@ -1,0 +1,105 @@
+# LC Bonus 10 3
+# Real map section. The start block is 600 18 -467 in "LC Bonus 10".
+# Cut automatically, so it may not follow the intended path.
+# best 33 wrj19.421776,war155.51077,war,war,war,war,war,war,war,war149.56557,war,war,war,war-180,war,war,war,wrj101.96199,war146.96199,wrj97.16481,war142.16481,war,war,war,war142.56155,war,war,war,war,war,war,war,war
+start 0 0 0
+goal -9 -1 -1
+shape water[level=0] - water=source pool
+shape smooth_stone_slab[type=top,waterlogged=false] 0,8,16 0,8,0,16,16,16
+shape iron_trapdoor[facing=east,half=bottom,open=false,powered=false,waterlogged=false] 0,3 0,0,0,16,3,16
+shape smooth_stone_slab[type=bottom,waterlogged=false] 0,8,16 0,0,0,16,8,16
+shape soul_sand 0,2,4,6,8,10,12,14,16 0,0,0,16,14,16 pace=0.4 sides=neswd
+fill -4 -2 -16  -4 -2 -15
+fill 0 -2 -16  0 -2 -14
+fill 0 -2 -11  0 -2 -2
+fill -4 -2 -10  -4 -2 -6
+fill -4 -2 -2  -4 -2 3
+fill -10 -2 0  -8 -2 3
+fill -12 -2 1  -11 -2 3
+fill -7 -2 1  -5 -2 3
+fill 0 -2 1  0 -2 3
+fill 2 -2 3  3 -2 3
+fill -4 -1 -16  -4 -1 -14
+fill 0 -1 -16  0 -1 -13
+fill 0 -1 -11  0 -1 -2
+fill -4 -1 -10  -4 -1 -5
+fill -4 -1 -2  -4 -1 3
+stone -10 -1 -1
+fill -12 -1 0  -11 -1 0
+fill -8 -1 0  -8 -1 1
+fill 0 -1 0  0 -1 3
+fill -12 -1 1  -12 -1 3
+fill -7 -1 2  -7 -1 3
+fill -11 -1 3  -8 -1 3
+stone -6 -1 3
+fill 2 -1 3  3 -1 3
+fill -4 0 -16  -4 0 -14
+fill 0 0 -16  0 0 -13
+fill 0 0 -11  0 0 -3
+fill -4 0 -10  -4 0 -4
+fill -4 0 -2  -4 0 3
+fill -11 0 -1  -10 0 -1
+fill -12 0 0  -12 0 3
+fill -9 0 0  -8 0 0
+stone -8 0 1
+fill 0 0 1  0 0 3
+fill -7 0 2  -7 0 3
+fill -11 0 3  -8 0 3
+stone -6 0 3
+fill 2 0 3  3 0 3
+fill -3 1 -16  -1 1 -13
+fill -1 1 -11  -1 1 -3
+fill -3 1 -10  -2 1 -5
+fill -3 1 -3  -2 1 3
+fill -12 1 -1  -10 1 -1
+fill -12 1 0  -12 1 3
+stone -9 1 0
+fill -1 1 0  -1 1 3
+fill -8 1 1  -7 1 1
+fill -7 1 2  -7 1 3
+fill -11 1 3  -8 1 3
+stone -6 1 3
+fill 2 1 3  3 1 3
+fill -12 2 -2  -11 2 -2
+fill -12 2 -1  -12 2 3
+stone -10 2 -1
+stone -9 2 0
+fill -8 2 1  -7 2 1
+fill -6 2 2  -6 2 3
+fill 2 2 2  2 2 3
+fill -11 2 3  -7 2 3
+stone -5 2 3
+stone 1 2 3
+stone 3 2 3
+fill -12 3 -3  -12 3 3
+stone -11 3 -2
+stone -10 3 -1
+stone -9 3 0
+fill -8 3 1  -6 3 1
+fill -5 3 2  -5 3 3
+fill 1 3 2  2 3 3
+fill -11 3 3  -6 3 3
+fill -4 3 3  0 3 3
+stone 3 3 3
+fill -12 4 -5  -12 4 3
+stone -11 4 -3
+fill -10 4 -2  -10 4 -1
+fill -9 4 0  -8 4 0
+fill -7 4 1  -4 4 1
+fill -4 4 2  2 4 3
+fill -11 4 3  -5 4 3
+stone 3 4 3
+fill -12 5 -7  -11 5 3
+fill -10 5 -2  -10 5 3
+fill -9 5 -1  -9 5 3
+fill -8 5 0  -4 5 3
+fill -3 5 1  -3 5 3
+fill 3 5 1  3 5 3
+fill -2 5 2  2 5 3
+water[level=0] -3 -2 -16  -1 -2 -15
+water[level=0] -2 -2 -14  -1 -2 -14
+water[level=0] -1 -2 -13
+smooth_stone_slab[type=top,waterlogged=false] 1 -2 -3
+iron_trapdoor[facing=east,half=bottom,open=false,powered=false,waterlogged=false] 1 -1 -13
+smooth_stone_slab[type=bottom,waterlogged=false] 1 -1 -8
+soul_sand 1 -1 -3

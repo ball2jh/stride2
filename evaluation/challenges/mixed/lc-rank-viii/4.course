@@ -1,0 +1,146 @@
+# LC Rank VIII 4
+# Real map section. The start block is -249 34 -1126 in "LC Rank VIII".
+# Cut automatically, so it may not follow the intended path.
+# best 70 war45,war,wrj-36.591366,war8.408635,war,war,war,war,war,war,war,war,war,war,war,war,wrj-54.893135,war-9.893136,war,war,war,war,war,war,war,war,war,war,wrj-57.68945,war-12.689447,war,war,war,war,war,war,war,war,war,war,war,war,wrj-91.179985,war4.708974,war,war,war,war,war,war,war,war,war,war,wrj-11.434826,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr10.564948,wr,wr,wr,wr,wr
+start 0 0 0
+goal 14 -3 15
+shape smooth_stone_slab[type=bottom,waterlogged=false] 0,8,16 0,0,0,16,8,16
+shape water[level=0] - water=source pool
+fill -4 -4 -3  18 -4 18
+fill -4 -3 -3  18 -3 -3
+fill -4 -3 -2  -4 -3 10
+fill 18 -3 -2  18 -3 17
+fill -3 -3 8  2 -3 10
+fill 3 -3 9  4 -3 11
+fill 5 -3 10  8 -3 12
+stone 2 -3 11
+fill 9 -3 11  13 -3 13
+fill 14 -3 12  15 -3 12
+stone 8 -3 13
+fill 15 -3 13  16 -3 16
+fill 9 -3 14  11 -3 14
+stone 14 -3 14
+fill 17 -3 14  17 -3 16
+fill 11 -3 15  13 -3 15
+stone 11 -3 16
+stone 10 -3 17
+stone 9 -3 18
+fill -4 -2 -3  18 -2 -3
+fill -4 -2 -2  -4 -2 6
+fill 18 -2 -2  18 -2 14
+fill -3 -2 3  -3 -2 4
+fill 1 -2 6  4 -2 7
+fill -3 -2 7  0 -2 7
+fill 5 -2 7  9 -2 9
+fill 3 -2 8  4 -2 8
+fill 10 -2 8  13 -2 10
+fill 14 -2 9  15 -2 11
+stone 9 -2 10
+fill 16 -2 10  17 -2 12
+stone 14 -2 13
+stone 17 -2 13
+fill 12 -2 14  13 -2 15
+stone 11 -2 16
+stone 9 -2 18
+fill -4 -1 -3  18 -1 -3
+fill -4 -1 -2  -4 -1 1
+fill 18 -1 -2  18 -1 10
+fill -3 -1 -1  -3 -1 2
+fill -2 -1 0  -1 -1 3
+fill 0 -1 1  1 -1 4
+fill 2 -1 2  3 -1 5
+fill 4 -1 3  5 -1 5
+stone -2 -1 4
+fill 6 -1 4  7 -1 6
+fill -3 -1 5  -3 -1 6
+stone -1 -1 5
+stone 1 -1 5
+fill 8 -1 5  10 -1 6
+fill -2 -1 6  -2 -1 7
+stone 0 -1 6
+stone 5 -1 6
+fill 11 -1 6  13 -1 7
+stone -1 -1 7
+stone 10 -1 7
+fill 14 -1 7  17 -1 8
+fill 16 -1 9  17 -1 9
+fill 12 -1 14  13 -1 15
+fill -4 0 -3  18 0 -3
+fill -3 0 -2  -1 0 -2
+fill 5 0 -2  9 0 2
+fill 18 0 -2  18 0 6
+fill -2 0 -1  -1 0 -1
+fill 10 0 -1  11 0 1
+stone 1 0 0
+fill 3 0 0  4 0 1
+stone 12 0 0
+stone 2 0 1
+stone 4 0 2
+fill 10 0 2  10 0 4
+fill 17 0 2  17 0 6
+fill 6 0 3  9 0 3
+stone -1 0 4
+fill 8 0 4  9 0 4
+fill 11 0 4  11 0 5
+stone -2 0 5
+stone 0 0 5
+fill 12 0 5  13 0 5
+fill 16 0 5  16 0 6
+stone -1 0 6
+fill 14 0 6  15 0 6
+fill 12 0 14  13 0 15
+fill 0 1 -3  4 1 -3
+fill 7 1 -3  18 1 -3
+fill 0 1 -2  0 1 -1
+stone 2 1 -2
+fill 4 1 -2  4 1 -1
+fill 10 1 -2  18 1 -2
+fill 1 1 -1  1 1 0
+stone 3 1 -1
+fill 12 1 -1  18 1 -1
+stone 2 1 0
+fill 13 1 0  18 1 1
+fill 12 1 1  12 1 2
+fill 11 1 2  11 1 3
+fill 15 1 2  16 1 2
+stone 14 1 3
+fill 16 1 3  16 1 4
+stone 12 1 4
+fill 13 1 5  15 1 5
+fill 12 1 14  13 1 15
+stone 2 2 -3
+stone 1 2 -2
+stone 3 2 -2
+stone 2 2 -1
+fill 13 2 2  14 2 2
+fill 12 2 3  13 2 3
+fill 15 2 3  15 2 4
+fill 13 2 4  14 2 4
+stone 14 2 5
+fill 12 2 14  13 2 15
+stone 14 3 2
+stone 13 3 3
+stone 15 3 3
+stone -4 4 12
+smooth_stone_slab[type=bottom,waterlogged=false] 15 -2 12
+smooth_stone_slab[type=bottom,waterlogged=false] 10 -2 17
+smooth_stone_slab[type=bottom,waterlogged=false] 16 -1 11
+smooth_stone_slab[type=bottom,waterlogged=false] 14 -1 13
+smooth_stone_slab[type=bottom,waterlogged=false] 11 -1 16
+smooth_stone_slab[type=bottom,waterlogged=false] 9 -1 18
+water[level=0] -1 0 5
+water[level=0] -1 1 5
+water[level=0] 2 2 -2
+water[level=0] 14 2 3
+water[level=0] -1 2 5
+water[level=0] 2 3 -2
+water[level=0] 14 3 3
+water[level=0] -1 3 5
+water[level=0] 2 4 -2
+water[level=0] 14 4 3
+water[level=0] -1 4 5
+water[level=0] 0 4 6
+water[level=0] 2 5 -2
+water[level=0] 14 5 3
+water[level=0] -2 5 5
+water[level=0] 0 5 6

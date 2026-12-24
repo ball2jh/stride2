@@ -1,0 +1,87 @@
+# Blue Parkour - Stride Void (26.2) 3
+# Real map section. The start block is -100 10 76 in "Blue Parkour - Stride Void (26.2)".
+# Cut automatically, so it may not follow the intended path.
+# best 107 war-90,war,wr-162.38913,war-90,war,war,war,war,war,war,wrj-163.69644,war-118.69644,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war-90,war-45,war-90,war,war,war,war,war,wrj-167.19592,war-122.19592,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj-180,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj-167.07501,war-122.07501,war,war,war,war,war,war,war,warj-135,wr-166.30597,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,war-135,war,war,war,war,war,war,war-180,wr-165.05167,wr-164.01447,wrj-172.48773,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
+start 0 0 0
+goal 10 -9 -31
+stone 4 -9 -34
+stone 8 -9 -33
+stone 4 -9 -31
+stone 7 -9 -30
+stone 7 -9 -28
+stone 4 -9 -27
+stone 8 -9 -26
+stone 5 -9 -25
+stone 8 -9 -23
+stone 10 -9 -23
+stone 9 -9 -21
+stone 4 -9 -19
+fill 6 -9 -19  9 -9 -19
+fill 6 -9 -17  6 -9 -16
+stone 5 -9 -16
+fill 7 -9 -16  8 -9 -16
+stone 10 -9 -15
+stone 5 -9 -14
+fill 7 -9 -13  10 -9 -13
+fill 6 -9 -10  9 -9 -10
+stone 11 -9 -10
+fill 5 -9 -7  10 -9 -2
+fill 4 -9 -6  4 -9 -2
+fill 11 -9 -6  11 -9 -2
+fill 6 -9 -1  9 -9 -1
+stone 8 -8 -33
+stone 4 -8 -31
+stone 7 -8 -28
+stone 5 -8 -25
+stone 8 -8 -23
+fill 6 -8 -19  9 -8 -19
+fill 5 -8 -16  8 -8 -16
+fill 7 -8 -13  10 -8 -13
+fill 6 -8 -10  9 -8 -10
+stone 5 -8 -7
+stone 10 -8 -7
+fill 4 -8 -6  4 -8 -2
+fill 11 -8 -6  11 -8 -2
+stone 5 -8 -2
+stone 10 -8 -2
+fill 6 -8 -1  9 -8 -1
+stone 8 -7 -33
+stone 4 -7 -31
+stone 7 -7 -28
+stone 5 -7 -25
+stone 8 -7 -23
+fill 6 -7 -19  9 -7 -19
+stone 5 -7 -7
+stone 10 -7 -7
+fill 4 -7 -6  4 -7 -2
+fill 11 -7 -6  11 -7 -2
+stone 5 -7 -2
+stone 10 -7 -2
+fill 6 -7 -1  9 -7 -1
+stone 5 -6 -7
+stone 10 -6 -7
+fill 4 -6 -6  4 -6 -2
+fill 11 -6 -6  11 -6 -2
+stone 5 -6 -2
+stone 10 -6 -2
+fill 6 -6 -1  9 -6 -1
+stone 5 -5 -7
+stone 10 -5 -7
+fill 4 -5 -6  4 -5 -2
+fill 11 -5 -6  11 -5 -2
+stone 5 -5 -2
+stone 10 -5 -2
+fill 6 -5 -1  9 -5 -1
+fill 4 -4 -6  11 -4 -2
+fill 6 -4 -1  9 -4 -1
+fill 5 -3 -6  9 -3 -6
+fill 2 -3 -3  3 -3 -2
+fill 6 -2 -6  9 -2 -6
+fill 1 -2 -2  2 -2 -1
+fill 6 -1 -6  9 -1 -6
+fill 0 -1 -1  1 -1 0
+stone -1 0 0
+stone -2 0 1
+stone 0 0 1
+stone -1 0 2
+fill -2 1 1  -1 1 2

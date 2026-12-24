@@ -1,0 +1,89 @@
+# LC Rank III 1
+# Real map section. The start block is 1022 6 -1027 in "LC Rank III".
+# Cut automatically, so it may not follow the intended path.
+# best 41 wrj156.44002,war-129.81094,war-129.63513,wrj-174.21745,war-129.0914,war-129.13124,war-129.15492,war-129.19366,war-129.26726,war213.57704,wrj156.43288,war210.28543,war213.44112,war216.5203,war218.97379,war221.89886,wrj-179.36697,war-134.12674,war-133.9648,war-133.77792,war-133.56128,war-133.30836,war-133.0102,war-132.6548,war-132.2263,war-131.70154,war-131.04665,war-130.21123,wrj-174.11272,war-127.579895,war-126.41923,war-125.01498,war-123.29437,war-121.14872,war-118.42521,war-114.87616,war-110.18465,war-110.1956,war-110.210045,war-110.22507,war-110.23448
+start 0 0 0
+goal 0 -2 -15
+shape snow[layers=2] 0,2,4,6,8,10,12,14,16 0,0,0,16,2,16 dam=no
+shape snow[layers=7] 0,4,8,12,16 0,0,0,16,12,16 dam=no
+shape snow[layers=5] 0,8,16 0,0,0,16,8,16 dam=no
+shape snow[layers=3] 0,4,8,12,16 0,0,0,16,4,16 dam=no
+shape spruce_stairs[facing=east,half=top,shape=straight,waterlogged=false] 0,8,16 8,0,0,16,16,16 0,8,0,8,16,16
+shape white_stained_glass_pane[east=true,north=false,south=false,waterlogged=false,west=false] 0,16 7,0,7,16,16,9
+shape quartz_stairs[facing=east,half=bottom,shape=straight,waterlogged=false] 0,8,16 0,0,0,16,8,16 8,8,0,16,16,16 sides=ed
+shape ladder[facing=west,waterlogged=false] 0,16 13,0,0,16,16,16 climb soft ladder=west dam=no
+fill -3 -3 -18  3 -3 3
+fill 0 -2 -18  3 -2 -18
+fill 0 -2 -17  0 -2 -16
+fill 3 -2 -17  3 -2 3
+fill 0 -2 -14  0 -2 -12
+fill -1 -2 -12  -1 -2 -10
+fill 0 -2 -9  0 -2 0
+fill -1 -2 1  -1 -2 3
+fill 0 -2 3  2 -2 3
+fill 1 -1 -18  3 -1 -18
+fill 1 -1 -17  1 -1 -12
+fill 3 -1 -17  3 -1 3
+fill 0 -1 -11  0 -1 -6
+fill 1 -1 -5  1 -1 -3
+fill 0 -1 -2  0 -1 3
+fill 1 -1 3  2 -1 3
+fill 1 0 -18  3 0 -18
+fill 1 0 -17  1 0 -9
+fill 3 0 -17  3 0 3
+stone 0 0 -8
+fill 1 0 -7  1 0 -1
+fill 0 0 1  0 0 2
+fill 1 0 3  2 0 3
+fill 1 1 -18  3 1 -18
+fill 1 1 -17  1 1 3
+fill 3 1 -17  3 1 3
+stone 2 1 3
+fill 1 2 -18  3 2 -18
+fill 1 2 -17  1 2 3
+fill 3 2 -17  3 2 3
+stone 2 2 3
+fill 1 3 -18  3 3 -18
+stone 1 3 -17
+fill 3 3 -17  3 3 3
+stone 0 3 -16
+fill 1 3 -15  1 3 -12
+stone 0 3 -11
+fill 1 3 -10  1 3 3
+stone 2 3 3
+fill 1 4 -18  3 4 -18
+fill 1 4 -17  1 4 3
+fill 3 4 -17  3 4 3
+stone 2 4 3
+fill 1 5 -18  3 5 2
+fill 2 5 3  3 5 3
+snow[layers=2] -1 -2 -14
+snow[layers=2] -2 -2 -12
+snow[layers=2] -2 -2 -10
+snow[layers=2] -1 -2 -1
+snow[layers=2] -2 -2 0  -2 -2 1
+snow[layers=2] -2 -2 3
+snow[layers=2] -1 -1 -12
+snow[layers=2] 0 -1 -4
+snow[layers=2] -1 -1 1  -1 -1 3
+snow[layers=7] -1 -2 -13
+snow[layers=7] -1 -2 0
+snow[layers=5] -1 -2 -9
+snow[layers=5] 1 5 3
+snow[layers=3] -1 -2 -8
+snow[layers=3] -2 -2 2
+snow[layers=3] 0 -1 -12
+snow[layers=3] 0 -1 -5
+snow[layers=3] 0 -1 -3
+snow[layers=3] 0 0 -9
+snow[layers=3] 0 0 -7
+snow[layers=3] 0 0 3
+spruce_stairs[facing=east,half=top,shape=straight,waterlogged=false] 0 2 -16
+spruce_stairs[facing=east,half=top,shape=straight,waterlogged=false] 0 2 -11
+spruce_stairs[facing=east,half=top,shape=straight,waterlogged=false] 0 2 -3
+white_stained_glass_pane[east=true,north=false,south=false,waterlogged=false,west=false] 0 3 -8
+white_stained_glass_pane[east=true,north=false,south=false,waterlogged=false,west=false] 0 3 3
+white_stained_glass_pane[east=true,north=false,south=false,waterlogged=false,west=false] 0 4 -8
+white_stained_glass_pane[east=true,north=false,south=false,waterlogged=false,west=false] 0 5 -8
+quartz_stairs[facing=east,half=bottom,shape=straight,waterlogged=false] 0 3 0
+ladder[facing=west,waterlogged=false] 0 4 -7

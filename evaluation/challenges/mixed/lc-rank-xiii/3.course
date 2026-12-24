@@ -1,0 +1,79 @@
+# LC Rank XIII 3
+# Real map section. The start block is -2372 111 -430 in "LC Rank XIII".
+# Cut automatically, so it may not follow the intended path.
+# best 46 wrj10.304847,war55.304848,war,war90,wrj32.04643,war77.04643,war,war,war,war,war,war,war,war,war,war,wrj46.95012,war5.10623,war,war,war,war,war,war,war,war,war,war,wrj37.329845,war-56.09472,war,war,war,war,war,war,war,wrj9.712701,war-121.40452,war,war,war,war,war,war,war
+start 0 0 0
+goal -2 2 11
+shape water[level=0] - water=source pool
+shape iron_bars[east=true,north=false,south=false,waterlogged=false,west=false] 0,16 7,0,7,16,16,9
+shape iron_bars[east=true,north=false,south=false,waterlogged=false,west=true] 0,16 0,0,7,16,16,9
+shape iron_bars[east=false,north=false,south=false,waterlogged=false,west=true] 0,16 0,0,7,9,16,9
+shape cobweb - soft web
+shape ladder[facing=west,waterlogged=false] 0,16 13,0,0,16,16,16 climb soft ladder=west dam=no
+shape cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] 0,24 4,0,4,12,24,12 wall
+shape acacia_fence[east=false,north=false,south=false,waterlogged=false,west=false] 0,24 6,0,6,10,24,10 fence
+fill -3 -1 7  -1 -1 7
+fill -4 -1 8  -4 -1 10
+fill 0 -1 8  0 -1 9
+fill -3 -1 11  -2 -1 11
+stone -2 0 4
+fill -3 0 7  -1 0 7
+fill -4 0 8  -4 0 10
+fill 0 0 8  0 0 9
+fill -3 0 11  -1 0 11
+stone -4 1 0
+stone -1 1 7
+fill 0 1 8  0 1 10
+fill -4 1 9  -4 1 10
+fill -3 1 11  -1 1 11
+fill 0 2 9  0 2 10
+stone -1 2 11
+stone 0 3 0
+stone -4 4 0
+water[level=0] -3 -1 8  -1 -1 10
+water[level=0] -3 0 8  -2 0 8
+water[level=0] -3 0 9
+iron_bars[east=true,north=false,south=false,waterlogged=false,west=false] -4 1 -3
+iron_bars[east=true,north=false,south=false,waterlogged=false,west=false] -4 2 -3
+iron_bars[east=true,north=false,south=false,waterlogged=false,west=false] -4 3 -3
+iron_bars[east=true,north=false,south=false,waterlogged=false,west=false] -4 4 -3
+iron_bars[east=true,north=false,south=false,waterlogged=false,west=false] -4 5 -3
+iron_bars[east=true,north=false,south=false,waterlogged=false,west=false] -4 6 -3
+iron_bars[east=true,north=false,south=false,waterlogged=false,west=false] -4 7 -3
+iron_bars[east=true,north=false,south=false,waterlogged=false,west=true] -3 1 -3  -1 1 -3
+iron_bars[east=true,north=false,south=false,waterlogged=false,west=true] -3 2 -3  -1 2 -3
+iron_bars[east=true,north=false,south=false,waterlogged=false,west=true] -3 3 -3  -1 3 -3
+iron_bars[east=true,north=false,south=false,waterlogged=false,west=true] -3 4 -3  -1 4 -3
+iron_bars[east=true,north=false,south=false,waterlogged=false,west=true] -3 5 -3  -1 5 -3
+iron_bars[east=true,north=false,south=false,waterlogged=false,west=true] -3 6 -3  -1 6 -3
+iron_bars[east=true,north=false,south=false,waterlogged=false,west=true] -3 7 -3  -1 7 -3
+iron_bars[east=false,north=false,south=false,waterlogged=false,west=true] 0 1 -3
+iron_bars[east=false,north=false,south=false,waterlogged=false,west=true] 0 2 -3
+iron_bars[east=false,north=false,south=false,waterlogged=false,west=true] 0 3 -3
+iron_bars[east=false,north=false,south=false,waterlogged=false,west=true] 0 4 -3
+iron_bars[east=false,north=false,south=false,waterlogged=false,west=true] 0 5 -3
+iron_bars[east=false,north=false,south=false,waterlogged=false,west=true] 0 6 -3
+iron_bars[east=false,north=false,south=false,waterlogged=false,west=true] 0 7 -3
+cobweb -1 1 8  -1 1 10
+cobweb -2 1 9
+cobweb -2 2 8  0 2 8
+cobweb -2 2 9  -1 2 10
+cobweb -1 3 6  -1 3 10
+cobweb -2 3 7
+cobweb 0 3 7
+cobweb -2 3 9
+cobweb 0 3 9
+cobweb -2 4 6  0 4 8
+cobweb -1 5 6  -1 5 8
+cobweb -2 5 7
+cobweb 0 5 7
+cobweb 0 6 5  0 6 7
+cobweb -1 6 6
+cobweb 1 6 6
+cobweb -1 7 5  1 7 7
+ladder[facing=west,waterlogged=false] -1 3 0
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] -4 4 2
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] -1 5 3
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] 2 6 2
+acacia_fence[east=false,north=false,south=false,waterlogged=false,west=false] -4 6 2
+acacia_fence[east=false,north=false,south=false,waterlogged=false,west=false] -1 7 3

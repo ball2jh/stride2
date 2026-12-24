@@ -1,0 +1,168 @@
+# LC Bonus 4 3
+# Real map section. The start block is 354 22 490 in "LC Bonus 4".
+# Cut automatically, so it may not follow the intended path.
+# best 31 wrj9.462322,war54.462322,war,wrj22.467134,war6.273866,war,wrj131.43977,war27.370562,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war
+start 0 0 0
+goal -1 -19 6
+shape snow[layers=5] 0,8,16 0,0,0,16,8,16 dam=no
+shape snow[layers=6] 0,2,4,6,8,10,12,14,16 0,0,0,16,10,16 dam=no
+shape dark_oak_slab[type=bottom,waterlogged=false] 0,8,16 0,0,0,16,8,16
+shape anvil[facing=west] 0,4,5,8,10,12,16 2,0,2,14,4,14 3,4,4,13,5,12 4,5,6,12,16,10 0,10,3,4,16,13 4,10,3,16,16,6 4,10,10,16,16,13 12,10,6,16,16,10
+shape stone_brick_slab[type=top,waterlogged=false] 0,8,16 0,8,0,16,16,16
+fill -4 -20 -3  3 -20 9
+fill -4 -19 -3  3 -19 -3
+fill -4 -19 -2  0 -19 5
+fill 3 -19 -2  3 -19 9
+fill 1 -19 5  2 -19 7
+fill -4 -19 6  -2 -19 9
+fill 0 -19 6  0 -19 9
+fill -1 -19 7  -1 -19 9
+fill 1 -19 9  2 -19 9
+fill 1 -18 -3  3 -18 -3
+fill 1 -18 -2  1 -18 4
+fill 3 -18 -2  3 -18 4
+stone 2 -18 4
+fill 1 -18 8  3 -18 8
+fill 2 -18 9  3 -18 9
+fill 1 -17 -3  3 -17 -3
+fill 1 -17 -2  1 -17 -1
+fill 3 -17 -2  3 -17 4
+fill 0 -17 0  0 -17 2
+fill 1 -17 3  1 -17 4
+stone 2 -17 4
+fill 1 -17 8  3 -17 8
+fill 1 -16 -3  3 -16 -3
+fill 1 -16 -2  1 -16 -1
+fill 3 -16 -2  3 -16 4
+fill 0 -16 0  0 -16 2
+fill 1 -16 3  1 -16 4
+stone 2 -16 4
+fill 1 -16 8  3 -16 8
+fill 1 -15 -3  3 -15 -3
+fill 1 -15 -2  1 -15 -1
+fill 3 -15 -2  3 -15 4
+fill 0 -15 0  0 -15 2
+fill 1 -15 3  1 -15 4
+stone 2 -15 4
+fill 1 -15 8  3 -15 8
+fill 1 -14 -3  3 -14 -3
+fill 1 -14 -2  1 -14 8
+fill 3 -14 -2  3 -14 8
+fill 2 -14 5  2 -14 8
+fill 1 -13 -3  3 -13 -3
+fill 1 -13 -2  1 -13 8
+fill 3 -13 -2  3 -13 8
+stone 2 -13 8
+fill 1 -12 -3  3 -12 -3
+fill 1 -12 -2  1 -12 -1
+fill 3 -12 -2  3 -12 8
+fill 0 -12 0  0 -12 2
+fill 1 -12 3  1 -12 8
+stone 2 -12 8
+fill 1 -11 -3  3 -11 -3
+fill 1 -11 -2  1 -11 -1
+fill 3 -11 -2  3 -11 8
+fill 0 -11 0  0 -11 2
+fill 1 -11 3  1 -11 8
+stone 2 -11 8
+fill 1 -10 -3  3 -10 -3
+fill 1 -10 -2  1 -10 -1
+fill 3 -10 -2  3 -10 8
+fill 0 -10 0  0 -10 2
+fill 1 -10 3  1 -10 8
+stone 2 -10 8
+fill 1 -9 -3  3 -9 -3
+fill 1 -9 -2  1 -9 9
+fill 3 -9 -2  3 -9 9
+stone 0 -9 9
+stone 2 -9 9
+fill 1 -8 -3  3 -8 -3
+fill 1 -8 -2  1 -8 9
+fill 3 -8 -2  3 -8 8
+stone 2 -8 9
+fill 1 -7 -3  3 -7 -3
+fill 1 -7 -2  1 -7 -1
+fill 3 -7 -2  3 -7 8
+fill 0 -7 0  0 -7 2
+fill 1 -7 3  1 -7 9
+stone 2 -7 9
+fill 1 -6 -3  3 -6 -3
+fill 1 -6 -2  1 -6 -1
+fill 3 -6 -2  3 -6 8
+fill 0 -6 0  0 -6 2
+fill 1 -6 3  1 -6 9
+stone 2 -6 9
+fill 1 -5 -3  3 -5 -3
+fill 1 -5 -2  1 -5 -1
+fill 3 -5 -2  3 -5 8
+fill 0 -5 0  0 -5 2
+fill 1 -5 3  1 -5 9
+stone 2 -5 9
+fill 1 -4 -3  3 -4 -3
+fill 1 -4 -2  1 -4 9
+fill 3 -4 -2  3 -4 8
+stone 2 -4 9
+fill 1 -3 -3  3 -3 -3
+fill 1 -3 -2  1 -3 9
+fill 3 -3 -2  3 -3 9
+stone 2 -3 9
+fill 1 -2 -3  3 -2 -3
+fill 1 -2 -2  1 -2 -1
+fill 3 -2 -2  3 -2 8
+fill 0 -2 0  0 -2 2
+fill 1 -2 3  1 -2 8
+stone 2 -2 8
+fill 1 -1 -3  3 -1 -3
+fill 1 -1 -2  1 -1 -1
+fill 3 -1 -2  3 -1 8
+fill 0 -1 0  0 -1 2
+fill 1 -1 3  1 -1 8
+stone 2 -1 8
+fill 1 0 -3  3 0 -3
+fill 1 0 -2  1 0 -1
+fill 3 0 -2  3 0 8
+fill 0 0 1  0 0 2
+fill 1 0 3  1 0 8
+stone 2 0 8
+fill 1 1 -3  3 1 -3
+fill 1 1 -2  1 1 8
+fill 3 1 -2  3 1 8
+fill 2 1 4  2 1 8
+stone -3 1 5
+fill 1 2 -3  3 2 -3
+fill 1 2 -2  1 2 3
+fill 3 2 -2  3 2 3
+stone 2 2 3
+fill 1 3 -3  3 3 -3
+fill 1 3 -2  1 3 -1
+fill 3 3 -2  3 3 3
+fill 0 3 0  0 3 2
+fill 1 3 3  2 3 3
+fill 1 4 -3  3 4 -3
+fill 1 4 -2  1 4 -1
+fill 3 4 -2  3 4 3
+fill 0 4 0  0 4 2
+fill 1 4 3  2 4 3
+fill 1 5 -3  3 5 3
+fill 0 5 0  0 5 2
+snow[layers=5] -4 -18 -3  0 -18 -3
+snow[layers=5] -4 -18 -2  -2 -18 -2
+snow[layers=5] -3 -18 -1  -2 -18 0
+snow[layers=5] 0 -18 1
+snow[layers=6] -1 -18 -2  0 -18 0
+snow[layers=6] -4 -18 -1  -4 -18 1
+snow[layers=6] -3 -18 1
+snow[layers=6] 1 -18 9
+dark_oak_slab[type=bottom,waterlogged=false] -4 -18 4
+dark_oak_slab[type=bottom,waterlogged=false] -2 -18 4
+dark_oak_slab[type=bottom,waterlogged=false] 0 -18 4
+dark_oak_slab[type=bottom,waterlogged=false] -4 -18 6
+dark_oak_slab[type=bottom,waterlogged=false] -2 -18 6
+dark_oak_slab[type=bottom,waterlogged=false] 0 -18 6
+dark_oak_slab[type=bottom,waterlogged=false] 2 -18 6
+dark_oak_slab[type=bottom,waterlogged=false] -4 -18 8
+dark_oak_slab[type=bottom,waterlogged=false] -2 -18 8
+dark_oak_slab[type=bottom,waterlogged=false] 0 -18 8
+anvil[facing=west] -4 -18 5  3 -18 5
+anvil[facing=west] -4 -18 7  3 -18 7
+stone_brick_slab[type=top,waterlogged=false] -3 0 5

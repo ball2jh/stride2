@@ -1,0 +1,98 @@
+# Blue Parkour - Stride Void (26.2) 1
+# Real map section. The start block is 59 15 278 in "Blue Parkour - Stride Void (26.2)".
+# Cut automatically, so it may not follow the intended path.
+# best 61 wrj122.00539,war167.00539,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj90,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj102.11663,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,war128.72726,war,war,war,war123.33324,war,war,war,war90,war,war,war,war,war,war
+start 0 0 0
+goal -16 -8 -4
+shape glass_pane[east=false,north=false,south=false,waterlogged=false,west=false] 0,16 7,0,7,9,16,9
+shape oak_door[facing=south,half=upper,hinge=left,open=false,powered=false] 0,16 0,0,0,16,16,3
+shape oak_stairs[facing=south,half=bottom,shape=straight,waterlogged=false] 0,8,16 0,0,0,16,8,16 0,8,8,16,16,16 sides=sd
+shape oak_stairs[facing=north,half=bottom,shape=straight,waterlogged=false] 0,8,16 0,0,0,16,8,16 0,8,0,16,16,8 sides=nd
+stone -16 -9 -7
+stone -13 -9 -7
+fill -16 -9 -5  -16 -9 -4
+fill -13 -9 -5  -13 -9 -4
+fill -8 -9 -5  -8 -9 -4
+fill 0 -9 -5  0 -9 -4
+stone -14 -9 -4
+fill -6 -9 -4  -5 -9 -4
+stone -1 -9 -4
+fill -18 -9 0  -17 -9 0
+fill -15 -9 0  -14 -9 0
+fill -12 -9 0  -10 -9 0
+stone -1 -9 0
+stone 1 -9 0
+stone -18 -9 1
+stone -10 -9 1
+stone -2 -9 1
+stone 2 -9 1
+fill -16 -8 -7  -16 -8 -5
+fill -13 -8 -7  -13 -8 -4
+fill -8 -8 -5  -8 -8 -4
+fill 0 -8 -5  0 -8 -4
+fill -15 -8 -4  -14 -8 -4
+fill -7 -8 -4  -5 -8 -4
+stone -1 -8 -4
+fill -18 -8 0  -10 -8 0
+fill -1 -8 0  1 -8 0
+stone -18 -8 1
+stone -10 -8 1
+stone -2 -8 1
+stone 2 -8 1
+fill -16 -7 -7  -13 -7 -5
+fill -8 -7 -7  -8 -7 -4
+fill 0 -7 -7  0 -7 -4
+fill -7 -7 -5  -1 -7 -4
+fill -15 -7 -4  -14 -7 -4
+fill -2 -7 0  2 -7 1
+fill -18 -7 1  -10 -7 1
+fill -8 -6 -7  0 -6 -6
+fill -8 -6 -5  -8 -6 -4
+fill 0 -6 -5  0 -6 -4
+fill -7 -6 -4  -1 -6 -4
+fill -1 -6 0  1 -6 0
+stone -2 -6 1
+stone 2 -6 1
+fill -8 -5 -7  0 -5 -7
+fill -8 -5 -6  -8 -5 -5
+fill 0 -5 -6  0 -5 -5
+fill -7 -5 -5  -1 -5 -5
+stone -1 -5 0
+stone 1 -5 0
+stone -2 -5 1
+stone 2 -5 1
+fill -8 -4 -7  0 -4 -6
+stone -1 -4 0
+stone 1 -4 0
+stone -2 -4 1
+stone 2 -4 1
+fill -1 -3 0  1 -3 0
+stone -2 -3 1
+stone 2 -3 1
+fill -2 -2 0  2 -2 1
+fill -1 -1 0  1 -1 0
+stone -2 -1 1
+stone 2 -1 1
+glass_pane[east=false,north=false,south=false,waterlogged=false,west=false] -8 -9 -7  -8 -9 -6
+glass_pane[east=false,north=false,south=false,waterlogged=false,west=false] 0 -9 -7  0 -9 -6
+glass_pane[east=false,north=false,south=false,waterlogged=false,west=false] -16 -9 -6
+glass_pane[east=false,north=false,south=false,waterlogged=false,west=false] -13 -9 -6
+glass_pane[east=false,north=false,south=false,waterlogged=false,west=false] -4 -9 -4  -2 -9 -4
+glass_pane[east=false,north=false,south=false,waterlogged=false,west=false] -13 -9 0
+glass_pane[east=false,north=false,south=false,waterlogged=false,west=false] -8 -8 -7  -8 -8 -6
+glass_pane[east=false,north=false,south=false,waterlogged=false,west=false] 0 -8 -7  0 -8 -6
+glass_pane[east=false,north=false,south=false,waterlogged=false,west=false] -4 -8 -4  -2 -8 -4
+glass_pane[east=false,north=false,south=false,waterlogged=false,west=false] 0 -5 0
+glass_pane[east=false,north=false,south=false,waterlogged=false,west=false] 0 -4 0
+oak_door[facing=south,half=upper,hinge=left,open=false,powered=false] -15 -9 -4
+oak_door[facing=south,half=upper,hinge=left,open=false,powered=false] -7 -9 -4
+oak_door[facing=south,half=upper,hinge=left,open=false,powered=false] -16 -9 0
+oak_door[facing=south,half=upper,hinge=left,open=false,powered=false] 0 -9 0
+oak_stairs[facing=south,half=bottom,shape=straight,waterlogged=false] -18 -8 -1  -10 -8 -1
+oak_stairs[facing=south,half=bottom,shape=straight,waterlogged=false] -18 -7 0  -10 -7 0
+oak_stairs[facing=south,half=bottom,shape=straight,waterlogged=false] -18 -6 1  -10 -6 1
+oak_stairs[facing=south,half=bottom,shape=straight,waterlogged=false] -8 -3 -7  0 -3 -7
+oak_stairs[facing=north,half=bottom,shape=straight,waterlogged=false] -8 -6 -3  0 -6 -3
+oak_stairs[facing=north,half=bottom,shape=straight,waterlogged=false] -8 -5 -4  0 -5 -4
+oak_stairs[facing=north,half=bottom,shape=straight,waterlogged=false] -8 -4 -5  0 -4 -5
+oak_stairs[facing=north,half=bottom,shape=straight,waterlogged=false] -8 -3 -6  0 -3 -6

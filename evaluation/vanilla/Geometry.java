@@ -133,7 +133,7 @@ final class Geometry {
         return String.join(" ", words);
     }
 
-    private static final String STONE = "0,16 0,0,0,16,16,16";
+    static final String STONE = "0,16 0,0,0,16,16,16";
 
     private static String sixteenths(double v) {
         double n = v * 16;

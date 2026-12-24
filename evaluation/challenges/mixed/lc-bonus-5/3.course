@@ -1,0 +1,90 @@
+# LC Bonus 5 3
+# Real map section. The start block is -326 18 -156 in "LC Bonus 5".
+# Cut automatically, so it may not follow the intended path.
+# best 84 war-82.30395,war,war,war,wrj-138.72374,war-93.72375,war,war,war,war,war,war,war,wrj-78.10003,wr,wr,wrj-78.538826,war-33.53883,war,wrj-95.83416,war-50.83416,war,war,war,war,war,war,war,wrj-107.65652,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj-135.25304,war-90.25303,war,war,war,war,war,war,war,war,war,war,war,wrj-158.67485,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr-159.77782,war-135,wrj-169.10704,war-131.37494,war,war,war,war,war,war,war
+start 0 0 0
+goal 21 -3 -16
+shape cobblestone_wall[east=none,north=none,south=tall,up=true,waterlogged=false,west=none] 0,24 4,0,4,12,24,12 5,0,12,11,24,16 wall
+shape cobblestone_wall[east=none,north=low,south=low,up=false,waterlogged=false,west=none] 0,24 5,0,0,11,24,16 wall
+shape cobblestone_wall[east=none,north=tall,south=tall,up=true,waterlogged=false,west=tall] 0,24 0,0,5,12,24,11 4,0,4,12,24,5 4,0,11,12,24,12 5,0,0,11,24,4 5,0,12,11,24,16 wall
+shape spruce_leaves[distance=7,persistent=false,waterlogged=false] 0,16 0,0,0,16,16,16 sides=none
+shape cobblestone_wall[east=none,north=low,south=none,up=true,waterlogged=false,west=none] 0,24 4,0,4,12,24,12 5,0,0,11,24,4 wall
+shape smooth_stone_slab[type=bottom,waterlogged=false] 0,8,16 0,0,0,16,8,16
+fill 15 -4 -19  16 -4 1
+fill 20 -4 -19  22 -4 1
+fill 14 -4 -7  14 -4 1
+fill 17 -4 -7  19 -4 1
+fill 22 -3 -19  23 -3 -18
+fill 15 -3 -17  15 -3 -16
+stone 21 -3 -17
+fill 23 -3 -17  23 -3 3
+fill 22 -3 -15  22 -3 -14
+fill 15 -3 -13  15 -3 -12
+fill 21 -3 -13  21 -3 -12
+fill 22 -3 -11  22 -3 -10
+fill 15 -3 -9  15 -3 -8
+fill 21 -3 -9  21 -3 -8
+fill 14 -3 -7  14 -3 1
+fill 16 -3 -7  20 -3 -7
+fill 15 -3 1  22 -3 1
+fill 22 -2 -19  23 -2 -8
+fill 14 -2 -7  21 -2 -7
+fill 23 -2 -7  23 -2 3
+fill 14 -2 -6  14 -2 1
+fill 15 -2 1  22 -2 1
+fill 22 -1 -19  23 -1 -8
+fill 14 -1 -7  21 -1 -7
+fill 23 -1 -7  23 -1 3
+fill 14 -1 -6  14 -1 1
+fill 15 -1 1  22 -1 1
+fill 22 0 -19  23 0 -8
+fill 14 0 -7  21 0 1
+fill 23 0 -7  23 0 3
+stone 22 0 -5
+stone 22 0 -1
+stone 22 0 1
+fill 22 1 -19  23 1 -6
+fill 14 1 -7  15 1 -7
+fill 17 1 -7  19 1 -7
+stone 21 1 -7
+stone 14 1 -6
+fill 23 1 -5  23 1 3
+fill 14 1 -4  14 1 -2
+fill 22 1 -4  22 1 -2
+stone 3 1 -3
+stone 5 1 -3
+fill 14 1 0  14 1 1
+fill 22 1 0  22 1 1
+stone 15 1 1
+fill 17 1 1  19 1 1
+stone 21 1 1
+fill 22 2 -19  23 2 -8
+fill 23 2 -7  23 2 3
+stone 8 2 -2
+fill 22 3 -19  23 3 -8
+fill 23 3 -7  23 3 3
+fill 22 4 -19  23 4 -8
+fill 23 4 -7  23 4 3
+fill 3 4 -3  4 4 -3
+fill 22 5 -19  23 5 -8
+fill 23 5 -7  23 5 3
+fill 22 6 -19  23 6 -8
+fill 23 6 -7  23 6 3
+fill 22 7 -19  23 7 -8
+fill 23 7 -7  23 7 3
+cobblestone_wall[east=none,north=none,south=tall,up=true,waterlogged=false,west=none] 23 -4 -19
+cobblestone_wall[east=none,north=low,south=low,up=false,waterlogged=false,west=none] 23 -4 -18  23 -4 -8
+cobblestone_wall[east=none,north=low,south=low,up=false,waterlogged=false,west=none] 23 -4 2
+cobblestone_wall[east=none,north=tall,south=tall,up=true,waterlogged=false,west=tall] 23 -4 -7  23 -4 1
+spruce_leaves[distance=7,persistent=false,waterlogged=false] 7 -4 -4  13 -4 -2
+spruce_leaves[distance=7,persistent=false,waterlogged=false] 7 -4 -1  9 -4 3
+spruce_leaves[distance=7,persistent=false,waterlogged=false] 7 -3 -4  7 -3 3
+spruce_leaves[distance=7,persistent=false,waterlogged=false] 9 -3 -4  9 -3 -2
+spruce_leaves[distance=7,persistent=false,waterlogged=false] 12 -3 -4  12 -3 -2
+spruce_leaves[distance=7,persistent=false,waterlogged=false] 8 -3 -3  8 -3 3
+spruce_leaves[distance=7,persistent=false,waterlogged=false] 10 -3 -3  11 -3 -2
+spruce_leaves[distance=7,persistent=false,waterlogged=false] 13 -3 -3  13 -3 -2
+spruce_leaves[distance=7,persistent=false,waterlogged=false] 9 -3 1
+spruce_leaves[distance=7,persistent=false,waterlogged=false] 9 -3 3
+cobblestone_wall[east=none,north=low,south=none,up=true,waterlogged=false,west=none] 23 -4 3
+smooth_stone_slab[type=bottom,waterlogged=false] 13 2 -3

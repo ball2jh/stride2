@@ -1,0 +1,174 @@
+# LC Bonus 5 1
+# Real map section. The start block is -345 11 -174 in "LC Bonus 5".
+# Cut automatically, so it may not follow the intended path.
+# best 79 wrj110.3291,war166.19069,war,war,war,war,war,war,war,wrj165.33626,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj149.23709,war-131.99016,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,wr-45,wrj152.15323,war116.76585,war,war,war,war,war,war,war,war135,war,war,war,war,war,war,war90,war,war92.12095,war,war,war,war90,wrj47.053802,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
+start 0 0 0
+goal -14 -4 -6
+shape smooth_stone_slab[type=bottom,waterlogged=false] 0,8,16 0,0,0,16,8,16
+shape water[level=0] - water=source pool
+shape cobblestone_wall[east=none,north=low,south=none,up=true,waterlogged=false,west=none] 0,24 4,0,4,12,24,12 5,0,0,11,24,4 wall
+shape cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] 0,24 4,0,4,12,24,12 wall
+shape white_stained_glass_pane[east=false,north=true,south=false,waterlogged=false,west=false] 0,16 7,0,0,9,16,9
+shape ladder[facing=north,waterlogged=false] 0,16 0,0,13,16,16,16 climb soft ladder=north dam=no
+shape smooth_stone_slab[type=top,waterlogged=false] 0,8,16 0,8,0,16,16,16
+shape ladder[facing=east,waterlogged=false] 0,16 0,0,0,3,16,16 climb soft ladder=east dam=no
+shape iron_trapdoor[facing=north,half=top,open=true,powered=false,waterlogged=false] 0,16 0,0,13,16,16,16 hatch=north
+shape oak_trapdoor[facing=west,half=bottom,open=true,powered=false,waterlogged=false] 0,16 13,0,0,16,16,16 hatch=west
+shape iron_trapdoor[facing=east,half=bottom,open=false,powered=false,waterlogged=false] 0,3 0,0,0,16,3,16
+shape daylight_detector[inverted=false,power=0] 0,2,4,6,8,10,12,14,16 0,0,0,16,6,16
+fill 6 -5 -15  9 -5 0
+fill -11 -5 -12  -11 -5 -10
+fill -6 -5 -12  -6 -5 -10
+fill -3 -5 -12  -3 -5 -10
+fill 2 -5 -12  2 -5 -10
+stone -15 -5 -11
+fill -9 -5 -5  -7 -5 1
+fill -6 -5 -4  5 -5 0
+stone -10 -5 -3
+stone -10 -5 -1
+fill 7 -5 1  9 -5 2
+fill 6 -4 -15  9 -4 -15
+fill 6 -4 -14  6 -4 -5
+fill 9 -4 -14  9 -4 2
+fill -11 -4 -12  -11 -4 -10
+fill -6 -4 -12  -6 -4 -10
+fill -3 -4 -12  -3 -4 -10
+fill 2 -4 -12  2 -4 -10
+fill -10 -4 -11  -7 -4 -11
+fill -2 -4 -11  1 -4 -11
+fill -17 -4 -6  -15 -4 -6
+fill -13 -4 -5  -12 -4 -5
+fill -9 -4 -5  -7 -4 -5
+stone -11 -4 -4
+stone -9 -4 -4
+fill -6 -4 -4  5 -4 -4
+fill -10 -4 -3  -10 -4 -1
+fill -9 -4 0  -9 -4 1
+fill -6 -4 0  5 -4 0
+fill -8 -4 1  -7 -4 1
+fill 6 -4 1  6 -4 3
+fill 7 -4 2  8 -4 2
+fill 6 -3 -15  9 -3 -15
+fill 6 -3 -14  6 -3 -5
+fill 9 -3 -14  9 -3 2
+fill -11 -3 -12  -11 -3 -10
+fill -6 -3 -12  -6 -3 -10
+fill -3 -3 -12  -3 -3 -10
+fill 2 -3 -12  2 -3 -10
+fill -9 -3 -5  -7 -3 -5
+fill -9 -3 -4  -9 -3 1
+fill -6 -3 -4  5 -3 -4
+fill -6 -3 0  6 -3 0
+fill -8 -3 1  -7 -3 1
+fill 7 -3 1  7 -3 2
+stone 8 -3 2
+fill 6 -2 -15  9 -2 -15
+fill 6 -2 -14  6 -2 -5
+fill 9 -2 -14  9 -2 2
+fill -11 -2 -12  -11 -2 -10
+fill -6 -2 -12  -6 -2 -10
+fill -3 -2 -12  -3 -2 -10
+fill 2 -2 -12  2 -2 -10
+fill -9 -2 -5  -7 -2 -5
+fill -9 -2 -4  -9 -2 1
+fill -6 -2 -4  5 -2 -4
+fill -6 -2 0  6 -2 0
+fill -8 -2 1  -7 -2 1
+fill 7 -2 1  7 -2 2
+stone 8 -2 2
+fill 6 -1 -15  9 -1 -5
+fill -11 -1 -12  -11 -1 -10
+fill -6 -1 -12  -6 -1 -10
+fill -3 -1 -12  -3 -1 -10
+fill 2 -1 -12  2 -1 -10
+fill -10 -1 -11  -7 -1 -11
+fill -2 -1 -11  1 -1 -11
+fill -9 -1 -5  -7 -1 -5
+fill -9 -1 -4  -9 -1 1
+fill -6 -1 -4  5 -1 0
+fill 7 -1 -4  9 -1 -1
+fill 6 -1 -3  6 -1 0
+fill 9 -1 0  9 -1 2
+fill -8 -1 1  -7 -1 1
+fill 7 -1 1  7 -1 2
+stone 8 -1 2
+fill 6 0 -15  6 0 -4
+fill 2 0 -12  2 0 -10
+stone -15 0 -11
+fill -9 0 -5  -7 0 -5
+fill -9 0 -4  -9 0 1
+fill -6 0 -4  5 0 -4
+fill -7 0 -3  -7 0 -1
+fill -6 0 0  -1 0 0
+fill 1 0 0  9 0 0
+fill -8 0 1  -7 0 1
+fill 7 0 1  7 0 2
+fill 9 0 1  9 0 2
+stone 8 0 2
+fill 6 1 -13  6 1 -12
+fill 2 1 -12  2 1 -10
+fill 6 1 -9  6 1 -8
+fill -9 1 -5  -7 1 -5
+fill 6 1 -5  6 1 -4
+fill -9 1 -4  -9 1 1
+stone -6 1 -4
+fill -3 1 -4  -2 1 -4
+fill 1 1 -4  2 1 -4
+stone 5 1 -4
+fill -7 1 -3  -7 1 -1
+stone -6 1 0
+fill -3 1 0  -2 1 0
+fill 1 1 0  2 1 0
+fill 5 1 0  6 1 0
+fill 9 1 0  9 1 2
+fill -8 1 1  -7 1 1
+fill 7 1 1  8 1 1
+stone 7 1 2
+stone 8 1 3
+fill -9 2 -5  -7 2 -5
+fill -9 2 -4  -9 2 1
+fill -7 2 -4  -7 2 1
+stone -8 2 1
+fill 7 2 1  9 2 1
+stone 7 2 2
+stone 9 2 2
+stone 8 2 3
+fill -9 3 -5  -7 3 1
+fill 7 3 1  9 3 1
+stone 7 3 2
+stone 9 3 2
+stone 8 3 3
+fill 7 4 0  9 4 0
+fill 7 4 1  7 4 3
+fill 9 4 1  9 4 3
+stone 8 4 3
+fill 7 5 0  9 5 0
+fill 7 5 1  7 5 3
+fill 9 5 1  9 5 3
+stone 8 5 3
+fill 7 6 1  9 6 2
+smooth_stone_slab[type=bottom,waterlogged=false] -10 -5 -11  -7 -5 -11
+smooth_stone_slab[type=bottom,waterlogged=false] -2 -5 -11  1 -5 -11
+smooth_stone_slab[type=bottom,waterlogged=false] -10 -2 -11  -7 -2 -11
+smooth_stone_slab[type=bottom,waterlogged=false] -2 -2 -11  1 -2 -11
+water[level=0] -11 -5 -2  -10 -5 -2
+cobblestone_wall[east=none,north=low,south=none,up=true,waterlogged=false,west=none] 8 -5 3
+cobblestone_wall[east=none,north=low,south=none,up=true,waterlogged=false,west=none] 8 -1 3
+cobblestone_wall[east=none,north=low,south=none,up=true,waterlogged=false,west=none] 8 0 3
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] -15 -4 -11
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] -15 -3 -11
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] -15 -2 -11
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] -15 -1 -11
+white_stained_glass_pane[east=false,north=true,south=false,waterlogged=false,west=false] 8 -4 3
+white_stained_glass_pane[east=false,north=true,south=false,waterlogged=false,west=false] 8 -3 3
+white_stained_glass_pane[east=false,north=true,south=false,waterlogged=false,west=false] 8 -2 3
+ladder[facing=north,waterlogged=false] -3 -3 -13
+smooth_stone_slab[type=top,waterlogged=false] -10 -3 -11  -7 -3 -11
+smooth_stone_slab[type=top,waterlogged=false] -2 -3 -11  1 -3 -11
+ladder[facing=east,waterlogged=false] -5 -2 -10
+iron_trapdoor[facing=north,half=top,open=true,powered=false,waterlogged=false] -15 0 -12
+oak_trapdoor[facing=west,half=bottom,open=true,powered=false,waterlogged=false] -16 0 -11
+iron_trapdoor[facing=east,half=bottom,open=false,powered=false,waterlogged=false] -14 0 -11
+iron_trapdoor[facing=east,half=bottom,open=false,powered=false,waterlogged=false] -15 0 -10
+iron_trapdoor[facing=east,half=bottom,open=false,powered=false,waterlogged=false] -15 1 -15
+daylight_detector[inverted=false,power=0] -15 1 -11

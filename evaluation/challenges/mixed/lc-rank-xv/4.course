@@ -1,0 +1,68 @@
+# LC Rank XV 4
+# Real map section. The start block is 1214 95 -2255 in "LC Rank XV".
+# Cut automatically, so it may not follow the intended path.
+# best 80 wrj-118.29769,war-59.501457,war-102.08629,war-99.68475,war117.79066,war,war,war,war,war,war,war,wrj128.2021,war-152.17525,war,war,war,war,war,war,war,wrj-177.29346,war-145.24702,war,war,war,war,war,war,war,war,war,war,war,wrj-68.962494,war-131.14864,war,war,war,war,war,war,war,war,war,war,wrj-160.66727,war174.02132,war,war,war,war,war,war,war,war,war,war,wrj-180,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj,wr,wr,wr,wr,wr,wr,wr,wr,wr
+start 0 0 0
+goal -3 1 -18
+shape white_stained_glass_pane[east=true,north=false,south=false,waterlogged=false,west=false] 0,16 7,0,7,16,16,9
+shape white_stained_glass_pane[east=false,north=false,south=false,waterlogged=false,west=true] 0,16 0,0,7,9,16,9
+shape smooth_stone_slab[type=top,waterlogged=false] 0,8,16 0,8,0,16,16,16
+shape smooth_stone_slab[type=bottom,waterlogged=false] 0,8,16 0,0,0,16,8,16
+shape cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] 0,24 4,0,4,12,24,12 wall
+stone -3 -1 -21
+fill 3 -1 -21  3 -1 3
+fill 1 -1 -20  1 -1 3
+fill 0 -1 -2  0 -1 3
+stone -3 0 -21
+fill 3 0 -21  3 0 3
+fill 1 0 -20  1 0 3
+stone -3 0 -18
+stone -3 0 -3
+fill 0 0 1  0 0 3
+stone -3 1 -21
+fill 3 1 -21  3 1 3
+fill 0 1 -20  1 1 -17
+fill 1 1 -16  1 1 3
+stone -3 1 -3
+stone -3 2 -21
+fill 3 2 -21  3 2 3
+fill 0 2 -20  1 2 -16
+fill 1 2 -15  1 2 3
+stone -3 3 -21
+fill 3 3 -21  3 3 3
+fill 0 3 -20  1 3 -15
+fill 1 3 -14  1 3 3
+stone -3 4 -21
+fill 3 4 -21  3 4 3
+fill 0 4 -20  1 4 -14
+fill 1 4 -13  1 4 3
+fill 3 5 -21  3 5 3
+fill 0 5 -20  1 5 -13
+fill 1 5 -12  1 5 3
+fill 3 6 -21  3 6 3
+fill 0 6 -20  1 6 -12
+fill 1 6 -11  1 6 3
+fill 3 7 -21  3 7 3
+fill 0 7 -20  1 7 -11
+fill 1 7 -10  1 7 3
+white_stained_glass_pane[east=true,north=false,south=false,waterlogged=false,west=false] -4 -1 -21
+white_stained_glass_pane[east=true,north=false,south=false,waterlogged=false,west=false] -4 0 -21
+white_stained_glass_pane[east=true,north=false,south=false,waterlogged=false,west=false] -4 1 -21
+white_stained_glass_pane[east=true,north=false,south=false,waterlogged=false,west=false] -4 2 -21
+white_stained_glass_pane[east=true,north=false,south=false,waterlogged=false,west=false] -4 3 -21
+white_stained_glass_pane[east=true,north=false,south=false,waterlogged=false,west=false] -4 4 -21
+white_stained_glass_pane[east=false,north=false,south=false,waterlogged=false,west=true] -2 -1 -21
+white_stained_glass_pane[east=false,north=false,south=false,waterlogged=false,west=true] -2 0 -21
+white_stained_glass_pane[east=false,north=false,south=false,waterlogged=false,west=true] -2 1 -21
+white_stained_glass_pane[east=false,north=false,south=false,waterlogged=false,west=true] -2 2 -21
+white_stained_glass_pane[east=false,north=false,south=false,waterlogged=false,west=true] -2 3 -21
+white_stained_glass_pane[east=false,north=false,south=false,waterlogged=false,west=true] -2 4 -21
+smooth_stone_slab[type=top,waterlogged=false] -3 -1 -18
+smooth_stone_slab[type=top,waterlogged=false] -3 -1 -3
+smooth_stone_slab[type=bottom,waterlogged=false] -4 1 -13  -2 1 -13
+smooth_stone_slab[type=bottom,waterlogged=false] -4 1 -10  -2 1 -10
+smooth_stone_slab[type=bottom,waterlogged=false] -4 1 -7  -2 1 -7
+smooth_stone_slab[type=bottom,waterlogged=false] -3 5 -21
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] -3 2 -13
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] -3 2 -10
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] -3 2 -7

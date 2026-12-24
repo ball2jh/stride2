@@ -1,0 +1,142 @@
+# LC Bonus 11 3
+# Real map section. The start block is -2306 32 1926 in "LC Bonus 11".
+# Cut automatically, so it may not follow the intended path.
+# best 69 wrj14.036243,war59.036243,war,wrj12.455216,wr,wr,wr,wr,wr,wr,wr,wr,wr,war52.414692,war,war,war,wrj30.86984,war75.86984,war,war,war,war,war,war,war,wrj-84.90033,war78.51094,war,war,war,war,war,war,war,war45,war,war,war,wrj6.557064,war51.557064,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj0,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
+start 0 0 0
+goal -3 -5 20
+shape oak_door[facing=west,half=lower,hinge=right,open=true,powered=false] 0,16 0,0,0,16,16,3
+shape player_head[powered=false,rotation=6] 0,8,16 4,0,4,12,8,12 dam=no
+shape water[level=0] - water=source pool
+shape light_gray_stained_glass_pane[east=false,north=true,south=false,waterlogged=false,west=false] 0,16 7,0,0,9,16,9
+shape ladder[facing=south,waterlogged=false] 0,16 0,0,0,16,16,3 climb soft ladder=south dam=no
+fill -7 -6 -3  3 -6 -2
+fill -7 -6 -1  -6 -6 19
+fill -4 -6 -1  3 -6 -1
+fill 0 -6 0  3 -6 0
+fill -3 -6 4  0 -6 4
+fill -3 -6 5  -2 -6 5
+fill -3 -6 6  -3 -6 9
+stone -4 -6 9
+stone -2 -6 9
+fill -4 -6 11  -2 -6 11
+fill -3 -6 12  -3 -6 20
+fill -2 -6 16  -2 -6 17
+fill -6 -6 20  -6 -6 23
+stone -7 -6 21
+fill -7 -5 -3  3 -5 -3
+fill -7 -5 -2  -7 -5 21
+stone -5 -5 -2
+stone -3 -5 -2
+fill 3 -5 -2  3 -5 -1
+fill -6 -5 -1  -6 -5 23
+stone -4 -5 -1
+fill -2 -5 -1  -1 -5 -1
+fill 0 -5 0  2 -5 0
+fill -3 -5 4  0 -5 4
+fill -3 -5 5  -2 -5 5
+fill -3 -5 6  -3 -5 9
+stone -4 -5 9
+stone -2 -5 9
+fill -4 -5 11  -2 -5 11
+fill -3 -5 12  -3 -5 19
+fill -2 -5 16  -2 -5 17
+fill -7 -4 -3  3 -4 -3
+fill -7 -4 -2  -7 -4 21
+stone -5 -4 -2
+fill 3 -4 -2  3 -4 -1
+fill -6 -4 -1  -6 -4 23
+fill -4 -4 -1  -1 -4 -1
+stone 2 -4 -1
+fill 0 -4 0  1 -4 0
+fill -3 -4 4  0 -4 4
+fill -3 -4 5  -2 -4 5
+fill -4 -4 9  -2 -4 9
+fill -4 -4 10  -4 -4 11
+fill -2 -4 10  -2 -4 11
+stone -3 -4 11
+fill -3 -4 16  -2 -4 17
+fill -7 -3 -3  3 -3 -3
+fill -7 -3 -2  -7 -3 21
+stone -5 -3 -2
+fill 3 -3 -2  3 -3 -1
+fill -6 -3 -1  -6 -3 23
+fill -4 -3 -1  2 -3 -1
+fill -4 -3 3  -1 -3 3
+fill -4 -3 4  -4 -3 6
+fill -1 -3 4  -1 -3 6
+fill -3 -3 6  -2 -3 6
+fill -4 -3 8  -2 -3 8
+fill -4 -3 9  -4 -3 12
+fill -2 -3 9  -2 -3 12
+stone -3 -3 10
+stone -3 -3 12
+fill -4 -3 15  -1 -3 15
+fill -4 -3 16  -4 -3 18
+fill -1 -3 16  -1 -3 18
+fill -3 -3 18  -2 -3 18
+fill -7 -2 -3  3 -2 -3
+fill -7 -2 -2  -7 -2 19
+stone -5 -2 -2
+fill 3 -2 -2  3 -2 -1
+fill -6 -2 -1  -6 -2 23
+fill -4 -2 -1  2 -2 -1
+fill -4 -2 8  -2 -2 8
+fill -4 -2 9  -4 -2 12
+fill -2 -2 9  -2 -2 12
+stone -3 -2 12
+stone -7 -2 21
+fill -7 -1 -3  3 -1 -3
+fill -7 -1 -2  -7 -1 19
+stone -5 -1 -2
+fill 3 -1 -2  3 -1 -1
+fill -6 -1 -1  -6 -1 23
+fill -4 -1 -1  2 -1 -1
+fill -4 -1 9  -2 -1 11
+stone -7 -1 21
+fill -7 0 -3  3 0 -3
+fill -7 0 -2  -7 0 19
+stone -5 0 -2
+fill 3 0 -2  3 0 -1
+fill -6 0 -1  -6 0 23
+fill -4 0 -1  -1 0 -1
+fill 1 0 0  2 0 0
+stone -7 0 21
+fill -7 1 -3  3 1 -3
+fill -7 1 -2  -7 1 19
+stone -5 1 -2
+fill 3 1 -2  3 1 -1
+fill -6 1 -1  -6 1 23
+fill -4 1 -1  2 1 -1
+stone -7 1 21
+fill -7 2 -3  3 2 -3
+fill -7 2 -2  -7 2 19
+stone -5 2 -2
+fill 3 2 -2  3 2 -1
+fill -6 2 -1  -6 2 23
+fill -4 2 -1  2 2 -1
+stone -7 2 21
+fill -7 3 -3  3 3 -3
+fill -7 3 -2  -7 3 21
+stone -5 3 -2
+fill 3 3 -2  3 3 -1
+fill -6 3 -1  -6 3 23
+fill -4 3 -1  -1 3 -1
+fill 0 3 0  2 3 0
+fill -7 4 -3  3 4 -3
+fill -7 4 -2  -7 4 21
+stone -5 4 -2
+fill 3 4 -2  3 4 -1
+fill -6 4 -1  -6 4 23
+fill -4 4 -1  2 4 -1
+fill -7 5 -3  3 5 -2
+fill -7 5 -1  -6 5 21
+fill -4 5 -1  3 5 -1
+fill -6 5 22  -6 5 23
+oak_door[facing=west,half=lower,hinge=right,open=true,powered=false] -2 -6 10
+oak_door[facing=west,half=lower,hinge=right,open=true,powered=false] -2 -5 10
+player_head[powered=false,rotation=6] -2 -6 12
+water[level=0] -3 -3 4  -2 -3 5
+water[level=0] -3 -3 16  -2 -3 17
+light_gray_stained_glass_pane[east=false,north=true,south=false,waterlogged=false,west=false] -3 -2 0
+ladder[facing=south,waterlogged=false] -5 -1 -1
+ladder[facing=south,waterlogged=false] -4 1 0

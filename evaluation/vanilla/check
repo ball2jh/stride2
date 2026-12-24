@@ -27,7 +27,12 @@ jq -r '(.downloads.client, (.libraries[] |
 xargs -P 8 -n 3 bash -c 'fetch "$@"' _ <artifacts
 classpath=$(cut -f3 artifacts | paste -sd: -)
 "$jdk/bin/javac" -nowarn -cp "$classpath" -d classes "$root"/evaluation/vanilla/*.java 2>javac.log || { cat javac.log >&2; exit 1; }
-if (($#)); then
+if [[ ${1:-} == --map ]]; then
+    # The game logs to the same stream.
+    "$jdk/bin/java" -cp "classes:$classpath" com.nettarion.stride.oracle.MapBlocks 2>/dev/null |
+        grep -E '^(section|shape |bad |-?[0-9]+ -?[0-9]+ -?[0-9]+ )'
+    exit
+elif (($#)); then
     exec "$jdk/bin/java" -cp "classes:$classpath" com.nettarion.stride.oracle.ShapeLines "$@" 2>/dev/null
 fi
 exec "$jdk/bin/java" -Xmx2g ${TRIALS:+-Dtrials=$TRIALS} -cp "classes:$classpath" com.nettarion.stride.oracle.Check \

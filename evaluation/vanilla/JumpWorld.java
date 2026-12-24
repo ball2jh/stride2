@@ -175,6 +175,7 @@ final class JumpWorld extends ClientLevel {
     @Override public net.minecraft.world.level.block.entity.BlockEntity getBlockEntity(BlockPos pos) { return null; }
     @Override public FluidState getFluidState(BlockPos pos) { return getBlockState(pos).getFluidState(); }
     @Override public boolean isClientSide() { return true; }
+    @Override public long getGameTime() { return 0; }
     @Override public boolean hasChunkAt(BlockPos pos) { return true; }
     @Override public int getMinY() { return -64; }
     @Override public int getHeight() { return 384; }

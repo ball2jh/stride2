@@ -1,0 +1,55 @@
+# LC Bonus 2 3
+# Real map section. The start block is -632 7 24 in "LC Bonus 2".
+# Cut automatically, so it may not follow the intended path.
+# best 41 war-40.914383,war,war,war,wrj-85.91447,war-40.914467,war,war,war,war,war,war,war,war,war,war,wrj-85.914986,war-40.91498,war,war,war,war,war,war,war,war,war,war,wrj-85.91644,war-40.916447,war,war,war,war,war,war,war,war,war,war,wr-85.91511
+start 0 0 0
+goal 14 0 1
+shape water[level=0] - water=source pool
+shape smooth_stone_slab[type=bottom,waterlogged=false] 0,8,16 0,0,0,16,8,16
+shape quartz_stairs[facing=west,half=top,shape=straight,waterlogged=false] 0,8,16 0,0,0,8,16,16 8,8,0,16,16,16
+shape oak_fence[east=false,north=true,south=true,waterlogged=false,west=false] 0,24 6,0,0,10,24,16 fence
+shape smooth_stone_slab[type=top,waterlogged=false] 0,8,16 0,8,0,16,16,16
+shape oak_fence[east=false,north=true,south=false,waterlogged=false,west=false] 0,24 6,0,0,10,24,10 fence
+fill -3 -1 -3  17 -1 -3
+fill -3 -1 -2  15 -1 5
+stone 17 -1 -2
+fill -3 0 -3  16 0 -3
+fill -3 0 -2  15 0 -1
+stone 17 0 -2
+fill -3 0 0  -1 0 5
+fill 1 0 0  15 0 0
+fill 0 0 1  13 0 5
+fill 15 0 1  15 0 5
+fill 14 0 2  14 0 5
+fill 0 1 -3  17 1 -3
+fill 15 1 -2  15 1 5
+stone 17 1 -2
+stone 1 1 5
+stone 11 1 5
+fill 15 2 -3  17 2 -3
+fill 15 2 -2  15 2 5
+stone 17 2 -2
+stone 1 2 5
+stone 11 2 5
+fill 15 3 -3  17 3 -3
+fill 15 3 -2  15 3 5
+stone 17 3 -2
+stone 1 3 5
+stone 11 3 5
+fill 15 4 -3  17 4 -2
+fill 15 4 -1  16 4 5
+stone 1 4 5
+stone 11 4 5
+fill 15 5 -3  17 5 0
+fill 15 5 1  15 5 5
+stone 17 5 3
+stone 1 5 5
+stone 11 5 5
+water[level=0] 17 0 -3
+smooth_stone_slab[type=bottom,waterlogged=false] -1 1 -3  -1 1 -2
+smooth_stone_slab[type=bottom,waterlogged=false] 0 1 -2  14 1 -2
+quartz_stairs[facing=west,half=top,shape=straight,waterlogged=false] 17 4 -1  17 4 5
+oak_fence[east=false,north=true,south=true,waterlogged=false,west=false] 17 5 1  17 5 2
+oak_fence[east=false,north=true,south=true,waterlogged=false,west=false] 17 5 4
+smooth_stone_slab[type=top,waterlogged=false] 6 5 4
+oak_fence[east=false,north=true,south=false,waterlogged=false,west=false] 17 5 5

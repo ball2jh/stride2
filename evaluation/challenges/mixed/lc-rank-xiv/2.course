@@ -1,0 +1,68 @@
+# LC Rank XIV 2
+# Real map section. The start block is -527 13 -432 in "LC Rank XIV".
+# Cut automatically, so it may not follow the intended path.
+# best 82 wrj-84.80322,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj-90,war,war,war,war,war,war,war,war,war,war,war,wrj-147.5324,war-102.532394,war,war,war,war,war,war,war,war,war,war,wrj-164.65227,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj-127.73135,war-170.60378,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj129.851,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
+start 0 0 0
+goal 8 -5 -16
+shape ladder[facing=north,waterlogged=false] 0,16 0,0,13,16,16,16 climb soft ladder=north dam=no
+shape smooth_stone_slab[type=top,waterlogged=false] 0,8,16 0,8,0,16,16,16
+shape oak_wall_sign[facing=west,waterlogged=false] - dam
+shape ladder[facing=south,waterlogged=false] 0,16 0,0,0,16,16,3 climb soft ladder=south dam=no
+shape lava[level=8] - lava=falling
+shape smooth_stone_slab[type=bottom,waterlogged=false] 0,8,16 0,0,0,16,8,16
+shape iron_bars[east=false,north=false,south=false,waterlogged=false,west=false] 0,16 7,0,7,9,16,9
+stone 8 -6 -16
+stone 12 -5 -13
+stone 13 -5 -12
+stone 14 -5 -11
+stone 15 -5 -10
+stone 16 -5 -9
+stone 13 -4 -12
+fill -3 -4 -10  -3 -4 -8
+stone 15 -4 -10
+stone 13 -3 -12
+fill -3 -3 -10  -3 -3 -8
+stone 15 -3 -10
+stone 13 -2 -12
+fill -3 -2 -10  -3 -2 -8
+stone 15 -2 -10
+stone 12 -2 -8
+fill -3 -1 -10  -3 -1 -8
+stone 12 -1 -8
+stone 10 -1 -4
+stone 7 -1 0
+stone 3 -1 1
+fill -3 0 -10  -3 0 -8
+fill -3 1 -10  -3 1 -8
+stone -1 2 -19
+fill -3 2 -10  -3 2 -8
+fill -3 3 -10  -3 3 -8
+fill -3 4 -10  -3 4 -8
+stone 18 4 4
+fill -3 5 -10  -3 5 -8
+fill 18 5 3  18 5 4
+stone 17 5 4
+ladder[facing=north,waterlogged=false] 8 -6 -17
+ladder[facing=north,waterlogged=false] 8 -5 -17
+smooth_stone_slab[type=top,waterlogged=false] 13 -6 -12
+smooth_stone_slab[type=top,waterlogged=false] 15 -6 -10
+oak_wall_sign[facing=west,waterlogged=false] 8 -4 -16
+ladder[facing=south,waterlogged=false] 15 -3 -9
+ladder[facing=south,waterlogged=false] 12 -2 -7
+ladder[facing=south,waterlogged=false] 12 -1 -7
+lava[level=8] 2 -2 -16
+lava[level=8] 2 -1 -16
+lava[level=8] 2 0 -17  2 0 -16
+lava[level=8] 3 0 -16
+lava[level=8] 2 1 -17  2 1 -16
+lava[level=8] 3 1 -16
+lava[level=8] 2 2 -17  2 2 -16
+lava[level=8] 3 2 -16
+lava[level=8] 2 3 -17  2 3 -16
+lava[level=8] 3 3 -16
+lava[level=8] 2 4 -17  2 4 -16
+lava[level=8] 3 4 -16
+lava[level=8] 2 5 -17  2 5 -16
+lava[level=8] 3 5 -16
+smooth_stone_slab[type=bottom,waterlogged=false] 12 0 -8
+iron_bars[east=false,north=false,south=false,waterlogged=false,west=false] 3 4 -19

@@ -1,0 +1,272 @@
+# linkcraft_mcpro_io 3
+# Real map section. The start block is 7401 62 -3212 in "linkcraft_mcpro_io".
+# Cut automatically, so it may not follow the intended path.
+# best 81 wrj3.7867005,war-36.922825,war,war,war,war,war,war,war,wrj-35.38722,war-60.13552,war,war,war,war,war,war,war,wrj-117.79566,war-5.963563,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj-68.01284,war-23.012838,war,war,war,war,war,war,war,war,war,war,war-6.884992,war,war,war,wrj-51.063198,war-6.0631967,war,war,war,war,war,war,war,wrj-50.76445,war-5.7644506,war,war,war,war,war,war,war,war,war,war,war-5.399947,war,war,war,war-45
+start 0 0 0
+goal 21 -4 13
+shape player_wall_head[facing=south,powered=false] 0,4,8,12,16 4,4,0,12,12,8 dam=no
+shape player_wall_head[facing=north,powered=false] 0,4,8,12,16 4,4,8,12,12,16 dam=no
+shape white_stained_glass_pane[east=true,north=false,south=false,waterlogged=false,west=true] 0,16 0,0,7,16,16,9
+shape iron_bars[east=false,north=false,south=false,waterlogged=false,west=true] 0,16 0,0,7,9,16,9
+shape sandstone_slab[type=top,waterlogged=false] 0,8,16 0,8,0,16,16,16
+fill -1 -5 -3  3 -5 4
+stone 6 -5 -3
+stone 8 -5 -3
+fill 11 -5 -3  18 -5 -3
+stone 24 -5 -3
+fill 4 -5 -2  4 -5 5
+fill 10 -5 -2  12 -5 -2
+fill 14 -5 -2  16 -5 -2
+fill 18 -5 -2  18 -5 -1
+stone 21 -5 -2
+fill 5 -5 -1  8 -5 -1
+stone 13 -5 -1
+stone 17 -5 -1
+stone 20 -5 -1
+fill 24 -5 -1  24 -5 1
+fill 5 -5 0  7 -5 1
+fill 9 -5 0  9 -5 1
+fill 19 -5 0  19 -5 1
+stone 11 -5 1
+stone 17 -5 1
+fill 21 -5 1  21 -5 2
+stone 23 -5 1
+fill 5 -5 2  5 -5 5
+fill 8 -5 2  8 -5 5
+fill 22 -5 2  22 -5 3
+fill 9 -5 3  11 -5 3
+fill 15 -5 3  15 -5 4
+stone 17 -5 3
+stone 19 -5 3
+stone 23 -5 3
+fill 6 -5 4  7 -5 4
+fill 9 -5 4  10 -5 5
+fill 20 -5 4  21 -5 4
+fill -1 -5 5  2 -5 15
+fill 11 -5 5  12 -5 7
+fill 13 -5 6  15 -5 6
+stone 17 -5 6
+stone 20 -5 6
+fill 3 -5 7  4 -5 7
+stone 7 -5 7
+fill 10 -5 7  10 -5 8
+fill 13 -5 7  13 -5 12
+fill 18 -5 7  19 -5 7
+fill 14 -5 8  14 -5 9
+fill 17 -5 8  18 -5 8
+fill 12 -5 9  12 -5 11
+fill 15 -5 9  15 -5 11
+fill 18 -5 9  20 -5 12
+stone 22 -5 9
+fill 7 -5 10  7 -5 11
+stone 11 -5 10
+fill 17 -5 10  17 -5 12
+stone 24 -5 10
+stone 10 -5 11
+fill 14 -5 11  14 -5 12
+fill 16 -5 11  16 -5 14
+fill 22 -5 11  22 -5 12
+stone 3 -5 12
+stone 5 -5 12
+fill 9 -5 12  9 -5 13
+fill 11 -5 12  11 -5 13
+stone 21 -5 12
+stone 24 -5 12
+stone 6 -5 13
+stone 15 -5 13
+fill 19 -5 13  20 -5 14
+stone 23 -5 13
+stone 8 -5 14
+stone 14 -5 14
+stone 21 -5 14
+stone 6 -5 15
+stone 9 -5 15
+stone 17 -5 15
+stone 20 -5 15
+fill 0 -5 16  4 -5 16
+stone 13 -5 16
+fill 18 -5 16  19 -5 16
+fill -1 -4 -3  2 -4 -3
+stone 20 -4 -3
+fill -1 -4 -2  -1 -4 15
+stone 2 -4 -2
+fill 4 -4 -2  4 -4 -1
+fill 3 -4 -1  3 -4 0
+fill 5 -4 -1  5 -4 0
+stone 9 -4 0
+fill 4 -4 1  4 -4 2
+fill 6 -4 1  6 -4 3
+fill 3 -4 3  3 -4 4
+fill 5 -4 3  5 -4 4
+stone 7 -4 3
+fill 4 -4 4  4 -4 5
+fill 2 -4 5  2 -4 12
+stone 7 -4 8
+fill 13 -4 8  13 -4 9
+fill 12 -4 9  12 -4 11
+fill 14 -4 9  15 -4 9
+fill 11 -4 10  11 -4 11
+fill 17 -4 10  17 -4 11
+fill 5 -4 11  8 -4 11
+fill 13 -4 11  15 -4 11
+fill 18 -4 11  19 -4 12
+fill 13 -4 12  14 -4 12
+stone 22 -4 12
+stone 3 -4 13
+stone 7 -4 13
+stone 13 -4 13
+stone 19 -4 13
+fill 2 -4 14  2 -4 16
+stone 9 -4 14
+fill 24 -4 14  24 -4 15
+stone 10 -4 15
+fill 0 -4 16  1 -4 16
+stone 3 -4 16
+stone 11 -4 16
+fill -1 -3 -3  2 -3 -3
+fill -1 -3 -2  -1 -3 15
+stone 2 -3 -2
+fill 3 -3 -1  5 -3 -1
+fill 4 -3 0  4 -3 2
+fill 3 -3 1  3 -3 2
+fill 5 -3 1  5 -3 4
+stone 2 -3 3
+fill 3 -3 4  4 -3 4
+fill 2 -3 5  2 -3 16
+fill 14 -3 9  14 -3 10
+fill 12 -3 10  13 -3 11
+stone 16 -3 11
+fill 7 -3 12  9 -3 12
+stone 24 -3 12
+fill 0 -3 16  1 -3 16
+stone 3 -3 16
+stone 9 -3 16
+stone 12 -3 16
+stone 20 -3 16
+fill -1 -2 -3  2 -2 -3
+fill -1 -2 -2  -1 -2 15
+stone 2 -2 -2
+fill 3 -2 -1  5 -2 -1
+fill -3 -2 0  -3 -2 3
+fill 3 -2 0  4 -2 0
+stone 2 -2 1
+fill 5 -2 1  5 -2 4
+stone 3 -2 2
+stone 2 -2 3
+fill 3 -2 4  4 -2 4
+fill 2 -2 5  2 -2 16
+stone 6 -2 14
+fill 0 -2 16  1 -2 16
+stone 3 -2 16
+fill -1 -1 -3  2 -1 -3
+stone -1 -1 -2
+stone 2 -1 -2
+fill -3 -1 -1  -2 -1 4
+fill 3 -1 -1  5 -1 -1
+stone 2 -1 0
+fill 3 -1 1  4 -1 4
+stone 5 -1 4
+fill -1 -1 5  -1 -1 15
+fill 2 -1 5  2 -1 16
+fill 0 -1 16  1 -1 16
+stone 3 -1 16
+stone 10 -1 16
+fill -1 0 -3  2 0 -3
+stone -1 0 -2
+stone 2 0 -2
+fill -3 0 -1  -2 0 -1
+fill 3 0 -1  5 0 -1
+fill -1 0 0  -1 0 3
+fill 2 0 0  2 0 3
+fill 0 0 1  0 0 3
+fill -3 0 4  -2 0 4
+fill 3 0 4  5 0 4
+fill -1 0 5  -1 0 15
+fill 2 0 5  2 0 16
+stone -3 0 9
+fill 0 0 16  1 0 16
+stone 3 0 16
+fill -1 1 -3  2 1 -3
+fill -1 1 -2  -1 1 -1
+stone 2 1 -2
+fill -3 1 -1  -2 1 -1
+stone 0 1 -1
+fill 3 1 -1  5 1 -1
+fill 1 1 0  2 1 3
+fill -3 1 4  0 1 4
+fill 3 1 4  5 1 4
+fill -1 1 5  -1 1 8
+fill 2 1 5  2 1 16
+fill -3 1 8  -3 1 10
+stone -2 1 9
+fill -1 1 10  -1 1 15
+fill 0 1 16  1 1 16
+stone 3 1 16
+fill -1 2 -3  2 2 -3
+fill -1 2 -2  -1 2 -1
+stone 2 2 -2
+stone -2 2 -1
+fill 0 2 -1  1 2 -1
+fill 3 2 -1  5 2 -1
+fill 2 2 0  2 2 3
+fill -2 2 4  1 2 4
+fill 3 2 4  5 2 4
+fill -1 2 5  -1 2 15
+fill 2 2 5  2 2 16
+stone -3 2 9
+fill 0 2 16  1 2 16
+stone 3 2 16
+fill -1 3 -3  3 3 -3
+fill -1 3 -2  -1 3 -1
+fill 2 3 -2  2 3 -1
+fill 0 3 -1  1 3 -1
+fill 3 3 -1  5 3 -1
+fill -1 3 4  5 3 4
+fill -1 3 5  -1 3 15
+stone 2 3 5
+fill 3 3 6  3 3 16
+fill 0 3 16  2 3 16
+fill 4 3 16  13 3 16
+fill 22 3 16  24 3 16
+fill -1 4 -3  2 4 -3
+fill -1 4 -2  -1 4 15
+fill 2 4 -2  2 4 -1
+fill 0 4 -1  1 4 -1
+fill 0 4 4  2 4 4
+fill 2 4 5  2 4 16
+fill 0 4 16  1 4 16
+stone 3 4 16
+fill -1 5 -3  3 5 -3
+fill -1 5 -2  -1 5 15
+fill 2 5 -2  2 5 -1
+fill 0 5 -1  1 5 -1
+fill 0 5 4  2 5 4
+stone 2 5 5
+fill 3 5 6  3 5 16
+fill 0 5 16  2 5 16
+fill 4 5 16  13 5 16
+fill 22 5 16  24 5 16
+fill -1 6 -3  2 6 -3
+fill -1 6 -2  -1 6 15
+fill 2 6 -2  2 6 16
+fill 0 6 0  1 6 3
+fill 17 6 15  17 6 16
+fill 0 6 16  1 6 16
+stone 3 6 16
+fill -1 7 -3  3 7 -3
+fill -1 7 -2  2 7 15
+fill 3 7 6  3 7 16
+stone 17 7 15
+fill 0 7 16  2 7 16
+fill 4 7 16  13 7 16
+fill 22 7 16  24 7 16
+player_wall_head[facing=south,powered=false] 1 3 0
+player_wall_head[facing=south,powered=false] 1 4 0
+player_wall_head[facing=north,powered=false] 1 3 3
+player_wall_head[facing=north,powered=false] 1 4 3
+white_stained_glass_pane[east=true,north=false,south=false,waterlogged=false,west=true] 3 4 -1  4 4 -1
+white_stained_glass_pane[east=true,north=false,south=false,waterlogged=false,west=true] 3 4 4  4 4 4
+iron_bars[east=false,north=false,south=false,waterlogged=false,west=true] 5 4 -1
+iron_bars[east=false,north=false,south=false,waterlogged=false,west=true] 5 4 4
+iron_bars[east=false,north=false,south=false,waterlogged=false,west=true] 4 5 -3
+sandstone_slab[type=top,waterlogged=false] 17 5 15  17 5 16

@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Cut jump sequences out of Minecraft saves, and count the blocks we lack.
 
-usage: maps.py OUT SAVE...
+usage: maps.py [--all] OUT SAVE...
 
 Needs numpy and scipy. Reads each save's overworld without changing it. A
 section is kept if everything near its platforms is a full cube or has no
 collision, so the course matches the map. For the rest, report which block
-types stand in the way. As the engine learns a shape, move its name out of
-SHAPES. Solve new sections with `./stride challenge OUT --save`.
+types stand in the way. With --all, keep only sections with other blocks, and
+let Minecraft say what each one is. Solve new sections with
+`./stride challenge OUT --save`.
 """
 import collections
 import gzip
@@ -15,6 +16,7 @@ import math
 import random
 import re
 import struct
+import subprocess
 import sys
 import zlib
 from pathlib import Path
@@ -51,6 +53,11 @@ SOLID = re.compile(r"stone|planks|log$|wood$|dirt|sand$|gravel|ore$|leaves$|wool
                    r"pumpkin|melon|bookshelf|barrier|bedrock|calcite|mycelium|hyphae|stem$|sea_lantern|glowstone|"
                    r"redstone_lamp|furnace|tnt|sponge|crafting_table|jukebox|spawner")
 NAMES = ["", "", "other"]
+# Blocks to stand on when every kind is wanted.
+FLOORS = {"slab", "stairs", "fence", "wall", "ice", "slime", "soul sand", "head", "chest", "anvil", "farmland",
+          "glass pane"}
+# Every state seen in saves since 1.13, after the numbers used before.
+STATES = {}
 
 
 def kind(name):
@@ -151,23 +158,32 @@ def chunks(save):
 
 
 def section(part):
-    """Block kinds of one 16 cube, indexed y, z, x. None if empty."""
+    """Block kinds and exact states of one 16 cube, indexed y, z, x. None if empty."""
     if "Blocks" in part:
         blocks = np.frombuffer(part["Blocks"], np.uint8).astype(int)
         if "Add" in part:
             more = np.frombuffer(part["Add"], np.uint8)
             blocks = blocks + (np.stack([more & 15, more >> 4], 1).ravel().astype(int) << 8)
-        return OLD[blocks].reshape(16, 16, 16)
+        data = np.frombuffer(part.get("Data", bytes(2048)), np.uint8)
+        data = np.stack([data & 15, data >> 4], 1).ravel()
+        return OLD[blocks].reshape(16, 16, 16), (16 * blocks + data).reshape(16, 16, 16)
     states = part.get("block_states")
     if not states:
         return None
     palette = np.array([modern(p["Name"]) for p in states["palette"]], np.uint8)
+    exact = np.array([STATES.setdefault(state(p), 65536 + len(STATES)) for p in states["palette"]])
     if "data" not in states:
-        return np.full((16, 16, 16), palette[0], np.uint8)
+        return np.full((16, 16, 16), palette[0], np.uint8), np.full((16, 16, 16), exact[0])
     bits = max(4, (len(palette) - 1).bit_length())
     words, mask = np.array(states["data"], np.uint64), np.uint64((1 << bits) - 1)
     index = np.stack([(words >> np.uint64(bits * i)) & mask for i in range(64 // bits)], 1).ravel()[:4096]
-    return palette[np.minimum(index.astype(int), len(palette) - 1)].reshape(16, 16, 16)
+    index = np.minimum(index.astype(int), len(palette) - 1).reshape(16, 16, 16)
+    return palette[index], exact[index]
+
+
+def state(entry):
+    sides = ",".join(f"{k}={v}" for k, v in sorted(entry.get("Properties", {}).items()))
+    return entry["Name"].removeprefix("minecraft:") + (f"[{sides}]" if sides else "")
 
 
 def world(save):
@@ -176,10 +192,10 @@ def world(save):
         level = chunk.get("Level", chunk)
         if "xPos" not in level:
             continue
-        column = np.zeros((256, 16, 16), np.uint8)
+        column = np.zeros((2, 256, 16, 16), np.int32)
         for part in level.get("Sections") or level.get("sections") or []:
             if 0 <= part.get("Y", -1) < 16 and (cube := section(part)) is not None:
-                column[16 * part["Y"]:16 * part["Y"] + 16] = cube
+                column[:, 16 * part["Y"]:16 * part["Y"] + 16] = cube
         if column.any():
             found[level["xPos"], level["zPos"]] = column
     # Large maps keep only the middle, where the course usually is.
@@ -187,17 +203,17 @@ def world(save):
     found = {k: v for k, v in found.items() if np.abs(np.array(k) - middle).max() < 25}
     corner = np.array(list(found)).min(0)
     width, depth = (np.array(list(found)).max(0) - corner + 1) * 16
-    grid = np.zeros((256, depth, width), np.uint8)
+    grid = np.zeros((2, 256, depth, width), np.int32)
     for (x, z), column in found.items():
         i, j = 16 * (x - corner[0]), 16 * (z - corner[1])
-        grid[:, j:j + 16, i:i + 16] = column
-    return grid, 16 * corner
+        grid[:, :, j:j + 16, i:i + 16] = column
+    return grid[0].astype(np.uint8), grid[1], 16 * corner
 
 
-def hops(grid):
+def hops(grid, floors):
     """Possible jumps between small separate platforms."""
     standing = np.zeros(grid.shape, bool)
-    standing[:-2] = (grid[:-2] == CUBE) & (grid[1:-1] == AIR) & (grid[2:] == AIR)
+    standing[:-2] = np.isin(grid[:-2], floors) & (grid[1:-1] == AIR) & (grid[2:] == AIR)
     level = np.zeros((3, 3, 3), int)
     level[1] = 1
     labels, _ = ndimage.label(standing, level)
@@ -222,9 +238,9 @@ def hops(grid):
     return cells, links
 
 
-def sections(grid, rng):
+def sections(grid, rng, floors=(CUBE,)):
     """Yield (start, goal, low, high, hardest gap) for chains of 4 to 8 jumps."""
-    cells, links = hops(grid)
+    cells, links = hops(grid, floors)
     starts, used = list(links), []
     rng.shuffle(starts)
     for first in starts[:900]:
@@ -248,6 +264,8 @@ def sections(grid, rng):
         middle = (low + high) / 2
         if np.hypot(*(points[0] - points[-1])[1:]) < 6 or np.prod(high - low + 1) > 64000:
             continue
+        if grid[tuple(points[0])] != CUBE or grid[tuple(points[-1])] != CUBE:
+            continue
         if any(np.abs(middle - other).max() < 9 for other in used):
             continue
         used.append(middle)
@@ -270,10 +288,69 @@ def write(folder, save, grid, corner, chain, number):
     (folder / f"{number}.course").write_text("\n".join(lines) + "\n")
 
 
+def everything(saves, out):
+    """Sections with more than cubes, three from each save, as Minecraft sees them."""
+    jobs, floors = [], [CUBE] + [i for i, n in enumerate(NAMES) if n in FLOORS]
+    for save in saves:
+        grid, exact, corner = world(save)
+        floors = [CUBE] + [i for i, n in enumerate(NAMES) if n in FLOORS]
+        found = []
+        for chain in sections(grid, random.Random(1), floors):
+            box = tuple(slice(a, b + 1) for a, b in zip(chain[2], chain[3]))
+            kinds = {NAMES[k] for k in np.unique(grid[box]) if k > CUBE}
+            if kinds:
+                found.append((len(kinds), chain[4], chain))
+        found.sort(key=lambda f: (-f[0], -f[1]))
+        # Some with much variety, some hard, and some plain.
+        for chain in [f[2] for f in found[:2] + found[len(found) // 2:][:2]]:
+            jobs.append((save, chain, exact[tuple(slice(a, b + 1) for a, b in zip(chain[2], chain[3]))].copy(), corner))
+        print(f"{save.name}: {len(found)} sections with other blocks")
+    words = {v: k for k, v in STATES.items()}
+    text = []
+    for _, (start, goal, low, _, _), box, _ in jobs:
+        text.append("section")
+        for y, z, x in np.argwhere(box):
+            place = low + [y, z, x] - start
+            text.append(f"{place[2]} {place[0]} {place[1]} {words.get(box[y, z, x], box[y, z, x])}")
+    stride = Path(__file__).resolve().parents[3] / "stride"
+    answer = subprocess.run([stride, "shape", "--map"], input="\n".join(text) + "\n", capture_output=True, text=True, check=True)
+    parts = answer.stdout.split("section\n")[1:]
+    assert len(parts) == len(jobs)
+    count = collections.Counter()
+    for (save, (start, goal, _, _, _), _, corner), part in zip(jobs, parts):
+        lines = part.splitlines()
+        if any(l.startswith("bad ") for l in lines):
+            print(save.name, *{l for l in lines if l.startswith("bad ")})
+            continue
+        end = tuple(int(v) for v in (goal - start)[[2, 0, 1]])
+        kinds = collections.defaultdict(set)
+        for l in lines:
+            if not l.startswith("shape "):
+                x, y, z, name = l.split()
+                kinds[name].add((int(x), int(y), int(z)))
+        # Leave out cubes that nobody can touch.
+        solid = kinds["stone"]
+        near = [(1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)]
+        solid = {(x, y, z) for x, y, z in solid if not all((x + a, y + b, z + c) in solid for a, b, c in near)}
+        if (0, 0, 0) not in solid or end not in solid:
+            continue
+        count[save.name] += 1
+        x, y, z = start[2] + corner[0], start[0], start[1] + corner[1]
+        body = [f"# {save.name} {count[save.name]}", f'# Real map section. The start block is {x} {y} {z} in "{save.name}".',
+                "# Cut automatically, so it may not follow the intended path.", "# best unknown", "start 0 0 0",
+                "goal %d %d %d" % end, *(l for l in lines if l.startswith("shape ")), *boxes(solid - {(0, 0, 0), end})]
+        for name in kinds:
+            if name != "stone":
+                body += [b.replace("stone", name).replace("fill", name) for b in boxes(kinds[name])]
+        folder = out / re.sub(r"[^a-z0-9]+", "-", save.name.lower()).strip("-")
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / f"{count[save.name]}.course").write_text("\n".join(body) + "\n")
+
+
 def main(out, saves):
     missing, total, pure = collections.Counter(), 0, 0
     for save in saves:
-        grid, corner = world(save)
+        grid, _, corner = world(save)
         folder, whole = out / re.sub(r"[^a-z0-9]+", "-", save.name.lower()).strip("-"), []
         for chain in sections(grid, random.Random(1)):
             total += 1
@@ -302,4 +379,7 @@ def main(out, saves):
 if __name__ == "__main__":
     if len(sys.argv) < 3:
         sys.exit(__doc__)
-    main(Path(sys.argv[1]), [Path(s) for s in sys.argv[2:]])
+    if sys.argv[1] == "--all":
+        everything([Path(s) for s in sys.argv[3:]], Path(sys.argv[2]))
+    else:
+        main(Path(sys.argv[1]), [Path(s) for s in sys.argv[2:]])
