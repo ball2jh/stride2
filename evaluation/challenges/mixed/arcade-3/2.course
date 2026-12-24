@@ -1,7 +1,7 @@
 # Arcade 3 2
 # Real map section. The start block is -506 53 -386 in "Arcade 3".
 # Cut automatically, so it may not follow the intended path.
-# best 82 wrj-116.56505,war-71.56505,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj-98.708626,war-53.708626,war,war,war,war,war,war,war,war,war,war,war,wrj-93.925545,war-48.925545,war,war,war,war,war,war,war,war,war,war,wrj-92.82842,war-47.828423,war,war,war,war,war,war,war,war,war,war,wrj-87.58783,wr,wr,wr,wr,wr,wr,wr,wr,wrj106.23598,wrj,wrj,wrj48.782574,war-111.648346,war,war,war-34.40211,war177.33,war
+# best 78 wrj-116.56505,war-71.56505,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj-98.708626,war-53.708626,war,war,war,war,war,war,war,war,war,war,war,wrj-84.702385,war-52.391285,war,war,war,war,war,war,war,war,war,war,wrj-73.9358,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,war-45,wrj-57.826344,wr,wrj-140.18962,war-95.18963,war,wrj-126.048996,wr,wrj-90,war-110.73314,war,war,war,war,war
 start 0 0 0
 goal 24 -12 -5
 shape dark_oak_fence[east=true,north=false,south=false,waterlogged=false,west=false] 0,24 6,0,6,16,24,10 fence

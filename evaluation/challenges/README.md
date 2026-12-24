@@ -12,12 +12,14 @@ known route. `# best unknown` marks a course nobody has solved here, which
 does not make it impossible.
 
 - `jumps` holds named jumps, including long gaps, diagonals, low ceilings,
-  neos, tight run-ups, chains, drops, unusual techniques and other block
-  shapes.
+  neos, tight run-ups, chains, drops, unusual techniques, other shapes and
+  surfaces, climbing, swimming and things to push through.
 - `routes` tests finding the way through hairpins, forks, mazes, towers,
   one-way drops and scattered islands.
 - `maps` holds sections cut from real parkour maps, with the map name and
   coordinates. They were found automatically and may skip the intended path.
+- `mixed` holds sections of real maps with every kind of block they had. Goals
+  that no search reached were left out, often because they sat inside a house.
 - `terrain` has patches of generated Minecraft worlds and long journeys.
 - `heldout` mirrors `routes` with other seeds. Run it by name to confirm a
   finished change, never to tune one.
@@ -31,8 +33,5 @@ damage is ignored. Some terrain and drops would hurt a survival player.
 
 [make/routes.py](make/routes.py) generates a fresh routing set from a seed.
 Replace `heldout` with one whenever it has influenced a design.
-[make/maps.py](make/maps.py) cuts new sections out of Minecraft saves.
-
-All but `jumps/shape` use only full cubes. Of 1,058 jump sequences found in 32 local maps,
-355 had nothing else nearby. Adding slabs, water, ladders, stairs, walls,
-fences, panes, carpets and trapdoors would raise that to 669.
+[make/maps.py](make/maps.py) cuts new sections out of Minecraft saves. With
+`--all` it asks Minecraft what every block is.

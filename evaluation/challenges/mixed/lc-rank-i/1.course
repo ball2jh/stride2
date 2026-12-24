@@ -1,7 +1,7 @@
 # LC Rank I 1
 # Real map section. The start block is 702 15 -1137 in "LC Rank I".
 # Cut automatically, so it may not follow the intended path.
-# best 99 wrj-33.690067,war11.309932,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj-54.792686,wr,wrj-22.742725,war9.502922,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj-27.3011,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj-3.8049717,war6.683432,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj-48.097878,war-4.051014,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj-31.280006,war-67.49324,war,war,war,war,war,war,war,war,wrj-75.94543,war-30.945429,wrj-45.66374,war-79.3416,war-90,war,war,war,war
+# best 98 wrj-33.690067,war11.309932,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj-54.792686,wr,wrj-22.742725,war9.502922,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj-27.3011,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj-3.8049717,war6.683432,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj-48.097878,war-4.051014,war,war,war,war,war,war,war,war,war,war,war,war,war,wr-74.08337,wrj-58.60668,wr,war0,war,war45,war-45,war0,war,war-45,wrj-68.05397,war-23.05397,wrj-90.8816,war-89.95077,war,war,war,war
 start 0 0 0
 goal 20 -11 23
 shape water[level=0] - water=source pool

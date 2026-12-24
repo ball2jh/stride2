@@ -16,9 +16,7 @@ use crate::table::{at, Axis, Checked};
 use crate::real::{real, single, whole, Functions, INFINITY, PI, Real};
 use crate::course::Course;
 use crate::movement::{Player, State};
-use crate::rules::{
-    gravity, vertical_speed, AIR_DRAG, FLY_RUN, FORWARD, HALF, HEIGHT, STEP,
-};
+use crate::rules::{gravity, vertical_speed, AIR_DRAG, FLY_RUN, FORWARD, HALF, HEIGHT, STEP};
 use crate::scene::{Hold, Slab, Stand};
 use crate::sets::Set;
 use std::ops::{Add, Div, Mul, Sub};
@@ -629,7 +627,9 @@ impl Clock {
         *steps = (*steps).plus(clock.work / RATE);
         // Without a way over the floors alone, it has nothing to say.
         let lost = !course.world.odd.is_empty()
-            && clock.player(start.motion).is_none_or(|left| left == INFINITY);
+            && clock
+                .player(start.motion)
+                .is_none_or(|left| left == INFINITY);
         (done && !lost).then_some(clock)
     }
 
@@ -645,7 +645,10 @@ impl Clock {
             places.push((level, stand.rect));
         }
         let end = |l: &Level| l.top == course.summit;
-        if !places.iter().any(|(l, rect)| end(l) && course.pads.contains(rect)) {
+        if !places
+            .iter()
+            .any(|(l, rect)| end(l) && course.pads.contains(rect))
+        {
             for &pad in &course.pads {
                 places.push((
                     Level {
@@ -788,8 +791,9 @@ impl Clock {
         // Setting up a table costs about as much as passing over it four times.
         let tables: usize = clock.flights.iter().map(|f| f.tables.len()).sum();
         clock.work = (one.times(tables.plus(clock.grounds.len())) as u64).times(4);
-        let finish: Vec<usize> =
-            (0..clock.levels.len()).filter(|&i| end(&clock.levels[at(i)])).collect();
+        let finish: Vec<usize> = (0..clock.levels.len())
+            .filter(|&i| end(&clock.levels[at(i)]))
+            .collect();
         if finish.is_empty() {
             return None;
         }
@@ -800,7 +804,9 @@ impl Clock {
                     let p = grid.corner[axis] + real(k) * PLACE;
                     p > low - HALF && p < high + HALF
                 };
-                if !course.pads.iter().any(|r| on(Axis::X, i, r[0], r[1]) && on(Axis::Z, j, r[2], r[3])) {
+                if !course.pads.iter().any(|r| on(Axis::X, i, r[0], r[1])
+                    && on(Axis::Z, j, r[2], r[3]))
+                {
                     continue;
                 }
                 for &level in &finish {
@@ -1012,7 +1018,11 @@ impl Clock {
             clear,
             launch,
             steer,
-            timetable: (1..=if matches!(exit, Exit::Step(_)) { 0 } else { end })
+            timetable: (1..=if matches!(exit, Exit::Step(_)) {
+                0
+            } else {
+                end
+            })
                 .map(|t| phase(y + rise[at(t)], speed[at(t)]))
                 .collect(),
         })

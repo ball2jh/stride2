@@ -105,7 +105,12 @@ fn nearby(course: &Course, path: &[Player], goal: Block) -> Course {
     };
     let world = &course.world;
     let blocks = world.blocks.iter().filter(within).copied().collect();
-    let odd = world.odd.iter().filter(|b| within(&&b.0)).copied().collect();
+    let odd = world
+        .odd
+        .iter()
+        .filter(|b| within(&&b.0))
+        .copied()
+        .collect();
     Course::new(World::with(blocks, odd, world.kinds.clone()), goal)
 }
 

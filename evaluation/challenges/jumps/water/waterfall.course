@@ -1,6 +1,6 @@
 # Water: waterfall
 # Swim up falling water to a ledge.
-# best 45 wrj,wr,wr,wr,wr,wr,wr,wrj-180,wrj,wrj,wrj,wr/-76.15532,wr,wr,wr,wr0/-74.31831,wr,wr,wr,wr-180/-72.330124,wr,wr,wr,wr0/-66.14572,wr,wr,wr,wr-180/-57.977764,wr,wr,wr,wr0/-40,wr,wr,wr,wr/0,wr,wr,wr,wr/40,wr,wr,wr,war45/0,wr0
+# best 44 wrj,wr,wr,wr,wr,wr,wr,wrj-180,wrj,wrj,wrj,wr/-76.15532,wr,wr,wr,wr0/-74.31831,wr,wr,wr,wr-180/-72.330124,wr,wr,wr,wr135/-66.14572,wr,wr,wr,wr-6.123695/-49.673153,wr,wr,wr,wr-11.801254/-40,wr,wr,wr,wr-8.39225/-10.037355,wr,wr,wr,wr-9.904015/40,wr,wr,wr,wr-11.919859/0
 start 0 0 0
 goal 0 5 4
 shape water[level=8] - water=falling pool

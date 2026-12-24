@@ -1,7 +1,7 @@
 # LC Rank VIII 3
 # Real map section. The start block is -266 16 -1113 in "LC Rank VIII".
 # Cut automatically, so it may not follow the intended path.
-# best 44 wrj1.2314445,war78.45109,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj46.30024,war8.876962,war,war,war,war,war,war,war,wrj51.84018,war-72.830475,war,war,war,war,war,war,war,war,war,war
+# best 36 war61.699245,war,war,war,wrj50.927414,war47.556744,war,war,war,war,war,war,war,wrj12.310452,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
 start 0 0 0
 goal -3 -8 10
 shape water[level=0] - water=source pool

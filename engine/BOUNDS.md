@@ -1,7 +1,7 @@
 # Lower bounds
 
 A route shows that a time is possible. These bounds show what is not, each
-under stated assumptions, for any view angle and keys. Commands run from the repository root. All of them
+under stated assumptions, for any view angle and keys but sneak. Commands run from the repository root. All of them
 assume the player starts at rest on the origin block.
 
 ## Check a flat gap at any steering angle

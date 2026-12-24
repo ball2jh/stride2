@@ -86,3 +86,48 @@ fn coasting_adds_no_thrust() {
         assert!(p.motion.vz == v * 0.9100000262260437 && p.motion.vx == 0.0);
     }
 }
+
+#[test]
+fn ladders_and_water_carry_a_player_up() {
+    let ladder =
+        "shape ladder 0,16 0,0,13,16,16,16 climb soft ladder=north dam=no\nladder 0 1 0 0 6 0";
+    let water = "shape water - water=source pool\nwater 0 1 0 0 6 0";
+    let up = Keys { jump: true, ..IDLE };
+    let down = Keys {
+        sneak: true,
+        ..IDLE
+    };
+    for layout in [ladder, water] {
+        let c = Course::parse(&format!("start 0 0 0\n{layout}\ngoal 0 0 5")).unwrap();
+        let mut p = SPAWN;
+        for _ in 0..40 {
+            p = hold(&c, p, 0.0, up);
+        }
+        let high = p.motion.y;
+        assert!(high > 4.0);
+        for _ in 0..10 {
+            p = hold(&c, p, 0.0, down);
+        }
+        // Sneaking holds on to a ladder, and sinks in water.
+        assert!(if layout == ladder { p.motion.y >= high } else { p.motion.y < high });
+    }
+}
+
+#[test]
+fn ice_is_slow_to_start_and_slow_to_stop() {
+    let ice = "shape ice 0,16 0,0,0,16,16,16 grip=0.98\nice 0 0 1 0 0 40";
+    let slick = Course::parse(&format!("start 0 0 0\n{ice}\ngoal 0 0 50")).unwrap();
+    let stone = Course::parse("start 0 0 0\nfill 0 0 1 0 0 40\ngoal 0 0 50").unwrap();
+    let speed = |c: &Course, ticks: usize| {
+        let mut p = SPAWN;
+        // Past the first block, which is stone in both.
+        for _ in 0..12 {
+            p = hold(c, p, 0.0, RUN);
+        }
+        for _ in 0..ticks {
+            p = hold(c, p, 0.0, IDLE);
+        }
+        p.motion.vz
+    };
+    assert!(speed(&slick, 10) > 0.03 && speed(&stone, 10) < 0.01);
+}

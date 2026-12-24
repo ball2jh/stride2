@@ -1,5 +1,5 @@
 //! Times no route can beat, under stated assumptions. They hold for any view
-//! angle and keys, from rest on the origin block. BOUNDS.md has the details.
+//! angle and keys but sneak, from rest on the origin block. BOUNDS.md has the details.
 use crate::course::Course;
 use crate::world::Block;
 

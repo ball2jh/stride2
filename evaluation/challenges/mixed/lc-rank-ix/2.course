@@ -1,7 +1,7 @@
 # LC Rank IX 2
 # Real map section. The start block is 1693 25 -147 in "LC Rank IX".
 # Cut automatically, so it may not follow the intended path.
-# best 89 war45,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj0,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj77.98797,war47.845566,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj73.41886,war93.59043,war,war,war,war,war,war,war,war,war,war,war,war,war,war135,wrj96.87721,war125.39587,war,war,war,war,war,war,war,war,war,war,wrj143.70738,war173.40474,war,war,war,war,war,war,war,war,war,war,war,war
+# best 84 war45,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj0,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj-10.130125,war110.012276,war,war,war,war,war,war,war,war,war,war,wrj46.93752,war91.93752,war,war,war,war,war,war,war,wrj57.81406,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj119.569046,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
 start 0 0 0
 goal -13 -12 14
 shape ladder[facing=south,waterlogged=false] 0,16 0,0,0,16,16,3 climb soft ladder=south dam=no

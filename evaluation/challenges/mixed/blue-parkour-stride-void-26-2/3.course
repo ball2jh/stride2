@@ -1,7 +1,7 @@
 # Blue Parkour - Stride Void (26.2) 3
 # Real map section. The start block is -100 10 76 in "Blue Parkour - Stride Void (26.2)".
 # Cut automatically, so it may not follow the intended path.
-# best 107 war-90,war,wr-162.38913,war-90,war,war,war,war,war,war,wrj-163.69644,war-118.69644,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war-90,war-45,war-90,war,war,war,war,war,wrj-167.19592,war-122.19592,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj-180,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj-167.07501,war-122.07501,war,war,war,war,war,war,war,warj-135,wr-166.30597,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,war-135,war,war,war,war,war,war,war-180,wr-165.05167,wr-164.01447,wrj-172.48773,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
+# best 102 war-45,wrj-162.3392,war-117.339195,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj-135,war-90,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj-167.49068,war-122.49068,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,warj-135,wr-170.3026,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj-172.26817,war-127.26817,war,war,war,war,war,war,war,war,war,war,war,war,wrj170.41687,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr-164.90524,wr-163.66653,wrj-171.10841,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
 start 0 0 0
 goal 10 -9 -31
 stone 4 -9 -34

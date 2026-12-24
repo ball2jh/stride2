@@ -570,7 +570,9 @@ impl World {
     pub(crate) fn hauls(&self, player: Player) -> bool {
         let p = player.motion;
         !self.odd.is_empty()
-            && (player.memory.wet || self.climbs([p.x, p.y, p.z]) || self.fluid(feet([p.x, p.y, p.z])).is_some())
+            && (player.memory.wet
+                || self.climbs([p.x, p.y, p.z])
+                || self.fluid(feet([p.x, p.y, p.z])).is_some())
     }
 
     /// How the floor under a grounded player feels, for planning.

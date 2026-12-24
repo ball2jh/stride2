@@ -50,8 +50,10 @@ impl Course {
             summit = summit.max(s.hi[1]);
         }
         slabs.retain(|s| s.hi[1] == summit);
-        let mut pads: Vec<[Real; 4]> =
-            slabs.iter().map(|s| [s.lo[0], s.hi[0], s.lo[2], s.hi[2]]).collect();
+        let mut pads: Vec<[Real; 4]> = slabs
+            .iter()
+            .map(|s| [s.lo[0], s.hi[0], s.lo[2], s.hi[2]])
+            .collect();
         if pads.is_empty() {
             // A goal that is not there. Treat it as a cube nobody can reach.
             let (x, y, z) = (real(goal.0), real(goal.1), real(goal.2));
@@ -101,7 +103,9 @@ impl Course {
             let corner = coordinates(&mut words)?;
             let (x, y, z) = corner;
             let odd_one = names.get(kind).copied().or(goal_kind);
-            let far = if kind == "fill" || (kind != "goal" && odd_one.is_some() && words.peek().is_some()) {
+            let far = if kind == "fill"
+                || (kind != "goal" && odd_one.is_some() && words.peek().is_some())
+            {
                 coordinates(&mut words)?
             } else {
                 corner

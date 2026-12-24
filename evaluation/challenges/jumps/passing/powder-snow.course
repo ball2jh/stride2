@@ -1,6 +1,6 @@
 # Passing through: powder snow
 # Snow that swallows whoever steps on it.
-# best 36 war45,war,war0,war,war,war,war,war,wrj,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,war,wr21.805845,wrj13.314221,war123.39243,war,war,war,war,war,war,war,war45,wr19.451159,wr0
+# best 35 war45,war,war,war,war,war90,war,war,war,warj45,war38.91661,war,war,war,war,war,war,war,war,war,war,war,war,wrj-19.920189,war-14.396241,war,war,war,war,war,war,war,war22.698902,war,war
 start 0 0 0
 goal 0 0 10
 shape powder_snow 0,14.399999618530273 0,0,0,16,14.399999618530273,16 snow sides=none dam=no

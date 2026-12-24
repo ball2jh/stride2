@@ -88,7 +88,7 @@ impl<'a> Pilot<'a> {
     }
 
     // Follow these inputs from here, as far as the goal. A jump planned for a
-    // moment that is now in the air has to be dropped.
+    // moment that is now in the air is dropped, or it would delay the next.
     fn fly(&mut self, mut player: Player, inputs: Vec<Input>) {
         self.path.clear();
         self.wins = self.course.reached(player);
@@ -97,7 +97,8 @@ impl<'a> Pilot<'a> {
                 return;
             }
             let mut input = inputs.get(t).copied().unwrap_or(IDLE);
-            input.keys.jump &= player.motion.grounded;
+            // Climbers and swimmers hold it.
+            input.keys.jump &= player.motion.grounded || self.course.world.hauls(player);
             self.path.push_back(Step {
                 before: player,
                 input,

@@ -1,7 +1,7 @@
 # LC Rank IX 3
 # Real map section. The start block is 1688 14 -185 in "LC Rank IX".
 # Cut automatically, so it may not follow the intended path.
-# best 48 wrj116.56505,war161.56505,war,war,war,war,wr90,wr45,wr,wrj-66.62379,war-21.623785,war,war,war,war,war,war,war,warj-90,war-45,war,war,war,war,war,war,war,war,war-90,war,war,war,wrj-97.71737,war-52.717365,war,war,war,war-52.716587,war,war,war,war,war,war,war,war,war,war
+# best 45 wrj116.56505,war161.56505,war,war,war,war,wr90,wr45,wr,wrj-103.99661,war15.018997,war,war,war,war,war,war,war,wr135,wrj-90,wr,wr,wr,wr,wr,wr,wr,wr,war-135,wrj-99.87654,war-54.87654,war,war,war,war-55.08837,war,war,war,war,war,war,war,war,war,war
 start 0 0 0
 goal 8 0 -2
 shape oak_leaves[distance=7,persistent=false,waterlogged=false] 0,16 0,0,0,16,16,16 sides=none

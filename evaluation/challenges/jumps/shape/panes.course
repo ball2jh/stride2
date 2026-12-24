@@ -1,6 +1,6 @@
 # Shape: panes
 # Weave between glass panes on an open floor.
-# best 40 war,wrj60.287563,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,war90,war,wrj2.7210197,war12.690144,war,war,war,war,war,war,war,war,war,war,wrj-30.99083,war14.009171,war,war,war,war,war,war,war,war,war,war,wr-44.95308
+# best 37 wr-38.231167,wr-39.436817,war3.957409,wrj-42.571533,war2.1489916,war0.6756564,war-1.1119348,war-3.3173296,war-6.113524,war-11.515793,war39.34149,war40.282707,war41.452183,war42.932663,war44.846684,wrj2.37724,wr1.4066111,wr6.43146,war56.655247,wr15.325152,war66.40756,war70.067314,wr29.859743,war81.69028,wr40.82039,war89.93897,war89.93895,wr44.938934,wr44.93885,wr44.938744,wr44.938602,wr44.938408,wr44.93819,war89.93772,wr44.93684,wr44.93471,wr44.93586
 start 0 0 0
 goal 0 0 10
 shape glass_pane[east=true,west=true] 0,16 0,0,7,16,16,9

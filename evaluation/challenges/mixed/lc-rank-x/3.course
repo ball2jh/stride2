@@ -1,7 +1,7 @@
 # LC Rank X 3
 # Real map section. The start block is 1137 39 46 in "LC Rank X".
 # Cut automatically, so it may not follow the intended path.
-# best 64 war,war,war,war,wrj-61.97264,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,war-90,wrj-118.61767,war-46.224766,war,war,war,war,war,war,war,war,war,war,wrj-77.03356,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,war-45,wrj-90,wr,wr,wr,wr,wr,wr,wr,wr,war-45,war,war,war,war-90,war,wr-69.00579,wr,wr,wr,wr,wr,wr
+# best 61 war-2.3783474,war-3.7694066,war-5.804545,war-8.414194,wrj-56.24502,war-13.794153,war-15.762978,war-18.1128,war-20.94372,war-24.381054,war-28.591045,war-33.772064,war-40.15469,war-47.947536,war-57.234062,war-67.819626,wrj-111.448875,war-64.65176,war-63.30293,war-61.72868,war-59.881283,war-57.696957,war-55.097317,war-51.979134,war-48.21236,war-43.64456,war-38.099583,war-31.394718,wrj-76.982666,war-32.749386,war-33.323643,war-33.993305,war-34.778904,war-35.708736,war-36.818558,war-38.16137,war-39.810566,war-41.868538,war-44.481747,war-47.88552,wrj-92.87272,war-47.855167,war-47.840466,war-47.82232,war-47.798767,war-47.768276,war-47.725662,war-47.66388,war-47.566,war-47.389748,war-46.98114,war-46.329693,war-45.390762,war-44.199253,war-44.254856,war-44.3044,war-44.37433,war-44.478172,war-44.651302,war-45,war
 start 0 0 0
 goal 19 -1 3
 shape oak_stairs[facing=west,half=bottom,shape=straight,waterlogged=false] 0,8,16 0,0,0,16,8,16 0,8,0,8,16,16 sides=wd

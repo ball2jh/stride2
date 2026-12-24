@@ -210,11 +210,12 @@ impl<'a> Frontier<'a> {
             }
             // On a ladder or in water, think again every few ticks, and on the
             // way in or out.
-            let hauled = !self.course.world.odd.is_empty() && {
-                let now = self.course.world.hauls(player);
-                let changed = now != self.course.world.hauls(before);
-                changed || (now && ticks.minus(node.ticks) >= HAUL)
-            };
+            let hauled = !self.course.world.odd.is_empty()
+                && {
+                    let now = self.course.world.hauls(player);
+                    let changed = now != self.course.world.hauls(before);
+                    changed || (now && ticks.minus(node.ticks) >= HAUL)
+                };
             let split = hauled || (input.keys.jump && !aim.committed);
             let bumped = rising && p.vy == gravity(0.0);
             // Webs, bushes and the like slow a player to a crawl. Keep going until
@@ -369,7 +370,14 @@ impl Course {
     ) {
         self.guess(from, &mut ceiling, limit / 10, &PASSES, plan, publish);
         if plan.best.is_none() {
-            self.guess(from, &mut ceiling, plan.after(limit, 0.5), &PASSES, plan, publish);
+            self.guess(
+                from,
+                &mut ceiling,
+                plan.after(limit, 0.5),
+                &PASSES,
+                plan,
+                publish,
+            );
         }
         // Small problems need nothing more than sets.
         if self.sets(
@@ -404,7 +412,14 @@ impl Course {
             );
         } else {
             // Too large to see all at once.
-            self.guess(from, &mut ceiling, plan.after(limit, 0.5), &PASSES, plan, publish);
+            self.guess(
+                from,
+                &mut ceiling,
+                plan.after(limit, 0.5),
+                &PASSES,
+                plan,
+                publish,
+            );
             if whole {
                 self.shorten(from, limit, plan, publish);
                 ceiling = plan.best.as_ref().map_or(ceiling, |r| r.len());

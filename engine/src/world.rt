@@ -201,7 +201,11 @@ impl World {
             lowest = lowest.min(real(block.1) + 1.0);
         }
         for &((_, y, _), kind) in &odd {
-            for part in kinds.get(kind as usize).iter().flat_map(|kind| kind.shape.parts.iter()) {
+            for part in kinds
+                .get(kind as usize)
+                .iter()
+                .flat_map(|kind| kind.shape.parts.iter())
+            {
                 lowest = lowest.min(real(y) + part.hi[1]);
             }
         }

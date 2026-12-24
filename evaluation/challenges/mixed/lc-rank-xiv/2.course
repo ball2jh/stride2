@@ -1,7 +1,7 @@
 # LC Rank XIV 2
 # Real map section. The start block is -527 13 -432 in "LC Rank XIV".
 # Cut automatically, so it may not follow the intended path.
-# best 82 wrj-84.80322,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj-90,war,war,war,war,war,war,war,war,war,war,war,wrj-147.5324,war-102.532394,war,war,war,war,war,war,war,war,war,war,wrj-164.65227,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj-127.73135,war-170.60378,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj129.851,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
+# best 81 wrj-84.80322,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj-90,war,war,war,war,war,war,war,war,war,war,war,wrj-147.5324,war-102.532394,war,war,war,war,war,war,war,war,war,war,wrj-164.65227,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,warj-180,war-135,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj99.72253,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
 start 0 0 0
 goal 8 -5 -16
 shape ladder[facing=north,waterlogged=false] 0,16 0,0,13,16,16,16 climb soft ladder=north dam=no

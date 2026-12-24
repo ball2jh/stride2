@@ -1,7 +1,7 @@
 # LC Rank IX 4
 # Real map section. The start block is 1723 24 -193 in "LC Rank IX".
 # Cut automatically, so it may not follow the intended path.
-# best 52 war-135,war,war,war,wrj-161.9892,wr,wr,wr,wr,wr,wr,wr,wr,wrj-153.87852,wr,wr,wr,wr,wr,wr,wr,wr,wrj-103.85021,war-58.85021,war,war,war,war,war,war,war,wrj-81.169586,war-36.169586,war,war,war,war,war,war,war,wrj-73.197556,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
+# best 49 war-121.401535,wrj-166.16678,war-120.97384,war-120.809135,war-120.610565,war-120.36824,war-120.06708,war-119.6849,war-119.187546,war-118.51779,wrj-162.57286,war-116.231125,war-115.018,war-113.38636,war-111.09196,war-107.6618,war-102.07624,war-91.77248,war-69.60591,wrj-113.88055,war-67.931725,war-67.189064,war-66.3078,war-65.246506,war-63.952744,war-62.354565,war-60.340256,war-57.713657,wrj-101.03017,war-53.757816,war-52.004234,war-49.90586,war-47.370975,war-44.27512,war-40.458336,war-35.706127,war-29.754751,wrj-74.873505,war-30.035816,war-30.167698,war-30.331623,war-30.539528,war-30.810553,war-31.178402,war-31.698933,war-32.489784,war-33.82819,war-36.56408,war-45
 start 0 0 0
 goal 11 4 -7
 shape snow[layers=2] 0,2,4,6,8,10,12,14,16 0,0,0,16,2,16 dam=no

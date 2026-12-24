@@ -1,7 +1,7 @@
 # LC Rank IV 3
 # Real map section. The start block is 1073 42 -965 in "LC Rank IV".
 # Cut automatically, so it may not follow the intended path.
-# best 114 war-135,war,war,war,wrj-180,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj-141.09581,war173.50574,war,war,war,war,war,war,war,war,war,war,war,wrj84.098404,war-80.315475,war,war,war,war,war,war,war,war-135,war,war,war,war,wrj-172.76445,war-145.10707,war,war,war,war,war,war,war,war,war,war,wrj127.53331,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,war135,war,war,wrj88.7418,war133.74179,war,war,war,war,war,war,war,war,war,war,wrj87.31537,war132.31537,war,war,war,war,war,war,war,war,war,war,wrj124.4179,war17.498377,war,war,war,war,war,war,war,war,war,war
+# best 112 war-135,war,wrj-180,war-135,war,war,war,war,war,war,war,war,war,war,war,wrj-180,war-164.39677,war,war,war,war,war,war,war,war,war,war,war,war-180,wrj,war-19.810366,war,war,war,war,war,war,war,war-135,war-180,wrj148.0421,war-109.99588,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj129.65094,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,war135,war,war,war,wrj88.10217,war133.10217,war,war,war,war,war,war,war,war,war,war,wrj89.837845,war134.83784,war,war,war,war,war,war,war,war,war,war,wrj135.98738,war34.684544,war,war,war,war,war,war,war,war,war,war
 start 0 0 0
 goal -15 -5 -18
 shape cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] 0,24 4,0,4,12,24,12 wall

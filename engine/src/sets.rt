@@ -16,8 +16,8 @@ use crate::scene::Slab;
 use crate::reach::{Drive, Limit, Solver, PLANNING};
 use crate::kind::Feel;
 use crate::rules::{
-    gravity, resets, vertical_speed, AIR_DRAG, AIR_FALL, DIAGONAL, FLY_RUN, FLY_WALK, FORWARD, HALF,
-    HEIGHT, STEP,
+    gravity, resets, vertical_speed, AIR_DRAG, AIR_FALL, DIAGONAL, FLY_RUN, FLY_WALK, FORWARD,
+    HALF, HEIGHT, STEP,
 };
 use crate::table::{at, AXES, Axis, Checked, Table};
 use crate::world::World;
@@ -59,9 +59,18 @@ impl Push {
     }
 
     pub(crate) fn drag(self, feels: &[Feel]) -> Real {
-        let drag = if self.ground { feeling(feels, self.feel).drag } else { AIR_DRAG };
+        let drag = if self.ground {
+            feeling(feels, self.feel).drag
+        } else {
+            AIR_DRAG
+        };
         let after = feeling(feels, self.after);
-        drag * after.toll * (if self.bounced { real(1.0) } else { after.trudge })
+        drag * after.toll
+            * (if self.bounced {
+                real(1.0)
+            } else {
+                after.trudge
+            })
     }
 }
 
@@ -409,7 +418,10 @@ impl<'a> Explorer<'a> {
             return;
         }
         let t = next.ticks();
-        let rows = [whole::<i32>(next.y.floor()), whole::<i32>((next.y - 0.500001).floor())];
+        let rows = [
+            whole::<i32>(next.y.floor()),
+            whole::<i32>((next.y - 0.500001).floor()),
+        ];
         let mut seen: Vec<(i32, i32)> = Vec::new();
         let mut slabs = Vec::new();
         for s in self.near(old, real(rows[1]), real(rows[0]) + 1.0, 0.7) {
@@ -523,7 +535,11 @@ impl<'a> Explorer<'a> {
     fn tops(&self, set: &Set, top: Real, reach: Real) -> Vec<(Patch, u16)> {
         let mut all = Vec::new();
         for feel in self.world.feelings() {
-            all.extend(self.patches(set, Slice::Top(top, feel), reach).into_iter().map(|p| (p, feel)));
+            all.extend(
+                self.patches(set, Slice::Top(top, feel), reach)
+                    .into_iter()
+                    .map(|p| (p, feel)),
+            );
         }
         all
     }
@@ -550,7 +566,11 @@ impl<'a> Explorer<'a> {
         }
         for slab in self.near(set, low - 1.0, high + 1.0, 0.0) {
             let face = if tops { slab.hi[1] } else { slab.lo[1] };
-            let within = if tops { face > low && face <= high } else { face >= low && face < high };
+            let within = if tops {
+                face > low && face <= high
+            } else {
+                face >= low && face < high
+            };
             if !slab.murky && within && !found.contains(&face) {
                 found.push(face);
             }
@@ -654,7 +674,11 @@ impl<'a> Explorer<'a> {
     fn beneath(&self, set: &Set, face: Real, tops: bool) -> Vec<(Patch, u16)> {
         let mut all = Vec::new();
         for feel in if tops { self.world.feelings() } else { 0..1 } {
-            let slice = if tops { Slice::Top(face, feel) } else { Slice::Bottom(face) };
+            let slice = if tops {
+                Slice::Top(face, feel)
+            } else {
+                Slice::Bottom(face)
+            };
             let mut found: Vec<(Patch, [Real; 4])> = Vec::new();
             for patch in self.patches(set, slice, 0.0) {
                 if !set.over(patch) {
@@ -705,7 +729,10 @@ impl<'a> Explorer<'a> {
         let slack = real(2.0) * PLANNING.margin;
         let mut found = Vec::new();
         let slices: Vec<Slice> = if tops {
-            self.world.feelings().map(|feel| Slice::Top(face, feel)).collect()
+            self.world
+                .feelings()
+                .map(|feel| Slice::Top(face, feel))
+                .collect()
         } else {
             vec![Slice::Bottom(face)]
         };
@@ -755,7 +782,10 @@ impl<'a> Explorer<'a> {
                         (row, row)
                     }
                     Slice::Bottom(h) => (whole::<i32>(h.round()), whole::<i32>(h.round())),
-                    Slice::Body(low, high) => (whole::<i32>(low.floor()), whole::<i32>(high.floor())),
+                    Slice::Body(low, high) => (
+                        whole::<i32>(low.floor()),
+                        whole::<i32>(high.floor()),
+                    ),
                 };
                 for i in 0..depth {
                     for j in 0..width {

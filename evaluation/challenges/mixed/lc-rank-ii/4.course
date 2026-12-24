@@ -1,7 +1,7 @@
 # LC Rank II 4
 # Real map section. The start block is 758 11 -1224 in "LC Rank II".
 # Cut automatically, so it may not follow the intended path.
-# best 48 war-90,war,war,war,wrj-135,war-90,war,war,war,war,war,war,war,war,war,war,wrj177.58492,war-137.41508,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war-135.60603,war,war,war,war-136.36264,war,war,war,war135,war,war,war,war
+# best 47 wrj-129.68774,war-86.23672,war-87.99772,war-89.898506,war-91.93774,war-94.11759,war-96.43243,war-98.874985,war-101.42523,war-104.05627,war-106.68811,war-110.595184,wrj-155.88394,war-111.29367,war-111.55849,war-111.857056,war-112.1955,war-112.57996,war-113.01876,war-113.522484,war-114.10263,war-114.77463,war-115.55906,war-116.48108,war-117.574554,war-118.88509,war-120.47562,war-122.43024,war-124.87204,war-127.98161,war-132.01913,war222.63873,wrj170.46991,wr171.06786,wr171.40265,wr171.84035,wr172.43428,wr173.2852,wr174.59694,wr176.87093,wr-178.91017,sa-43.37496,x-180,wr-175.6818,sa-37.35717,x0,x
 start 0 0 0
 goal 4 -6 -12
 shape smooth_stone_slab[type=top,waterlogged=false] 0,8,16 0,8,0,16,16,16

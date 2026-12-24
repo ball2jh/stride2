@@ -1,6 +1,6 @@
 # Surface: soul sand
 # Straight on through soul sand, or around it on stone.
-# best 74 war45,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war
+# best 60 war53.595,war62.19,war48.285,war79.38,war65.475,wrj14.535,war82.665,war68.76,war54.855,war63.45,war72.045,war58.14,war66.735,war30.33,war16.425,war115.02,war56.115,war87.21,war95.805,war81.9,war67.995,war99.09,war85.185,war93.78,war102.375,war65.97,war74.565,war60.66,war46.755,war32.85,war63.945,war50.04,wrj-4.4325,war22.23,war53.325,war39.42,war70.515,war34.11,war-2.295,war-16.2,war14.895,war45.99,war32.085,war40.68,war26.775,war57.87,war43.965,war52.56,war61.155,war24.75,war33.345,war41.94,war5.535,war-8.37,war0.225,war-13.68,war-27.585,war-18.99,war-10.395,war-24.3
 start 0 0 0
 goal 0 0 14
 shape soul_sand 0,2,4,6,8,10,12,14,16 0,0,0,16,14,16 pace=0.4 sides=neswd

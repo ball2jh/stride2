@@ -99,7 +99,9 @@ impl World {
     fn roofed(&self, x: Real, z: Real, feet: Real) -> bool {
         let (i, k) = (whole::<i32>(x.floor()), whole::<i32>(z.floor()));
         let mut near = Vec::new();
-        for j in whole::<i32>(feet.floor()).saturating_sub(1)..=whole::<i32>((feet + HEIGHT).floor()) {
+        for j in whole::<i32>(feet.floor()).saturating_sub(1)..=whole::<i32>(
+            (feet + HEIGHT).floor(),
+        ) {
             self.slabs((i, j, k), &mut near);
         }
         near.iter().any(|s| {
@@ -118,7 +120,8 @@ impl World {
         let mut found = Vec::new();
         for &(x, y, z) in &self.blocks {
             let clear = if self.odd.is_empty() {
-                !self.contains(x, y.saturating_add(1), z) && !self.contains(x, y.saturating_add(2), z)
+                !self.contains(x, y.saturating_add(1), z)
+                    && !self.contains(x, y.saturating_add(2), z)
             } else {
                 !self.roofed(real(x) + 0.5, real(z) + 0.5, real(y) + 1.0)
             };
@@ -138,7 +141,12 @@ impl World {
             self.slabs(cell, &mut near);
             // One place for each height, around all the parts that reach it.
             for (i, slab) in near.iter().enumerate() {
-                if slab.murky || near.iter().take(i).any(|s| !s.murky && s.hi[1] == slab.hi[1]) {
+                if slab.murky
+                    || near
+                        .iter()
+                        .take(i)
+                        .any(|s| !s.murky && s.hi[1] == slab.hi[1])
+                {
                     continue;
                 }
                 let mut rect = [slab.lo[0], slab.hi[0], slab.lo[2], slab.hi[2]];
@@ -151,7 +159,10 @@ impl World {
                     ];
                 }
                 let top = slab.hi[1];
-                let (x, z) = ((slab.lo[0] + slab.hi[0]) / 2.0, (slab.lo[2] + slab.hi[2]) / 2.0);
+                let (x, z) = (
+                    (slab.lo[0] + slab.hi[0]) / 2.0,
+                    (slab.lo[2] + slab.hi[2]) / 2.0,
+                );
                 if !self.roofed(x, z, top) {
                     found.push(Stand {
                         cell,
@@ -174,7 +185,12 @@ impl World {
             };
             found.push(Stand {
                 cell,
-                rect: [real(cell.0), real(cell.0) + 1.0, real(cell.2), real(cell.2) + 1.0],
+                rect: [
+                    real(cell.0),
+                    real(cell.0) + 1.0,
+                    real(cell.2),
+                    real(cell.2) + 1.0,
+                ],
                 top: real(cell.1),
                 feel: 0,
                 hold,

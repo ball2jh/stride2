@@ -4,9 +4,7 @@
 use crate::table::{at, Axis, Checked, Table};
 use crate::real::{real, whole, Functions, Real, INFINITY};
 use crate::course::Course;
-use crate::rules::{
-    gravity, vertical_speed, AIR_DRAG, FLY_RUN, FORWARD, HALF, LAUNCH_DRAG, STEP,
-};
+use crate::rules::{gravity, vertical_speed, AIR_DRAG, FLY_RUN, FORWARD, HALF, LAUNCH_DRAG, STEP};
 use crate::scene::{Hold, Stand};
 use crate::sets::Set;
 use crate::world::{Block, World};
@@ -309,7 +307,11 @@ fn graph(
                         let hauled = (*from != Hold::Floor || hold != Hold::Floor)
                             && near
                             && rise.abs() <= 1.3;
-                        let air = if rise > 1.25 && !spring { None } else { flight(rise) };
+                        let air = if rise > 1.25 && !spring {
+                            None
+                        } else {
+                            flight(rise)
+                        };
                         let ticks = match air {
                             _ if walk || step => (real(2.0) * middle).max(1.0),
                             _ if hauled => (real(5.0) * middle.hypot(rise)).max(1.0),
@@ -334,7 +336,10 @@ fn graph(
     }
     columns
         .into_iter()
-        .map(|(at, column)| (at, column.into_iter().map(|(y, cell, _)| (y, cell)).collect()))
+        .map(|(at, column)| (
+            at,
+            column.into_iter().map(|(y, cell, _)| (y, cell)).collect(),
+        ))
         .collect()
 }
 
@@ -525,7 +530,10 @@ impl Pace {
                     ));
                 }
             }
-            for (&f, feel) in flights.iter().flat_map(|f| world.feels.iter().map(move |o| (f, o))) {
+            for (&f, feel) in flights
+                .iter()
+                .flat_map(|f| world.feels.iter().map(move |o| (f, o)))
+            {
                 let launch = real(0.2) + FORWARD * feel.run;
                 let m = f.min(n);
                 let (mut carry, mut speed, mut a, mut b) = (

@@ -130,7 +130,13 @@ impl World {
             cost += real(2.0) + real(14.0) * stretch * stretch;
         }
         let center = |v: i32| real(v) + 0.5;
-        match self.passage(center(a.0), center(a.1), center(b.0), center(b.1), a.2.max(b.2)) {
+        match self.passage(
+            center(a.0),
+            center(a.1),
+            center(b.0),
+            center(b.1),
+            a.2.max(b.2),
+        ) {
             None => cost += WALL,
             // PACE counts every tick about twice.
             Some(lost) => cost += real(2.0) * lost,
@@ -146,7 +152,10 @@ impl Terrain {
         for stand in &course.stands {
             let (x, _, z) = stand.cell;
             let column = columns.entry((x, z)).or_insert_with(Vec::new);
-            if stand.cell == course.goal && stand.hold == Hold::Floor && stand.top == course.summit {
+            if stand.cell == course.goal
+                && stand.hold == Hold::Floor
+                && stand.top == course.summit
+            {
                 start = Some((x, z, column.len()));
             }
             column.push(Node {
@@ -232,7 +241,10 @@ impl Terrain {
                         + (PACE - 0.01) * real(dx.times(dx).plus(dz.times(dz))).sqrt()
                         + vertical(real(y), node.top);
                     if (dx != 0 || dz != 0)
-                        && course.world.passage(cx, cz, bx, bz, node.top.max(real(y))).is_none()
+                        && course
+                            .world
+                            .passage(cx, cz, bx, bz, node.top.max(real(y)))
+                            .is_none()
                     {
                         wall = WALL;
                         total += WALL;

@@ -57,12 +57,29 @@ Most of these are pinned in [findings.rt](engine/src/tests/findings.rt).
 - **Block shapes are few and orderly.** Of 1,311 blocks, 460 are always full
   cubes, 251 are never solid and 600 have another shape. Those come to 341
   distinct shapes of at most 15 boxes, with every edge on a multiple of 1/32 of
-  a block. Minecraft agreed on 378,180 ticks of random players among 316 of
-  them. The rest belong to blocks with their own grip, speed or bounce, like
-  beds.
+  a block. Counting grip, bounce, water and other effects too, there are 559
+  kinds. Minecraft agreed on 927,960 ticks of random players among them, and the
+  test noticed 23 of 25 rules broken on purpose. It missed a tie between two
+  supporting blocks and the last bit of air under a roofed water surface. Left
+  out are blocks that move, that shift with their position, like bamboo, or that
+  only a server can change.
 - **Empty space can hold a step.** A shape is a grid of cells, and stepping up
   tries the height of every grid line within 0.6, even one with nothing solid
   at it. Trying only the heights of solid boxes went wrong in random play.
+- **Sneaking keeps speed at an edge.** The game shortens the move but not the
+  speed, so a player can wait a tick at the edge and jump with the run-up it
+  had. One tick of it takes
+  [lip-bump](evaluation/challenges/jumps/technique/lip-bump.course) from 16 ticks
+  to 15, after long searches without sneaking had found nothing better. A bound
+  that leaves out a control is a bound on something else.
+- **Sneaking is faster at an angle.** Two keys together move a sneaking player
+  as fast as each would alone, along both axes, so 41% faster than one key.
+- **A bounce gives back about 70% of a fall** from five blocks onto slime, and a
+  bed about 40%. Air drag takes the rest.
+- **Soul sand and honey slow a player just above them.** The game looks half a
+  block below the feet, even in a jump.
+- **The game takes a tick to forget water.** A player who has just left it is
+  still pushed by a current of zero. All that changes is the sign of a zero.
 - **The live game follows the model exactly.** All 438 recorded routes, 43,871
   ticks, played in a real client on a real server without fall damage, had the
   same position, speed and ground bits on every tick.
@@ -70,6 +87,11 @@ Most of these are pinned in [findings.rt](engine/src/tests/findings.rt).
   back its own idea of the player's speed a tick or two late, mostly losing the
   sideways part. 40 recorded routes fall four blocks or more somewhere. With
   damage on, only 17 of them still reached the goal.
+- **Other blocks need a still world.** A live server lets water spread and drops
+  what is not held up, so the live test freezes everything but the player. Then
+  235 of 239 routes matched on every tick. Two others matched when played again.
+  Freezing in powder snow, which only the server knows, slows one more, and one
+  course never came up as written.
 - **The server echoes sprint.** It repeats the player's own sprint flag back a
   little late, and a stale one can switch sprint on or off for a moment. A
   held sprint key hides it. Seen on about one live run in fifty.
@@ -233,6 +255,11 @@ The code is on the local branch `study/cut`.
 - **A wall stop is an event, not a thin shape.** Written as limits, a set pressed
   flat against a wall made the solver give up early and allow a 0.66 block move.
   Fixing the place and speed on that tick inside the solver keeps it exact.
+- **It reaches past cubes.** On slabs, ice, slime and soul sand it closed five
+  courses: 34 of 34 ticks on fence tops, 14 on slab steps, 32 on a bed, 63 on
+  ice and 35 off slime. 160 random players over 7,089 ticks stayed inside. It
+  declines ladders, fluids and honey, and leaves out sneaking. That code is on
+  the local branch `study/bounds`.
 - **Touching is not standing.** A shape sliding along a wall can meet the goal
   block with no overlap at all. Compare such limits exactly, not within the
   solver's tolerance.
@@ -258,6 +285,18 @@ The code is on the local branch `study/cut`.
   keeping the rest, saved 36 of them in under a second. A route survives a
   small disturbance if there are a few free ticks before the next hard jump.
 
+- **Boxes of any size cost little.** Sets, terrain, time left and the clock all
+  took to boxes at any height with a feel of their own, without changing one
+  digit of 963 stone results. Ladders and water need moves of their own, and
+  only the guess has them. It solved 75 of 103 sections of real maps. The rest
+  looked impossible, with goals inside closed houses.
+- **Slow ground hides progress.** A player in berry bushes moves less than the
+  search can tell apart in a tick, and looked stuck. Longer runs as one choice
+  took the course from unsolved to 69 ticks.
+- **Give sneaking its own share.** Offered everywhere, it crowded out better
+  moves and took one neo from 28 ticks to 72. Tried alone once a route is known,
+  it cost nothing.
+
 Tried on the challenges and left out:
 
 | Idea | Result |
@@ -279,6 +318,9 @@ real game at 20 ticks a second, four at a time on 16 cores.
   offline planner also misses in a normal search.
 - **Replanning rides out damage.** On the 40 courses with painful falls, 38
   arrived with damage on, 16% over the best known.
+- **It climbs and swims too.** On ice, slime, ladders, water and three real maps,
+  24 of 24 courses reached the goal, but 60% over the best known. Short searches
+  are much weaker there than on stone.
 - **The first steps cost the most.** With the same total work, one long search
   before moving beat the pilot on 17 of 18 courses, by 7%. A longer look ahead
   cannot take back a wrong turn already made.

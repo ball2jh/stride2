@@ -1,7 +1,7 @@
 # linkcraft_mcpro_io 1
 # Real map section. The start block is 7190 24 -3130 in "linkcraft_mcpro_io".
 # Cut automatically, so it may not follow the intended path.
-# best 42 war90,war45,war,war81.620026,war135,war90,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj11.763011,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,war135,wr90,war0,war,war,war,war
+# best 39 war90,wr35.393177,war45,war81.27696,war135,war90,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war75.35245,war,war,war,wr45,war71.71755,war,war,war,war90,war,wr13.781791,wr,wr,wr,wr
 start 0 0 0
 goal -5 -13 7
 shape sandstone_slab[type=top,waterlogged=false] 0,8,16 0,8,0,16,16,16

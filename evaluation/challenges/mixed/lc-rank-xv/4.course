@@ -1,7 +1,7 @@
 # LC Rank XV 4
 # Real map section. The start block is 1214 95 -2255 in "LC Rank XV".
 # Cut automatically, so it may not follow the intended path.
-# best 80 wrj-118.29769,war-59.501457,war-102.08629,war-99.68475,war117.79066,war,war,war,war,war,war,war,wrj128.2021,war-152.17525,war,war,war,war,war,war,war,wrj-177.29346,war-145.24702,war,war,war,war,war,war,war,war,war,war,war,wrj-68.962494,war-131.14864,war,war,war,war,war,war,war,war,war,war,wrj-160.66727,war174.02132,war,war,war,war,war,war,war,war,war,war,wrj-180,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj,wr,wr,wr,wr,wr,wr,wr,wr,wr
+# best 60 wr125.83867,wr127.363014,wr129.7089,wr132.9621,wrj136.84247,wr143.09328,wr146.26297,wr150.3451,wr155.69548,wr162.79674,wr172.18843,sa-40.938423,wr-162.86815,warj-145.87172,wr-163.98973,wr-164.47769,wr-165.06732,wr-165.87805,wr-166.93959,wr-168.2733,wr-169.98167,wr-172.21904,sa-40.196682,wr-176.92863,sa313.34665,sa313.27682,warj195.5901,x0,x,sa309.21967,sa310.01205,sa311.09552,sa312.29364,wr-146.7642,wr177.74734,war225,war,war,wrj180,wr177.62636,wr177.6409,wr177.65756,wr177.67702,wr177.70016,wr177.72781,wr177.76125,wr177.8024,wr177.854,wr177.92125,wr178.01169,warj195.61945,wr178.35312,wr178.51355,wr178.73102,wr179.04333,wr179.54169,sa-44.49423,sa-42.206074,sa256.97125,war-45
 start 0 0 0
 goal -3 1 -18
 shape white_stained_glass_pane[east=true,north=false,south=false,waterlogged=false,west=false] 0,16 7,0,7,16,16,9

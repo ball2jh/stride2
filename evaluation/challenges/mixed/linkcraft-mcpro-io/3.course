@@ -1,7 +1,7 @@
 # linkcraft_mcpro_io 3
 # Real map section. The start block is 7401 62 -3212 in "linkcraft_mcpro_io".
 # Cut automatically, so it may not follow the intended path.
-# best 81 wrj3.7867005,war-36.922825,war,war,war,war,war,war,war,wrj-35.38722,war-60.13552,war,war,war,war,war,war,war,wrj-117.79566,war-5.963563,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj-68.01284,war-23.012838,war,war,war,war,war,war,war,war,war,war,war-6.884992,war,war,war,wrj-51.063198,war-6.0631967,war,war,war,war,war,war,war,wrj-50.76445,war-5.7644506,war,war,war,war,war,war,war,war,war,war,war-5.399947,war,war,war,war-45
+# best 77 wrj3.7867005,war-36.922825,war,war,war,war,war,war,war,wrj-35.38722,war-60.13552,war,war,war,war,war,war,war,wrj-76.3868,wr,wr,wr,wr,wr,wr,wr,wr,wrj-61.85348,war-16.853483,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj-53.69814,war-8.698139,war,war,war,war,war,war,war,wrj-44.13797,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,war-12.987134,war,war,war,war-45,war,war
 start 0 0 0
 goal 21 -4 13
 shape player_wall_head[facing=south,powered=false] 0,4,8,12,16 4,4,0,12,12,8 dam=no

@@ -10,8 +10,8 @@ Parkour is our first test bed. A one-tick delay or a small change in
 landing position can decide whether the next jump is possible. Small,
 repeatable courses let us isolate those effects, discover movement
 techniques and measure how close a route comes to the fastest possible
-time. The movement rules cover still blocks of any shape that grip like stone.
-The planner so far only thinks in full cubes.
+time. The model covers every still block in the game: any shape, ice, slime,
+honey, ladders, water, lava, webs and the rest.
 
 A discovery can be useful even before it makes the planner faster.
 For example, two wall impacts can leave a player at exactly the same
@@ -62,21 +62,24 @@ oak_slab 0 1 3
 ```
 
 The numbers are sixteenths of a block: the heights of the shape's grid lines,
-then each solid box from its lowest to its highest corner. `./stride shape
-oak_slab` prints the line Minecraft's own block gives. The player starts
+then each solid box from its lowest to its highest corner. Words after that say
+how the block differs from stone, like `grip=0.98`, `climb` or `water=source`.
+`./stride shape ice 'ladder[facing=north]'` prints the lines Minecraft's own
+blocks give. The player starts
 at rest on the center of the start block. Minimize the first tick grounded at
 the goal's top height with the footprint overlapping it.
 
 A mod may work the controls perfectly, but Minecraft's own movement code
 must move the player. The [movement rules](engine/src/movement.rt) allow any
-binary32 view angle and any set of direction, sprint and jump keys on each
-tick. Auto-jump and the sprint window are off, and sneaking is not modeled.
+binary32 view angle and any set of direction, sprint, jump and sneak keys on
+each tick. Auto-jump and the sprint window are off. The player wears nothing.
 
 A route lists the held keys for each tick, then a view angle in degrees
 (0 is south, 90 is west). Keys are `w`, `a`, `s`, `d`, `r` for sprint, `j`
-for jump, or `x` for none. Without a number the view keeps its last angle,
-initially 0. Release jump in the air. Replay prints the tick, the raw
-position and velocity bits, then ground, sprint, hard wall hit and goal flags.
+for jump, `c` for sneak, or `x` for none. Without a number the view keeps its
+last angle, initially 0. `/30` after it looks 30 degrees down, which steers a
+swimmer. Replay prints the tick, the raw position and velocity bits, then
+ground, sprint, hard wall hit and goal flags, and what else the game remembers.
 
 The [planner](engine/src/search.rt) prints each faster route as it finds it.
 `at` counts steps spent, about ten million a second. A step is one simulated
@@ -136,7 +139,8 @@ Minecraft, and gives the same answer every time.
 [Challenges](evaluation/challenges/README.md) are named parkour jumps, routing
 puzzles, sections of real parkour maps and natural terrain, each with the
 fastest known route. `./stride vanilla` replays every one in Minecraft's player
-code, and sends random players through cluttered worlds of every block shape. `./stride live --rate 100 --jobs 6` plays them in the whole game, a real
+code, and sends random players through cluttered worlds of every kind of block.
+`TRIALS=7 ./stride vanilla` tries seven times as many. `./stride live --rate 100 --jobs 6` plays them in the whole game, a real
 client joined to a real server, in about two minutes. It keeps its own copy of
 the game in `scratch/live` and needs gamescope and a JDK 25. The player starts
 standing still. Every tick must match the planner to the last bit.
@@ -151,8 +155,13 @@ those above it.
 | [real](engine/src/real.rt) | The number type, and casts that say what they do |
 | [rules](engine/src/rules.rt) | Scalar movement formulas, with proved rounding |
 | [shape](engine/src/shape.rt) | Slabs, stairs, fences and every other block shape |
+| [kind](engine/src/kind.rt) | What else a block does to a player |
 | [world](engine/src/world.rt) | Which cell holds what |
-| [movement](engine/src/movement.rt) | Player state, inputs, collision and one client tick |
+| [collide](engine/src/collide.rt) | Moving a box among blocks |
+| [fluid](engine/src/fluid.rt) | Depth and currents in water and lava |
+| [passing](engine/src/passing.rt) | Webs, bubbles and others that a player moves through |
+| [movement](engine/src/movement.rt) | Player state, inputs and one client tick |
+| [scene](engine/src/scene.rt) | The world as boxes and places to stand, for planning |
 | [course](engine/src/course.rt) | A world with a goal, and the course file format |
 | [table](engine/src/table.rt) | Look-ups and sums that are checked while running |
 | [reach](engine/src/reach.rt) | How far a fixed timing can carry a player |
@@ -164,10 +173,9 @@ those above it.
 
 A new movement rule changes `rules`, `world`, `movement` and `sets`, which
 restates movement for sets. A test follows random players to keep the two in
-step. A new planning idea changes only search. Shapes other than the full cube
-stop at `movement` for now. `sets`, `bounds` and the guides inside search still
-assume cubes, so on other shapes only the guess finds routes, and not good
-ones.
+step. A new planning idea changes only search. Sets of players keep out of
+ladders, water and webs, and never sneak. There only the guess finds the way.
+The [bounds](engine/BOUNDS.md) decline any world with more than stone cubes.
 
 [Findings](FINDINGS.md) lists what we have learned, including ideas that did
 not help.
