@@ -4,7 +4,7 @@
 //! effects, weather or world border.
 use crate::collide::{horizontal2, length2, Body, Stance};
 use crate::fluid::Wet;
-use crate::kind::{strength, Nature, Post, GRIP};
+use crate::kind::{strength, Feel, Nature, Post, GRIP};
 use crate::passing::Passage;
 use crate::real::{real, single, whole, Functions, Real, Single};
 use crate::rules::{
@@ -170,6 +170,11 @@ impl Player {
             hard_wall,
             memory: FRESH,
         }
+    }
+
+    /// In water or lava.
+    pub(crate) fn wades(self) -> bool {
+        self.memory.wet
     }
 
     /// Equal in everything but what only the game's own memory tells.
@@ -559,6 +564,23 @@ impl World {
             hard_wall: moved.hard_wall,
             memory,
         })
+    }
+
+    /// Whether a player is climbing or in a fluid, for planning.
+    pub(crate) fn hauls(&self, player: Player) -> bool {
+        let p = player.motion;
+        !self.odd.is_empty()
+            && (player.memory.wet || self.climbs([p.x, p.y, p.z]) || self.fluid(feet([p.x, p.y, p.z])).is_some())
+    }
+
+    /// How the floor under a grounded player feels, for planning.
+    pub(crate) fn stood_on(&self, player: Player) -> Feel {
+        if self.odd.is_empty() {
+            return Feel::STONE;
+        }
+        let p = player.motion;
+        let below = self.underfoot([p.x, p.y, p.z], player.memory.support, 0.5000010132789612);
+        self.special(below).map_or(Feel::STONE, |kind| kind.feel())
     }
 
     /// Whether a player could be here, inside nothing.

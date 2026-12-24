@@ -573,6 +573,10 @@ impl Clock {
 
     fn build(course: &Course, start: Player, ceiling: usize, limit: u64) -> Option<Self> {
         let world = &course.world;
+        // It only knows whole levels of stone.
+        if !world.odd.is_empty() {
+            return None;
+        }
         let goal = course.goal;
         let mut stands = world.standable();
         stands.push(goal);

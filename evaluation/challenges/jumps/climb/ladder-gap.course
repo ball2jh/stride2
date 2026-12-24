@@ -1,0 +1,9 @@
+# Climb: ladder gap
+# Jump to a ladder across a gap, then climb.
+# best 65 war45,war,war,war,wrj0,war45,war,war,war,war,war,war,war,wrj0,wrj,wrj,wrj,wrj,rj,rj,rj,rj,rj,rj,rj,rj,wrj,wrj135,wrj,wrj,wrj,rj0,rj,rj,rj,wrj-14.368515,wrj,wrj,wrj,wrj-90,wrj,wrj,wrj,wrj-135,wrj,wrj,wrj,wrj25.564957,wrj,wrj,wrj,war46.814823,war,wrj0,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
+start 0 0 0
+goal 0 5 7
+shape ladder[facing=north] 0,16 0,0,13,16,16,16 climb soft ladder=north dam=no
+fill 0 0 1 0 0 1
+fill 0 0 5 0 4 7
+ladder[facing=north] 0 0 4 0 5 4

@@ -1,0 +1,8 @@
+# Surface: bed
+# A bed gives back three quarters of a fall.
+# best 32 wrj26.77825,war30.115433,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj-1.9633743,war43.036625,war,war,war,war,war,war,war,war,war,war,war
+start 0 0 0
+goal 0 -3 9
+shape white_bed[facing=south,part=foot] 0,3,9 0,0,0,3,9,3 13,0,0,16,9,3 0,3,3,16,9,16 3,3,0,13,9,3 bounce=0.75
+fill 0 0 1 0 0 1
+white_bed[facing=south,part=foot] -1 -4 3 1 -4 5

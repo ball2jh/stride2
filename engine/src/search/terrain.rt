@@ -1,9 +1,11 @@
 //! Estimated travel cost to the goal around walls and across gaps. This only
 //! orders the search. Every candidate route still runs through the simulator.
-use crate::table::{Checked};
+use crate::table::{at, Checked};
 use crate::real::{real, whole, INFINITY, Real};
 use crate::course::Course;
 use crate::movement::State;
+use crate::rules::HEIGHT;
+use crate::scene::Hold;
 use crate::world::{Block, World};
 use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap};
@@ -22,11 +24,26 @@ fn charge(key: Real) -> Real {
     key - walls * WALL + CROSSING * walls
 }
 
+// Climbing a ladder or swimming, for each block moved, on the scale of PACE.
+const CLIMB: Real = 17.0;
+const SWIM: Real = 11.0;
+
+#[derive(Clone, Copy)]
+struct Node {
+    top: Real,
+    hold: Hold,
+    /// How much higher a bounce here can reach than a jump.
+    lift: Real,
+    cost: Real,
+}
+
+// A place to stand: its column, and its number there.
+type Spot = (i32, i32, usize);
+
 #[derive(Drop)]
 pub(crate) struct Terrain {
-    // Heights of standable blocks and their costs, by column.
-    columns: HashMap<(i32, i32), Vec<(i32, Real)>>,
-    nearest: RefCell<HashMap<Block, Option<(Block, Real)>>>,
+    columns: HashMap<(i32, i32), Vec<Node>>,
+    nearest: RefCell<HashMap<Block, Option<(Spot, Real)>>>,
 }
 
 fn vertical(from: Real, to: Real) -> Real {
@@ -34,47 +51,89 @@ fn vertical(from: Real, to: Real) -> Real {
 }
 
 impl World {
-    // Sample the line between two columns at body height.
-    fn blocked(&self, x0: Real, z0: Real, x1: Real, z1: Real, y: i32) -> bool {
+    // Sample the line between two columns for a body with its feet here. None
+    // if something is in the way, otherwise ticks lost in webs and the like.
+    fn passage(&self, x0: Real, z0: Real, x1: Real, z1: Real, feet: Real) -> Option<Real> {
         let (dx, dz) = (x1 - x0, z1 - z0);
         let n = whole::<i32>((real(2.0) * dx.abs().max(dz.abs())).ceil());
+        let y = whole::<i32>(feet.floor());
+        let mut slabs = Vec::new();
+        let mut lost = real(0.0);
         for i in 1..n {
             let t = real(i) / real(n);
-            let x = whole::<i32>((x0 + t * dx).floor());
-            let z = whole::<i32>((z0 + t * dz).floor());
-            if self.contains(x, y.plus(1), z) || self.contains(x, y.plus(2), z) {
-                return true;
+            let (px, pz) = (x0 + t * dx, z0 + t * dz);
+            let x = whole::<i32>(px.floor());
+            let z = whole::<i32>(pz.floor());
+            if self.odd.is_empty() {
+                if self.contains(x, y, z) || self.contains(x, y.plus(1), z) {
+                    return None;
+                }
+                continue;
+            }
+            slabs.clear();
+            for j in y.minus(1)..=y.plus(2) {
+                self.slabs((x, j, z), &mut slabs);
+            }
+            // A step is no obstacle.
+            let mut thick = real(0.0);
+            for s in &slabs {
+                if s.lo[1] < feet + HEIGHT && s.hi[1] > feet {
+                    thick = thick.max(s.thick);
+                }
+            }
+            lost += thick * 0.5;
+            if slabs.iter().any(|s| {
+                !s.murky
+                    && s.lo[1] < feet + HEIGHT - 1e-6
+                    && s.hi[1] > feet + 0.6
+                    && s.lo[0] <= px
+                    && px <= s.hi[0]
+                    && s.lo[2] <= pz
+                    && pz <= s.hi[2]
+            }) {
+                return None;
             }
         }
-        false
+        Some(lost)
     }
 
-    // A generous jump from one standing block to another.
-    fn hop(&self, a: Block, b: Block) -> Option<Real> {
+    // A generous move from one standing place to another.
+    fn hop(&self, a: (i32, i32, Node), b: (i32, i32, Node)) -> Option<Real> {
         let dx = real(a.0.minus(b.0));
-        let dz = real(a.2.minus(b.2));
-        let rise = b.1.minus(a.1);
+        let dz = real(a.1.minus(b.1));
+        let lift = a.2.lift;
+        let (a, b) = ((a.0, a.1, a.2.top, a.2.hold), (b.0, b.1, b.2.top, b.2.hold));
+        let rise = b.2 - a.2;
         let gx = (dx.abs() - 1.0).max(0.0);
         let gz = (dz.abs() - 1.0).max(0.0);
         let gap = (gx * gx + gz * gz).sqrt();
-        let limit: Real = if rise > 0 {
+        let length = (dx * dx + dz * dz).sqrt();
+        // Up a ladder or through water goes one block at a time.
+        if a.3 != Hold::Floor && length + rise.abs() <= 1.6 {
+            let water = a.3 == Hold::Water;
+            let along = if water { SWIM } else { CLIMB };
+            return Some(along * (length + rise.abs()).max(0.5));
+        }
+        let limit: Real = if a.3 == Hold::Water {
+            0.5
+        } else if rise > 0.0 {
             3.4
         } else {
-            real(4.3) + real(0.4) * -real(rise)
+            real(4.3) + real(0.4) * -rise
         };
-        if rise > 1 || gap > limit {
+        if rise > real(1.25) + lift || gap > limit {
             return None;
         }
-        let length = (dx * dx + dz * dz).sqrt();
-        let stretch = (length - 4.2 + real(0.4) * real(rise)).max(0.0);
-        let mut cost = PACE * length + vertical(real(a.1), real(b.1));
+        let stretch = (length - 4.2 + real(0.4) * rise).max(0.0);
+        let mut cost = PACE * length + vertical(a.2, b.2);
         if gap > 0.0 {
             cost += real(2.0) + real(14.0) * stretch * stretch;
         }
-        let y = a.1.max(b.1);
         let center = |v: i32| real(v) + 0.5;
-        if self.blocked(center(a.0), center(a.2), center(b.0), center(b.2), y) {
-            cost += WALL;
+        match self.passage(center(a.0), center(a.1), center(b.0), center(b.1), a.2.max(b.2)) {
+            None => cost += WALL,
+            // PACE counts every tick about twice.
+            Some(lost) => cost += real(2.0) * lost,
         }
         Some(cost)
     }
@@ -82,49 +141,46 @@ impl World {
 
 impl Terrain {
     pub(crate) fn new(course: &Course) -> Self {
-        let mut columns = HashMap::new();
-        for &(x, y, z) in &course.world.blocks {
-            if !course.world.contains(x, y.plus(1), z) && !course.world.contains(x, y.plus(2), z) {
-                columns
-                    .entry((x, z))
-                    .or_insert_with(Vec::new)
-                    .push((y, INFINITY));
+        let mut columns: HashMap<(i32, i32), Vec<Node>> = HashMap::new();
+        let mut start = None;
+        for stand in &course.stands {
+            let (x, _, z) = stand.cell;
+            let column = columns.entry((x, z)).or_insert_with(Vec::new);
+            if stand.cell == course.goal && stand.hold == Hold::Floor && stand.top == course.summit {
+                start = Some((x, z, column.len()));
             }
+            column.push(Node {
+                top: stand.top,
+                hold: stand.hold,
+                lift: real(5.0) * course.world.feels[at(stand.feel as usize)].bounce,
+                cost: INFINITY,
+            });
         }
         let mut queue = BTreeSet::new();
-        let mut open = |columns: &mut HashMap<(i32, i32), Vec<(i32, Real)>>, b: Block, cost: Real| {
-            let Some(column) = columns.get_mut(&(b.0, b.2)) else {
-                return
-            };
-            for (y, old) in column.iter_mut() {
-                if *y == b.1 && cost < *old {
-                    *old = cost;
-                    queue.insert((whole::<u64>(real(1000.0) * cost), b));
-                    return;
-                }
-            }
-        };
-        open(&mut columns, course.goal, 0.0);
-        drop(open);
-        while let Some((key, b)) = queue.pop_first() {
-            let cost = columns[&(b.0, b.2)].iter().find(|c| c.0 == b.1).unwrap().1;
+        if let Some((x, z, n)) = start {
+            columns.get_mut(&(x, z)).unwrap()[at(n)].cost = 0.0;
+            queue.insert((0u64, (x, z, n)));
+        }
+        while let Some((key, spot)) = queue.pop_first() {
+            let b = (spot.0, spot.1, columns[&(spot.0, spot.1)][at(spot.2)]);
+            let cost = b.2.cost;
             if key != whole::<u64>(real(1000.0) * cost) {
                 continue;
             }
             for dx in -REACH..=REACH {
                 for dz in -REACH..=REACH {
-                    let Some(column) = columns.get_mut(&(b.0.plus(dx), b.2.plus(dz))) else {
+                    let (x, z) = (b.0.plus(dx), b.1.plus(dz));
+                    let Some(column) = columns.get_mut(&(x, z)) else {
                         continue;
                     };
-                    for (y, old) in column.iter_mut() {
-                        let a = (b.0.plus(dx), *y, b.2.plus(dz));
-                        if a == b || cost >= *old {
+                    for (n, node) in column.iter_mut().enumerate() {
+                        if (x, z, n) == spot || cost >= node.cost {
                             continue;
                         }
-                        if let Some(step) = course.world.hop(a, b) {
-                            if cost + step < *old {
-                                *old = cost + step;
-                                queue.insert((whole::<u64>(real(1000.0) * *old), a));
+                        if let Some(step) = course.world.hop((x, z, *node), b) {
+                            if cost + step < node.cost {
+                                node.cost = cost + step;
+                                queue.insert((whole::<u64>(real(1000.0) * node.cost), (x, z, n)));
                             }
                         }
                     }
@@ -132,14 +188,14 @@ impl Terrain {
             }
         }
         // Drops beyond the hop radius still deserve a rough estimate.
-        let (gx, gy, gz) = course.goal;
+        let (gx, _, gz) = course.goal;
         for (&(x, z), column) in columns.iter_mut() {
-            for (y, cost) in column.iter_mut() {
-                if *cost == INFINITY {
+            for node in column.iter_mut() {
+                if node.cost == INFINITY {
                     let (dx, dz) = (real(x.minus(gx)), real(z.minus(gz)));
-                    *cost = STRANDED
+                    node.cost = STRANDED
                         + PACE * (dx * dx + dz * dz).sqrt()
-                        + vertical(real(*y), real(gy));
+                        + vertical(node.top, course.summit);
                 }
             }
         }
@@ -149,16 +205,12 @@ impl Terrain {
         }
     }
 
-    fn cost(&self, b: Block) -> Real {
-        self.columns[&(b.0, b.2)]
-            .iter()
-            .find(|c| c.0 == b.1)
-            .unwrap()
-            .1
+    fn node(&self, spot: Spot) -> Node {
+        self.columns[&(spot.0, spot.1)][at(spot.2)]
     }
 
-    // The best standing block to head for from this cell.
-    fn choose(&self, course: &Course, cell: Block) -> Option<(Block, Real)> {
+    // The best standing place to head for from this cell.
+    fn choose(&self, course: &Course, cell: Block) -> Option<(Spot, Real)> {
         let (x, y, z) = cell;
         let (cx, cz) = (real(x) + 0.5, real(z) + 0.5);
         let mut best = None;
@@ -168,26 +220,26 @@ impl Terrain {
                 let Some(column) = self.columns.get(&(x.plus(dx), z.plus(dz))) else {
                     continue;
                 };
-                for &(top, cost) in column {
+                for (n, node) in column.iter().enumerate() {
                     // The feet are inside cell y, so a landing is lower.
-                    if top >= y.plus(1) {
+                    if node.top > real(y) + 1.0 {
                         continue;
                     }
                     let (bx, bz) = (cx + real(dx), cz + real(dz));
                     // Break ties toward the farther block for a smooth slope.
                     let mut wall: Real = 0.0;
-                    let mut total = cost
+                    let mut total = node.cost
                         + (PACE - 0.01) * real(dx.times(dx).plus(dz.times(dz))).sqrt()
-                        + vertical(real(y), real(top.plus(1)));
+                        + vertical(real(y), node.top);
                     if (dx != 0 || dz != 0)
-                        && course.world.blocked(cx, cz, bx, bz, top.max(y.minus(1)))
+                        && course.world.passage(cx, cz, bx, bz, node.top.max(real(y))).is_none()
                     {
                         wall = WALL;
                         total += WALL;
                     }
                     if total < least {
                         least = total;
-                        best = Some(((x.plus(dx), top, z.plus(dz)), wall));
+                        best = Some(((x.plus(dx), z.plus(dz), n), wall));
                     }
                 }
             }
@@ -214,12 +266,15 @@ impl Terrain {
                 b
             }
         };
-        let (b, base) = match target {
-            Some((b, wall)) => (b, charge(self.cost(b) + wall)),
-            None => (course.goal, STRANDED),
+        let (bx, bz, top, base) = match target {
+            Some((spot, wall)) => {
+                let node = self.node(spot);
+                (spot.0, spot.1, node.top, charge(node.cost + wall))
+            }
+            None => (course.goal.0, course.goal.2, course.summit, STRANDED),
         };
-        let dx = real(b.0) + 0.5 - x;
-        let dz = real(b.2) + 0.5 - z;
-        base + PACE * (dx * dx + dz * dz).sqrt() + vertical(p.y, real(b.1) + 1.0)
+        let dx = real(bx) + 0.5 - x;
+        let dz = real(bz) + 0.5 - z;
+        base + PACE * (dx * dx + dz * dz).sqrt() + vertical(p.y, top)
     }
 }

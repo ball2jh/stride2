@@ -1,8 +1,8 @@
 # Shape: mixed
 # Farmland, a chest, a carpet, a wall and a lantern on the way up.
-# best unknown
+# best 40 war45,war,war,war,war,wrj18.179302,war19.233355,war,war,war,war,war,war,war,war,war,war,wrj0.40215,war45.40215,war,war,war,war,war,war,war,war,war,war45,war,wrj-17.347937,war151.00201,war45,war,wr11.207573,wr12.350602,wr13.172596,wr13.78432,wrj1.1664424,war-147.45732
 start 0 0 0
-goal 0 2 13
+goal 0 1 13
 shape farmland 0,15 0,0,0,16,15,16
 shape chest 0,14 1,0,1,15,14,15
 shape white_carpet 0,1 0,0,0,16,1,16 dam=no
@@ -12,5 +12,5 @@ farmland 0 0 1 0 0 2
 chest 0 0 5
 stone 1 0 8
 white_carpet 1 1 8
-stone_brick_wall 0 1 10
-lantern 0 2 11
+stone_brick_wall 0 0 10
+lantern 0 1 11

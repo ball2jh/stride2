@@ -1,0 +1,9 @@
+# Water: bubble lift
+# Bubbles carry a player up a shaft.
+# best 31 wrj,wr,wr,wr,wr,wr,wr,wrj-180,wrj,wrj,wrj,wr/-78.82482,wr,wr,wr,wr0/-40,wr,wr,wr,wr/40,wr,war45/0,war,war,war,war,war,war,war,war,war
+start 0 0 0
+goal 0 8 4
+shape bubble_column[drag=false] - water=source pool bubbles=up
+fill 0 0 1 0 0 2
+fill 0 0 3 0 8 3
+bubble_column[drag=false] 0 1 2 0 8 2

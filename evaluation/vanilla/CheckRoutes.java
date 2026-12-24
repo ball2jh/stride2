@@ -123,6 +123,7 @@ final class CheckRoutes {
                 }
             }
         }
+        if (random.nextInt(6) == 0) hatches(random, blocks);
         var world = JumpWorld.of(blocks);
         // Some shapes stick out into the start.
         if (!world.noCollision(world.spawn())) return 0;
@@ -131,6 +132,19 @@ final class CheckRoutes {
         int ticks = compare(binary, file, world, goal, wander(world, random), false);
         Files.delete(file);
         return ticks;
+    }
+
+    // Ladders with an open trapdoor on top, which may face the same way.
+    private static void hatches(Random random, List<Geometry.Block> blocks) throws Exception {
+        for (int i = 0; i < 12; i++) {
+            int x = random.nextInt(-2, 3), z = random.nextInt(-2, 3);
+            if (x == 0 && z == 0) continue;
+            blocks.removeIf(b -> b.x() == x && b.z() == z && b.y() > 0);
+            var ways = List.of("north", "east", "south", "west");
+            String way = ways.get(random.nextInt(4)), other = random.nextInt(4) == 0 ? ways.get(random.nextInt(4)) : way;
+            blocks.add(new Geometry.Block(x, 1, z, Geometry.parse("ladder[facing=" + way + "]")));
+            blocks.add(new Geometry.Block(x, 2, z, Geometry.parse("oak_trapdoor[open=true,facing=" + other + "]")));
+        }
     }
 
     // Every legal key set, mostly in motion and often into walls. Hold some

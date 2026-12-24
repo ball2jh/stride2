@@ -1,0 +1,9 @@
+# Surface: honey hop
+# Honey halves a jump. Leave it before jumping.
+# best 45 war,war,war,war90,war0,war45,wrj11.313646,war56.313644,war,war,war,war,war,war,war,war,war,war,war45,warj,war,war,war,war,war,war,war,war,war,war,war,war90,war-45,wrj0,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
+start 0 0 0
+goal 0 0 12
+shape honey_block 0,15 1,0,1,15,15,15 pace=0.4 spring=0.5 honey sides=neswd
+honey_block 0 0 1 0 0 2
+stone 0 0 5
+honey_block 0 0 8

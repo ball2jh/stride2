@@ -1,6 +1,6 @@
 # Shape: slab steps
 # Climb half a block at a time without jumping.
-# best 20 wrj,war45,wrj0,war45,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,war,war,war
+# best 14 war45,wrj-0.0000000000000035083546,war45,wrj-0.0000000000000035083546,war45,wrj-0.0000000000000035083546,war45,wrj-0.0000000000000035083546,war45,wrj-0.0000000000000035083546,war45,wrj-0.0000000000000035083546,war45,war
 start 0 0 0
 goal 0 3 7
 shape oak_slab 0,8,16 0,0,0,16,8,16

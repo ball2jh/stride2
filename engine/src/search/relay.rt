@@ -7,7 +7,7 @@ use crate::table::{at, Checked};
 use crate::real::{real, whole, Functions, INFINITY, Real};
 use crate::course::Course;
 use crate::movement::{Input, Player};
-use crate::rules::spans;
+use crate::rules::{spans, HALF};
 use crate::world::{Block, World};
 
 // Blocks around the stretch that a detour may use.
@@ -32,6 +32,9 @@ fn under(world: &World, player: Player) -> Option<Block> {
     if !p.grounded {
         return None;
     }
+    if !world.odd.is_empty() {
+        return ledge(world, player);
+    }
     let y = whole::<i32>(p.y.round()).minus(1);
     let mut best = None;
     let mut least = INFINITY;
@@ -42,6 +45,38 @@ fn under(world: &World, player: Player) -> Option<Block> {
             if over && far < least && world.contains(x, y, z) && p.y == real(y) + 1.0 {
                 least = far;
                 best = Some((x, y, z));
+            }
+        }
+    }
+    best
+}
+
+// The same among blocks of any shape.
+fn ledge(world: &World, player: Player) -> Option<Block> {
+    let p = player.motion;
+    let mut best = None;
+    let mut least = INFINITY;
+    let mut slabs = Vec::new();
+    let y = whole::<i32>(p.y.ceil()).minus(1);
+    for x in whole::<i32>((p.x - 0.31).floor())..=whole::<i32>((p.x + 0.31).floor()) {
+        for z in whole::<i32>((p.z - 0.31).floor())..=whole::<i32>((p.z + 0.31).floor()) {
+            // A fence reaches out of its cell.
+            for y in [y, y.minus(1)] {
+                slabs.clear();
+                world.slabs((x, y, z), &mut slabs);
+                let far = (real(x) + 0.5 - p.x).hypot(real(z) + 0.5 - p.z);
+                let holds = slabs.iter().any(|s| {
+                    !s.murky
+                        && s.hi[1] == p.y
+                        && s.lo[0] < p.x + HALF
+                        && s.hi[0] > p.x - HALF
+                        && s.lo[2] < p.z + HALF
+                        && s.hi[2] > p.z - HALF
+                });
+                if holds && far < least {
+                    least = far;
+                    best = Some((x, y, z));
+                }
             }
         }
     }
@@ -68,10 +103,10 @@ fn nearby(course: &Course, path: &[Player], goal: Block) -> Course {
             && y > low[1] - BELOW
             && y < high[1] + ABOVE
     };
-    Course::new(
-        World::new(course.world.blocks.iter().filter(within).copied().collect()),
-        goal,
-    )
+    let world = &course.world;
+    let blocks = world.blocks.iter().filter(within).copied().collect();
+    let odd = world.odd.iter().filter(|b| within(&&b.0)).copied().collect();
+    Course::new(World::with(blocks, odd, world.kinds.clone()), goal)
 }
 
 /// One run along `route` with stretches of about `length` ticks. Returns a

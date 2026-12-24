@@ -1,0 +1,8 @@
+# Climb: ladder
+# Straight up a wall by ladder.
+# best 64 wrj,wrj,rj,rj,rj,rj,wrj,rj,rj,rj,rj,rj,rj,rj,rj,rj,rj,rj,rj,rj,rj,rj,rj,wrj,wrj,wrj90,wrj,wrj,wrj,wrj-135,wrj,wrj,wrj,wrj45,wrj,wrj,wrj,wrj-68.06243,wrj,wrj,wrj,wrj-135,wrj,wrj,wrj,wrj-7.633009,wrj,wrj,wrj,war45,war,war,wrj44.930458,war19.215263,war,war,war,war,war,war,war,war,war,war
+start 0 0 0
+goal 0 6 3
+shape ladder[facing=north] 0,16 0,0,13,16,16,16 climb soft ladder=north dam=no
+fill 0 0 1 0 5 3
+ladder[facing=north] 0 1 0 0 6 0

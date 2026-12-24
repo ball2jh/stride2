@@ -1,0 +1,8 @@
+# Surface: ice run
+# A long strip of ice. Speed builds up slowly and is hard to turn.
+# best 63 war44.23868,war44.238754,war44.238846,wrj-0.7610073,war44.239506,war44.239433,war44.239357,war44.239277,war44.239197,war44.23927,war44.23918,war44.239254,war44.239166,war44.239243,war44.239147,wrj-0.7607727,war44.238068,war44.238132,war44.238205,war44.238285,war44.238373,war44.238464,war44.238636,war44.23875,war44.238873,war44.239006,war44.239155,wrj-22.200676,war22.799324,war,war,war,war,war,war,war,war,war,war,wrj-27.19253,war17.80747,war,war,war,war,war,war,war,war,war,war,wrj-34.053997,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
+start 0 0 0
+goal 6 0 24
+shape ice 0,16 0,0,0,16,16,16 grip=0.98 sides=d
+ice -1 0 1 1 0 16
+stone 3 0 20

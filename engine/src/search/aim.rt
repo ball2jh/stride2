@@ -9,7 +9,9 @@
 use crate::real::{real, single, Functions, Real};
 use crate::course::Course;
 use crate::movement::{Input, Keys, Player, State};
-use crate::rules::{gravity, AIR_DRAG, LAUNCH_DRAG, RUN, FORWARD, FLY_RUN, DIAGONAL};
+use crate::kind::Feel;
+use crate::rules::{gravity, AIR_DRAG, FORWARD, FLY_RUN, DIAGONAL};
+use crate::scene::{Hold, Stand};
 
 #[derive(Clone, Copy)]
 pub(super) struct Aim {
@@ -18,6 +20,8 @@ pub(super) struct Aim {
     pub then: Input,
     /// Fly to the landing. Otherwise a jump ends right after takeoff.
     pub committed: bool,
+    /// Keep running on the ground for this many ticks before thinking again.
+    pub run: usize,
 }
 
 // Forward and sprint, with left and jump optional.
@@ -42,6 +46,7 @@ fn hold(yaw: Real, left: bool, jump: bool) -> Aim {
         first: sprint(yaw, left, jump),
         then: sprint(yaw, left, false),
         committed: false,
+        run: 0,
     }
 }
 
@@ -50,33 +55,35 @@ fn jump(yaw: Real, air: Real, left: bool) -> Aim {
         first: sprint(yaw, false, true),
         then: sprint(air, left, false),
         committed: true,
+        run: 0,
     }
 }
 
-// Immediately before the twelfth move, the footprint must already
-// overlap the floor. Without clipping or resets, the first eleven moves
+// Immediately before the last move, the twelfth on level ground, the footprint
+// must already overlap the floor. Without clipping or resets, the moves before
 // displace us by beta * incoming_velocity + a * launch_unit + b * air_unit.
 // The two freely chosen directions trace an annulus about the shifted origin.
-fn flight() -> (Real, Real, Real) {
+fn flight(feel: Feel, moves: usize) -> (Real, Real, Real) {
     let mut sum: Real = 0.0;
     let mut air: Real = 0.0;
-    for _ in 0..10 {
+    for _ in 2..moves {
         sum = real(1.0) + AIR_DRAG * sum;
         air += sum;
     }
-    let beta = real(1.0) + LAUNCH_DRAG * sum;
+    let beta = real(1.0) + feel.drag * sum;
     (
         beta,
-        beta * (real(0.2) + RUN * FORWARD),
+        beta * (real(0.2) + feel.run * FORWARD),
         air * FLY_RUN * DIAGONAL * real(2.0).sqrt(),
     )
 }
 
-fn landing(aims: &mut Vec<Aim>, x: Real, z: Real, a: Real, b: Real) {
+// `half` is how far from the middle of the target a player may stand.
+fn landing(aims: &mut Vec<Aim>, x: Real, z: Real, half: [Real; 2], a: Real, b: Real) {
     // Aim just inside the nearest corner/edge first. This also gives a
     // useful constant heading when a small lateral miss prevents landing.
-    let near_x = x - x.clamp(-0.7999, 0.7999);
-    let near_z = z - z.clamp(-0.7999, 0.7999);
+    let near_x = x - x.clamp(-half[0], half[0]);
+    let near_z = z - z.clamp(-half[1], half[1]);
     let d = (near_x * near_x + near_z * near_z).sqrt();
     if d > a + b + 0.04 {
         return;
@@ -111,7 +118,7 @@ fn landing(aims: &mut Vec<Aim>, x: Real, z: Real, a: Real, b: Real) {
 
 // Already in the air. Hold one heading and come down on a block at any height.
 // The footprint must overlap it before the move that reaches its top.
-fn descent(aims: &mut Vec<Aim>, p: State, x: Real, top: Real, z: Real) {
+fn descent(aims: &mut Vec<Aim>, p: State, x: Real, top: Real, z: Real, half: [Real; 2]) {
     let (mut y, mut vy) = (p.y, p.vy);
     let (mut carry, mut pull, mut sum) = (real(0.0), real(0.0), real(0.0));
     // Falls beyond this many ticks have time for another decision.
@@ -125,14 +132,14 @@ fn descent(aims: &mut Vec<Aim>, p: State, x: Real, top: Real, z: Real) {
             let dz = z - p.z - carry * p.vz;
             // Head for the center or the nearest edge. Full thrust covers a
             // fixed distance, so accept only a heading that really lands.
-            let near = |v: Real| v - v.clamp(-0.7999, 0.7999);
-            for (ax, az) in [(dx, dz), (near(dx), near(dz))] {
+            let near = |v: Real, half: Real| v - v.clamp(-half, half);
+            for (ax, az) in [(dx, dz), (near(dx, half[0]), near(dz, half[1]))] {
                 let length = (ax * ax + az * az).sqrt();
                 if length < 0.001 {
                     continue;
                 }
                 let (ux, uz) = (ax / length, az / length);
-                if (dx - pull * ux).abs() < 0.8 && (dz - pull * uz).abs() < 0.8 {
+                if (dx - pull * ux).abs() < half[0] + 0.0001 && (dz - pull * uz).abs() < half[1] + 0.0001 {
                     let yaw = -ux.atan2(uz).to_degrees();
                     aims.push(hold(yaw + 45.0, true, false));
                 }
@@ -147,32 +154,140 @@ fn descent(aims: &mut Vec<Aim>, p: State, x: Real, top: Real, z: Real) {
     }
 }
 
+// The move of a jump that lands this far up, from takeoff on this floor.
+fn moves(feel: Feel, rise: Real) -> Option<usize> {
+    let (mut y, mut vy) = (real(0.0), feel.jump);
+    for n in 1..60 {
+        let before = y;
+        y += vy;
+        if vy < 0.0 && y < rise && rise <= before + 1e-9 {
+            return Some(n);
+        }
+        vy = gravity(vy);
+    }
+    None
+}
+
+// How far from a stand's middle a player may be, and that middle.
+fn target(stand: &Stand) -> ([Real; 2], Real, Real) {
+    let [a, b, c, d] = stand.rect;
+    (
+        [(b - a) / 2.0 + 0.2999, (d - c) / 2.0 + 0.2999],
+        (a + b) / 2.0,
+        (c + d) / 2.0,
+    )
+}
+
+// Ways to move on a ladder or in a fluid. Jump climbs or swims up, and nothing
+// or sneaking goes down.
+fn haul(aims: &mut Vec<Aim>, course: &Course, player: Player, wet: bool) {
+    let p = player.motion;
+    let mut turns: Vec<Real> = (0..8).map(|k| real(k) * 45.0).collect();
+    let mut tilts = vec![real(0.0), -40.0, 40.0];
+    for stand in &course.stands {
+        let (_, x, z) = target(stand);
+        let (dx, dy, dz) = (x - p.x, stand.top - p.y, z - p.z);
+        let far = (dx * dx + dz * dz).sqrt();
+        if far < 5.0 && far > 0.3 && dy.abs() < 5.0 {
+            let turn = -dx.atan2(dz).to_degrees();
+            if turns.len() < 24 && !turns.iter().any(|t| (*t - turn).abs() < 4.0) {
+                turns.push(turn);
+            }
+            let tilt = -dy.atan2(far).to_degrees();
+            if tilts.len() < 6 && !tilts.iter().any(|t| (*t - tilt).abs() < 8.0) {
+                tilts.push(tilt);
+            }
+        }
+    }
+    let mut push = |yaw: Real, tilt: Real, keys: Keys| {
+        let wrapped = (yaw + 180.0).rem_euclid(360.0) - 180.0;
+        let input = Input {
+            yaw: single(wrapped),
+            pitch: single(tilt.clamp(-90.0, 90.0)),
+            keys,
+        };
+        aims.push(Aim {
+            first: input,
+            then: input,
+            committed: true,
+            run: 0,
+        });
+    };
+    let keys = |jump: bool, sneak: bool| Keys {
+        ahead: 1,
+        strafe: 0,
+        sprint: true,
+        jump,
+        sneak,
+    };
+    for &yaw in &turns {
+        push(yaw, 0.0, keys(true, false));
+        push(yaw, 0.0, keys(false, false));
+        if wet {
+            for &tilt in &tilts {
+                push(yaw, tilt, keys(false, false));
+            }
+        }
+    }
+    push(0.0, 0.0, Keys { ahead: 0, ..keys(true, false) });
+    push(0.0, 0.0, Keys { ahead: 0, ..keys(false, true) });
+}
+
 pub(super) fn choices(course: &Course, player: Player, probe: bool) -> Vec<Aim> {
     let mut aims = Vec::new();
     let p = player.motion;
+    let world = &course.world;
+    if world.hauls(player) {
+        haul(&mut aims, course, player, player.wades());
+        if !p.grounded {
+            return aims;
+        }
+    }
     let (gx, _, gz) = course.goal;
     let dx = real(gx) + 0.5 - p.x;
     let dz = real(gz) + 0.5 - p.z;
     let yaw = -dx.atan2(dz).to_degrees();
     if p.grounded {
-        let (beta, a, b) = flight();
+        const WHOLE: [Real; 2] = [0.7999, 0.7999];
+        let feel = world.stood_on(player);
+        let (beta, a, b) = flight(feel, 12);
         let cx = p.x + beta * p.vx;
         let cz = p.z + beta * p.vz;
-        if real(course.goal.1) + 1.0 == p.y {
-            landing(&mut aims, real(gx) + 0.5 - cx, real(gz) + 0.5 - cz, a, b);
+        let odd = !world.odd.is_empty();
+        if odd {
+            for stand in course.stands.iter().filter(|s| s.hold == Hold::Floor) {
+                let Some(n) = moves(feel, stand.top - p.y) else {
+                    continue;
+                };
+                let (half, x, z) = target(stand);
+                if n < 3 || (x - p.x).hypot(z - p.z) > 12.0 {
+                    continue;
+                }
+                let (beta, a, b) = flight(feel, n);
+                landing(&mut aims, x - p.x - beta * p.vx, z - p.z - beta * p.vz, half, a, b);
+            }
+        } else if course.summit == p.y {
+            landing(&mut aims, real(gx) + 0.5 - cx, real(gz) + 0.5 - cz, WHOLE, a, b);
         }
         aims.push(jump(yaw, yaw + 45.0, true));
-        for &(x, y, z) in &course.world.blocks {
-            if real(y) + 1.0 == p.y && (x, y, z) != course.goal {
-                landing(&mut aims, real(x) + 0.5 - cx, real(z) + 0.5 - cz, a, b);
+        for &(x, y, z) in &world.blocks {
+            if !odd && real(y) + 1.0 == p.y && (x, y, z) != course.goal {
+                landing(&mut aims, real(x) + 0.5 - cx, real(z) + 0.5 - cz, WHOLE, a, b);
             }
         }
     }
-    if !p.grounded {
-        for &(x, y, z) in &course.world.blocks {
+    // A bounce leaves the ground by itself.
+    if !p.grounded || p.vy > 0.0 {
+        for &(x, y, z) in &world.blocks {
             let (x, z) = (real(x) + 0.5, real(z) + 0.5);
             if (x - p.x).abs() < 8.0 && (z - p.z).abs() < 8.0 {
-                descent(&mut aims, p, x, real(y) + 1.0, z);
+                descent(&mut aims, p, x, real(y) + 1.0, z, [0.7999, 0.7999]);
+            }
+        }
+        for stand in course.stands.iter().filter(|s| !world.contains(s.cell.0, s.cell.1, s.cell.2)) {
+            let (half, x, z) = target(stand);
+            if (x - p.x).abs() < 8.0 && (z - p.z).abs() < 8.0 {
+                descent(&mut aims, p, x, stand.top, z, half);
             }
         }
     }
@@ -180,6 +295,15 @@ pub(super) fn choices(course: &Course, player: Player, probe: bool) -> Vec<Aim> 
         return aims;
     }
     aims.push(hold(yaw, false, false));
+    if p.grounded && !world.odd.is_empty() {
+        // Slow ground takes many ticks to cross, all much alike.
+        for run in [4, 12] {
+            aims.push(Aim { run, ..hold(yaw + 45.0, true, false) });
+            for k in 0..8 {
+                aims.push(Aim { run, ..hold(real(k) * 45.0, true, false) });
+            }
+        }
+    }
     // Preserve the event planner's run-ups and separate takeoff decisions.
     // Coarse targets here must obey the same steering rules as every other aim.
     for code in 0..if p.grounded { 32 } else { 16 } {
@@ -190,15 +314,15 @@ pub(super) fn choices(course: &Course, player: Player, probe: bool) -> Vec<Aim> 
 
 #[cfg(test)]
 mod tests {
-    use super::{flight, landing};
+    use super::{flight, landing, Feel};
     use crate::table::Checked;
     use crate::real::{real, Functions, Real};
 
     #[test]
     fn both_bends_reach_the_requested_center() {
-        let (_, a, b) = flight();
+        let (_, a, b) = flight(Feel::STONE, 12);
         let mut aims = Vec::new();
-        landing(&mut aims, 1.0, -2.0, a, b);
+        landing(&mut aims, 1.0, -2.0, [0.7999, 0.7999], a, b);
         let mut bends = 0usize;
         for aim in aims {
             if aim.then.keys.strafe == 0 {

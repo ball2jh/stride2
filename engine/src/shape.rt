@@ -16,7 +16,7 @@ pub(crate) struct Part {
     pub hi: Vector,
 }
 
-#[derive(Drop)]
+#[derive(Drop, Clone)]
 pub struct Shape {
     pub(crate) parts: Vec<Part>,
     pub(crate) lines: Vec<Real>,

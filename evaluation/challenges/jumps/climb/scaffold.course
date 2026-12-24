@@ -1,0 +1,8 @@
+# Climb: scaffolding
+# Climb inside a tower of scaffolding and step off its top.
+# best 38 wrj,wr,wr,wr,wr,wr,wr,wr-180,wr,wrj0,wrj-180,wrj,wrj,wrj,wr45,wr,wr,wr,warj-90,wrj90,wrj,wrj,wrj,wr0,wr,wr,wr,wr-0.9915383,wr-1.3697647,wrj0,wr,wr,wr,wr,wr,wr,wr,wr
+start 0 0 0
+goal 0 4 5
+shape scaffolding 0,2,4,6,8,10,12,14,16 0,0,0,2,16,2 0,0,14,2,16,16 14,0,0,16,16,2 14,0,14,16,16,16 0,14,2,16,16,14 2,14,0,14,16,2 2,14,14,14,16,16 climb soft scaffold dam=no
+fill 0 0 1 0 0 1
+scaffolding 0 1 2 0 4 2

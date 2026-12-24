@@ -1,0 +1,7 @@
+# Surface: slime floor
+# Slime drags at your feet. Bouncing keeps more speed than running.
+# best 46 war45,wrj0,war45,war,war,war,war,war,war,war,war,war,war,wrj0,war45,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,wr0,wr,wr,wr,wr,wr,wr,wr,wr,wr
+start 0 0 0
+goal 0 0 14
+shape slime_block 0,16 0,0,0,16,16,16 grip=0.8 bounce=1.0 slime
+slime_block -1 0 1 1 0 12

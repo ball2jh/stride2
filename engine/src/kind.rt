@@ -4,7 +4,7 @@ use crate::real::{real, Real, Single};
 use crate::rules::{FLY_RUN, FLY_WALK, JUMP, LAUNCH_DRAG, RUN, WALK};
 use crate::shape::{Part, Shape};
 
-#[derive(Drop)]
+#[derive(Drop, Clone)]
 pub struct Kind {
     pub(crate) shape: Shape,
     pub(crate) grip: Single,

@@ -1,0 +1,8 @@
+# Passing through: berry bushes
+# Bushes slow every step. Jump over or push on.
+# best 82 war45,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war
+start 0 0 0
+goal 0 0 12
+shape sweet_berry_bush - soft bush
+fill -1 0 1 1 0 11
+sweet_berry_bush -1 1 3 1 1 8

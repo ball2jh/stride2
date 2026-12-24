@@ -64,6 +64,11 @@ const FASTEST: Real = 0.35;
 // simulated landings, which are usually worth expanding first.
 const AIRBORNE: Real = 6.0;
 
+// Ticks to keep climbing or swimming one way.
+const HAUL: usize = 4;
+// Most ticks to push on without getting anywhere new.
+const CRAWL: usize = 12;
+
 #[derive(Drop)]
 pub struct Route {
     pub best: Option<Vec<Input>>,
@@ -178,6 +183,7 @@ impl<'a> Frontier<'a> {
         let mut input = aim.first;
         while *steps < limit && ticks.plus(1) < ceiling {
             let rising = player.motion.vy > 0.0;
+            let before = player;
             player = self.course.world.tick(player, input).unwrap();
             self.trail.push((last, input));
             last = self.trail.len() - 1;
@@ -190,9 +196,24 @@ impl<'a> Frontier<'a> {
             if *steps == limit || ticks.plus(1) >= ceiling || p.y < real(self.course.world.bottom) {
                 break;
             }
-            let split = input.keys.jump && !aim.committed;
+            // On a ladder or in water, think again every few ticks, and on the
+            // way in or out.
+            let hauled = !self.course.world.odd.is_empty() && {
+                let now = self.course.world.hauls(player);
+                let changed = now != self.course.world.hauls(before);
+                changed || (now && ticks.minus(node.ticks) >= HAUL)
+            };
+            let split = hauled || (input.keys.jump && !aim.committed);
             let bumped = rising && p.vy == gravity(0.0);
-            if split || p.grounded || player.hard_wall || bumped {
+            // Webs, bushes and the like slow a player to a crawl. Keep going until
+            // it has got somewhere.
+            let gone = ticks.minus(node.ticks);
+            let goes_on = !player.hard_wall
+                && ((p.grounded && gone < aim.run)
+                    || (!self.course.world.odd.is_empty()
+                        && gone < CRAWL
+                        && bucket(player) == bucket(node.player)));
+            if (split || p.grounded || player.hard_wall || bumped) && !goes_on {
                 if !self.known(player, ticks) {
                     self.add(
                         Node {

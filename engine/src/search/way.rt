@@ -2,9 +2,12 @@
 //! ground, and speeds follow the best mix of running and jumping on open
 //! floor. Only a guide: a clever jump can beat the distance map.
 use crate::table::{at, Axis, Checked, Table};
-use crate::real::{real, whole, Functions, Real};
+use crate::real::{real, whole, Functions, Real, INFINITY};
 use crate::course::Course;
-use crate::rules::{gravity, vertical_speed, AIR_DRAG, FLY_RUN, FORWARD, HALF, LAUNCH_DRAG, RUN};
+use crate::rules::{
+    gravity, vertical_speed, AIR_DRAG, FLY_RUN, FORWARD, HALF, LAUNCH_DRAG, STEP,
+};
+use crate::scene::{Hold, Stand};
 use crate::sets::Set;
 use crate::world::{Block, World};
 use std::collections::{BTreeSet, HashMap};
@@ -17,9 +20,12 @@ const GLIDE: Real = 0.36;
 
 #[derive(Drop)]
 pub(super) struct Way {
-    goal: Block,
+    // The rectangle around the goal's top, and its height.
+    goal: [Real; 4],
+    summit: Real,
     field: Option<Field>,
-    cells: HashMap<Block, Cell>,
+    // Places to stand by column, with their heights.
+    cells: HashMap<(i32, i32), Vec<(Real, Cell)>>,
     pace: Pace,
 }
 
@@ -42,8 +48,7 @@ fn heights(vy: Real) -> Vec<Real> {
 }
 
 // The move on which this flight lands `rise` blocks up.
-fn landing(heights: &[Real], rise: i32) -> Option<usize> {
-    let h = real(rise);
+fn landing(heights: &[Real], h: Real) -> Option<usize> {
     (1..heights.len()).find(|&n| {
         let (now, before) = (heights[at(n)], heights[at(n.minus(1))]);
         now < before && now < h && h <= before + 1e-9
@@ -61,26 +66,43 @@ impl World {
 impl Way {
     pub(super) fn new(course: &Course, start: Real) -> Self {
         let world = &course.world;
-        let goal = course.goal;
-        let mut stands = world.standable();
-        if !stands.contains(&goal) {
-            stands.push(goal);
+        let mut stands = course.stands.clone();
+        let mut goal = [INFINITY, -INFINITY, INFINITY, -INFINITY];
+        for pad in &course.pads {
+            goal = [
+                goal[0].min(pad[0]),
+                goal[1].max(pad[1]),
+                goal[2].min(pad[2]),
+                goal[3].max(pad[3]),
+            ];
+        }
+        let end = |s: &Stand| s.cell == course.goal && s.top == course.summit;
+        if !stands.iter().any(end) {
+            stands.push(Stand {
+                cell: course.goal,
+                rect: goal,
+                top: course.summit,
+                feel: 0,
+                hold: Hold::Floor,
+            });
         }
         // Tops of tall walls do not count as another height.
-        let level = real(goal.1) + 1.0;
-        let flat = (level..level + 1.3).contains(&start)
+        let level = course.summit;
+        let flat = world.odd.is_empty()
+            && (level..level + 1.3).contains(&start)
             && stands
                 .iter()
-                .all(|b| b.1 == goal.1 || b.1 >= goal.1.plus(2));
+                .all(|s| s.top == level || s.top >= level + 2.0);
         let jump = heights(vertical_speed(0.0, true));
         let fall = heights(gravity(0.0));
         Self {
             goal,
-            field: flat.then(|| Field::new(world, goal)),
+            summit: level,
+            field: flat.then(|| Field::new(world, course.goal)),
             cells: if flat {
                 HashMap::new()
             } else {
-                graph(&stands, goal, &jump, &fall)
+                graph(world, &stands, course, &jump, &fall)
             },
             pace: Pace::new(world, &stands, &jump, flat),
         }
@@ -136,14 +158,16 @@ impl Way {
 
     // Over several heights: the least any block underfoot still needs.
     fn climb(&self, set: &Set) -> Real {
-        let y = whole::<i32>(set.y.round()).minus(1);
         let mut least = FAR;
         for m in &set.members {
             let (cx, cz) = (whole::<i32>(m[0].floor()), whole::<i32>(m[1].floor()));
             let speed = (m[2] * m[2] + m[3] * m[3]).sqrt();
             for x in cx.minus(1)..=cx.plus(1) {
                 for z in cz.minus(1)..=cz.plus(1) {
-                    let Some(cell) = self.cells.get(&(x, y, z)) else {
+                    let cell = self.cells.get(&(x, z)).and_then(|column| {
+                        column.iter().find(|c| (c.0 - set.y).abs() < 1e-6)
+                    });
+                    let Some((_, cell)) = cell else {
                         continue;
                     };
                     let off = |c: i32, p: Real| (real(c) - p).max(p - real(c) - 1.0).max(0.0);
@@ -186,8 +210,10 @@ impl Way {
     }
 
     fn straight(&self, x: Real, z: Real) -> Real {
-        let off = |c: i32, p: Real| (real(c) - HALF - p).max(p - real(c) - 1.0 - HALF).max(0.0);
-        off(self.goal.0, x).hypot(off(self.goal.2, z))
+        let off = |low: Real, high: Real, p: Real| {
+            (low - HALF - p).max(p - low - (high - low) - HALF).max(0.0)
+        };
+        off(self.goal[0], self.goal[1], x).hypot(off(self.goal[2], self.goal[3], z))
     }
 
     // Ticks until the set could stand on the goal's level.
@@ -199,7 +225,7 @@ impl Way {
         for n in 1..90 {
             vy = vertical_speed(vy, false);
             y += vy;
-            if vy < 0.0 && y < real(self.goal.1) + 1.0 {
+            if vy < 0.0 && y < self.summit {
                 return n;
             }
             vy = gravity(vy);
@@ -208,27 +234,41 @@ impl Way {
     }
 }
 
-// Several heights: distance and flight time to the goal from every standable
-// block, over any jump or drop that could possibly reach.
-fn graph(stands: &[Block], goal: Block, jump: &[Real], fall: &[Real]) -> HashMap<Block, Cell> {
+// Several heights: distance and flight time to the goal from every standing
+// place, over any jump or drop that could possibly reach.
+fn graph(
+    world: &World,
+    stands: &[Stand],
+    course: &Course,
+    jump: &[Real],
+    fall: &[Real],
+) -> HashMap<(i32, i32), Vec<(Real, Cell)>> {
     const REACH: i32 = 12;
-    let mut columns: HashMap<(i32, i32), Vec<i32>> = HashMap::new();
-    for b in stands {
-        columns.entry((b.0, b.2)).or_insert_with(Vec::new).push(b.1);
-    }
     let unknown = Cell {
         distance: FAR,
         ticks: FAR,
     };
-    let mut cells: HashMap<Block, Cell> = stands.iter().map(|&b| (b, unknown)).collect();
+    let mut columns: HashMap<(i32, i32), Vec<(Real, Cell, Hold)>> = HashMap::new();
+    let mut goal = (0, 0, 0);
+    for s in stands {
+        let column = columns.entry((s.cell.0, s.cell.2)).or_insert_with(Vec::new);
+        if s.cell == course.goal && s.top == course.summit {
+            goal = (s.cell.0, s.cell.2, column.len());
+        }
+        column.push((s.top, unknown, s.hold));
+    }
+    // Ice carries speed much further.
+    let slick = world.feels.iter().any(|f| f.drag > LAUNCH_DRAG);
+    let glide = if slick { real(0.7) } else { GLIDE };
+    let spring = world.feels.iter().any(|f| f.bounce > 0.0);
     // Flights by height gained, from a jump or by walking off.
-    let mut flights: HashMap<i32, Option<(usize, usize)>> = HashMap::new();
-    let mut flight = |rise: i32| {
-        *flights.entry(rise).or_insert_with(|| {
+    let mut flights: HashMap<u64, Option<(usize, usize)>> = HashMap::new();
+    let mut flight = |rise: Real| {
+        *flights.entry(rise.to_bits()).or_insert_with(|| {
             let long = landing(jump, rise)?;
             Some((
                 long,
-                if rise < 0 {
+                if rise < 0.0 {
                     landing(fall, rise).unwrap_or(long).min(long)
                 } else {
                     long
@@ -239,7 +279,7 @@ fn graph(stands: &[Block], goal: Block, jump: &[Real], fall: &[Real]) -> HashMap
     for by_time in [false, true] {
         let value = |c: &Cell| if by_time { c.ticks } else { c.distance };
         let mut queue = BTreeSet::new();
-        let start = cells.get_mut(&goal).unwrap();
+        let start = &mut columns.get_mut(&(goal.0, goal.1)).unwrap()[at(goal.2)].1;
         *(if by_time {
             &mut start.ticks
         } else {
@@ -247,45 +287,55 @@ fn graph(stands: &[Block], goal: Block, jump: &[Real], fall: &[Real]) -> HashMap
         }) = 0.0;
         queue.insert((0u64, goal));
         while let Some((key, b)) = queue.pop_first() {
-            let here = value(cells.get(&b).unwrap());
+            let (top, cell, hold) = columns[&(b.0, b.1)][at(b.2)];
+            let here = value(&cell);
             if key != whole::<u64>(real(1e4) * here) {
                 continue;
             }
             for dx in -REACH..=REACH {
                 for dz in -REACH..=REACH {
-                    let Some(column) = columns.get(&(b.0.plus(dx), b.2.plus(dz))) else {
+                    let (x, z) = (b.0.plus(dx), b.1.plus(dz));
+                    let Some(column) = columns.get_mut(&(x, z)) else {
                         continue;
                     };
                     let gap = real((dx.abs() - 1).max(0)).hypot(real((dz.abs() - 1).max(0)));
                     let middle = real(dx).hypot(real(dz));
-                    for &y in column {
-                        let rise = b.1.minus(y);
-                        let walk = rise == 0 && gap < 1.2;
-                        let air = if rise > 1 { None } else { flight(rise) };
+                    for (n, (y, old, from)) in column.iter_mut().enumerate() {
+                        let rise = top - *y;
+                        let walk = rise == 0.0 && gap < 1.2;
+                        // Steps, ladders and water. Generous, as all of this is.
+                        let near = !world.odd.is_empty() && gap < 1.2;
+                        let step = near && rise <= STEP && rise >= -1.0;
+                        let hauled = (*from != Hold::Floor || hold != Hold::Floor)
+                            && near
+                            && rise.abs() <= 1.3;
+                        let air = if rise > 1.25 && !spring { None } else { flight(rise) };
                         let ticks = match air {
-                            _ if walk => (real(2.0) * middle).max(1.0),
-                            Some((long, short)) if gap <= real(1.2) + GLIDE * real(long) => real(
+                            _ if walk || step => (real(2.0) * middle).max(1.0),
+                            _ if hauled => (real(5.0) * middle.hypot(rise)).max(1.0),
+                            Some((long, short)) if gap <= real(1.2) + glide * real(long) => real(
                                 short,
                             ),
                             _ => continue,
                         };
                         let cost = here + if by_time { ticks } else { middle };
-                        let a = (b.0.plus(dx), y, b.2.plus(dz));
-                        let old = cells.get_mut(&a).unwrap();
                         if cost + 1e-9 < value(old) {
                             *(if by_time {
                                 &mut old.ticks
                             } else {
                                 &mut old.distance
                             }) = cost;
-                            queue.insert((whole::<u64>(real(1e4) * cost), a));
+                            queue.insert((whole::<u64>(real(1e4) * cost), (x, z, n)));
                         }
                     }
                 }
             }
         }
     }
-    cells
+    columns
+        .into_iter()
+        .map(|(at, column)| (at, column.into_iter().map(|(y, cell, _)| (y, cell)).collect()))
+        .collect()
 }
 
 // One height: distance to the goal around walls two or more blocks high, and
@@ -436,11 +486,14 @@ struct Pace {
 }
 
 impl Pace {
-    fn new(world: &World, stands: &[Block], jump: &[Real], flat: bool) -> Self {
+    fn new(world: &World, stands: &[Stand], jump: &[Real], flat: bool) -> Self {
         let mut flights = BTreeSet::from([12usize]);
-        let mut levels = BTreeSet::new();
-        for &(x, y, z) in stands {
-            levels.insert(y);
+        let mut levels: Vec<Real> = Vec::new();
+        for stand in stands {
+            let (x, y, z) = stand.cell;
+            if !levels.contains(&stand.top) {
+                levels.push(stand.top);
+            }
             // Ceilings cut flights short. Jumping into an edge gives two ticks.
             if world.contains(x, y.plus(3), z) {
                 flights.insert(2);
@@ -454,21 +507,26 @@ impl Pace {
             flights.insert(2);
             for &a in &levels {
                 for &b in &levels {
-                    flights.extend(landing(jump, b.minus(a)).filter(|_| b <= a.plus(1)));
+                    flights.extend(landing(jump, b - a).filter(|_| b <= a + 1.25));
                 }
             }
         }
-        let launch = real(0.2) + FORWARD * RUN;
+        if !world.odd.is_empty() {
+            flights.extend(3..=11);
+        }
         let mut mixes = vec![vec![(real(0.0), real(0.0))]];
         for n in 1..=HORIZON {
             let mut all: Vec<(Real, Real)> = Vec::new();
             for &(p, q) in &mixes[at(n.minus(1))] {
-                all.push((
-                    real(1.0) + LAUNCH_DRAG * p,
-                    RUN * (real(1.0) + LAUNCH_DRAG * p) + q,
-                ));
+                for feel in &world.feels {
+                    all.push((
+                        real(1.0) + feel.drag * p,
+                        feel.run * (real(1.0) + feel.drag * p) + q,
+                    ));
+                }
             }
-            for &f in &flights {
+            for (&f, feel) in flights.iter().flat_map(|f| world.feels.iter().map(move |o| (f, o))) {
+                let launch = real(0.2) + FORWARD * feel.run;
                 let m = f.min(n);
                 let (mut carry, mut speed, mut a, mut b) = (
                     real(1.0),
@@ -480,7 +538,7 @@ impl Pace {
                     speed += if i == 0 { launch } else { FLY_RUN };
                     a += carry;
                     b += speed;
-                    let drag = if i == 0 { LAUNCH_DRAG } else { AIR_DRAG };
+                    let drag = if i == 0 { feel.drag } else { AIR_DRAG };
                     carry *= drag;
                     speed *= drag;
                 }

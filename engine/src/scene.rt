@@ -14,6 +14,8 @@ pub(crate) struct Slab {
     /// How its top treats a player, as numbered in the world.
     pub feel: u16,
     pub murky: bool,
+    /// How slow it is to move through: ticks lost for each block.
+    pub thick: Real,
 }
 
 /// Somewhere a player can be for a while.
@@ -52,6 +54,7 @@ impl World {
                 hi: high,
                 feel: 0,
                 murky: false,
+                thick: 0.0,
             }),
             Cell::Odd(number) => {
                 let Some(kind) = self.kind(number) else {
@@ -63,6 +66,12 @@ impl World {
                         hi: high,
                         feel: 0,
                         murky: true,
+                        thick: match kind.nature {
+                            Nature::Web => 28.0,
+                            Nature::Bush => 7.0,
+                            Nature::Snow => 6.0,
+                            _ => 0.0,
+                        },
                     });
                 }
                 // Powder snow only catches a long fall.
@@ -78,6 +87,7 @@ impl World {
                         hi: [low[0] + d, low[1] + e, low[2] + f],
                         feel,
                         murky: false,
+                        thick: 0.0,
                     });
                 }
             }
