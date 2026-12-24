@@ -12,6 +12,7 @@ use crate::movement::{Input, Keys, Player, State};
 use crate::kind::Feel;
 use crate::rules::{gravity, AIR_DRAG, FORWARD, FLY_RUN, DIAGONAL};
 use crate::scene::{Hold, Stand};
+use crate::world::World;
 
 #[derive(Clone, Copy)]
 pub(super) struct Aim {
@@ -186,7 +187,7 @@ fn haul(aims: &mut Vec<Aim>, course: &Course, player: Player, wet: bool) {
     let p = player.motion;
     let mut turns: Vec<Real> = (0..8).map(|k| real(k) * 45.0).collect();
     let mut tilts = vec![real(0.0), -40.0, 40.0];
-    for stand in &course.stands {
+    for stand in course.stands.iter() {
         let (_, x, z) = target(stand);
         let (dx, dy, dz) = (x - p.x, stand.top - p.y, z - p.z);
         let far = (dx * dx + dz * dz).sqrt();
@@ -249,10 +250,15 @@ fn haul(aims: &mut Vec<Aim>, course: &Course, player: Player, wet: bool) {
     );
 }
 
-pub(super) fn choices(course: &Course, player: Player, probe: bool, sneaks: bool) -> Vec<Aim> {
+pub(super) fn choices(
+    course: &Course,
+    world: &World,
+    player: Player,
+    probe: bool,
+    sneaks: bool,
+) -> Vec<Aim> {
     let mut aims = Vec::new();
     let p = player.motion;
-    let world = &course.world;
     if world.hauls(player) {
         haul(&mut aims, course, player, player.wades());
         if !p.grounded {

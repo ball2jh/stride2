@@ -28,6 +28,8 @@ pub struct Kind {
     pub(crate) soft: bool,
     /// Keeps water beside it from flowing over it.
     pub(crate) dam: bool,
+    /// Flowing water or lava takes its place.
+    pub(crate) washed: bool,
 }
 
 /// Blocks with rules of their own.
@@ -161,6 +163,11 @@ impl Kind {
         self.climb || self.hatch != 0
     }
 
+    /// Water or lava and nothing else.
+    pub(crate) fn liquid(&self) -> bool {
+        self.fluid.is_some() && self.shape.parts.is_empty() && !self.climb
+    }
+
     /// Moving through it follows other rules, which only simulation knows.
     pub(crate) fn murky(&self) -> bool {
         self.climb
@@ -190,7 +197,16 @@ impl Kind {
             sides,
             pool: false,
             soft: false,
+            washed: false,
         }
+    }
+
+    /// Water or lava of its own.
+    pub(crate) fn pool(fluid: Fluid) -> Self {
+        let mut kind = Self::new(Shape::new(Vec::new(), Vec::new()));
+        kind.fluid = Some(fluid);
+        kind.pool = !fluid.lava;
+        kind
     }
 
     // One word after the shape, like `climb` or `grip=0.98`.
@@ -227,10 +243,15 @@ impl Kind {
             "pool" => self.pool = true,
             "slime" => self.nature = Nature::Slime,
             "honey" => self.nature = Nature::Honey,
-            "web" => self.nature = Nature::Web,
-            "bush" => self.nature = Nature::Bush,
-            "snow" => self.nature = Nature::Snow,
-            "scaffold" => self.nature = Nature::Scaffold(value == "bottom"),
+            "web" => (self.nature, self.washed) = (Nature::Web, true),
+            "bush" => (self.nature, self.washed) = (Nature::Bush, true),
+            "snow" => (self.nature, self.washed) = (Nature::Snow, true),
+            "scaffold" => {
+                (self.nature, self.washed) = (Nature::Scaffold(value == "bottom"), true);
+            }
+            "washed" => self.washed = true,
+            // Nothing solid, and yet no water gets in.
+            "dry" => (),
             "bubbles" => self.nature = Nature::Bubbles(value == "down"),
             "fence" => self.post = Post::Fence,
             "wall" => self.post = Post::Wall,

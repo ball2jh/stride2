@@ -1,0 +1,17 @@
+7 water[level=1] -1 2 8
+7 water[level=1] 0 2 9
+11 water[level=2] -1 2 9
+11 water[level=2] 0 2 10
+11 stone 1 2 10
+16 water[level=3] -1 2 10
+19 water[level=8] -1 1 10
+25 water[level=1] -2 1 10
+30 lava[level=2] 2 3 5
+60 lava[level=8] 2 2 5
+90 lava[level=2] 1 2 5
+90 lava[level=2] 2 2 6
+120 lava[level=4] 1 2 4
+120 lava[level=4] 1 2 6
+151 lava[level=6] 1 2 7
+151 lava[level=6] 0 2 6
+151 lava[level=6] 1 2 3

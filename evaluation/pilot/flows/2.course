@@ -1,0 +1,92 @@
+# Water or lava comes. What the game did next is in the file beside this.
+start 0 0 0
+goal 0 0 -9
+shape smooth_stone_slab[type=bottom,waterlogged=false] 0,8,16 0,0,0,16,8,16
+shape smooth_stone_slab[type=bottom,waterlogged=true] 0,8,16 0,0,0,16,8,16 water=source
+shape smooth_stone_slab[type=top,waterlogged=true] 0,8,16 0,8,0,16,16,16 water=source
+shape oak_stairs[facing=east,half=bottom,shape=straight,waterlogged=false] 0,8,16 0,0,0,16,8,16 8,8,0,16,16,16 sides=ed
+shape glass_pane[east=true,north=false,south=false,waterlogged=false,west=true] 0,16 0,0,7,16,16,9
+shape dirt_path 0,15 0,0,0,16,15,16
+shape sweet_berry_bush[age=2] - soft bush
+shape oak_fence[east=false,north=false,south=false,waterlogged=true,west=false] 0,24 6,0,6,10,24,10 water=source fence
+shape water[level=0] - water=source pool
+shape snow[layers=3] 0,4,8,12,16 0,0,0,16,4,16 washed dam=no
+shape iron_trapdoor[facing=north,half=bottom,open=false,powered=false,waterlogged=false] 0,3 0,0,0,16,3,16
+fill -6 0 3  -6 0 15
+fill -5 0 3  -5 0 15
+fill -4 0 3  -4 0 15
+fill -3 0 3  -3 0 15
+fill -2 0 3  -2 0 15
+fill -1 0 3  -1 0 15
+fill 0 0 3  0 0 15
+fill 1 0 3  1 0 15
+fill 2 0 3  2 0 15
+fill 3 0 3  3 0 15
+fill 4 0 3  4 0 15
+fill 5 0 3  5 0 15
+fill 6 0 3  6 0 15
+fill -6 1 3  -6 1 15
+fill -5 1 3  -5 1 15
+fill -4 1 3  -4 1 15
+fill -3 1 3  -3 1 15
+fill -2 1 3  -2 1 15
+fill -1 1 3  -1 1 15
+fill 0 1 3  0 1 15
+fill 1 1 3  1 1 15
+fill 2 1 3  2 1 15
+fill 3 1 3  3 1 11
+fill 3 1 13  3 1 15
+fill 4 1 3  4 1 15
+fill 5 1 3  5 1 15
+fill 6 1 3  6 1 15
+stone -6 2 7
+stone -6 2 11
+stone -5 2 4
+stone -5 2 7
+stone -5 2 15
+fill -4 2 8  -4 2 9
+fill -4 2 13  -4 2 14
+stone -3 2 5
+fill -3 2 9  -3 2 11
+stone -2 2 3
+stone -2 2 7
+stone -2 2 9
+stone -2 2 13
+stone -2 2 15
+stone -1 2 10
+fill -1 2 14  -1 2 15
+fill 0 2 3  0 2 4
+stone 0 2 12
+stone 1 2 14
+stone 2 2 9
+stone 2 2 15
+stone 3 2 5
+stone 3 2 8
+stone 3 2 11
+fill 3 2 14  3 2 15
+stone 4 2 7
+fill 4 2 11  4 2 13
+fill 5 2 5  5 2 6
+stone 5 2 9
+stone 6 2 3
+stone 6 2 9
+stone 6 2 11
+dirt_path -6 2 8
+iron_trapdoor[facing=north,half=bottom,open=false,powered=false,waterlogged=false] -6 2 9
+iron_trapdoor[facing=north,half=bottom,open=false,powered=false,waterlogged=false] -5 3 4
+glass_pane[east=true,north=false,south=false,waterlogged=false,west=true] -6 2 13
+smooth_stone_slab[type=top,waterlogged=true] -5 2 13
+smooth_stone_slab[type=top,waterlogged=true] -4 3 9
+water[level=0] -3 2 8
+water[level=0] 5 2 12
+oak_stairs[facing=east,half=bottom,shape=straight,waterlogged=false] -2 2 4
+oak_stairs[facing=east,half=bottom,shape=straight,waterlogged=false] -2 3 13
+snow[layers=3] 6 2 15
+snow[layers=3] -2 3 7
+smooth_stone_slab[type=bottom,waterlogged=true] 0 3 3
+oak_fence[east=false,north=false,south=false,waterlogged=true,west=false] 1 2 3
+sweet_berry_bush[age=2] 1 2 11
+smooth_stone_slab[type=bottom,waterlogged=false] 4 2 10
+sight 1000
+later water[level=0] -2 4 11
+later water[level=0] -4 3 6

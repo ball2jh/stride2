@@ -170,6 +170,7 @@ pub(super) fn refine<F: FnMut(u64, &[Input]) + Drop + Unconditional>(
     for pass in PASSES {
         let budget = whole::<u64>(real(limit) * pass.share);
         let mut explorer = Explorer::new(&course.world, from, pass.directions);
+        explorer.course = Some(course).filter(|c| !c.later.is_empty());
         let mut frontier = Frontier::new(pass.merge, pass.greed);
         let before = spent;
         let mut extra = 0;

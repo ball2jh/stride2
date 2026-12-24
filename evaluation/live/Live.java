@@ -7,9 +7,13 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import com.nettarion.stride.oracle.Geometry;
 import net.fabricmc.api.ClientModInitializer;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -46,7 +50,13 @@ public final class Live implements ClientModInitializer {
 
     /** `later` holds what changes once the player comes near any of it. */
     record Course(String name, Map<BlockPos, BlockState> blocks, BlockPos goal, List<Input> route,
-            Map<BlockPos, BlockState> later) {}
+            Map<BlockPos, BlockState> later, double sight) {
+        // Water that comes, or that a change may set free, needs a world that runs.
+        boolean flows() {
+            return later.values().stream().anyMatch(s -> !s.getFluidState().isEmpty())
+                    || !later.isEmpty() && blocks.values().stream().anyMatch(s -> !s.getFluidState().isEmpty());
+        }
+    }
 
     private enum Phase { LOADING, BUILDING, SETTLING, RUNNING, DONE }
 
@@ -60,6 +70,10 @@ public final class Live implements ClientModInitializer {
 
     private static final List<Path> files = new ArrayList<>();
     private static PrintWriter report;
+    // Every change the client heard of, to hold against a forecast.
+    private static PrintWriter heard;
+    // All that the pilot was told.
+    private static PrintWriter trace;
     private static Phase phase = Phase.LOADING;
     private static Course course;
     private static Map<BlockPos, BlockState> old = Map.of();
@@ -68,10 +82,16 @@ public final class Live implements ClientModInitializer {
     private static Process pilot;
     private static BufferedReader keys;
     private static int blind, surprises;
-    // Changes the player has not seen yet, and whether they are on their way.
-    private static final Map<BlockPos, BlockState> hidden = new HashMap<>();
+    // Blocks that changed since the pilot last heard, and names it knows.
+    private static final Map<BlockPos, BlockState> changes = new LinkedHashMap<>();
+    private static final Set<String> named = new HashSet<>();
     private static boolean sprung;
-    private static final double SIGHT = 5;
+    // Cells that water reached.
+    private static final Set<BlockPos> spilled = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    // Hit the player every so many ticks.
+    private static final int HIT = Integer.getInteger("stride.hit", 0);
+    // Stand still for this many ticks and only note what changes.
+    private static final int RECORD = Integer.getInteger("stride.record", 0);
     private static boolean sprinted;
     // Ticks since a teleport arrived. The server repeats one it thinks was
     // lost, and a repeat arriving late would spoil a run.
@@ -86,6 +106,8 @@ public final class Live implements ClientModInitializer {
             for (String line : Files.readAllLines(Path.of(System.getProperty("stride.courses")))) {
                 files.add(Path.of(line));
             }
+            heard = new PrintWriter(Files.newBufferedWriter(Path.of(System.getProperty("stride.report") + ".changes")));
+            trace = new PrintWriter(Files.newBufferedWriter(Path.of(System.getProperty("stride.report") + ".trace")), true);
             report = new PrintWriter(Files.newBufferedWriter(Path.of(System.getProperty("stride.report"))), true);
         } catch (Exception e) {
             throw new IllegalStateException(e);
@@ -142,12 +164,15 @@ public final class Live implements ClientModInitializer {
         rules.set(GameRules.ADVANCE_WEATHER, false, server);
         rules.set(GameRules.IMMEDIATE_RESPAWN, true, server);
         rules.set(GameRules.FALL_DAMAGE, DAMAGE, server);
+        rules.set(GameRules.RANDOM_TICK_SPEED, 0, server);
         server.tickRateManager().setTickRate(RATE);
         // Water stays put and nothing drops off. Players move all the same.
         server.tickRateManager().setFrozen(true);
         // Keep every state as given. Fences would otherwise join up.
         int flags = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
         for (var p : last.keySet()) level.setBlock(p, Blocks.AIR.defaultBlockState(), flags);
+        for (var p : spilled) level.setBlock(p, Blocks.AIR.defaultBlockState(), flags);
+        spilled.clear();
         blocks.forEach((p, state) -> level.setBlock(p, state, flags));
         ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
         place(player);
@@ -203,10 +228,14 @@ public final class Live implements ClientModInitializer {
                 differs = null;
                 writes.clear();
                 sprinted = false;
+                changes.clear();
+                sprung = course.later.isEmpty();
                 if (!PILOT.isEmpty()) hire();
             }
         }
-        if (phase == Phase.RUNNING && !PILOT.isEmpty()) {
+        if (phase == Phase.RUNNING && RECORD > 0) {
+            spring(game, player, new StringBuilder());
+        } else if (phase == Phase.RUNNING && !PILOT.isEmpty()) {
             ask(game, player);
         } else if (phase == Phase.RUNNING) {
             var input = course.route.get(tick);
@@ -222,6 +251,13 @@ public final class Live implements ClientModInitializer {
         if (phase != Phase.RUNNING) return;
         var game = Minecraft.getInstance();
         sprinted = player.isSprinting();
+        if (RECORD > 0) {
+            if (++tick == RECORD) {
+                matched = tick;
+                finish(game);
+            }
+            return;
+        }
         if (!PILOT.isEmpty()) {
             tick++;
             reached = arrived(player);
@@ -263,33 +299,57 @@ public final class Live implements ClientModInitializer {
                     .redirectError(ProcessBuilder.Redirect.INHERIT).start();
             keys = pilot.inputReader();
             blind = surprises = 0;
-            hidden.clear();
-            hidden.putAll(course.later);
-            sprung = false;
+            named.clear();
         } catch (IOException e) {
             throw new IllegalStateException(e);
+        }
+    }
+
+    /** The client's copy of a block changed. */
+    public static void changed(BlockPos pos, BlockState state) {
+        if (phase == Phase.RUNNING) {
+            changes.put(pos, state);
+            spilled.add(pos);
         }
     }
 
     // The world changes once the player is near, and the pilot hears of it when
     // the client does.
     private static void spring(Minecraft game, LocalPlayer player, StringBuilder line) {
-        if (hidden.isEmpty()) return;
-        if (!sprung && hidden.keySet().stream().anyMatch(p ->
-                Math.hypot(p.getX() + 0.5 - player.getX(), p.getZ() + 0.5 - player.getZ()) < SIGHT)) {
+        var server = game.getSingleplayerServer();
+        if (!sprung && course.later.keySet().stream().anyMatch(p ->
+                Math.hypot(p.getX() + 0.5 - player.getX(), p.getZ() + 0.5 - player.getZ()) < course.sight)) {
             sprung = true;
-            var server = game.getSingleplayerServer();
-            var changes = course.later;
-            server.execute(() -> changes.forEach((p, state) -> server.overworld().setBlock(p, state,
-                    Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE)));
+            var later = course.later;
+            boolean flows = course.flows();
+            int flags = flows ? Block.UPDATE_ALL : Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
+            server.execute(() -> {
+                if (flows) server.tickRateManager().setFrozen(false);
+                later.forEach((p, state) -> server.overworld().setBlock(p, state, flags));
+            });
         }
-        hidden.entrySet().removeIf(change -> {
-            var p = change.getKey();
-            if (!sprung || !player.level().getBlockState(p).equals(change.getValue())) return false;
-            line.append(change.getValue().isAir() ? "air " : "stone ")
-                    .append(p.getX()).append(' ').append(p.getY()).append(' ').append(p.getZ()).append('\n');
-            return true;
+        if (HIT > 0 && tick > 0 && tick % HIT == 0) {
+            double angle = tick * 2.4;
+            server.execute(() -> {
+                var hit = server.getPlayerList().getPlayers().getFirst();
+                hit.knockback(0.4, -Math.sin(angle), -Math.cos(angle), hit.damageSources().generic(), 0);
+                hit.syncVelocity = true;
+            });
+        }
+        changes.forEach((p, state) -> {
+            String looks = Geometry.describe(state), name = Geometry.name(state);
+            if (looks.equals(Geometry.STONE)) name = "stone";
+            else if (looks.equals("-")) name = "air";
+            else if (named.add(name)) line.append("shape ").append(name).append(' ').append(looks).append('\n');
+            line.append(name).append(' ').append(p.getX()).append(' ').append(p.getY()).append(' ').append(p.getZ())
+                    .append('\n');
         });
+        if (heard != null && !changes.isEmpty()) {
+            changes.forEach((p, state) -> heard.printf("%s %d %s %d %d %d%n", course.name, tick,
+                    Geometry.name(state), p.getX(), p.getY(), p.getZ()));
+            heard.flush();
+        }
+        changes.clear();
     }
 
     // Say exactly where the player is. Hear what to press now.
@@ -303,6 +363,7 @@ public final class Live implements ClientModInitializer {
         line.append(player.onGround() ? "1 " : "0 ").append(player.isSprinting() ? "1 " : "0 ")
                 .append(player.horizontalCollision && !player.minorHorizontalCollision ? "1\n" : "0\n");
         try {
+            for (String said : line.toString().split("\n")) trace.println(course.name + " " + tick + " " + said);
             pilot.outputWriter().write(line.toString());
             pilot.outputWriter().flush();
             String[] words = keys.readLine().split(" ");
@@ -363,6 +424,7 @@ public final class Live implements ClientModInitializer {
         BlockPos goal = null;
         String route = null;
         var later = new HashMap<BlockPos, BlockState>();
+        double sight = 5;
         for (String line : Files.readAllLines(file)) {
             if (line.startsWith("# best ") && !line.equals("# best unknown")) route = line.split(" ")[3];
             String text = line.split("#", 2)[0].trim();
@@ -370,7 +432,12 @@ public final class Live implements ClientModInitializer {
             String[] parts = text.split("\\s+");
             if (parts[0].equals("later")) {
                 var p = new BlockPos(Integer.parseInt(parts[2]), Integer.parseInt(parts[3]), Integer.parseInt(parts[4]));
-                later.put(p, (parts[1].equals("air") ? Blocks.AIR : Blocks.STONE).defaultBlockState());
+                later.put(p, parts[1].equals("air") ? Blocks.AIR.defaultBlockState()
+                        : shapes.getOrDefault(parts[1], Blocks.STONE.defaultBlockState()));
+                continue;
+            }
+            if (parts[0].equals("sight")) {
+                sight = Double.parseDouble(parts[1]);
                 continue;
             }
             if (parts[0].equals("shape")) {
@@ -387,7 +454,7 @@ public final class Live implements ClientModInitializer {
             if (parts[0].equals("goal")) goal = new BlockPos(v[0], v[1], v[2]);
         }
         // A course that changes has none.
-        if (route == null) return new Course(file.toString(), blocks, goal, List.of(), later);
+        if (route == null) return new Course(file.toString(), blocks, goal, List.of(), later, sight);
         var process = new ProcessBuilder(PLAN, file.toString(), "--replay", route)
                 .redirectError(ProcessBuilder.Redirect.INHERIT).start();
         var expected = new String(process.getInputStream().readAllBytes()).lines().toList();
@@ -405,6 +472,6 @@ public final class Live implements ClientModInitializer {
             for (int i = 0; i < 6; i++) state[i] = Long.parseLong(parts[i + 1]);
             inputs.add(new Input(keys, yaw, pitch, state, parts[7].equals("1")));
         }
-        return new Course(file.toString(), blocks, goal, inputs, later);
+        return new Course(file.toString(), blocks, goal, inputs, later, sight);
     }
 }

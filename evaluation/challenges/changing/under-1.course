@@ -1,0 +1,12 @@
+# The floor vanishes underfoot. After routes/mixed/1.
+start 0 0 0
+goal -13 0 7
+fill 0 0 3  0 0 4
+stone -1 0 4
+fill -3 0 6  -3 0 7
+stone -9 0 7
+fill -5 0 7  -4 0 7
+sight 0.8
+later air -5 0 7
+later air -4 0 7
+# best unknown

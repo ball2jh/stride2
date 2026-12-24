@@ -4,10 +4,10 @@
 # best 41 wrj156.44002,war-129.81094,war-129.63513,wrj-174.21745,war-129.0914,war-129.13124,war-129.15492,war-129.19366,war-129.26726,war213.57704,wrj156.43288,war210.28543,war213.44112,war216.5203,war218.97379,war221.89886,wrj-179.36697,war-134.12674,war-133.9648,war-133.77792,war-133.56128,war-133.30836,war-133.0102,war-132.6548,war-132.2263,war-131.70154,war-131.04665,war-130.21123,wrj-174.11272,war-127.579895,war-126.41923,war-125.01498,war-123.29437,war-121.14872,war-118.42521,war-114.87616,war-110.18465,war-110.1956,war-110.210045,war-110.22507,war-110.23448
 start 0 0 0
 goal 0 -2 -15
-shape snow[layers=2] 0,2,4,6,8,10,12,14,16 0,0,0,16,2,16 dam=no
-shape snow[layers=7] 0,4,8,12,16 0,0,0,16,12,16 dam=no
-shape snow[layers=5] 0,8,16 0,0,0,16,8,16 dam=no
-shape snow[layers=3] 0,4,8,12,16 0,0,0,16,4,16 dam=no
+shape snow[layers=2] 0,2,4,6,8,10,12,14,16 0,0,0,16,2,16 washed dam=no
+shape snow[layers=7] 0,4,8,12,16 0,0,0,16,12,16 washed dam=no
+shape snow[layers=5] 0,8,16 0,0,0,16,8,16 washed dam=no
+shape snow[layers=3] 0,4,8,12,16 0,0,0,16,4,16 washed dam=no
 shape spruce_stairs[facing=east,half=top,shape=straight,waterlogged=false] 0,8,16 8,0,0,16,16,16 0,8,0,8,16,16
 shape white_stained_glass_pane[east=true,north=false,south=false,waterlogged=false,west=false] 0,16 7,0,7,16,16,9
 shape quartz_stairs[facing=east,half=bottom,shape=straight,waterlogged=false] 0,8,16 0,0,0,16,8,16 8,8,0,16,16,16 sides=ed

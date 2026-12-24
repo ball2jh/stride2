@@ -137,14 +137,23 @@ goes to sets without it.
 The [pilot](engine/src/pilot.rt) starts moving after a tick or two and keeps
 planning as it goes. Time passes during a search, so each one starts from
 where the player will be 1, 2, 4, 8, 16 or 32 ticks later. A better route is
-taken up if the player is still on the way to where it starts. If the game
-moves the player somewhere unexpected, the old keys carry on until a new
-search answers. Meanwhile some threads draw the map of the time left, which every
+taken up if the player is still on the way to where it starts.
+
+A hit or a missing floor cannot wait for that. If something unexpected leaves no
+way to the goal, the pilot thinks for about twelve milliseconds and answers in the
+same tick. If it finds no way in that time, it heads for ground where a player can
+rest, and goes on from there. Meanwhile some threads draw the map of the time left, which every
 search shares once it is there. When blocks change, the map is mended and the old
 route kept for as long as it still works.
 
-The [changing](evaluation/challenges/changing/) courses gain or lose blocks as the
-player comes near. `./stride live --pilot changing` plays them. The [mod](evaluation/live/Live.java) only reports the player's
+Water and lava spread by fixed rules, so the pilot works out
+[where they will be](engine/src/stream.rt) and plans in the world of each tick to
+come. What it foresaw is no surprise when it happens. Any other block may change
+too. It has to be seen first.
+
+The [changing](evaluation/challenges/changing/) courses gain or lose blocks or are
+flooded as the player comes near. `./stride live --pilot changing` plays them, and
+`--hit 40` has the player struck every 40 ticks as hard as by a zombie. The [mod](evaluation/live/Live.java) only reports the player's
 state and presses the keys it is told. `practice` in
 [evaluation/pilot](evaluation/pilot/src/main.rt) runs the same pilot without
 Minecraft, and gives the same answer every time.
@@ -182,6 +191,7 @@ those above it.
 | [fluid](engine/src/fluid.rt) | Depth and currents in water and lava |
 | [passing](engine/src/passing.rt) | Webs, bubbles and others that a player moves through |
 | [movement](engine/src/movement.rt) | Player state, inputs and one client tick |
+| [stream](engine/src/stream.rt) | Where water and lava go next |
 | [scene](engine/src/scene.rt) | The world as boxes and places to stand, for planning |
 | [course](engine/src/course.rt) | A world with a goal, and the course file format |
 | [table](engine/src/table.rt) | Look-ups and sums that are checked while running |

@@ -173,7 +173,7 @@ fn follow(
             }
         }
         let input = chosen.unwrap_or(choices[at(0)].0);
-        player = course.world.tick(player, input)?;
+        player = course.at(t).tick(player, input)?;
         *steps = (*steps).plus(1);
         word.push(input);
         if course.reached(player) {

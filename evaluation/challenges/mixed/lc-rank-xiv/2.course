@@ -6,7 +6,7 @@ start 0 0 0
 goal 8 -5 -16
 shape ladder[facing=north,waterlogged=false] 0,16 0,0,13,16,16,16 climb soft ladder=north dam=no
 shape smooth_stone_slab[type=top,waterlogged=false] 0,8,16 0,8,0,16,16,16
-shape oak_wall_sign[facing=west,waterlogged=false] - dam
+shape oak_wall_sign[facing=west,waterlogged=false] - dry dam
 shape ladder[facing=south,waterlogged=false] 0,16 0,0,0,16,16,3 climb soft ladder=south dam=no
 shape lava[level=8] - lava=falling
 shape smooth_stone_slab[type=bottom,waterlogged=false] 0,8,16 0,0,0,16,8,16

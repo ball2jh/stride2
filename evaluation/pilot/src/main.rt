@@ -3,11 +3,11 @@
 //! Plan while moving. `live` steers a player it is told about, one line per
 //! tick: state in, keys out, with the ticks left if it knows and whether the
 //! player was somewhere unexpected. Lines like `stone 1 2 3` or `air 1 2 3` tell it
-//! of changes. `practice` plays the game itself, so a run can be repeated exactly.
+//! of changes. Any other kind of block needs a `shape` line first, as in a course. `practice` plays the game itself, so a run can be repeated exactly.
 //! There each search is assumed to take all the time it has.
 use motion::{
-    read_state, real, write_route, Block, Course, Functions, Input, Job, Map, Pilot, Player, Real,
-    SPAWN,
+    read_state, real, write_route, Block, Course, Edit, Fit, Functions, Input, Job, Later, Map,
+    Names, Pilot, Player, Real, Refuge, Stream, SPAWN,
 };
 use std::io::Write;
 use std::process::ExitCode;
@@ -39,7 +39,8 @@ fn run() -> Result<(), &'static str> {
         _ => return Err(USAGE),
     };
     let text = std::fs::read_to_string(file).map_err(|_| "Cannot read course.")?;
-    let course = Arc::new(Course::parse(&text)?);
+    let (course, later) = Course::read(&text)?;
+    let course = Arc::new(course);
     let pace: u64 = pace.parse().map_err(|_| "Invalid pace.")?;
     if pace == 0 {
         return Err("Invalid pace.");
@@ -49,14 +50,39 @@ fn run() -> Result<(), &'static str> {
         None => 0,
     };
     match mode {
-        "live" if shove == 0 => live(course, pace),
-        "practice" => practice(course, Course::later(&text)?, pace, shove),
+        "live" if shove == 0 => live(course, later.names, pace),
+        "practice" => practice(course, later, pace, shove),
+        "flow" => flow(&course, &later, pace),
         _ => Err(USAGE),
     }
 }
 
-// Threads hand their routes in here as they find them.
-type Found = Mutex<Vec<(Job, Vec<Input>)>>;
+// What a search found: a way to the goal, or to safe ground.
+#[derive(Drop)]
+enum Way {
+    Goal(Vec<Input>),
+    Refuge(Refuge),
+}
+
+// Print where water and lava go once the course's changes have come: the tick, the
+// cell and what it holds.
+#[unconfined]
+fn flow(course: &Course, later: &Later, ticks: u64) -> Result<(), &'static str> {
+    let after = course.change(&later.edits);
+    let mut stream = Stream::new(course.world.clone());
+    // Whatever is there already has not come to rest either.
+    stream.wake(&course.fluids());
+    stream.accept(&after.world, &later.edits);
+    for t in 1..=ticks {
+        for edit in stream.step() {
+            println!("{t} {edit}");
+        }
+    }
+    Ok(())
+}
+
+// Threads hand their finds in here.
+type Found = Mutex<Vec<(Job, Way)>>;
 
 // Look for a faster way than the one known from the same start.
 fn search(
@@ -66,12 +92,44 @@ fn search(
     known: Option<Vec<Input>>,
     found: &Found,
 ) -> u64 {
-    let keep = |_, route: &[Input]| found.lock().push((job, route.to_vec()));
-    if let Some(map) = map.filter(|m| m.holds(job.from)) {
-        return course.follow(map, job.from, known, job.limit, keep).steps;
+    let keep = |_, route: &[Input]| found.lock().push((job, Way::Goal(route.to_vec())));
+    let plan = match map.filter(|m| m.holds(job.from)) {
+        Some(map) => course.follow(map, job.from, known, job.limit, keep),
+        None => match course.plan(job.from, job.horizon, job.limit, keep) {
+            Ok(plan) => plan,
+            Err(_) => return 0,
+        },
+    };
+    if let (None, Some(refuge)) = (&plan.best, plan.refuge) {
+        found.lock().push((job, Way::Refuge(refuge)));
     }
-    let plan = course.plan(job.from, job.horizon, job.limit, keep);
-    plan.map_or(0, |p| p.steps)
+    plan.steps
+}
+
+fn offer(pilot: &mut Pilot, job: Job, way: &Way) -> bool {
+    match way {
+        Way::Goal(route) => pilot.offer(job, route),
+        Way::Refuge(refuge) => pilot.settle(job, refuge),
+    }
+}
+
+// Think before the player moves: with the map, if there is one, and without.
+fn react(pilot: &mut Pilot, map: Option<&Map>, limit: u64) -> bool {
+    let Some(job) = pilot.urgent(limit) else {
+        return false;
+    };
+    let found: Found = Mutex::new(Vec::new());
+    let course = pilot.course().clone();
+    std::thread::scope(|threads| {
+        for map in [map, None] {
+            let (course, found) = (&course, &found);
+            threads.spawn(move || search(course, map, job, None, found));
+        }
+    });
+    for (job, way) in found.lock().drain(..) {
+        offer(pilot, job, &way);
+    }
+    true
 }
 
 // Threads to make a map with.
@@ -99,12 +157,12 @@ impl Guide {
         }
     }
 
-    fn change(&mut self, blocks: &[Block]) {
+    fn change(&mut self, edits: &[Edit]) {
         if let Some(map) = self.map.take() {
             self.old = Some(map);
             self.changed.clear();
         }
-        self.changed.extend_from_slice(blocks);
+        self.changed.extend(edits.iter().map(|e| e.place));
         self.waited = 0;
     }
 
@@ -131,6 +189,66 @@ impl Guide {
     }
 }
 
+// Ticks to look ahead at where water and lava will go.
+const AHEAD: usize = 300;
+
+// Keeps up with a world that changes, and with what is still to come.
+#[derive(Drop)]
+struct Watch {
+    stream: Stream,
+    // The same a tick ago.
+    before: Stream,
+}
+
+impl Watch {
+    fn new(course: &Course) -> Self {
+        let stream = Stream::new(course.world.clone());
+        Self {
+            before: stream.clone(),
+            stream,
+        }
+    }
+
+    fn step(&mut self) {
+        if self.stream.moves() || self.before.moves() {
+            self.before = self.stream.clone();
+        }
+        self.stream.step();
+    }
+
+    // These cells changed just now. If nobody saw that coming, tell the pilot and
+    // whoever draws the map. The pilot's course already has all that was foreseen.
+    fn hear(&mut self, pilot: &mut Pilot, guide: &mut Guide, edits: &[Edit]) -> bool {
+        if edits.is_empty() {
+            return false;
+        }
+        match self.stream.compare(&self.before, edits) {
+            Fit::Known => false,
+            Fit::Early(ticks) => {
+                for _ in 0..ticks {
+                    self.stream.step();
+                }
+                self.before = self.stream.clone();
+                pilot.change(Arc::new(pilot.course().after(ticks)));
+                false
+            }
+            Fit::Late => {
+                self.stream = self.before.clone();
+                pilot.change(Arc::new(pilot.course().later()));
+                false
+            }
+            Fit::News(news) => {
+                let course = pilot.course().change(&news);
+                self.stream.accept(&course.world, &news);
+                self.before = self.stream.clone();
+                pilot.change(Arc::new(course.foresee(&self.stream, AHEAD)));
+                guide.change(&news);
+                true
+            }
+        }
+    }
+}
+
 fn draw(
     course: &Course,
     player: Player,
@@ -149,11 +267,13 @@ const SPEED: u64 = 6000000;
 const TELLING: u64 = 50000;
 // The percentage of each tick to plan on using. Other work gets in the way.
 const SHARE: u64 = 60;
+// Milliseconds to think before moving when something went wrong.
+const QUICK: u64 = 12;
 // Steps to spend on a map at most, about ten seconds.
 const EFFORT: u64 = 200000000;
 
 #[unconfined]
-fn live(mut course: Arc<Course>, rate: u64) -> Result<(), &'static str> {
+fn live(course: Arc<Course>, mut names: Names, rate: u64) -> Result<(), &'static str> {
     let found: Found = Mutex::new(Vec::new());
     let busy: Vec<AtomicBool> = (0..Pilot::LOOKS).map(|_| AtomicBool::new(false)).collect();
     let speed = AtomicU64::new(SPEED);
@@ -165,7 +285,9 @@ fn live(mut course: Arc<Course>, rate: u64) -> Result<(), &'static str> {
     std::thread::scope(|threads| {
         let mut pilot: Option<Pilot> = None;
         let mut line = String::new();
-        let (mut come, mut gone) = (Vec::new(), Vec::new());
+        let mut edits: Vec<Edit> = Vec::new();
+        let mut watch: Option<Watch> = None;
+        let mut ticks = 0usize;
         loop {
             line.clear();
             if std::io::stdin()
@@ -175,32 +297,38 @@ fn live(mut course: Arc<Course>, rate: u64) -> Result<(), &'static str> {
             {
                 return Ok(());
             }
-            if let Some((stone, block)) = read_change(&line)? {
-                (if stone { &mut come } else { &mut gone }).push(block);
+            if !line.starts_with(|c: char| c == '-' || c.is_ascii_digit()) {
+                if let Some(edit) = names.hear(&line)? {
+                    edits.push(edit);
+                }
                 continue;
             }
             let player = read_state(&line)?;
             let pilot = pilot.get_or_insert_with(|| Pilot::new(course.clone(), player));
-            if !come.is_empty() || !gone.is_empty() {
-                course = Arc::new(course.change(&come, &gone));
-                pilot.change(course.clone());
-                come.append(&mut gone);
-                guide.change(&come);
-                come.clear();
+            // What water did meanwhile, the pilot's course knows already.
+            let watch = watch.get_or_insert_with(|| Watch::new(pilot.course()));
+            if ticks > 0 {
+                watch.step();
+            }
+            ticks = ticks.saturating_add(1);
+            if watch.hear(pilot, &mut guide, &edits) {
                 version = version.saturating_add(1);
             }
+            edits.clear();
             let surprised = !pilot.see(player);
-            for (job, route) in found.lock().drain(..) {
-                pilot.offer(job, &route);
+            for (job, way) in found.lock().drain(..) {
+                offer(pilot, job, &way);
             }
             for (made, map) in maps.lock().drain(..) {
                 if made == version && map.is_some() {
                     guide.map = map;
                 }
             }
+            let quick = speed.load(Relaxed).saturating_mul(QUICK) / 1000;
+            react(pilot, guide.map.as_deref(), quick);
             if !drawing.load(Relaxed) {
                 if let Some(route) = guide.lacks(pilot, player) {
-                    let (course, before) = (course.clone(), guide.before());
+                    let (course, before) = (pilot.course().clone(), guide.before());
                     let (maps, drawing) = (&maps, &drawing);
                     drawing.store(true, Relaxed);
                     threads.spawn(move || {
@@ -219,8 +347,9 @@ fn live(mut course: Arc<Course>, rate: u64) -> Result<(), &'static str> {
                     continue;
                 };
                 let (found, speed) = (&found, &speed);
-                let (course, map) = (course.clone(), guide.map.clone());
-                let known = pilot.route(job.start.saturating_sub(pilot.now()));
+                let lead = job.start.saturating_sub(pilot.now());
+                let (course, map) = (pilot.course().after(lead), guide.map.clone());
+                let known = pilot.route(lead);
                 busy.store(true, Relaxed);
                 threads.spawn(move || {
                     let clock = Instant::now();
@@ -242,45 +371,45 @@ fn live(mut course: Arc<Course>, rate: u64) -> Result<(), &'static str> {
     })
 }
 
-// Stone in a cell, or nothing there any more.
-fn read_change(line: &str) -> Result<Option<(bool, Block)>, &'static str> {
-    let mut words = line.split_whitespace();
-    let stone = match words.next() {
-        Some("stone") => true,
-        Some("air") => false,
-        _ => return Ok(None),
-    };
-    let mut number = || words
-        .next()
-        .and_then(|w| w.parse().ok())
-        .ok_or("Expected x y z.");
-    Ok(Some((stone, (number()?, number()?, number()?))))
+// What the game does to a player hit by a mob: half the speed is lost, and this
+// much added away from it and up.
+const KNOCK: Real = 0.4;
+
+fn hit(mut player: Player, angle: Real) -> Player {
+    let v = &mut player.motion;
+    v.vx = v.vx / 2.0 + KNOCK * angle.sin();
+    v.vz = v.vz / 2.0 + KNOCK * angle.cos();
+    if v.grounded {
+        v.vy = (v.vy / 2.0 + KNOCK).min(KNOCK);
+    }
+    Player::seen(player.motion, player.sprinting, player.hard_wall)
 }
 
-// Sideways speed added every so many ticks, in a direction that keeps changing.
-const SHOVE: Real = 0.1;
-// How near a change the player has to be to see it.
-const SIGHT: Real = 5.0;
 // Steps to spend on what could have been.
 const HINDSIGHT: u64 = 20000000;
+const CHANCE: u64 = 2000000;
 
 // Play the course. If it has changes, the pilot learns of them when near.
 #[unconfined]
 fn practice(
     mut course: Arc<Course>,
-    (come, gone): (Vec<Block>, Vec<Block>),
+    later: Later,
     pace: u64,
     shove: usize,
 ) -> Result<(), &'static str> {
     let mut player = SPAWN;
     let mut pilot = Pilot::new(course.clone(), player);
     let mut guide = Guide::new();
+    let mut watch = Watch::new(&course);
+    let mut truth = Stream::new(course.world.clone());
     // A map and when it will be done.
     let mut coming: Option<(usize, Option<Arc<Map>>)> = None;
-    let mut waiting: Vec<(Job, Vec<Input>)> = Vec::new();
+    let mut waiting: Vec<(Job, Way)> = Vec::new();
     let (mut shoves, mut blind, mut maps) = (0usize, 0usize, 0usize);
     let mut route = Vec::new();
-    let places: Vec<Block> = come.iter().chain(&gone).copied().collect();
+    // Hits after which some way to the goal remained.
+    let mut fair = 0usize;
+    let mut last = "no";
     // When the change came, and when a player who knew would have arrived.
     let mut seen: Option<(usize, usize)> = None;
     while !course.reached(player) {
@@ -289,29 +418,45 @@ fn practice(
         if ticks > seen.map_or(1000, |(t, _)| t.saturating_add(300)) || p.y < -70.0 {
             let why = if p.y < -70.0 { "fell" } else { "stuck" };
             let (changed, ideal) = seen.unwrap_or((0, 0));
-            println!("{why} at {ticks} changed {changed} ideal {ideal} shoves {shoves}");
+            println!("{why} at {ticks} changed {changed} ideal {ideal} shoves {shoves} fair {fair} after {last}");
             return Ok(());
         }
-        let near = |&(x, _, z): &Block| (real(x) + 0.5 - p.x).hypot(real(z) + 0.5 - p.z) < SIGHT;
-        if seen.is_none() && places.iter().any(near) {
-            course = Arc::new(course.change(&come, &gone));
-            let plan = course.plan(player, 2000, HINDSIGHT, |_, _| ())?;
+        let near = |&(x, _, z): &Block| (real(x) + 0.5 - p.x).hypot(real(z) + 0.5 - p.z)
+            < later.sight;
+        // The world moves on, and the pilot sees what changes.
+        let mut edits = truth.step();
+        if !edits.is_empty() {
+            course = Arc::new(course.change(&edits));
+        }
+        if seen.is_none() && later.edits.iter().any(|e| near(&e.place)) {
+            course = Arc::new(course.change(&later.edits));
+            truth.accept(&course.world, &later.edits);
+            edits.extend_from_slice(&later.edits);
+            // Someone who knows also knows where water will go.
+            let known = course.foresee(&truth, AHEAD);
+            let plan = known.plan(player, 2000, HINDSIGHT, |_, _| ())?;
             seen = Some((
                 ticks,
                 plan.best.map_or(0, |r| r.len().saturating_add(ticks)),
             ));
-            pilot.change(course.clone());
-            guide.change(&places);
+        }
+        watch.step();
+        if watch.hear(&mut pilot, &mut guide, &edits) {
             coming = None;
         }
         pilot.see(player);
         let now = pilot.now();
-        waiting.retain(|(job, route)| {
+        waiting.retain(|(job, way)| {
             if job.start == now {
-                pilot.offer(*job, route);
+                offer(&mut pilot, *job, way);
             }
             job.start > now
         });
+        react(
+            &mut pilot,
+            guide.map.as_deref(),
+            pace.saturating_mul(QUICK) / 30,
+        );
         if coming.as_ref().is_some_and(|(due, _)| *due <= now) {
             if let Some((_, Some(map))) = coming.take() {
                 guide.map = Some(map);
@@ -321,7 +466,7 @@ fn practice(
             if let Some(route) = guide.lacks(&pilot, player) {
                 let share = pace.saturating_mul(CREW as u64).max(1);
                 let map = draw(
-                    &course,
+                    pilot.course(),
                     player,
                     route,
                     share.saturating_mul(200),
@@ -338,14 +483,21 @@ fn practice(
         let found: Found = Mutex::new(Vec::new());
         std::thread::scope(|threads| {
             for job in pilot.jobs(pace, |_| true) {
-                let (found, course, map) = (&found, &course, guide.map.as_deref());
-                let known = pilot.route(job.start.saturating_sub(pilot.now()));
-                threads.spawn(move || search(course, map, job, known, found));
+                let lead = job.start.saturating_sub(pilot.now());
+                let (found, course) = (&found, pilot.course().after(lead));
+                let (map, known) = (guide.map.as_deref(), pilot.route(lead));
+                threads.spawn(move || search(&course, map, job, known, found));
             }
         });
         waiting.append(&mut found.lock());
         // Threads finish in any order. Offer the shortest first.
-        waiting.sort_by_key(|(job, route)| (job.start, route.len()));
+        waiting.sort_by_key(|(job, way)| {
+            let length = match way {
+                Way::Goal(route) => route.len(),
+                Way::Refuge(_) => usize::MAX,
+            };
+            (job.start, length)
+        });
         blind = blind.saturating_add(pilot.left().is_none() as usize);
         let input = pilot.act();
         route.push(input);
@@ -355,14 +507,21 @@ fn practice(
             .ok_or("Jumped in the air.")?;
         if shove > 0 && route.len() % shove == 0 && !course.reached(player) {
             let angle = real(route.len()) * 2.4;
-            player.motion.vx += SHOVE * angle.sin();
-            player.motion.vz += SHOVE * angle.cos();
+            player = hit(player, angle);
+            let chance = course.plan(player, 2000, CHANCE, |_, _| ())?;
+            fair = fair.saturating_add(chance.best.is_some() as usize);
+            // A fall counts against the pilot only after a hit it could survive.
+            last = if chance.best.is_some() {
+                "fair"
+            } else {
+                "unfair"
+            };
             shoves = shoves.saturating_add(1);
         }
     }
     let (changed, ideal) = seen.unwrap_or((0, 0));
     println!(
-        "reached at {} changed {changed} ideal {ideal} shoves {shoves} blind {blind} maps {maps}",
+        "reached at {} changed {changed} ideal {ideal} shoves {shoves} fair {fair} blind {blind} maps {maps}",
         route.len()
     );
     if shoves == 0 && seen.is_none() {

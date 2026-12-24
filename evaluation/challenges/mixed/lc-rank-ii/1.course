@@ -7,7 +7,7 @@ goal -30 -9 4
 shape quartz_stairs[facing=west,half=bottom,shape=straight,waterlogged=false] 0,8,16 0,0,0,16,8,16 0,8,0,8,16,16 sides=wd
 shape smooth_stone_slab[type=bottom,waterlogged=false] 0,8,16 0,0,0,16,8,16
 shape water[level=0] - water=source pool
-shape oak_wall_sign[facing=west,waterlogged=false] - dam
+shape oak_wall_sign[facing=west,waterlogged=false] - dry dam
 shape sandstone_stairs[facing=south,half=top,shape=straight,waterlogged=false] 0,8,16 0,0,8,16,16,16 0,8,0,16,16,8
 shape quartz_stairs[facing=east,half=bottom,shape=straight,waterlogged=false] 0,8,16 0,0,0,16,8,16 8,8,0,16,16,16 sides=ed
 shape slime_block 0,16 0,0,0,16,16,16 grip=0.8 bounce=1.0 slime

@@ -1,20 +1,23 @@
 #!/usr/bin/env bash
 # Play recorded routes in a real Minecraft client and server, off screen.
-#   run [--rate TPS] [--jobs N] [--damage] [--watch] [--soft] [--pilot] [COURSE]...
+#   run [--rate TPS] [--jobs N] [--damage] [--watch] [--soft] [--pilot] [--hit TICKS] [--record TICKS] [COURSE]...
 # Each job is a separate copy of the game, with its own folder in scratch/live.
 # --watch opens a window instead. --soft draws without the graphics card. --pilot plans live instead of following the
-# recorded route.
+# recorded route, and --hit has it struck every so many ticks. --record stands still
+# and writes down every block that changes.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 root=$PWD
 jdk=${STRIDE_JDK:-/usr/lib/jvm/java-25-openjdk}
 version=26.4.1
-rate=20 jobs=1 damage=false watch=false soft=false pilot= paths=()
+rate=20 jobs=1 damage=false watch=false soft=false pilot= hit=0 record=0 paths=()
 while (($#)); do
     case $1 in
         --rate) rate=$2; shift 2 ;;
         --jobs) jobs=$2; shift 2 ;;
         --damage) damage=true; shift ;;
+        --hit) hit=$2; shift 2 ;;
+        --record) record=$2; shift 2 ;;
         --watch) watch=true; shift ;;
         --soft) soft=true; shift ;;
         --pilot) pilot=$root/scratch/bazel-bin/evaluation/pilot/pilot; shift ;;
@@ -24,7 +27,7 @@ done
 ((${#paths[@]})) || paths=(evaluation/challenges)
 wanted='^# best [0-9]'
 # Courses that change on the way have no recorded route, so only a pilot plays them.
-if [[ -n $pilot ]]; then wanted+='|^later '; fi
+if [[ -n $pilot || $record != 0 ]]; then wanted+='|^later '; fi
 mapfile -t courses < <(find "${paths[@]}" -name '*.course' -exec grep -lE "$wanted" {} + | sort | xargs -r realpath)
 ((${#courses[@]})) || { echo "live: no recorded routes in ${paths[*]}" >&2; exit 2; }
 live=$root/scratch/live
@@ -54,13 +57,13 @@ jq -r '.objects | to_entries[] | select(.key | test("sounds/") | not) | .value.h
 vanilla=$(cut -f3 "$game/artifacts" | sed "s|^|$game/|" | paste -sd:)
 loader=$(printf '%s:' "$live"/libs/*.jar)
 rm -rf "$live/mod" && mkdir -p "$live/mod"
-"$jdk/bin/javac" -proc:none -cp "$vanilla:$loader" -d "$live/mod" evaluation/live/*.java evaluation/live/mixin/*.java
+"$jdk/bin/javac" -proc:none -cp "$vanilla:$loader" -d "$live/mod" evaluation/live/*.java evaluation/live/mixin/*.java evaluation/vanilla/*.java
 cp evaluation/live/*.json "$live/mod"
 "$jdk/bin/jar" --create --file "$live/stride-live.jar" -C "$live/mod" .
 
 play() {
     local dir=$live/game$1
-    rm -rf "$dir/saves" "$dir/report"
+    rm -rf "$dir/saves" "$dir/report"*
     mkdir -p "$dir/mods"
     cp "$live/stride-live.jar" "$dir/mods"
     cat >"$dir/options.txt" <<OPTIONS
@@ -94,7 +97,7 @@ OPTIONS
         --add-exports java.base/jdk.internal.misc=ALL-UNNAMED \
         -Dstride.plan="$root/scratch/bazel-bin/evaluation/plan/plan" -Dstride.courses="$dir/courses" \
         -Dstride.report="$dir/report" -Dstride.rate="$rate" -Dstride.damage="$damage" \
-        -Dstride.pilot="$pilot" \
+        -Dstride.pilot="$pilot" -Dstride.hit="$hit" -Dstride.record="$record" \
         -cp "$vanilla:$loader" net.fabricmc.loader.impl.launch.knot.KnotClient \
         --username Stride --version $version --gameDir "$dir" --assetsDir "$live/assets" --assetIndex "$id" \
         --uuid 00000000000000000000000000000001 --accessToken 0 --width 854 --height 480 >"$dir/log" 2>&1 || true; } 2>/dev/null
@@ -102,8 +105,12 @@ OPTIONS
 ((jobs <= ${#courses[@]})) || jobs=${#courses[@]}
 for ((i = 0; i < jobs; i++)); do play "$i" & done
 wait
-for ((i = 0; i < jobs; i++)); do cat "$live/game$i/report" 2>/dev/null || true; done >"$live/report"
-if [[ -n $pilot ]]; then
+for part in report report.changes report.trace; do
+    for ((i = 0; i < jobs; i++)); do cat "$live/game$i/$part" 2>/dev/null || true; done >"$live/$part"
+done
+if [[ $record != 0 ]]; then
+    awk 'END { print NR " changes heard in '"$record"' ticks" }' "$live/report.changes"
+elif [[ -n $pilot ]]; then
     awk -F'\t' -v all=${#courses[@]} '{ n++; if ($4 == "reached") { won++; if ($2) { took += $3; best += $2 } } else print "missed " $1 ": " $5 " " $6 }
         END { printf "%d of %d courses played, %d reached the goal", n, all, won
               if (best) printf ", %.1f%% over best known with thinking time included", 100 * (took / best - 1)

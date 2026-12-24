@@ -24,6 +24,7 @@ use crate::rules::{
 };
 use crate::span::Fan;
 use crate::table::{at, AXES, Axis, Checked, Table};
+use crate::course::Course;
 use crate::world::{Cell, World};
 use std::marker::Unconditional;
 
@@ -266,6 +267,8 @@ pub(crate) struct Explorer<'a> {
     place: [Real; 2],
     speed: [Real; 2],
     pub fan: Fan,
+    /// Where the world changes on the way, a set goes by the one of its own tick.
+    pub course: Option<&'a Course>,
     /// Look at each edge of a floor on its own when a loose set may sneak.
     pub fine: bool,
     /// Leave open space around walls to whoever asks for a loose set's moves.
@@ -292,6 +295,7 @@ impl<'a> Explorer<'a> {
             place: [p.x, p.z],
             speed,
             fan: Fan::new(),
+            course: None,
             fine: false,
             bare: false,
             wade: false,
@@ -402,6 +406,9 @@ impl<'a> Explorer<'a> {
         let mut out = Vec::new();
         let tall = height(set.low);
         let t = set.ticks();
+        if let Some(course) = self.course {
+            self.world = course.at(t);
+        }
         let sprint = t > 0 || !self.start.hard_wall;
         let from = feeling(&self.world.feels, set.feel);
         let vy = if jump && from.jump != Feel::STONE.jump {
@@ -868,6 +875,11 @@ impl<'a> Explorer<'a> {
                         real(z) - by,
                         real(z) + 1.0 + by,
                     ];
+                    // Any depth of water does much the same.
+                    let number = match kind.fluid {
+                        Some(fluid) if kind.liquid() => u16::MAX - fluid.lava as u16,
+                        _ => number,
+                    };
                     match kinds.iter_mut().find(|(n, _)| *n == number) {
                         Some((_, all)) if !all.contains(&patch) => all.push(patch),
                         Some(_) => (),

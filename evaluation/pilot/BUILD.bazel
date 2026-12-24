@@ -1,4 +1,5 @@
 load("@rattle//bazel:rules.bzl", "rattle_binary")
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
 
 rattle_binary(
     name = "pilot",
@@ -8,4 +9,12 @@ rattle_binary(
         "//engine:motion",
         "@rattle//library/std",
     ],
+)
+
+sh_test(
+    name = "flows_test",
+    size = "small",
+    srcs = ["flows/check.sh"],
+    args = ["$(rootpath :pilot)"] + ["$(rootpath flows/%d.course)" % n for n in range(1, 9)],
+    data = [":pilot"] + glob(["flows/*.course", "flows/*.heard"]),
 )

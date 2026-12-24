@@ -1,5 +1,6 @@
-//! The pilot never waits. Each job here finishes exactly when it is due.
-use crate::real::{Real};
+//! The pilot only waits when things went wrong. Every other job here finishes
+//! exactly when it is due.
+use crate::real::{real, Real};
 use crate::table::{at, Checked};
 use crate::{Course, Input, Job, Pilot, Player, SPAWN};
 use std::sync::Arc;
@@ -27,6 +28,15 @@ fn play(course: &Arc<Course>, moved: usize, push: Real) -> Option<(usize, usize)
             }
             job.start > t
         });
+        if let Some(job) = pilot.urgent(2000) {
+            let plan = pilot
+                .course()
+                .plan(job.from, job.horizon, job.limit, |_, _| ())
+                .unwrap();
+            if let Some(route) = plan.best {
+                pilot.offer(job, &route);
+            }
+        }
         for job in pilot.jobs(2000, |look| look < 6) {
             let plan = course
                 .plan(job.from, job.horizon, job.limit, |_, _| ())
@@ -81,4 +91,42 @@ fn late_or_outdated_routes_are_refused() {
     pilot.act();
     pilot.act();
     assert!(!pilot.offer(job, route.get(1..).unwrap()));
+}
+
+// Hit so that the old way misses, a pilot that thinks first does not lose a tick.
+#[test]
+fn a_surprise_is_answered_at_once() {
+    let course = Arc::new(Course::parse(STONES).unwrap());
+    let mut pilot = Pilot::new(course.clone(), SPAWN);
+    let job = pilot.urgent(20000).unwrap();
+    let route = course
+        .plan(job.from, 128, 20000, |_, _| ())
+        .unwrap()
+        .best
+        .unwrap();
+    assert!(job.start == 0 && pilot.offer(job, &route));
+    assert!(pilot.left() == Some(route.len()));
+    // One question, one answer.
+    assert!(pilot.urgent(20000).is_none());
+    let mut player = course.world.tick(SPAWN, pilot.act()).unwrap();
+    player.motion.vz = real(-0.4);
+    assert!(!pilot.see(player) && pilot.urgent(20000).is_some());
+}
+
+// Only the edge of a stone within reach, and no way on. Take it.
+#[test]
+fn safe_ground_is_better_than_none() {
+    let course = Course::parse("start 0 0 0\nstone 0 -3 5\ngoal 40 0 40").unwrap();
+    let mut player = SPAWN;
+    player.motion.y = real(1.5);
+    player.motion.vz = real(0.2);
+    player.motion.grounded = false;
+    player.motion.z = real(3.0);
+    let plan = course.plan(player, 400, 20000, |_, _| ()).unwrap();
+    assert!(plan.best.is_none());
+    let refuge = plan.refuge.unwrap();
+    for &input in &refuge.route {
+        player = course.world.tick(player, input).unwrap();
+    }
+    assert!(player.motion.grounded && player.motion.y == -2.0);
 }

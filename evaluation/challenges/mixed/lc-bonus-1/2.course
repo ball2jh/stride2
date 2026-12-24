@@ -10,7 +10,7 @@ shape smooth_stone_slab[type=bottom,waterlogged=false] 0,8,16 0,0,0,16,8,16
 shape spruce_leaves[distance=7,persistent=false,waterlogged=false] 0,16 0,0,0,16,16,16 sides=none
 shape smooth_stone_slab[type=top,waterlogged=false] 0,8,16 0,8,0,16,16,16
 shape ladder[facing=north,waterlogged=false] 0,16 0,0,13,16,16,16 climb soft ladder=north dam=no
-shape green_carpet 0,1 0,0,0,16,1,16 dam=no
+shape green_carpet 0,1 0,0,0,16,1,16 washed dam=no
 fill -10 -7 -3  -10 -7 -1
 fill -6 -7 -3  -6 -7 -1
 fill -3 -7 -3  0 -7 -3

@@ -5,7 +5,7 @@ use crate::kind::{Kind, Nature};
 use crate::real::{real, whole, Functions, Real};
 use crate::rules::{AIR_FALL, EPS, HALF, TOL};
 use crate::shape::Vector;
-use crate::world::{Block, World};
+use crate::world::{Block, Cell, World};
 
 /// What the blocks crossed do to a player's speed and next move.
 #[derive(Clone, Copy)]
@@ -235,6 +235,9 @@ impl World {
     ) {
         let body = Body::of(place, height);
         let core = body.within(TOL);
+        if !self.passable(core.sweep(leg)) {
+            return;
+        }
         let far = leg[0] * leg[0] + leg[1] * leg[1] + leg[2] * leg[2] > 0.99998000010000511;
         // The cells it starts in come first, then the rest of the way.
         let mut seen = Vec::new();
@@ -288,6 +291,21 @@ impl World {
                 }
             }
         }
+    }
+
+    // Whether a box is in any cell with something but stone and air.
+    #[total]
+    fn passable(&self, body: Body) -> bool {
+        for z in whole::<i32>(body.lo[2].floor())..=whole::<i32>(body.hi[2].floor()) {
+            for y in whole::<i32>(body.lo[1].floor())..=whole::<i32>(body.hi[1].floor()) {
+                for x in whole::<i32>(body.lo[0].floor())..=whole::<i32>(body.hi[0].floor()) {
+                    if matches!(self.cell(x, y, z), Cell::Odd(_)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        false
     }
 
     #[total]

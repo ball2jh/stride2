@@ -140,20 +140,25 @@ impl World {
             }
             return found;
         }
+        let rim = self.large as i32;
         let first = |i: usize| -> i32
             requires { i < 3 }
-        { whole::<i32>((lo[i] - EPS).floor()).saturating_sub(1) };
+        { whole::<i32>((lo[i] - EPS).floor()).saturating_sub(rim) };
         let last = |i: usize| -> i32
             requires { i < 3 }
-        { whole::<i32>((hi[i] + EPS).floor()).saturating_add(1) };
+        { whole::<i32>((hi[i] + EPS).floor()).saturating_add(rim) };
         let (x0, y0, z0) = (first(0), first(1), first(2));
         let (x1, y1, z1) = (last(0), last(1), last(2));
         for z in z0..=z1 {
             for y in y0..=y1 {
                 for x in x0..=x1 {
-                    let outside = (x == x0 || x == x1) as u8
-                        + (y == y0 || y == y1) as u8
-                        + (z == z0 || z == z1) as u8;
+                    let outside = if self.large {
+                        (x == x0 || x == x1) as u8
+                            + (y == y0 || y == y1) as u8
+                            + (z == z0 || z == z1) as u8
+                    } else {
+                        0
+                    };
                     let shape = match self.cell(x, y, z) {
                         Cell::Air => continue,
                         Cell::Cube => None,

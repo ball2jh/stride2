@@ -451,13 +451,17 @@ impl World {
         } else {
             GRIP
         };
-        if !afloat && !slow && grip == GRIP && (spring == 1.0 || !sprint) {
+        // In water a sprint outlasts the forward key.
+        let astray = jumps && sprint && keys.ahead <= 0;
+        if !afloat && !slow && grip == GRIP && (spring == 1.0 || !sprint) && !astray {
             v[0] = drive(v[0], main.x, side.x, ground, sprint, both, jumps);
             v[2] = drive(v[2], main.z, side.z, ground, sprint, both, jumps);
         } else {
             if jumps && sprint {
-                v[0] = v[0] + main.x * 0.2;
-                v[2] = v[2] + main.z * 0.2;
+                // The way it looks, whatever the keys say.
+                let ahead = direction(input.yaw);
+                v[0] = v[0] + ahead.x * 0.2;
+                v[2] = v[2] + ahead.z * 0.2;
             }
             let speed: Real = if afloat {
                 0.019999999552965164

@@ -13,6 +13,8 @@ tag `landing-study`. Paths below starting `scratch:` refer to that branch.
 
 Most of these are pinned in [findings.rt](engine/src/tests/findings.rt).
 
+- **A sprint jump pushes the way the player looks**, not the way the keys point. In
+  water a sprint outlasts the forward key, so the two can differ.
 - **Height moves first, from where you were.** A landing needs the block under
   you one tick before you land. A running tick stays grounded if either end is
   over floor, so a jump may start up to a tick of running past the edge, and a
@@ -396,11 +398,34 @@ real game at 20 ticks a second, four at a time on 16 cores.
 - **One map for all searches.** With it the pilot takes 18% more than the best
   known time on 19 courses at 100,000 steps a tick, down from 22%. On 9 courses with
   ladders and water it takes 7%, down from 12%, most of it from one long ladder.
-  Shoved hard every 15 ticks, about half the runs still fall, as before.
 - **When the world changes, mend the map and keep the old route while it works.**
   On the 40 changing courses all arrive, where 37 did when it forgot everything,
   and what is lost against a player who knew falls from 6.9% to 3.0%. In the real
   game 40 of 40 arrive too, and not one tick differed from the simulation.
+- **Answer a surprise in the same tick.** Every search used to start at least a tick
+  ahead, so the first keys after a surprise were always the old ones. The game waits
+  for keys anyway. Twelve milliseconds of thought give a route in time. Of 42 hits
+  as hard as a zombie's, 22 left some way to the goal, and none of those was lost.
+  The runs that arrived lost 18% to the hits, against 69% without that thought.
+- **Without a way, go where a player can rest.** Landing is not resting. Many land on
+  an edge and are past it in the same tick. A place counts if the player stays there
+  with only sneak held. Once safe, do not hop about: each step throws away the long
+  searches under way. Only move for ground nearer to the goal than ever.
+- **What we hear late cannot be saved.** In the real game 63 of 65 changing courses
+  arrive, and 14 of 22 under hits. From the tick on which the pilot heard of it, a
+  search of 5 million steps found no way for any of the ten that fell. A tick earlier
+  there was one.
+- **Water can be foreseen.** Its way follows from the blocks, so the pilot plans in the
+  world of each tick to come. Against 18 small worlds on a real server, 3,089 of 3,094
+  cells went the same way at the same time, give or take a tick. All 12 floods arrive
+  in the real game without one surprise. Without the forecast every new block of water
+  is news and the map is thrown away each time. Three floods then took about half
+  as long again, and the rest about the same.
+- **Nothing here fears lava.** It counts as thick water, though it kills.
+- **Water that is seen early or late shifts the forecast.** What the server does
+  between ticks shows a tick sooner than what follows from a tick.
+- **Depth hardly matters to the map.** Told apart by depth, water made thousands of
+  small places. As one kind the map is several times cheaper.
 - **It climbs and swims too.** Before it had a map, 24 of 24 courses with ice, slime,
   ladders, water and three real maps reached the goal, but 60% over the best known.
 - **The first steps cost the most.** With the same total work, one long search

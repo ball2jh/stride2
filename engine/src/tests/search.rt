@@ -1,3 +1,4 @@
+use std::sync::Arc;
 use crate::table::{at};
 use crate::real::{real, single, Real};
 use super::{follow, JUMP, RUN};
@@ -77,7 +78,7 @@ fn replan_from_any_moment() {
     }
     // The goal can change while running. Speed carries into the new route.
     let here = follow(&c, SPAWN, &route[..route.len() / 2]);
-    let back = Course::new(c.world, (0, 0, 4));
+    let back = Course::new(c.world.clone(), (0, 0, 4));
     let word = back
         .plan(here, 128, 20000, |_, _| ())
         .unwrap()
@@ -88,7 +89,7 @@ fn replan_from_any_moment() {
 
 #[test]
 fn an_empty_world_has_no_route() {
-    let c = Course::new(World::new(Vec::new()), (0, 0, 3));
+    let c = Course::new(Arc::new(World::new(Vec::new())), (0, 0, 3));
     assert!(!c.world.contains(0, 0, 0));
     assert!(c.plan(SPAWN, 64, 1000, |_, _| ()).unwrap().best.is_none());
 }

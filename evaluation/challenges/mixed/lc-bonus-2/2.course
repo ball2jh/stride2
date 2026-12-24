@@ -8,8 +8,8 @@ shape water[level=0] - water=source pool
 shape ladder[facing=west,waterlogged=false] 0,16 13,0,0,16,16,16 climb soft ladder=west dam=no
 shape smooth_stone_slab[type=bottom,waterlogged=false] 0,8,16 0,0,0,16,8,16
 shape ladder[facing=north,waterlogged=false] 0,16 0,0,13,16,16,16 climb soft ladder=north dam=no
-shape gray_carpet 0,1 0,0,0,16,1,16 dam=no
-shape oak_sign[rotation=8,waterlogged=false] - dam
+shape gray_carpet 0,1 0,0,0,16,1,16 washed dam=no
+shape oak_sign[rotation=8,waterlogged=false] - dry dam
 shape oak_leaves[distance=7,persistent=false,waterlogged=false] 0,16 0,0,0,16,16,16 sides=none
 fill -4 -7 -3  7 -7 -2
 fill -4 -7 -1  5 -7 0

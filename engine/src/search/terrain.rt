@@ -149,7 +149,7 @@ impl Terrain {
     pub(crate) fn new(course: &Course) -> Self {
         let mut columns: HashMap<(i32, i32), Vec<Node>> = HashMap::new();
         let mut start = None;
-        for stand in &course.stands {
+        for stand in course.stands.iter() {
             let (x, _, z) = stand.cell;
             let column = columns.entry((x, z)).or_insert_with(Vec::new);
             if stand.cell == course.goal

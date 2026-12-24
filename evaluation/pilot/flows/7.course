@@ -1,0 +1,211 @@
+# Water or lava comes. What the game did next is in the file beside this.
+start 0 0 0
+goal 0 0 -9
+shape smooth_stone_slab[type=bottom,waterlogged=false] 0,8,16 0,0,0,16,8,16
+shape smooth_stone_slab[type=top,waterlogged=false] 0,8,16 0,8,0,16,16,16
+shape smooth_stone_slab[type=bottom,waterlogged=true] 0,8,16 0,0,0,16,8,16 water=source
+shape smooth_stone_slab[type=top,waterlogged=true] 0,8,16 0,8,0,16,16,16 water=source
+shape oak_stairs[facing=east,half=bottom,shape=straight,waterlogged=false] 0,8,16 0,0,0,16,8,16 8,8,0,16,16,16 sides=ed
+shape cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] 0,24 4,0,4,12,24,12 wall
+shape cobweb - soft web
+shape ladder[facing=north,waterlogged=false] 0,16 0,0,13,16,16,16 climb soft ladder=north dam=no
+shape glass_pane[east=true,north=false,south=false,waterlogged=false,west=true] 0,16 0,0,7,16,16,9
+shape dirt_path 0,15 0,0,0,16,15,16
+shape sweet_berry_bush[age=2] - soft bush
+shape oak_fence[east=false,north=false,south=false,waterlogged=true,west=false] 0,24 6,0,6,10,24,10 water=source fence
+shape water[level=0] - water=source pool
+shape lava[level=0] - lava=source
+shape snow[layers=3] 0,4,8,12,16 0,0,0,16,4,16 washed dam=no
+shape iron_trapdoor[facing=north,half=bottom,open=false,powered=false,waterlogged=false] 0,3 0,0,0,16,3,16
+fill -6 0 3  -6 0 15
+fill -5 0 3  -5 0 15
+fill -4 0 3  -4 0 15
+fill -3 0 3  -3 0 15
+fill -2 0 3  -2 0 15
+fill -1 0 3  -1 0 15
+fill 0 0 3  0 0 15
+fill 1 0 3  1 0 15
+fill 2 0 3  2 0 15
+fill 3 0 3  3 0 15
+fill 4 0 3  4 0 15
+fill 5 0 3  5 0 15
+fill 6 0 3  6 0 15
+fill -6 1 3  -6 1 15
+fill -5 1 3  -5 1 15
+fill -4 1 3  -4 1 15
+fill -3 1 3  -3 1 15
+fill -2 1 3  -2 1 15
+fill -1 1 3  -1 1 15
+fill 0 1 3  0 1 15
+fill 1 1 3  1 1 15
+fill 2 1 3  2 1 15
+fill 3 1 3  3 1 5
+fill 3 1 7  3 1 15
+fill 4 1 3  4 1 15
+fill 5 1 3  5 1 15
+fill 6 1 3  6 1 15
+stone -6 2 3
+fill -6 2 5  -6 2 7
+stone -6 2 9
+fill -6 2 12  -6 2 15
+fill -5 2 3  -5 2 5
+fill -5 2 7  -5 2 14
+stone -4 2 3
+fill -4 2 5  -4 2 8
+fill -4 2 10  -4 2 11
+fill -4 2 14  -4 2 15
+stone -3 2 3
+stone -3 2 5
+fill -3 2 7  -3 2 15
+fill -2 2 3  -2 2 4
+fill -2 2 6  -2 2 9
+stone -2 2 11
+fill -2 2 14  -2 2 15
+stone -1 2 3
+fill -1 2 5  -1 2 15
+stone 0 2 3
+stone 0 2 5
+fill 0 2 7  0 2 8
+stone 0 2 11
+stone 0 2 13
+stone 0 2 15
+fill 1 2 3  1 2 5
+stone 1 2 8
+fill 1 2 10  1 2 15
+fill 2 2 3  2 2 6
+stone 2 2 8
+stone 2 2 10
+stone 2 2 12
+stone 2 2 14
+fill 3 2 3  3 2 5
+fill 3 2 7  3 2 8
+stone 3 2 10
+fill 3 2 12  3 2 14
+fill 4 2 3  4 2 6
+stone 4 2 8
+stone 4 2 10
+fill 4 2 12  4 2 14
+fill 5 2 3  5 2 4
+stone 5 2 6
+fill 5 2 8  5 2 15
+fill 6 2 3  6 2 4
+stone 6 2 6
+stone 6 2 8
+stone 6 2 10
+stone 6 2 12
+fill 6 2 14  6 2 15
+stone -6 3 3
+fill -6 3 6  -6 3 7
+stone -6 3 9
+stone -6 3 12
+stone -6 3 14
+fill -5 3 3  -5 3 5
+stone -5 3 7
+fill -5 3 9  -5 3 10
+stone -5 3 13
+stone -4 3 5
+fill -4 3 7  -4 3 8
+fill -4 3 14  -4 3 15
+stone -3 3 5
+stone -3 3 7
+fill -3 3 9  -3 3 15
+fill -2 3 3  -2 3 4
+fill -2 3 7  -2 3 9
+stone -2 3 11
+stone -2 3 15
+stone -1 3 3
+fill -1 3 5  -1 3 6
+fill -1 3 8  -1 3 15
+stone 0 3 5
+stone 0 3 8
+stone 0 3 11
+stone 0 3 13
+stone 0 3 15
+fill 1 3 3  1 3 4
+stone 1 3 8
+fill 1 3 14  1 3 15
+fill 2 3 3  2 3 4
+stone 2 3 6
+stone 2 3 8
+stone 2 3 10
+stone 2 3 12
+stone 2 3 14
+fill 3 3 3  3 3 4
+stone 3 3 7
+stone 3 3 10
+stone 3 3 13
+fill 4 3 3  4 3 6
+stone 4 3 10
+fill 4 3 12  4 3 14
+fill 5 3 3  5 3 4
+fill 5 3 8  5 3 13
+stone 5 3 15
+stone 6 3 4
+stone 6 3 6
+stone 6 3 8
+stone 6 3 10
+stone 6 3 12
+fill 6 3 14  6 3 15
+stone -6 4 9
+stone -6 4 12
+stone -5 4 3
+stone -5 4 5
+stone -5 4 10
+stone -5 4 13
+stone -4 4 8
+fill -4 4 14  -4 4 15
+stone -3 4 7
+stone -3 4 10
+stone -3 4 12
+fill -2 4 3  -2 4 4
+stone -2 4 11
+stone -2 4 15
+stone -1 4 6
+stone -1 4 8
+stone -1 4 10
+stone -1 4 13
+stone 0 4 5
+stone 0 4 8
+stone 0 4 11
+stone 0 4 13
+fill 1 4 3  1 4 4
+stone 1 4 8
+stone 1 4 14
+fill 2 4 3  2 4 4
+stone 2 4 8
+stone 2 4 12
+stone 3 4 10
+fill 4 4 5  4 4 6
+stone 5 4 8
+fill 5 4 10  5 4 12
+stone 5 4 15
+stone 6 4 6
+stone 6 4 12
+fill 6 4 14  6 4 15
+smooth_stone_slab[type=top,waterlogged=true] -4 2 12
+smooth_stone_slab[type=top,waterlogged=true] 1 3 12
+oak_stairs[facing=east,half=bottom,shape=straight,waterlogged=false] -4 5 14
+glass_pane[east=true,north=false,south=false,waterlogged=false,west=true] -4 5 15
+glass_pane[east=true,north=false,south=false,waterlogged=false,west=true] -2 5 11
+sweet_berry_bush[age=2] 0 2 4
+sweet_berry_bush[age=2] -3 4 5
+snow[layers=3] -2 2 13
+snow[layers=3] 6 2 13
+snow[layers=3] 5 3 14
+snow[layers=3] 6 4 4
+snow[layers=3] -2 5 15
+dirt_path 1 3 5
+dirt_path -2 5 3
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] -1 3 7
+oak_fence[east=false,north=false,south=false,waterlogged=true,west=false] 0 3 3
+oak_fence[east=false,north=false,south=false,waterlogged=true,west=false] 3 4 13
+smooth_stone_slab[type=bottom,waterlogged=false] 0 5 13
+smooth_stone_slab[type=bottom,waterlogged=true] 1 3 13
+smooth_stone_slab[type=top,waterlogged=false] 2 2 11
+ladder[facing=north,waterlogged=false] 4 4 4
+iron_trapdoor[facing=north,half=bottom,open=false,powered=false,waterlogged=false] 4 4 12
+lava[level=0] 5 2 5
+cobweb 6 2 11
+cobweb 5 5 12
+sight 1000
+later water[level=0] -1 5 7

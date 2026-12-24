@@ -6,7 +6,7 @@ start 0 0 0
 goal -11 -3 -11
 shape acacia_fence[east=false,north=false,south=false,waterlogged=false,west=false] 0,24 6,0,6,10,24,10 fence
 shape packed_ice 0,16 0,0,0,16,16,16 grip=0.98
-shape vine[east=true,north=false,south=false,up=false,west=false] - climb soft
+shape vine[east=true,north=false,south=false,up=false,west=false] - climb soft washed
 shape sandstone_stairs[facing=south,half=top,shape=straight,waterlogged=false] 0,8,16 0,0,8,16,16,16 0,8,0,16,16,8
 shape cobblestone_stairs[facing=north,half=top,shape=straight,waterlogged=false] 0,8,16 0,0,0,16,16,8 0,8,8,16,16,16
 shape ladder[facing=west,waterlogged=false] 0,16 13,0,0,16,16,16 climb soft ladder=west dam=no

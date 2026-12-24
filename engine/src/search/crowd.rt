@@ -63,6 +63,7 @@ pub(crate) fn crowd(
     let mut trail: Vec<(usize, Input)> = Vec::new();
     let mut members = vec![Member { player: from, last: NONE }];
     for tick in 1..ceiling {
+        let world = course.at(tick - 1);
         let mut next: HashMap<[i32; 6], (Real, Player, usize, Input)> = HashMap::new();
         for m in &members {
             let ground = m.player.motion.grounded;
@@ -87,7 +88,7 @@ pub(crate) fn crowd(
                             jump,
                         },
                     };
-                    let Some(player) = course.world.tick(m.player, input) else {
+                    let Some(player) = world.tick(m.player, input) else {
                         continue;
                     };
                     *steps = (*steps).plus(4);
@@ -102,7 +103,7 @@ pub(crate) fn crowd(
                         return Some(word);
                     }
                     let p = player.motion;
-                    if p.y < real(course.world.bottom) {
+                    if p.y < real(world.bottom) {
                         continue;
                     }
                     let Some(left) = guide.player(p) else {

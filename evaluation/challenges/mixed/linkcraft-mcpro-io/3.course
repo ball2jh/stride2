@@ -4,8 +4,8 @@
 # best 77 wrj3.7867005,war-36.922825,war,war,war,war,war,war,war,wrj-35.38722,war-60.13552,war,war,war,war,war,war,war,wrj-76.3868,wr,wr,wr,wr,wr,wr,wr,wr,wrj-61.85348,war-16.853483,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj-53.69814,war-8.698139,war,war,war,war,war,war,war,wrj-44.13797,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,war-12.987134,war,war,war,war-45,war,war
 start 0 0 0
 goal 21 -4 13
-shape player_wall_head[facing=south,powered=false] 0,4,8,12,16 4,4,0,12,12,8 dam=no
-shape player_wall_head[facing=north,powered=false] 0,4,8,12,16 4,4,8,12,12,16 dam=no
+shape player_wall_head[facing=south,powered=false] 0,4,8,12,16 4,4,0,12,12,8 washed dam=no
+shape player_wall_head[facing=north,powered=false] 0,4,8,12,16 4,4,8,12,12,16 washed dam=no
 shape white_stained_glass_pane[east=true,north=false,south=false,waterlogged=false,west=true] 0,16 0,0,7,16,16,9
 shape iron_bars[east=false,north=false,south=false,waterlogged=false,west=true] 0,16 0,0,7,9,16,9
 shape sandstone_slab[type=top,waterlogged=false] 0,8,16 0,8,0,16,16,16

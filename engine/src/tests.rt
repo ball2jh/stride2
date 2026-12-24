@@ -9,6 +9,7 @@ mod pilot;
 mod reach;
 mod search;
 mod sets;
+mod stream;
 mod text;
 
 const RUN: Keys = Keys {

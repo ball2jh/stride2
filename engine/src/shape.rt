@@ -4,7 +4,7 @@
 //! matter to a player who is never inside a block: the solid boxes, and the
 //! height of every grid line, even one in empty space, because stepping up
 //! tries them all.
-use crate::real::{real, Real};
+use crate::real::{real, Functions, Real};
 use crate::rules::{overlaps, EPS};
 
 pub(crate) type Vector = [Real; 3];
@@ -24,6 +24,56 @@ pub struct Shape {
     pub(crate) large: bool,
     /// Fills its cell exactly. The game has a quicker rule for these.
     pub(crate) cube: bool,
+}
+
+/// Whether two shapes together close the side between their cells, going this way
+/// from the first to the second.
+pub(crate) fn shut(from: Option<&Shape>, to: Option<&Shape>, way: (i32, i32, i32)) -> bool {
+    let (axis, ahead) = match way {
+        (x, 0, 0) => (0usize, x > 0),
+        (0, y, 0) => (1, y > 0),
+        (_, _, z) => (2, z > 0),
+    };
+    // What touches the side, as rectangles on it.
+    let mut all: Vec<[Real; 4]> = Vec::new();
+    for (shape, far) in [(from, ahead), (to, !ahead)] {
+        for part in shape.into_iter().flat_map(|s| s.parts.iter()) {
+            let [a, b, c] = part.lo;
+            let [d, e, f] = part.hi;
+            let (low, high, rect) = match axis {
+                0 => (a, d, [b, e, c, f]),
+                1 => (b, e, [a, d, c, f]),
+                _ => (c, f, [a, d, b, e]),
+            };
+            if if far { high >= 1.0 } else { low <= 0.0 } {
+                all.push(rect);
+            }
+        }
+    }
+    let lines = |low: usize| {
+        let mut lines = vec![real(0.0), real(1.0)];
+        for rect in &all {
+            for v in rect.iter().skip(low).take(2) {
+                lines.push(v.max(0.0).min(1.0));
+            }
+        }
+        lines.sort_by(|a, b| a.order(*b));
+        lines
+    };
+    let middles = |lines: Vec<Real>| -> Vec<Real> {
+        lines
+            .iter()
+            .zip(lines.iter().skip(1))
+            .filter(|(a, b)| a < b)
+            .map(|(a, b)| (*a + *b) / 2.0)
+            .collect()
+    };
+    let (us, vs) = (middles(lines(0)), middles(lines(2)));
+    us.iter().all(|&u| {
+        vs.iter().all(|&v| all
+            .iter()
+            .any(|r| r[0] < u && u < r[1] && r[2] < v && v < r[3]))
+    })
 }
 
 // Under unsupported scaffolding.
@@ -71,6 +121,22 @@ impl Shape {
             down |= x && z && p.lo[1] <= 0.0;
         }
         [north, east, south, west, down]
+    }
+
+    /// Whether the game calls this solid, by its size alone.
+    pub(crate) fn solid(&self) -> bool {
+        let Some(first) = self.parts.first() else {
+            return false;
+        };
+        let (mut lo, mut hi) = (first.lo, first.hi);
+        for part in &self.parts {
+            for i in 0..3 {
+                lo[i] = lo[i].min(part.lo[i]);
+                hi[i] = hi[i].max(part.hi[i]);
+            }
+        }
+        let size = [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]];
+        (size[0] + size[1] + size[2]) / 3.0 >= 0.7291666666666666 || size[1] >= 1.0
     }
 
     /// Whether the game counts this shape, placed at `at`, as meeting a box.

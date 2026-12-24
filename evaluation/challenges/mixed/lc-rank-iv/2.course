@@ -20,7 +20,7 @@ shape dark_oak_fence[east=false,north=true,south=true,waterlogged=false,west=fal
 shape cobblestone_wall[east=none,north=low,south=none,up=true,waterlogged=false,west=low] 0,24 0,0,5,12,24,11 4,0,4,12,24,5 4,0,11,12,24,12 5,0,0,11,24,4 wall
 shape dark_oak_fence[east=false,north=true,south=false,waterlogged=false,west=false] 0,24 6,0,0,10,24,10 fence
 shape dark_oak_fence[east=false,north=false,south=true,waterlogged=false,west=false] 0,24 6,0,6,10,24,16 fence
-shape light_gray_carpet 0,1 0,0,0,16,1,16 dam=no
+shape light_gray_carpet 0,1 0,0,0,16,1,16 washed dam=no
 shape dark_oak_fence[east=true,north=false,south=false,waterlogged=false,west=false] 0,24 6,0,6,16,24,10 fence
 shape dark_oak_fence[east=true,north=false,south=false,waterlogged=false,west=true] 0,24 0,0,6,16,24,10 fence
 shape dark_oak_fence[east=false,north=false,south=false,waterlogged=false,west=true] 0,24 0,0,6,10,24,10 fence

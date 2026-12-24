@@ -1,0 +1,82 @@
+# The floor vanishes underfoot. After maps/lc-rank-xv/3.
+start 0 0 0
+goal 19 -1 0
+fill -3 -2 -2  22 -2 -1
+fill -3 -1 -2  22 6 -2
+fill -3 -1 -1  -2 6 -1
+fill 0 -1 -1  3 -1 -1
+fill 5 -1 -1  8 -1 -1
+fill 10 -1 -1  13 -1 -1
+fill 15 -1 -1  18 -1 -1
+fill 20 -1 -1  22 -1 -1
+stone -1 -1 0
+stone 4 -1 0
+stone 9 -1 0
+stone 14 -1 0
+fill -1 0 -1  -1 3 -1
+fill 1 0 -1  4 0 -1
+fill 6 0 -1  9 0 -1
+fill 11 0 -1  14 0 -1
+fill 16 0 -1  19 0 -1
+fill 21 0 -1  22 0 -1
+fill 5 0 0  5 1 0
+stone 10 0 0
+stone 15 0 0
+stone 20 0 0
+fill 5 0 2  5 2 2
+fill 0 1 -1  0 4 -1
+fill 2 1 -1  4 3 -1
+fill 7 1 -1  10 3 -1
+fill 12 1 -1  15 3 -1
+fill 17 1 -1  20 3 -1
+fill 22 1 -1  22 6 -1
+stone 1 1 0
+stone 6 1 0
+stone 11 1 0
+stone 16 1 0
+stone 21 1 0
+stone 5 1 1
+stone 4 1 2
+stone 6 1 2
+fill 1 2 -1  1 6 -1
+fill 5 2 -1  6 4 -1
+fill 11 2 -1  11 6 -1
+fill 16 2 -1  16 6 -1
+fill 21 2 -1  21 6 -1
+fill 2 4 -1  3 6 -1
+fill 7 4 -1  8 6 -1
+stone 10 4 -1
+fill 12 4 -1  13 6 -1
+stone 15 4 -1
+fill 17 4 -1  18 6 -1
+stone 20 4 -1
+stone -1 4 0
+stone 4 4 0
+stone 9 4 0
+stone 14 4 0
+stone 19 4 0
+fill -1 5 -1  -1 6 -1
+fill 4 5 -1  4 6 -1
+fill 6 5 -1  6 6 -1
+fill 9 5 -1  9 6 -1
+fill 14 5 -1  14 6 -1
+fill 19 5 -1  19 6 -1
+stone 0 5 0
+stone 5 5 0
+stone 10 5 0
+stone 15 5 0
+stone 20 5 0
+stone 0 6 -1
+stone 5 6 -1
+stone 10 6 -1
+stone 15 6 -1
+stone 20 6 -1
+stone 1 6 0
+stone 6 6 0
+stone 11 6 0
+stone 16 6 0
+stone 21 6 0
+sight 0.8
+later air 6 1 0
+later air 6 1 2
+# best unknown

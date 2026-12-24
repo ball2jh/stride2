@@ -6,7 +6,7 @@ start 0 0 0
 goal 0 -23 23
 shape slime_block 0,16 0,0,0,16,16,16 grip=0.8 bounce=1.0 slime
 shape lava[level=0] - lava=source
-shape lime_carpet 0,1 0,0,0,16,1,16 dam=no
+shape lime_carpet 0,1 0,0,0,16,1,16 washed dam=no
 shape acacia_fence[east=false,north=false,south=false,waterlogged=false,west=false] 0,24 6,0,6,10,24,10 fence
 shape cobweb - soft web
 shape iron_bars[east=false,north=true,south=false,waterlogged=false,west=false] 0,16 7,0,0,9,16,9
@@ -22,7 +22,7 @@ shape cobblestone_stairs[facing=east,half=bottom,shape=straight,waterlogged=fals
 shape cobblestone_stairs[facing=west,half=bottom,shape=straight,waterlogged=false] 0,8,16 0,0,0,16,8,16 0,8,0,8,16,16 sides=wd
 shape spruce_stairs[facing=south,half=bottom,shape=straight,waterlogged=false] 0,8,16 0,0,0,16,8,16 0,8,8,16,16,16 sides=sd
 shape sandstone_stairs[facing=north,half=bottom,shape=straight,waterlogged=false] 0,8,16 0,0,0,16,8,16 0,8,0,16,16,8 sides=nd
-shape snow[layers=7] 0,4,8,12,16 0,0,0,16,12,16 dam=no
+shape snow[layers=7] 0,4,8,12,16 0,0,0,16,12,16 washed dam=no
 shape stone_brick_slab[type=top,waterlogged=false] 0,8,16 0,8,0,16,16,16
 shape iron_bars[east=false,north=false,south=false,waterlogged=false,west=false] 0,16 7,0,7,9,16,9
 shape ladder[facing=west,waterlogged=false] 0,16 13,0,0,16,16,16 climb soft ladder=west dam=no

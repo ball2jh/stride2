@@ -46,6 +46,9 @@ pub(super) struct Chart {
     drifts: HashMap<[i32; 2], Vec<Stage>>,
     // Cells with ladders, water or the like nearby.
     wet: HashSet<Spot>,
+    /// Cells that change on the way. Rooms near them are as they are when a
+    /// player could first be there.
+    pub moving: Arc<Vec<Block>>,
 }
 
 fn bin(stage: Stage) -> [i32; 2] {
@@ -273,31 +276,48 @@ const HAIR: Real = 1e-6;
 
 impl Chart {
     pub(super) fn new(course: &Course) -> Self {
-        let mut wet = HashSet::new();
-        for &((x, _, z), number) in &course.world.odd {
-            if course.world.kind(number).is_some_and(|k| k.murky()) {
-                let (x, z) = (real(x), real(z));
-                wet.extend(spots([x - 1.0, x + 2.0, z - 1.0, z + 2.0]));
-            }
-        }
-        Self {
+        let mut chart = Self {
             drifts: HashMap::new(),
-            wet,
+            wet: HashSet::new(),
+            moving: Arc::new(Vec::new()),
             rooms: Vec::new(),
             recipes: Vec::new(),
             index: HashMap::new(),
             stages: HashSet::new(),
+        };
+        chart.near(course);
+        chart
+    }
+
+    /// Note where ladders, water and the like are, or will be.
+    pub(super) fn near(&mut self, course: &Course) {
+        let mut near = |(x, _, z): Block| {
+            let (x, z) = (real(x), real(z));
+            self.wet.extend(spots([x - 1.0, x + 2.0, z - 1.0, z + 2.0]));
+        };
+        for &(place, number) in &course.world.odd {
+            if course.world.kind(number).is_some_and(|k| k.murky()) {
+                near(place);
+            }
         }
+        // Whatever moves by itself is water or lava.
+        for &place in course.moving.iter() {
+            near(place);
+        }
+        self.moving = course.moving.clone();
     }
 
     // The nearest stage that is known already and nearly the same.
-    fn known(&self, stage: Stage) -> Option<Stage> {
+    fn known(&self, stage: Stage, not: Option<Key>) -> Option<Stage> {
         let [y, vy] = bin(stage);
         let mut best: Option<(Real, Stage)> = None;
         for i in -2..=2 {
             for j in -2..=2 {
                 let all = self.drifts.get(&[y.plus(i), vy.plus(j)]);
                 for &s in all.into_iter().flatten().filter(|s| s.like(&stage)) {
+                    if not == Some(s.key()) {
+                        continue;
+                    }
                     let off = (s.y - stage.y).abs() + (s.vy - stage.vy).abs();
                     if best.is_none_or(|(least, _)| off < least) {
                         best = Some((off, s));
@@ -330,10 +350,10 @@ impl Chart {
         }
         all.retain(|key| self.stages.contains(key));
         if !self.wet.is_empty() && !p.grounded {
-            all.extend(self.known(stage(SOAK, false)).map(|s| s.key()));
+            all.extend(self.known(stage(SOAK, false), None).map(|s| s.key()));
             if !self.stages.contains(&stage(0, false).key()) {
                 // Someone who let go of a ladder may be at any height.
-                all.extend(self.known(stage(0, false)).map(|s| s.key()));
+                all.extend(self.known(stage(0, false), None).map(|s| s.key()));
             }
         }
         all
@@ -422,21 +442,23 @@ impl Chart {
         }
     }
 
-    /// List the ways on from these rooms. Returns how many there are.
+    /// List the ways on from these rooms at this tick. Returns how many there are.
     pub(super) fn list(
         &mut self,
         course: &Course,
+        tick: usize,
         from: Player,
         rooms: &[u32],
         threads: usize,
     ) -> usize {
         let slick = course.world.feels.iter().any(|f| f.drag > LAUNCH_DRAG);
         let cap = if slick { SLICK } else { CAP };
+        let now = course.after(tick);
         let mut found = spread(
             rooms.len(),
             threads,
             &|first, count| {
-                let mut explorer = explorer(course, from);
+                let mut explorer = explorer(&now, from);
                 rooms
                     .iter()
                     .skip(first)
@@ -447,13 +469,17 @@ impl Chart {
         );
         // Stages that are nearly the same become one.
         let mut fresh: Vec<Stage> = Vec::new();
-        for m in found.iter_mut().flatten().filter(|m| m.stage.rough) {
-            let known = self
-                .known(m.stage)
-                .or_else(|| fresh.iter().find(|s| s.like(&m.stage)).copied());
-            match known {
-                Some(stage) => m.stage = stage,
-                None => fresh.push(m.stage),
+        for (&n, all) in rooms.iter().zip(found.iter_mut()) {
+            // Whoever rises slowly does rise. Nobody stays where they are for that.
+            let own = self.rooms[at(n as usize)].stage.key();
+            for m in all.iter_mut().filter(|m| m.stage.rough) {
+                let known = self
+                    .known(m.stage, Some(own))
+                    .or_else(|| fresh.iter().find(|s| s.like(&m.stage)).copied());
+                match known {
+                    Some(stage) => m.stage = stage,
+                    None => fresh.push(m.stage),
+                }
             }
         }
         let wanted = found
@@ -461,7 +487,7 @@ impl Chart {
             .flatten()
             .flat_map(|m| spots(m.reach).into_iter().map(move |spot| (m.stage, spot)))
             .collect();
-        self.find(course, from, wanted, threads);
+        self.find(&course.after(tick.plus(1)), from, wanted, threads);
         let mut count = 0;
         for (&n, all) in rooms.iter().zip(found) {
             let mut to = Vec::new();

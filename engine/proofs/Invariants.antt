@@ -2,7 +2,7 @@ from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
 
 from Rattle.motion.crate.given use
-    table-Table-is_parametric-goal, bounds-bank_rows-given, bounds-layered-given, world-impl-Grid-new-given, world-listed-given
+    table-Table-is_parametric-goal, bounds-bank_rows-given, bounds-layered-given, world-impl-Grid-new-given, world-impl-Grid-patched-given, world-listed-given
 from native.List use length-map
 from Rattle.motion.specs.Ascent use Layers
 from Rattle.motion.specs.Gap use Rows
@@ -25,6 +25,11 @@ world-impl-Grid-new = record {
     loop-x-2 = λ now. ⊤;
     fill = λ now. length now.cells ≡ now.bounds.width * now.bounds.height * now.bounds.depth;
     place = λ now. length now.cells ≡ now.bounds.width * now.bounds.height * now.bounds.depth;
+}
+
+abbrev pub world-impl-Grid-patched {𝓁} : world-impl-Grid-patched-given {𝓁, _}
+world-impl-Grid-patched = record {
+    patch = λ now. length now.cells ≡ now.bounds.width * now.bounds.height * now.bounds.depth;
 }
 
 abbrev pub world-listed {𝓁} : world-listed-given {𝓁, _}

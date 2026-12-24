@@ -1,0 +1,112 @@
+# Water spreads over the plain.
+start 0 0 0
+goal 0 0 27
+shape water[level=0] - water=source pool
+fill -3 -1 -2  3 -1 -2
+fill -3 -1 -1  3 -1 -1
+fill -3 -1 0  3 -1 0
+fill -3 -1 1  3 -1 1
+fill -3 -1 2  3 -1 2
+fill -3 -1 3  3 -1 3
+fill -3 -1 4  3 -1 4
+fill -3 -1 5  0 -1 5
+stone 3 -1 5
+fill -3 -1 6  -2 -1 6
+fill 0 -1 6  2 -1 6
+fill -3 -1 7  -2 -1 7
+fill 0 -1 7  3 -1 7
+fill -3 -1 8  3 -1 8
+fill -3 -1 9  -2 -1 9
+fill 0 -1 9  3 -1 9
+fill -2 -1 10  3 -1 10
+fill -3 -1 11  3 -1 11
+fill -3 -1 12  3 -1 12
+fill -3 -1 13  3 -1 13
+fill -3 -1 14  0 -1 14
+fill 2 -1 14  3 -1 14
+fill -3 -1 15  3 -1 15
+fill -3 -1 16  3 -1 16
+fill -3 -1 17  3 -1 17
+fill -3 -1 18  2 -1 18
+fill -2 -1 19  2 -1 19
+fill -3 -1 20  3 -1 20
+fill -3 -1 21  0 -1 21
+fill 2 -1 21  3 -1 21
+fill -3 -1 22  -2 -1 22
+fill 0 -1 22  3 -1 22
+fill -3 -1 23  -2 -1 23
+fill 0 -1 23  3 -1 23
+fill -3 -1 24  -2 -1 24
+fill 0 -1 24  3 -1 24
+fill -3 -1 25  3 -1 25
+fill -3 -1 26  3 -1 26
+fill -3 -1 27  3 -1 27
+fill -3 -1 28  3 -1 28
+fill -3 -1 29  3 -1 29
+fill -3 0 -2  3 0 -2
+fill -3 0 -1  3 0 -1
+fill -3 0 0  -1 0 0
+fill 1 0 0  3 0 0
+fill -3 0 1  3 0 1
+fill -3 0 2  3 0 2
+fill -3 0 3  3 0 3
+fill -3 0 4  3 0 4
+fill -3 0 5  1 0 5
+stone 3 0 5
+fill -3 0 6  3 0 6
+fill -3 0 7  3 0 7
+fill -3 0 8  3 0 8
+fill -3 0 9  3 0 9
+fill -3 0 10  3 0 10
+fill -3 0 11  3 0 11
+fill -3 0 12  3 0 12
+fill -3 0 13  3 0 13
+fill -3 0 14  0 0 14
+fill 2 0 14  3 0 14
+fill -3 0 15  3 0 15
+fill -3 0 16  3 0 16
+fill -3 0 17  3 0 17
+fill -3 0 18  2 0 18
+fill -2 0 19  2 0 19
+fill -3 0 20  3 0 20
+fill -3 0 21  3 0 21
+fill -3 0 22  -2 0 22
+fill 0 0 22  3 0 22
+fill -3 0 23  3 0 23
+fill -3 0 24  -2 0 24
+fill 0 0 24  3 0 24
+fill -3 0 25  3 0 25
+fill -3 0 26  3 0 26
+fill -3 0 27  -1 0 27
+fill 1 0 27  3 0 27
+fill -3 0 28  3 0 28
+fill -3 0 29  3 0 29
+stone 1 1 5
+stone -1 1 6
+stone 3 1 6
+stone -1 1 7
+stone -1 1 9
+stone -3 1 10
+stone 3 1 19
+stone 1 1 21
+stone -1 1 22
+stone -1 1 23
+stone 2 2 5
+stone 1 2 14
+stone 3 2 18
+stone -3 2 19
+stone 3 2 19
+stone -1 2 22
+stone -1 2 24
+stone 2 3 5
+stone 1 3 14
+stone 3 3 18
+stone -3 3 19
+stone -1 3 24
+sight 18
+later water[level=0] -2 1 6
+later water[level=0] -2 1 13
+later water[level=0] -2 1 22
+later water[level=0] 2 1 6
+later water[level=0] 2 1 14
+# best unknown

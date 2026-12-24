@@ -4,8 +4,8 @@
 # best 71 wrj-15.945395,war29.054604,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj-15.94514,war29.05486,war,war,war,war,war,war,war,war,war,war,wrj-15.9447,war29.0553,war,war,war,war,war,war,war,war,war,war,war,wrj-15.943753,war29.056248,war,war,war,war,war,war,war,war,war,war,wrj-15.945251,war29.054749,war,war,war,war,war,war,war,war,war,wr-15.941935,wr-90,wr0,war-180,war,war,war,war
 start 0 0 0
 goal 6 -3 21
-shape snow[layers=6] 0,2,4,6,8,10,12,14,16 0,0,0,16,10,16 dam=no
-shape snow[layers=5] 0,8,16 0,0,0,16,8,16 dam=no
+shape snow[layers=6] 0,2,4,6,8,10,12,14,16 0,0,0,16,10,16 washed dam=no
+shape snow[layers=5] 0,8,16 0,0,0,16,8,16 washed dam=no
 shape dark_oak_slab[type=bottom,waterlogged=false] 0,8,16 0,0,0,16,8,16
 shape cauldron 0,3,4,8,12,16 0,0,0,2,16,4 0,0,12,2,16,16 2,0,0,4,16,2 2,0,14,4,16,16 12,0,0,16,16,2 12,0,14,16,16,16 14,0,2,16,16,4 14,0,12,16,16,14 0,3,4,16,4,12 2,3,2,14,4,4 2,3,12,14,4,14 4,3,0,12,16,2 4,3,14,12,16,16 0,4,4,2,16,12 14,4,4,16,16,12
 shape anvil[facing=west] 0,4,5,8,10,12,16 2,0,2,14,4,14 3,4,4,13,5,12 4,5,6,12,16,10 0,10,3,4,16,13 4,10,3,16,16,6 4,10,10,16,16,13 12,10,6,16,16,10

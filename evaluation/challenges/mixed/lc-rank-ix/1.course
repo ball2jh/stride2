@@ -13,7 +13,7 @@ shape glass_pane[east=false,north=false,south=false,waterlogged=false,west=true]
 shape water[level=0] - water=source pool
 shape ladder[facing=south,waterlogged=false] 0,16 0,0,0,16,16,3 climb soft ladder=south dam=no
 shape white_stained_glass_pane[east=false,north=true,south=true,waterlogged=false,west=false] 0,16 7,0,0,9,16,16
-shape oak_sign[rotation=8,waterlogged=false] - dam
+shape oak_sign[rotation=8,waterlogged=false] - dry dam
 shape yellow_stained_glass_pane[east=false,north=false,south=false,waterlogged=false,west=false] 0,16 7,0,7,9,16,9
 shape nether_brick_fence[east=false,north=false,south=false,waterlogged=false,west=false] 0,24 6,0,6,10,24,10 fence
 shape iron_trapdoor[facing=east,half=bottom,open=true,powered=false,waterlogged=false] 0,16 0,0,0,3,16,16 hatch=east
@@ -25,7 +25,7 @@ shape smooth_stone_slab[type=top,waterlogged=false] 0,8,16 0,8,0,16,16,16
 shape quartz_stairs[facing=south,half=bottom,shape=straight,waterlogged=false] 0,8,16 0,0,0,16,8,16 0,8,8,16,16,16 sides=sd
 shape cobblestone_wall[east=none,north=none,south=low,up=true,waterlogged=false,west=none] 0,24 4,0,4,12,24,12 5,0,12,11,24,16 wall
 shape oak_leaves[distance=7,persistent=false,waterlogged=false] 0,16 0,0,0,16,16,16 sides=none
-shape gray_carpet 0,1 0,0,0,16,1,16 dam=no
+shape gray_carpet 0,1 0,0,0,16,1,16 washed dam=no
 shape cobblestone_wall[east=none,north=tall,south=none,up=true,waterlogged=false,west=none] 0,24 4,0,4,12,24,12 5,0,0,11,24,4 wall
 shape ladder[facing=west,waterlogged=false] 0,16 13,0,0,16,16,16 climb soft ladder=west dam=no
 shape quartz_stairs[facing=west,half=top,shape=straight,waterlogged=false] 0,8,16 0,0,0,8,16,16 8,8,0,16,16,16

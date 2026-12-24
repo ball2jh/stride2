@@ -4,7 +4,7 @@
 # best 63 war-90,war,war-45,war,war-135,wrj-179.44101,war-134.44101,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj179.16748,war-135.83252,war,war,war,war,war,war,war,war,war,war,wrj179.0602,war-135.9398,war,war,war,war,war,war,war,war,war,war,wrj178.9948,war-136.0052,war,war,war,war,war,war,war,war,war,war,war-136.16356,war,war,war
 start 0 0 0
 goal 1 -4 -19
-shape green_carpet 0,1 0,0,0,16,1,16 dam=no
+shape green_carpet 0,1 0,0,0,16,1,16 washed dam=no
 shape smooth_stone_slab[type=bottom,waterlogged=false] 0,8,16 0,0,0,16,8,16
 shape oak_fence[east=false,north=false,south=false,waterlogged=false,west=true] 0,24 0,0,6,10,24,10 fence
 shape white_stained_glass_pane[east=true,north=false,south=false,waterlogged=false,west=true] 0,16 0,0,7,16,16,9

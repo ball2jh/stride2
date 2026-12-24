@@ -7,7 +7,7 @@ goal 20 -11 23
 shape water[level=0] - water=source pool
 shape sandstone_stairs[facing=west,half=top,shape=straight,waterlogged=false] 0,8,16 0,0,0,8,16,16 8,8,0,16,16,16
 shape dark_oak_slab[type=bottom,waterlogged=false] 0,8,16 0,0,0,16,8,16
-shape oak_wall_sign[facing=north,waterlogged=false] - dam
+shape oak_wall_sign[facing=north,waterlogged=false] - dry dam
 shape sandstone_stairs[facing=south,half=top,shape=straight,waterlogged=false] 0,8,16 0,0,8,16,16,16 0,8,0,16,16,8
 shape cobblestone_stairs[facing=east,half=bottom,shape=straight,waterlogged=false] 0,8,16 0,0,0,16,8,16 8,8,0,16,16,16 sides=ed
 shape slime_block 0,16 0,0,0,16,16,16 grip=0.8 bounce=1.0 slime
@@ -21,7 +21,7 @@ shape chest[facing=west,type=single,waterlogged=false] 0,14 1,0,1,15,14,15
 shape cobblestone_stairs[facing=west,half=bottom,shape=straight,waterlogged=false] 0,8,16 0,0,0,16,8,16 0,8,0,8,16,16 sides=wd
 shape birch_fence[east=false,north=false,south=true,waterlogged=false,west=false] 0,24 6,0,6,10,24,16 fence
 shape birch_fence[east=false,north=true,south=false,waterlogged=false,west=false] 0,24 6,0,0,10,24,10 fence
-shape lime_carpet 0,1 0,0,0,16,1,16 dam=no
+shape lime_carpet 0,1 0,0,0,16,1,16 washed dam=no
 shape acacia_fence[east=false,north=false,south=false,waterlogged=false,west=false] 0,24 6,0,6,10,24,10 fence
 shape ladder[facing=east,waterlogged=false] 0,16 0,0,0,3,16,16 climb soft ladder=east dam=no
 shape birch_fence[east=true,north=false,south=false,waterlogged=false,west=false] 0,24 6,0,6,16,24,10 fence

@@ -8,7 +8,7 @@ shape dirt_path 0,15 0,0,0,16,15,16
 shape water[level=0] - water=source pool
 shape iron_door[facing=east,half=lower,hinge=right,open=false,powered=false] 0,16 0,0,0,3,16,16
 shape lectern[facing=west,has_book=false,powered=false] 0,2,4,6,8,10,12,14,16 0,0,0,16,2,16 4,2,4,12,14,12
-shape oak_sign[rotation=8,waterlogged=false] - dam
+shape oak_sign[rotation=8,waterlogged=false] - dry dam
 shape light_blue_bed[facing=east,occupied=false,part=foot] 0,3,9 0,0,0,3,9,3 0,0,13,3,9,16 0,3,3,16,9,13 3,3,0,16,9,3 3,3,13,16,9,16 bounce=0.75
 shape light_blue_bed[facing=east,occupied=false,part=head] 0,3,9 13,0,0,16,9,3 13,0,13,16,9,16 0,3,0,13,9,16 13,3,3,16,9,13 bounce=0.75
 shape white_stained_glass_pane[east=true,north=false,south=false,waterlogged=false,west=true] 0,16 0,0,7,16,16,9

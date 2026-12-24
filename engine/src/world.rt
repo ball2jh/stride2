@@ -2,6 +2,9 @@
 use crate::kind::{Feel, Kind, Post, GRIP};
 use crate::real::{real, Real, Single, INFINITY};
 use crate::shape::Shape;
+use crate::course::{Edit, What};
+use std::collections::HashSet;
+use std::sync::Arc;
 
 pub type Block = (i32, i32, i32);
 
@@ -11,9 +14,11 @@ pub struct World {
     /// Only the stone cubes.
     pub(crate) blocks: Vec<Block>,
     pub(crate) odd: Vec<(Block, u16)>,
-    pub(crate) kinds: Vec<Kind>,
+    pub(crate) kinds: Vec<Arc<Kind>>,
     /// Some kind is or holds a fluid.
     pub(crate) wet: bool,
+    /// Some kind sticks out of its cell.
+    pub(crate) large: bool,
     /// All that is solid under loose scaffolding.
     pub(crate) plank: Shape,
     /// How floors treat a player, without repeats. Stone comes first.
@@ -140,6 +145,20 @@ impl Grid {
         Self { bounds, cells }
     }
 
+    // The same with some cells changed. None if one lies outside.
+    fn patched(&self, changes: &[(Block, Cell)]) -> Option<Self> {
+        let bounds = self.bounds;
+        let mut cells = self.cells.clone();
+        'patch: for &((x, y, z), cell) in changes {
+            match bounds.index(x, y, z) {
+                Some(i) => cells[i] = cell,
+                None if matches!(cell, Cell::Air) => (),
+                None => return None,
+            }
+        }
+        Some(Self { bounds, cells })
+    }
+
     pub(crate) fn is_empty(&self) -> bool {
         self.cells.is_empty()
     }
@@ -180,10 +199,51 @@ impl World {
 
     /// Other blocks give the number of their kind. A cell holds one block, so
     /// nothing may be listed twice.
-    pub(crate) fn with(
+    pub(crate) fn with(blocks: Vec<Block>, odd: Vec<(Block, u16)>, kinds: Vec<Arc<Kind>>) -> Self {
+        Self::build(blocks, odd, kinds, None)
+    }
+
+    /// The same world after these cells changed.
+    pub(crate) fn edit(&self, edits: &[Edit]) -> Self {
+        let mut kinds = self.kinds.clone();
+        let mut taken = HashSet::new();
+        let (mut blocks, mut odd, mut changes) = (Vec::new(), Vec::new(), Vec::new());
+        // The last word on a cell counts.
+        for edit in edits.iter().rev().filter(|e| taken.insert(e.place)) {
+            let cell = match &edit.what {
+                What::Air => Cell::Air,
+                What::Stone => {
+                    blocks.push(edit.place);
+                    Cell::Cube
+                }
+                What::Other(kind) => {
+                    let known = kinds.iter().position(|k| Arc::ptr_eq(k, kind));
+                    let number = u16::try_from(known.unwrap_or(kinds.len())).unwrap_or(u16::MAX);
+                    if known.is_none() {
+                        kinds.push(kind.clone());
+                    }
+                    odd.push((edit.place, number));
+                    Cell::Odd(number)
+                }
+            };
+            changes.push((edit.place, cell));
+        }
+        let kept = |b: &Block| !taken.contains(b);
+        blocks.extend(self.blocks.iter().filter(|b| kept(*b)).copied());
+        odd.extend(self.odd.iter().filter(|o| kept(&o.0)).copied());
+        let grid = if self.grid.is_empty() {
+            None
+        } else {
+            self.grid.patched(&changes)
+        };
+        Self::build(blocks, odd, kinds, grid)
+    }
+
+    fn build(
         mut blocks: Vec<Block>,
         mut odd: Vec<(Block, u16)>,
-        kinds: Vec<Kind>,
+        kinds: Vec<Arc<Kind>>,
+        grid: Option<Grid>,
     ) -> Self {
         // Cursor3D visits X fastest. Even the order of snaps can matter.
         blocks.sort_unstable_by_key(|&(x, y, z)| (z, y, x));
@@ -223,7 +283,10 @@ impl World {
             lowest,
             feels,
             feel,
-            grid: Grid::new(&blocks, &odd),
+            grid: match grid {
+                Some(grid) => grid,
+                None => Grid::new(&blocks, &odd),
+            },
             bottom: if blocks.is_empty() && odd.is_empty() {
                 0
             } else {
@@ -232,6 +295,7 @@ impl World {
             blocks,
             odd,
             wet: kinds.iter().any(|kind| kind.fluid.is_some()),
+            large: kinds.iter().any(|kind| kind.shape.large),
             kinds,
             plank: Shape::plank(),
         };
@@ -309,7 +373,7 @@ impl World {
 
     #[total]
     pub(crate) fn kind(&self, number: u16) -> Option<&Kind> {
-        self.kinds.get(number as usize)
+        self.kinds.get(number as usize).map(|kind| &**kind)
     }
 
     /// The block here, unless it is stone or air.

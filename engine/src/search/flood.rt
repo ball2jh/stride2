@@ -79,7 +79,7 @@ pub(super) struct Stage {
 }
 
 /// How far apart heights and fall speeds are that count as nearly the same.
-pub(super) const NEAR: [Real; 2] = [0.08, 0.037];
+pub(super) const NEAR: [Real; 2] = [0.08, 0.05];
 
 // Stages that match but for rounding.
 pub(super) type Key = (i64, i64, bool, u16, bool);

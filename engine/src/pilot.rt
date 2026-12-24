@@ -3,11 +3,16 @@
 //! where the player will be when it has to be done. Short looks ahead answer
 //! soon and long ones answer better, so several run side by side.
 //!
+//! When something unexpected leaves no way to the goal, nobody can wait for
+//! that. Then a short search from right here comes first, and the keys for this
+//! very tick follow from it. If it finds no way either, safe ground will do.
+//!
 //! The pilot does no searching itself. A caller runs the jobs, on threads
 //! against a clock or one after another in practice.
 use crate::course::Course;
-use crate::movement::{Input, Keys, Player};
-use crate::search::MAX_ROUTE;
+use crate::movement::{Input, Player};
+use crate::real::{real, Real, INFINITY};
+use crate::search::{Refuge, MAX_ROUTE, STILL};
 use std::collections::VecDeque;
 use std::sync::Arc;
 use std::marker::Unconditional;
@@ -27,19 +32,11 @@ pub struct Job {
 // keep doubling up to 512.
 const LOOKS: usize = 10;
 const MOVING: usize = 6;
+// The first look long enough to move someone who is safe where they are.
+const PATIENT: usize = 5;
+// Ticks nearer to the goal that are worth a step.
+const NEARER: Real = 3.0;
 const FURTHEST: usize = 1 << (LOOKS - 1);
-
-const IDLE: Input = Input {
-    pitch: 0.0,
-    yaw: 0.0,
-    keys: Keys {
-        sneak: false,
-        ahead: 0,
-        strafe: 0,
-        sprint: false,
-        jump: false,
-    },
-};
 
 #[derive(Clone, Copy)]
 struct Step {
@@ -55,12 +52,22 @@ pub struct Pilot {
     // Ends at the goal if it wins, otherwise it runs past the furthest look.
     path: VecDeque<Step>,
     wins: bool,
+    // Without a way to the goal, when the trip to safe ground and on may end, how
+    // near to the goal that ground is at best so far, and the tick from which there
+    // is no plan any more.
+    hope: Real,
+    nearest: Real,
+    until: usize,
+    // Whether something just went wrong.
+    alarmed: bool,
     // When each look ahead starts its next search.
     due: [usize; LOOKS],
 }
 
 impl Pilot {
     pub const LOOKS: usize = LOOKS;
+    /// The look of a search that has to be done before the player moves.
+    pub const NOW: usize = LOOKS;
 
     pub fn new(course: Arc<Course>, player: Player) -> Self {
         let mut pilot = Self {
@@ -68,10 +75,19 @@ impl Pilot {
             now: 0,
             path: VecDeque::new(),
             wins: false,
+            hope: INFINITY,
+            nearest: INFINITY,
+            until: 0,
+            alarmed: true,
             due: [0; LOOKS],
         };
         pilot.fly(player, Vec::new());
         pilot
+    }
+
+    /// The course from this tick on.
+    pub fn course(&self) -> &Arc<Course> {
+        &self.course
     }
 
     /// The tick about to happen.
@@ -103,18 +119,20 @@ impl Pilot {
     fn fly(&mut self, mut player: Player, inputs: Vec<Input>) {
         self.path.clear();
         self.wins = self.course.reached(player);
+        let course = self.course.clone();
         for t in 0..inputs.len().max(FURTHEST + 1) {
             if self.wins {
                 return;
             }
-            let mut input = inputs.get(t).copied().unwrap_or(IDLE);
+            let mut input = inputs.get(t).copied().unwrap_or(STILL);
             // Climbers and swimmers hold it.
-            input.keys.jump &= player.motion.grounded || self.course.world.hauls(player);
+            let world = course.at(t);
+            input.keys.jump &= player.motion.grounded || world.hauls(player);
             self.path.push_back(Step {
                 before: player,
                 input,
             });
-            let Some(next) = self.course.world.tick(player, input) else {
+            let Some(next) = world.tick(player, input) else {
                 return;
             };
             player = next;
@@ -136,8 +154,31 @@ impl Pilot {
         }
         let inputs = self.path.iter().map(|step| step.input).collect();
         self.fly(player, inputs);
-        self.due = [self.now; LOOKS];
+        self.alarm();
         false
+    }
+
+    fn alarm(&mut self) {
+        self.due = [self.now; LOOKS];
+        self.hope = INFINITY;
+        self.nearest = INFINITY;
+        self.alarmed = true;
+    }
+
+    /// A search to run before the player moves at all, if things just went wrong
+    /// and there is no way to the goal.
+    pub fn urgent(&mut self, limit: u64) -> Option<Job> {
+        let alarmed = std::mem::replace(&mut self.alarmed, false);
+        if self.wins || !alarmed {
+            return None;
+        }
+        Some(Job {
+            look: Self::NOW,
+            start: self.now,
+            from: self.path.front()?.before,
+            horizon: MAX_ROUTE,
+            limit,
+        })
     }
 
     /// The world changed. Keep going the same way for as long as it still works.
@@ -147,8 +188,14 @@ impl Pilot {
             return;
         };
         let inputs = self.path.iter().map(|step| step.input).collect();
+        let won = self.wins;
         self.fly(here, inputs);
-        self.due = [self.now; LOOKS];
+        // As long as the way still works there is no need for haste.
+        if won && self.wins {
+            self.due = [self.now; LOOKS];
+        } else {
+            self.alarm();
+        }
     }
 
     /// Searches to start now, among the looks ahead that are free. `pace` is
@@ -208,11 +255,47 @@ impl Pilot {
         true
     }
 
+    /// Without a way to the goal, take this one to safe ground if it promises
+    /// more than the last.
+    pub fn settle(&mut self, job: Job, refuge: &Refuge) -> bool {
+        let total = real(job.start) + refuge.total;
+        if self.wins || job.start < self.now || total >= self.hope {
+            return false;
+        }
+        // Every step wastes the longer searches under way. Whoever stands safely
+        // waits for one of those, unless this leads nearer than ever.
+        let safe = self
+            .path
+            .back()
+            .is_some_and(|step| step.before.motion.grounded);
+        if safe && job.look < PATIENT && refuge.left > self.nearest - NEARER {
+            return false;
+        }
+        let lead = job.start - self.now;
+        if lead >= self.path.len() || !self.path[lead].before.same(job.from) {
+            return false;
+        }
+        let mut inputs: Vec<Input> = self.path.iter().take(lead).map(|s| s.input).collect();
+        inputs.extend_from_slice(&refuge.route);
+        self.hope = total;
+        self.nearest = self.nearest.min(refuge.left);
+        self.until = self.now.saturating_add(inputs.len());
+        let here = self.path[0].before;
+        self.fly(here, inputs);
+        true
+    }
+
     /// The keys for this tick.
     pub fn act(&mut self) -> Input {
         self.now = self.now.saturating_add(1);
+        if self.now >= self.until {
+            self.hope = INFINITY;
+        }
+        if !self.course.later.is_empty() {
+            self.course = Arc::new(self.course.after(1));
+        }
         let Some(step) = self.path.pop_front() else {
-            return IDLE;
+            return STILL;
         };
         if self.path.is_empty() || self.wins {
             return step.input;

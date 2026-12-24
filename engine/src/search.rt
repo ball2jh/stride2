@@ -4,9 +4,9 @@
 //! which finds a first route fast. `relay` shortens a long route in stretches.
 //! `refine` moves whole sets of players, which finds the fastest ones.
 use crate::table::{at, Checked};
-use crate::real::{real, whole, Real};
+use crate::real::{real, whole, Real, INFINITY};
 use crate::course::Course;
-use crate::movement::{Input, Player, State};
+use crate::movement::{Input, Keys, Player, State};
 use crate::rules::{gravity, CROUCH, HEIGHT};
 use crate::world::{Block, Cell};
 use std::collections::{BTreeMap, HashMap};
@@ -64,6 +64,15 @@ const PASSES: [Pass; 3] = [
         sneaks: false,
     },
 ];
+
+// Water slows a player down, and there are many ways to wade. If nothing else was
+// found yet, a hurried search often gets through.
+const WADING: Pass = Pass {
+    chain: false,
+    greed: 8.0,
+    share: 0.35,
+    sneaks: false,
+};
 
 // Sneaking seldom helps, but now and then it beats everything else.
 const SNEAKING: [Pass; 1] = [Pass {
@@ -131,9 +140,28 @@ const CRAWL: usize = 12;
 pub struct Route {
     pub best: Option<Vec<Input>>,
     pub steps: u64,
+    /// Without a way to the goal, one to safe ground nearer to it.
+    pub refuge: Option<Refuge>,
+}
+
+/// Somewhere to land for now.
+#[derive(Drop, Clone)]
+pub struct Refuge {
+    pub route: Vec<Input>,
+    /// A guess at how many ticks a trip that way takes in all, and from there on.
+    pub total: Real,
+    pub left: Real,
 }
 
 impl Route {
+    fn new(best: Option<Vec<Input>>) -> Self {
+        Self {
+            best,
+            steps: 0,
+            refuge: None,
+        }
+    }
+
     // The step count at which this share of what is left has been used.
     fn after(&self, limit: u64, share: Real) -> u64 {
         let left = real(limit.saturating_sub(self.steps));
@@ -190,6 +218,11 @@ struct Frontier<'a> {
     queue: BTreeMap<(i64, u64), Node>,
     trail: Vec<(usize, Input)>,
     seen: HashMap<[i32; 7], usize>,
+    /// The most promising ground reached: a guess at the whole trip, and the last
+    /// input to get there.
+    refuge: Option<(Real, usize)>,
+    /// What the start still needs, if it is safe itself.
+    whole: Real,
 }
 
 impl<'a> Frontier<'a> {
@@ -217,6 +250,12 @@ impl<'a> Frontier<'a> {
             queue,
             trail: Vec::new(),
             seen: HashMap::new(),
+            refuge: None,
+            whole: if rests(course, player, 0) {
+                hopes(course, terrain, guide, player.motion)
+            } else {
+                INFINITY
+            },
         }
     }
 
@@ -239,6 +278,18 @@ impl<'a> Frontier<'a> {
 
     fn add(&mut self, node: Node, order: u64) {
         let p = node.player.motion;
+        if p.grounded {
+            let left = hopes(self.course, self.terrain, self.guide, p);
+            let total = real(node.ticks) + left;
+            // It has to be worth the way there.
+            let gains = left + real(node.ticks) / 2.0 < self.whole;
+            if gains
+                && self.refuge.is_none_or(|(least, _)| total < least)
+                && rests(self.course, node.player, node.ticks)
+            {
+                self.refuge = Some((total, node.last));
+            }
+        }
         let cost = real(node.ticks)
             + (if p.grounded { real(0.0) } else { AIRBORNE })
             + match self.guide.and_then(|g| g.player(p)) {
@@ -267,7 +318,8 @@ impl<'a> Frontier<'a> {
         while *steps < limit && ticks.plus(1) < ceiling {
             let rising = player.motion.vy > 0.0;
             let before = player;
-            player = self.course.world.tick(player, input).unwrap();
+            let world = self.course.at(ticks);
+            player = world.tick(player, input).unwrap();
             self.trail.push((last, input));
             last = self.trail.len() - 1;
             ticks = ticks.plus(1);
@@ -276,15 +328,15 @@ impl<'a> Frontier<'a> {
                 return Some(self.route(last));
             }
             let p = player.motion;
-            if *steps == limit || ticks.plus(1) >= ceiling || p.y < real(self.course.world.bottom) {
+            if *steps == limit || ticks.plus(1) >= ceiling || p.y < real(world.bottom) {
                 break;
             }
             // On a ladder or in water, think again every few ticks, and on the
             // way in or out.
-            let hauled = !self.course.world.odd.is_empty()
+            let hauled = !world.odd.is_empty()
                 && {
-                    let now = self.course.world.hauls(player);
-                    let changed = now != self.course.world.hauls(before);
+                    let now = world.hauls(player);
+                    let changed = now != world.hauls(before);
                     changed || (now && ticks.minus(node.ticks) >= HAUL)
                 };
             let split = hauled || (input.keys.jump && !aim.committed);
@@ -294,7 +346,7 @@ impl<'a> Frontier<'a> {
             let gone = ticks.minus(node.ticks);
             let goes_on = !player.hard_wall
                 && ((p.grounded && gone < aim.run)
-                    || (!self.course.world.odd.is_empty()
+                    || (!world.odd.is_empty()
                         && gone < CRAWL
                         && bucket(player) == bucket(node.player)));
             if (split || p.grounded || player.hard_wall || bumped) && !goes_on {
@@ -328,6 +380,41 @@ impl<'a> Frontier<'a> {
         word.reverse();
         word
     }
+}
+
+/// No keys but sneak, which keeps a player from sliding off an edge.
+pub(crate) const STILL: Input = Input {
+    pitch: 0.0,
+    yaw: 0.0,
+    keys: Keys {
+        sneak: true,
+        ahead: 0,
+        strafe: 0,
+        sprint: false,
+        jump: false,
+    },
+};
+
+// Whether a player who lets go of the keys stays on this floor. Many land at an
+// edge and are past it in the same tick.
+fn rests(course: &Course, mut player: Player, ticks: usize) -> bool {
+    for t in 0..4 {
+        if !player.motion.grounded {
+            return false;
+        }
+        let Some(next) = course.at(ticks.plus(t)).tick(player, STILL) else {
+            return false;
+        };
+        player = next;
+    }
+    player.motion.grounded
+}
+
+// Ticks still needed, more or less. The terrain charges about twice the time.
+fn hopes(course: &Course, terrain: &Terrain, guide: Option<&Ebb>, p: State) -> Real {
+    guide
+        .and_then(|g| g.player(p))
+        .unwrap_or_else(|| terrain.estimate(course, p) / 2.0)
 }
 
 // Trying single players finds a first route fast. This much is always theirs,
@@ -364,10 +451,7 @@ impl Course {
         if horizon > MAX_ROUTE {
             return Err("Horizon exceeds 4096 ticks.");
         }
-        let mut plan = Route {
-            best: None,
-            steps: 0,
-        };
+        let mut plan = Route::new(None);
         if self.reached(from) {
             publish(0, &[]);
             plan.best = Some(Vec::new());
@@ -429,10 +513,7 @@ impl Course {
         mut publish: F,
     ) -> Route {
         let mut ceiling = known.as_ref().map_or(MAX_ROUTE + 1, |r| r.len());
-        let mut plan = Route {
-            best: known,
-            steps: 0,
-        };
+        let mut plan = Route::new(known);
         if self.reached(from) {
             publish(0, &[]);
             plan.best = Some(Vec::new());
@@ -667,8 +748,8 @@ impl Course {
         for part in 1..PARTS {
             let t = route.len().times(PARTS.minus(part)) / PARTS;
             let mut player = from;
-            for &input in route.iter().take(t) {
-                let Some(next) = self.world.tick(player, input) else {
+            for (t, &input) in route.iter().take(t).enumerate() {
+                let Some(next) = self.at(t).tick(player, input) else {
                     return
                 };
                 player = next;
@@ -684,7 +765,7 @@ impl Course {
                 cell: [0.2, 0.06],
             };
             if let Some(rest) = crowd::crowd(
-                self,
+                &self.after(t),
                 player,
                 guide,
                 left,
@@ -751,10 +832,7 @@ impl Course {
 
     // Reach a nearby goal in fewer than `ceiling` ticks.
     fn dash(&self, from: Player, ceiling: usize, limit: u64) -> (Option<Vec<Input>>, u64) {
-        let mut plan = Route {
-            best: None,
-            steps: 0,
-        };
+        let mut plan = Route::new(None);
         let quiet = &mut |_, _: &[Input]| ();
         if limit < AMPLE / 4 {
             let mut bound = ceiling;
@@ -780,7 +858,20 @@ impl Course {
     ) {
         let terrain = Terrain::new(self);
         let begin = plan.steps;
-        for pass in passes {
+        let wet = self.world.wet || !self.later.is_empty();
+        let wading = (wet && guide.is_none()).then_some(&WADING);
+        for (n, pass) in passes
+            .iter()
+            .take(1)
+            .chain(wading)
+            .chain(passes.iter().skip(1))
+            .enumerate()
+        {
+            // Only for want of any other way.
+            let hasty = n == 1 && wading.is_some();
+            if hasty && plan.best.is_some() {
+                continue;
+            }
             let share = begin.plus(whole::<u64>(real(limit.saturating_sub(begin)) * pass.share));
             if pass.chain && share < 12 {
                 continue;
@@ -791,9 +882,13 @@ impl Course {
                 // A chain stops at its first route. Without any route yet,
                 // the next pass may use everything that is left.
                 let found = plan.best.is_some();
-                let budget = if pass.chain || found { share } else { limit };
+                let budget = if pass.chain || hasty || found {
+                    share
+                } else {
+                    limit
+                };
                 if plan.steps >= budget
-                    || (pass.chain && found)
+                    || ((pass.chain || hasty) && found)
                     || (guide.is_some() && *ceiling < before)
                 {
                     break;
@@ -808,7 +903,13 @@ impl Course {
                 if found && real(node.ticks) + left >= real(*ceiling) {
                     continue;
                 }
-                for aim in aim::choices(self, node.player, pass.chain, pass.sneaks) {
+                for aim in aim::choices(
+                    self,
+                    self.at(node.ticks),
+                    node.player,
+                    pass.chain,
+                    pass.sneaks,
+                ) {
                     if plan.steps == budget || node.ticks.plus(1) >= *ceiling {
                         break;
                     }
@@ -820,6 +921,19 @@ impl Course {
                         if pass.chain {
                             break;
                         }
+                    }
+                }
+            }
+            if plan.best.is_none() {
+                if let Some((total, last)) = frontier.refuge {
+                    if plan.refuge.as_ref().is_none_or(|r| total < r.total) {
+                        let route = frontier.route(last);
+                        let ticks = route.len();
+                        plan.refuge = Some(Refuge {
+                            left: total - real(ticks),
+                            route,
+                            total,
+                        });
                     }
                 }
             }

@@ -4,7 +4,7 @@ use crate::real::{real, single};
 use crate::search::crowd::{crowd, Size};
 use crate::search::ebb::{Ebb, Trips};
 use crate::table::Checked;
-use crate::{Course, SPAWN};
+use crate::{Course, Edit, SPAWN};
 
 // Around a pillar, with one block of floor at a time.
 const NEO: &str = "start 0 0 0\ngoal 0 0 7\nfill 0 0 1 0 0 5\nfill 0 0 8 0 0 11\nfill 0 1 6 1 2 6";
@@ -98,7 +98,13 @@ fn a_map_follows_the_world() {
             }
         }
         gone.retain(|b| !come.contains(b));
-        let after = before.change(&come, &gone);
+        let after = before.change(
+            &come
+                .iter()
+                .map(|&b| Edit::stone(b))
+                .chain(gone.iter().map(|&b| Edit::air(b)))
+                .collect::<Vec<Edit>>(),
+        );
         let mut changed = come;
         changed.extend_from_slice(&gone);
         let (mut steps, trips) = (0, trips(SPAWN, 45));

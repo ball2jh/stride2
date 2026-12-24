@@ -7,14 +7,14 @@ goal -2 -13 12
 shape smooth_stone_slab[type=bottom,waterlogged=false] 0,8,16 0,0,0,16,8,16
 shape mossy_cobblestone_wall[east=low,north=none,south=none,up=true,waterlogged=false,west=none] 0,24 4,0,4,12,24,12 12,0,5,16,24,11 wall
 shape cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=low] 0,24 0,0,5,12,24,11 4,0,4,12,24,5 4,0,11,12,24,12 wall
-shape vine[east=true,north=false,south=false,up=false,west=false] - climb soft
+shape vine[east=true,north=false,south=false,up=false,west=false] - climb soft washed
 shape cobblestone_wall[east=low,north=none,south=low,up=true,waterlogged=false,west=none] 0,24 4,0,4,12,24,12 5,0,12,11,24,16 12,0,5,16,24,11 wall
 shape cobblestone_wall[east=none,north=none,south=low,up=true,waterlogged=false,west=low] 0,24 0,0,5,12,24,11 4,0,4,12,24,5 4,0,11,12,24,12 5,0,12,11,24,16 wall
 shape cobblestone_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none] 0,24 4,0,4,12,24,12 5,0,0,11,24,4 5,0,12,11,24,16 12,0,5,16,24,11 wall
 shape mossy_cobblestone_wall[east=none,north=low,south=low,up=true,waterlogged=false,west=low] 0,24 0,0,5,12,24,11 4,0,4,12,24,5 4,0,11,12,24,12 5,0,0,11,24,4 5,0,12,11,24,16 wall
 shape cobblestone_wall[east=low,north=low,south=none,up=true,waterlogged=false,west=none] 0,24 4,0,4,12,24,12 5,0,0,11,24,4 12,0,5,16,24,11 wall
 shape cobblestone_wall[east=none,north=low,south=none,up=true,waterlogged=false,west=low] 0,24 0,0,5,12,24,11 4,0,4,12,24,5 4,0,11,12,24,12 5,0,0,11,24,4 wall
-shape green_carpet 0,1 0,0,0,16,1,16 dam=no
+shape green_carpet 0,1 0,0,0,16,1,16 washed dam=no
 shape cobblestone_wall[east=none,north=low,south=none,up=true,waterlogged=false,west=none] 0,24 4,0,4,12,24,12 5,0,0,11,24,4 wall
 shape spruce_slab[type=top,waterlogged=false] 0,8,16 0,8,0,16,16,16
 shape birch_fence[east=false,north=false,south=false,waterlogged=false,west=false] 0,24 6,0,6,10,24,10 fence

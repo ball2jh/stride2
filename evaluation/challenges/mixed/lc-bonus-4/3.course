@@ -4,8 +4,8 @@
 # best 31 wrj9.462322,war54.462322,war,wrj22.467134,war6.273866,war,wrj131.43977,war27.370562,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war
 start 0 0 0
 goal -1 -19 6
-shape snow[layers=5] 0,8,16 0,0,0,16,8,16 dam=no
-shape snow[layers=6] 0,2,4,6,8,10,12,14,16 0,0,0,16,10,16 dam=no
+shape snow[layers=5] 0,8,16 0,0,0,16,8,16 washed dam=no
+shape snow[layers=6] 0,2,4,6,8,10,12,14,16 0,0,0,16,10,16 washed dam=no
 shape dark_oak_slab[type=bottom,waterlogged=false] 0,8,16 0,0,0,16,8,16
 shape anvil[facing=west] 0,4,5,8,10,12,16 2,0,2,14,4,14 3,4,4,13,5,12 4,5,6,12,16,10 0,10,3,4,16,13 4,10,3,16,16,6 4,10,10,16,16,13 12,10,6,16,16,10
 shape stone_brick_slab[type=top,waterlogged=false] 0,8,16 0,8,0,16,16,16

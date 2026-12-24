@@ -1,0 +1,13 @@
+# The floor vanishes underfoot. After routes/fork/6.
+start 0 0 0
+goal 11 0 -4
+stone 3 0 -1
+stone 12 0 0
+stone 1 0 2
+stone 11 0 4
+stone 4 0 5
+stone 9 0 7
+stone 7 0 8
+sight 0.8
+later air 9 0 7
+# best unknown

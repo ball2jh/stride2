@@ -22,7 +22,7 @@ shape ladder[facing=south,waterlogged=false] 0,16 0,0,0,16,16,3 climb soft ladde
 shape daylight_detector[inverted=true,power=15] 0,2,4,6,8,10,12,14,16 0,0,0,16,6,16
 shape iron_trapdoor[facing=east,half=bottom,open=true,powered=false,waterlogged=false] 0,16 0,0,0,3,16,16 hatch=east
 shape cobweb - soft web
-shape player_head[powered=false,rotation=15] 0,8,16 4,0,4,12,8,12 dam=no
+shape player_head[powered=false,rotation=15] 0,8,16 4,0,4,12,8,12 washed dam=no
 shape slime_block 0,16 0,0,0,16,16,16 grip=0.8 bounce=1.0 slime
 shape stone_brick_stairs[facing=north,half=top,shape=straight,waterlogged=false] 0,8,16 0,0,0,16,16,8 0,8,8,16,16,16
 shape sandstone_slab[type=bottom,waterlogged=false] 0,8,16 0,0,0,16,8,16

@@ -5,7 +5,7 @@
 start 0 0 0
 goal -3 -5 20
 shape oak_door[facing=west,half=lower,hinge=right,open=true,powered=false] 0,16 0,0,0,16,16,3
-shape player_head[powered=false,rotation=6] 0,8,16 4,0,4,12,8,12 dam=no
+shape player_head[powered=false,rotation=6] 0,8,16 4,0,4,12,8,12 washed dam=no
 shape water[level=0] - water=source pool
 shape light_gray_stained_glass_pane[east=false,north=true,south=false,waterlogged=false,west=false] 0,16 7,0,0,9,16,9
 shape ladder[facing=south,waterlogged=false] 0,16 0,0,0,16,16,3 climb soft ladder=south dam=no

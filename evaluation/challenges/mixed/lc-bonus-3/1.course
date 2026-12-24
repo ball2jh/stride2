@@ -5,7 +5,7 @@
 start 0 0 0
 goal 29 -15 -4
 shape soul_sand 0,2,4,6,8,10,12,14,16 0,0,0,16,14,16 pace=0.4 sides=neswd
-shape oak_sign[rotation=12,waterlogged=false] - dam
+shape oak_sign[rotation=12,waterlogged=false] - dry dam
 shape lava[level=0] - lava=source
 shape ladder[facing=south,waterlogged=false] 0,16 0,0,0,16,16,3 climb soft ladder=south dam=no
 shape ladder[facing=east,waterlogged=false] 0,16 0,0,0,3,16,16 climb soft ladder=east dam=no
@@ -15,7 +15,7 @@ shape iron_door[facing=east,half=lower,hinge=left,open=false,powered=false] 0,16
 shape cobblestone_wall[east=none,north=none,south=tall,up=true,waterlogged=false,west=none] 0,24 4,0,4,12,24,12 5,0,12,11,24,16 wall
 shape mossy_cobblestone_wall[east=none,north=low,south=low,up=false,waterlogged=false,west=none] 0,24 5,0,0,11,24,16 wall
 shape cobblestone_wall[east=none,north=tall,south=tall,up=true,waterlogged=false,west=tall] 0,24 0,0,5,12,24,11 4,0,4,12,24,5 4,0,11,12,24,12 5,0,0,11,24,4 5,0,12,11,24,16 wall
-shape potted_cactus 0,6 5,0,5,11,6,11 dam=no
+shape potted_cactus 0,6 5,0,5,11,6,11 washed dam=no
 shape iron_door[facing=west,half=upper,hinge=right,open=false,powered=false] 0,16 13,0,0,16,16,16
 shape oak_slab[type=bottom,waterlogged=false] 0,8,16 0,0,0,16,8,16
 shape cobblestone_wall[east=low,north=none,south=none,up=true,waterlogged=false,west=none] 0,24 4,0,4,12,24,12 12,0,5,16,24,11 wall
@@ -30,7 +30,7 @@ shape glass_pane[east=false,north=false,south=true,waterlogged=false,west=true] 
 shape iron_bars[east=false,north=true,south=false,waterlogged=false,west=true] 0,16 0,0,7,9,16,9 7,0,0,9,16,7
 shape iron_bars[east=true,north=false,south=true,waterlogged=false,west=true] 0,16 0,0,7,16,16,9 7,0,9,9,16,16
 shape iron_bars[east=true,north=true,south=false,waterlogged=false,west=true] 0,16 0,0,7,16,16,9 7,0,0,9,16,7
-shape light_gray_carpet 0,1 0,0,0,16,1,16 dam=no
+shape light_gray_carpet 0,1 0,0,0,16,1,16 washed dam=no
 shape iron_bars[east=true,north=false,south=true,waterlogged=false,west=false] 0,16 7,0,7,9,16,16 9,0,7,16,16,9
 shape spruce_fence[east=false,north=true,south=true,waterlogged=false,west=true] 0,24 0,0,6,10,24,10 6,0,0,10,24,6 6,0,10,10,24,16 fence
 shape spruce_fence[east=false,north=true,south=false,waterlogged=false,west=false] 0,24 6,0,0,10,24,10 fence

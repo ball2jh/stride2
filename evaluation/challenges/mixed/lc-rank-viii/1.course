@@ -4,13 +4,13 @@
 # best 98 wrj-105.9463,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj-134.96288,war-89.96287,war,war,war,war,war,war,war,war,war,war,wrj-134.62643,war-89.626434,war,war,war,war,war,war,war,war,war,war,wrj-135.60251,war-90.6025,war,war,war,war,war,war,war,war,war,war,wrj-134.93652,war-89.93652,war,war,war,war,war,war,war,war,war,war,wrj-123.888275,war-78.888275,war,war,war,war,war,war,war,war,war,war,war-90,wr-151.17532,war-90,war,war,war,wrj-158.5337,war-113.533714,war,war,war,war,war,war,war
 start 0 0 0
 goal 24 -8 -20
-shape oak_wall_sign[facing=west,waterlogged=false] - dam
+shape oak_wall_sign[facing=west,waterlogged=false] - dry dam
 shape slime_block 0,16 0,0,0,16,16,16 grip=0.8 bounce=1.0 slime
 shape spruce_stairs[facing=east,half=top,shape=straight,waterlogged=false] 0,8,16 8,0,0,16,16,16 0,8,0,8,16,16
 shape stone_brick_stairs[facing=north,half=top,shape=straight,waterlogged=false] 0,8,16 0,0,0,16,16,8 0,8,8,16,16,16
 shape cobblestone_wall[east=none,north=low,south=low,up=false,waterlogged=false,west=none] 0,24 5,0,0,11,24,16 wall
 shape cobblestone_wall[east=none,north=tall,south=none,up=true,waterlogged=false,west=none] 0,24 4,0,4,12,24,12 5,0,0,11,24,4 wall
-shape green_carpet 0,1 0,0,0,16,1,16 dam=no
+shape green_carpet 0,1 0,0,0,16,1,16 washed dam=no
 shape smooth_stone_slab[type=bottom,waterlogged=false] 0,8,16 0,0,0,16,8,16
 shape cobblestone_wall[east=none,north=none,south=tall,up=true,waterlogged=false,west=none] 0,24 4,0,4,12,24,12 5,0,12,11,24,16 wall
 shape smooth_stone_slab[type=top,waterlogged=false] 0,8,16 0,8,0,16,16,16

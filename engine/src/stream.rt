@@ -1,0 +1,540 @@
+//! Where water and lava will be. They spread by rules without any chance in
+//! them, but for a delay of some lava, so their way can be worked out ahead.
+//!
+//! This follows the game's own order. A fluid that is placed, or that notices a
+//! change beside it, looks around again some ticks later. It then takes the depth
+//! that its neighbours give it, falls if it can, and otherwise spreads to the
+//! sides from which it is nearest to a hole.
+use crate::course::{Edit, What};
+use crate::kind::{Fluid, Kind};
+use crate::world::{Block, Cell, World};
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::sync::Arc;
+
+// Ways to go, as the game counts them.
+const WEST: Block = (-1, 0, 0);
+const EAST: Block = (1, 0, 0);
+const DOWN: Block = (0, -1, 0);
+const UP: Block = (0, 1, 0);
+const NORTH: Block = (0, 0, -1);
+const SOUTH: Block = (0, 0, 1);
+const LEVEL: [Block; 4] = [NORTH, EAST, SOUTH, WEST];
+const NOTICED: [Block; 6] = [WEST, EAST, DOWN, UP, NORTH, SOUTH];
+const RESHAPED: [Block; 6] = [WEST, EAST, NORTH, SOUTH, DOWN, UP];
+
+#[total]
+fn beside(at: Block, way: Block) -> Block {
+    (
+        at.0.saturating_add(way.0),
+        at.1.saturating_add(way.1),
+        at.2.saturating_add(way.2),
+    )
+}
+
+#[total]
+fn back(way: Block) -> Block {
+    (
+        0i32.saturating_sub(way.0),
+        0i32.saturating_sub(way.1),
+        0i32.saturating_sub(way.2),
+    )
+}
+
+// What water finds in a cell.
+#[derive(Clone, Copy)]
+struct Here {
+    fluid: Option<Fluid>,
+    /// The fluid is all there is, or nothing.
+    clear: bool,
+    /// Flowing water may take its place.
+    yields: bool,
+    /// Its shape, if it has one.
+    kind: Option<u16>,
+    cube: bool,
+}
+
+const CLEAR: Here = Here {
+    fluid: None,
+    clear: true,
+    yields: true,
+    kind: None,
+    cube: false,
+};
+
+// A look around that is due: where, for lava or water, and for a source or not.
+type Task = (Block, bool, bool);
+
+#[derive(Drop, Clone)]
+pub struct Stream {
+    base: Arc<World>,
+    // Cells that differ from the base.
+    over: HashMap<Block, Here>,
+    due: BTreeMap<(usize, u64), Task>,
+    asked: HashSet<Task>,
+    count: u64,
+    now: usize,
+    // Cells that changed in this tick, while it goes on and after it.
+    fresh: Vec<Block>,
+    last: Vec<Block>,
+}
+
+/// How a change that someone saw fits what was expected.
+#[derive(Drop)]
+pub enum Fit {
+    /// Just as foreseen, or this many ticks early or late.
+    Known,
+    Early(usize),
+    Late,
+    /// These were not foreseen.
+    News(Vec<Edit>),
+}
+
+const fn flowing(lava: bool, amount: u8) -> Fluid {
+    Fluid {
+        lava,
+        amount,
+        source: false,
+    }
+}
+
+impl Fluid {
+    #[total]
+    fn same(self, other: Self) -> bool {
+        self.lava == other.lava && self.source == other.source && self.amount == other.amount
+    }
+
+    // How much it loses with each block, how far it looks for a hole, and how
+    // long it waits.
+    #[total]
+    fn habits(lava: bool) -> (u8, usize, usize) {
+        if lava { (2, 2, 30) } else { (1, 4, 5) }
+    }
+}
+
+impl Stream {
+    pub fn new(world: Arc<World>) -> Self {
+        Self {
+            base: world,
+            over: HashMap::new(),
+            due: BTreeMap::new(),
+            asked: HashSet::new(),
+            count: 0,
+            now: 0,
+            fresh: Vec::new(),
+            last: Vec::new(),
+        }
+    }
+
+    fn cell(&self, at: Block) -> Here {
+        if let Some(here) = self.over.get(&at) {
+            return *here;
+        }
+        match self.base.cell(at.0, at.1, at.2) {
+            Cell::Air => CLEAR,
+            Cell::Cube => Here {
+                clear: false,
+                yields: false,
+                cube: true,
+                ..CLEAR
+            },
+            Cell::Odd(number) => match self.base.kind(number) {
+                None => CLEAR,
+                Some(kind) => Here {
+                    fluid: kind.fluid,
+                    clear: kind.liquid(),
+                    yields: kind.liquid() || kind.washed,
+                    kind: Some(number),
+                    cube: kind.shape.cube,
+                },
+            },
+        }
+    }
+
+    // Whether no wall stands between two cells.
+    fn passes(&self, from: Here, to: Here, way: Block) -> bool {
+        if from.cube || to.cube {
+            return false;
+        }
+        let shape = |here: Here| here
+            .kind
+            .and_then(|number| self.base.kind(number))
+            .map(|kind| &kind.shape)
+            .filter(|shape| !shape.parts.is_empty());
+        match (shape(from), shape(to)) {
+            (None, None) => true,
+            (a, b) => !crate::shape::shut(a, b, way),
+        }
+    }
+
+    // Whether this fluid could ever go from one cell into the next.
+    fn goes(&self, lava: bool, from: Here, to: Here, way: Block) -> bool {
+        !to.fluid.is_some_and(|f| f.source && f.lava == lava)
+            && to.yields
+            && self.passes(from, to, way)
+    }
+
+    fn hole(&self, lava: bool, at: Block, here: Here) -> bool {
+        let below = self.cell(beside(at, DOWN));
+        self.passes(here, below, DOWN)
+            && (below.fluid.is_some_and(|f| f.lava == lava) || below.yields)
+    }
+
+    // What this fluid would be here, going by its neighbours.
+    fn depth(&self, lava: bool, at: Block, here: Here) -> Option<Fluid> {
+        let (mut most, mut sources) = (0u8, 0u32);
+        for way in LEVEL {
+            let side = self.cell(beside(at, way));
+            let Some(fluid) = side.fluid.filter(|f| f.lava == lava) else {
+                continue;
+            };
+            if self.passes(here, side, way) {
+                sources = sources.saturating_add(fluid.source as u32);
+                most = most.max(fluid.amount);
+            }
+        }
+        if sources >= 2 && !lava {
+            let below = self.cell(beside(at, DOWN));
+            let solid = below.cube
+                || below
+                    .kind
+                    .and_then(|number| self.base.kind(number))
+                    .is_some_and(|kind| kind.shape.solid());
+            if solid || below.fluid.is_some_and(|f| f.source && !f.lava) {
+                return Some(Fluid {
+                    lava,
+                    amount: 8,
+                    source: true,
+                });
+            }
+        }
+        let above = self.cell(beside(at, UP));
+        if above.fluid.is_some_and(|f| f.lava == lava) && self.passes(here, above, UP) {
+            return Some(flowing(lava, 8));
+        }
+        let amount = most.saturating_sub(Fluid::habits(lava).0);
+        (amount > 0).then(|| flowing(lava, amount))
+    }
+
+    // Blocks to go to the nearest hole, seen from a cell that is `pass` blocks away.
+    fn slope(
+        &self,
+        lava: bool,
+        at: Block,
+        here: Here,
+        pass: usize,
+        from: Block,
+        holes: &mut HashMap<Block, bool>,
+    ) -> usize {
+        let mut least = 1000;
+        for way in LEVEL {
+            if way == from {
+                continue;
+            }
+            let next = beside(at, way);
+            let there = self.cell(next);
+            if !self.goes(lava, here, there, way) {
+                continue;
+            }
+            if self.sinks(lava, next, there, holes) {
+                return pass;
+            }
+            if pass < Fluid::habits(lava).1 {
+                let further = pass.saturating_add(1);
+                least = least.min(self.slope(lava, next, there, further, back(way), holes));
+            }
+        }
+        least
+    }
+
+    fn sinks(&self, lava: bool, at: Block, here: Here, holes: &mut HashMap<Block, bool>) -> bool {
+        if let Some(&known) = holes.get(&at) {
+            return known;
+        }
+        let hole = self.hole(lava, at, here);
+        holes.insert(at, hole);
+        hole
+    }
+
+    fn ask(&mut self, at: Block, fluid: Fluid) {
+        let task = (at, fluid.lava, fluid.source);
+        if self.asked.insert(task) {
+            self.count = self.count.saturating_add(1);
+            let when = self.now.saturating_add(Fluid::habits(fluid.lava).2);
+            self.due.insert((when, self.count), task);
+        }
+    }
+
+    // Lava beside water turns to stone. True if it stays lava.
+    fn lasts(&mut self, at: Block, fluid: Fluid) -> bool {
+        let wet = |s: &Self, way: Block| s.cell(beside(at, way)).fluid.is_some_and(|f| !f.lava);
+        if fluid.lava
+            && [UP, NORTH, SOUTH, WEST, EAST]
+                .iter()
+                .any(|&way| wet(self, way))
+        {
+            self.put(at, None, true);
+            return false;
+        }
+        true
+    }
+
+    // Stone, a fluid or nothing comes here, and its neighbours take notice.
+    fn put(&mut self, at: Block, fluid: Option<Fluid>, stone: bool) {
+        let old = self.cell(at);
+        let unchanged = !stone
+            && old.clear
+            && match (old.fluid, fluid) {
+                (None, None) => true,
+                (Some(a), Some(b)) => a.same(b),
+                _ => false,
+            };
+        if unchanged {
+            return;
+        }
+        let here = if stone {
+            Here {
+                clear: false,
+                yields: false,
+                cube: true,
+                ..CLEAR
+            }
+        } else {
+            Here { fluid, ..CLEAR }
+        };
+        self.over.insert(at, here);
+        self.fresh.push(at);
+        self.notice(at);
+    }
+
+    // Everything that a change here sets off.
+    fn notice(&mut self, at: Block) {
+        let here = self.cell(at);
+        if let Some(fluid) = here.fluid.filter(|_| here.clear) {
+            if !self.lasts(at, fluid) {
+                return;
+            }
+            self.ask(at, fluid);
+        }
+        for way in NOTICED {
+            let next = beside(at, way);
+            let there = self.cell(next);
+            if let Some(fluid) = there.fluid.filter(|_| there.clear) {
+                if self.lasts(next, fluid) {
+                    self.ask(next, fluid);
+                }
+            }
+        }
+        for way in RESHAPED {
+            let next = beside(at, way);
+            let there = self.cell(next);
+            if let Some(fluid) = there.fluid {
+                let source = fluid.source || here.fluid.is_some_and(|f| f.source);
+                if source || !there.clear {
+                    self.ask(next, fluid);
+                }
+            }
+        }
+    }
+
+    fn look(&mut self, (at, lava, source): Task) {
+        let mut here = self.cell(at);
+        let Some(mut fluid) = here.fluid else {
+            return;
+        };
+        if fluid.lava != lava || fluid.source != source {
+            return;
+        }
+        if !fluid.source {
+            match self.depth(lava, at, here) {
+                None => {
+                    self.put(at, None, false);
+                    return;
+                }
+                Some(new) if !new.same(fluid) => {
+                    fluid = new;
+                    self.put(at, Some(new), false);
+                    self.ask(at, new);
+                    here = self.cell(at);
+                }
+                _ => (),
+            }
+        }
+        // Down if it can.
+        let below = beside(at, DOWN);
+        let under = self.cell(below);
+        if self.goes(lava, here, under, DOWN) {
+            let new = self.depth(lava, below, under);
+            // Water gives way to nothing, and lava only to water.
+            let free = under.fluid.is_none_or(|f| lava && !f.lava);
+            if let Some(new) = new.filter(|_| free) {
+                if under.fluid.is_some() {
+                    self.put(below, None, true);
+                } else {
+                    self.put(below, Some(new), false);
+                }
+                let sources = LEVEL
+                    .iter()
+                    .filter(|&&way| self
+                        .cell(beside(at, way))
+                        .fluid
+                        .is_some_and(|f| f.source && f.lava == lava))
+                    .count();
+                if sources >= 3 {
+                    self.sides(at, here, fluid);
+                }
+                return;
+            }
+        }
+        if fluid.source || !self.hole(lava, at, here) {
+            self.sides(at, here, fluid);
+        }
+    }
+
+    // Spread to the sides from which a hole is nearest, or to all.
+    fn sides(&mut self, at: Block, here: Here, fluid: Fluid) {
+        let lava = fluid.lava;
+        if !fluid.falling() && fluid.amount <= Fluid::habits(lava).0 {
+            return;
+        }
+        let mut holes = HashMap::new();
+        let mut least = 1000;
+        let mut found: Vec<(Block, Fluid)> = Vec::new();
+        for way in LEVEL {
+            let next = beside(at, way);
+            let there = self.cell(next);
+            if !self.goes(lava, here, there, way) {
+                continue;
+            }
+            let new = self.depth(lava, next, there);
+            let far = if self.sinks(lava, next, there, &mut holes) {
+                0
+            } else {
+                self.slope(lava, next, there, 1, back(way), &mut holes)
+            };
+            if far < least {
+                found.clear();
+            }
+            if far <= least {
+                least = far;
+                if let Some(new) = new.filter(|_| there.fluid.is_none()) {
+                    found.push((next, new));
+                }
+            }
+        }
+        for (next, new) in found {
+            self.put(next, Some(new), false);
+        }
+    }
+
+    /// A tick goes by. Returns the cells that changed.
+    pub fn step(&mut self) -> Vec<Edit> {
+        self.now = self.now.saturating_add(1);
+        self.fresh.clear();
+        while let Some((&(when, _), _)) = self.due.first_key_value() {
+            if when > self.now {
+                break;
+            }
+            if let Some((_, task)) = self.due.pop_first() {
+                self.asked.remove(&task);
+                self.look(task);
+            }
+        }
+        self.changes()
+    }
+
+    // What the cells that changed hold now.
+    fn changes(&mut self) -> Vec<Edit> {
+        let mut seen = HashSet::new();
+        self.last = std::mem::take(&mut self.fresh);
+        self.last.retain(|at| seen.insert(*at));
+        self.last
+            .iter()
+            .map(|&at| {
+                let here = self.cell(at);
+                Edit {
+                    place: at,
+                    what: match here.fluid {
+                        _ if here.cube => What::Stone,
+                        Some(fluid) => What::Other(self.base.pool(fluid)),
+                        None => What::Air,
+                    },
+                }
+            })
+            .collect()
+    }
+
+    /// Whether any water or lava has yet to look around.
+    pub fn moves(&self) -> bool {
+        !self.due.is_empty()
+    }
+
+    fn knows(&self, edit: &Edit) -> bool {
+        let here = self.cell(edit.place);
+        match &edit.what {
+            What::Air => here.clear && here.fluid.is_none(),
+            What::Stone => here.cube,
+            What::Other(kind) => match (here.fluid, kind.fluid) {
+                (Some(a), Some(b)) => kind.liquid() && here.clear && a.same(b),
+                _ => false,
+            },
+        }
+    }
+
+    /// Someone saw these changes just now. `before` is this stream a tick ago.
+    pub fn compare(&self, before: &Self, edits: &[Edit]) -> Fit {
+        let all = |s: &Self| edits.iter().all(|e| s.knows(e));
+        if all(self) {
+            // What came last tick, and is only seen now, came too soon.
+            let late = !edits.is_empty()
+                && !before.last.is_empty()
+                && self.last.is_empty()
+                && edits.iter().all(|e| before.last.contains(&e.place));
+            return if late { Fit::Late } else { Fit::Known };
+        }
+        if self.moves() {
+            let mut soon = self.clone();
+            for early in 1..=2 {
+                soon.step();
+                if all(&soon) {
+                    return Fit::Early(early);
+                }
+            }
+        }
+        Fit::News(edits.iter().filter(|e| !self.knows(e)).cloned().collect())
+    }
+
+    /// Water and lava in these cells is about to look around.
+    pub fn wake(&mut self, edits: &[Edit]) {
+        for edit in edits {
+            if let Some(fluid) = self.cell(edit.place).fluid {
+                self.ask(edit.place, fluid);
+            }
+        }
+    }
+
+    /// Take these changes for granted, and all that follows from them. `world` has
+    /// them, along with everything that came before.
+    pub fn accept(&mut self, world: &Arc<World>, news: &[Edit]) {
+        self.base = world.clone();
+        self.over.clear();
+        for edit in news {
+            self.notice(edit.place);
+        }
+        self.fresh.clear();
+        self.last.clear();
+    }
+}
+
+impl World {
+    /// Plain water or lava of this depth.
+    pub(crate) fn pool(&self, fluid: Fluid) -> Arc<Kind> {
+        let known = self
+            .kinds
+            .iter()
+            .find(|k| k.liquid() && k.fluid.is_some_and(|f| f.same(fluid)));
+        match known {
+            Some(kind) => kind.clone(),
+            None => Arc::new(Kind::pool(fluid)),
+        }
+    }
+}

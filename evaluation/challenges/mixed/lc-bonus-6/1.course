@@ -4,10 +4,10 @@
 # best 85 wrj-120.96375,war-75.96375,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war-108.63458,war,war,war,war,war,war,war,war,war,war,war,wrj-179.98286,wr,wr,wr,wr,wr-155.56966,wr,wrj-90,wr,wr,wrj94.6931,war-149.35648,war,wr-164.09163,wr,wr-135,wr,wr-150.22528,wrj31.580126,war76.580124,war,war135,war,wr,wr,war45,wrj-113.12296,war51.81661,war,war,war,war54.108814,war,wr0,war-45,wrj156.68468,war-39.93016,war,war,war,war-7.0046487,war,war-90,wr-159.64137,wrj-78.38516,war-157.28185,war,war,war,war,war,war,war
 start 0 0 0
 goal 7 -1 -8
-shape lily_pad 0,1.5 1,0,1,15,1.5,15 dam=no
+shape lily_pad 0,1.5 1,0,1,15,1.5,15 washed dam=no
 shape quartz_stairs[facing=east,half=bottom,shape=straight,waterlogged=false] 0,8,16 0,0,0,16,8,16 8,8,0,16,16,16 sides=ed
 shape cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] 0,24 4,0,4,12,24,12 wall
-shape vine[east=false,north=false,south=true,up=false,west=false] - climb soft
+shape vine[east=false,north=false,south=true,up=false,west=false] - climb soft washed
 shape quartz_stairs[facing=west,half=bottom,shape=straight,waterlogged=false] 0,8,16 0,0,0,16,8,16 0,8,0,8,16,16 sides=wd
 shape light_gray_stained_glass_pane[east=true,north=false,south=true,waterlogged=false,west=false] 0,16 7,0,7,9,16,16 9,0,7,16,16,9
 shape white_stained_glass_pane[east=true,north=false,south=false,waterlogged=false,west=true] 0,16 0,0,7,16,16,9

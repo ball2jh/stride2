@@ -18,7 +18,7 @@ shape cauldron 0,3,4,8,12,16 0,0,0,2,16,4 0,0,12,2,16,16 2,0,0,4,16,2 2,0,14,4,1
 shape water[level=7] - water=1 pool
 shape dark_oak_fence[east=true,north=false,south=false,waterlogged=false,west=false] 0,24 6,0,6,16,24,10 fence
 shape oak_fence[east=false,north=false,south=false,waterlogged=false,west=true] 0,24 0,0,6,10,24,10 fence
-shape green_carpet 0,1 0,0,0,16,1,16 dam=no
+shape green_carpet 0,1 0,0,0,16,1,16 washed dam=no
 shape water[level=0] - water=source pool
 shape daylight_detector[inverted=false,power=0] 0,2,4,6,8,10,12,14,16 0,0,0,16,6,16
 shape smooth_stone_slab[type=bottom,waterlogged=false] 0,8,16 0,0,0,16,8,16
@@ -32,7 +32,7 @@ shape chest[facing=west,type=single,waterlogged=false] 0,14 1,0,1,15,14,15
 shape spruce_fence[east=false,north=true,south=true,waterlogged=false,west=false] 0,24 6,0,0,10,24,16 fence
 shape spruce_stairs[facing=east,half=top,shape=straight,waterlogged=false] 0,8,16 8,0,0,16,16,16 0,8,0,8,16,16
 shape spruce_leaves[distance=7,persistent=false,waterlogged=false] 0,16 0,0,0,16,16,16 sides=none
-shape vine[east=false,north=false,south=true,up=false,west=false] - climb soft
+shape vine[east=false,north=false,south=true,up=false,west=false] - climb soft washed
 shape oak_fence[east=false,north=false,south=false,waterlogged=false,west=false] 0,24 6,0,6,10,24,10 fence
 shape cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] 0,24 4,0,4,12,24,12 wall
 fill -5 -27 -14  12 -27 -4

@@ -3,7 +3,7 @@
 # best 51 wrj,war-135,war,wrj-180,wrj,wrj,wrj,wrj0,wrj,wrj,wrj,rj,rj,rj,rj,wrj-180,wrj,wrj,wrj,wrj0,wrj,wrj,wrj,wrj,wrj,wrj90,wrj,wrj,wrj,wrj-45,wrj-90,wrj,wrj,wrj,wrj-45,wrj,wrj135,wrj,wrj,wrj,wrj0,wrj,wrj,wrj,wr-6.5000634,wr,war36.536892,war45,war,war,wr-6.827804
 start 0 0 0
 goal 0 6 3
-shape vine[north=true] - climb soft
+shape vine[north=true] - climb soft washed
 fill 0 0 1 0 0 1
 vine[north=true] 0 1 1 0 6 1
 stone 0 6 2

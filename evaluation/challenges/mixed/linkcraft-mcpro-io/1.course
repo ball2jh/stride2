@@ -10,7 +10,7 @@ shape sandstone_slab[type=bottom,waterlogged=false] 0,8,16 0,0,0,16,8,16
 shape iron_bars[east=false,north=true,south=false,waterlogged=false,west=true] 0,16 0,0,7,9,16,9 7,0,0,9,16,7
 shape iron_trapdoor[facing=east,half=bottom,open=true,powered=false,waterlogged=false] 0,16 0,0,0,3,16,16 hatch=east
 shape green_stained_glass_pane[east=false,north=true,south=false,waterlogged=false,west=false] 0,16 7,0,0,9,16,9
-shape light_blue_carpet 0,1 0,0,0,16,1,16 dam=no
+shape light_blue_carpet 0,1 0,0,0,16,1,16 washed dam=no
 shape cobweb - soft web
 shape stone_brick_stairs[facing=east,half=top,shape=straight,waterlogged=false] 0,8,16 8,0,0,16,16,16 0,8,0,8,16,16
 shape stone_brick_stairs[facing=west,half=bottom,shape=straight,waterlogged=false] 0,8,16 0,0,0,16,8,16 0,8,0,8,16,16 sides=wd
@@ -26,11 +26,11 @@ shape birch_fence[east=true,north=true,south=true,waterlogged=false,west=false] 
 shape birch_fence[east=true,north=true,south=false,waterlogged=false,west=true] 0,24 0,0,6,16,24,10 6,0,0,10,24,6 fence
 shape birch_fence[east=true,north=false,south=false,waterlogged=false,west=false] 0,24 6,0,6,16,24,10 fence
 shape iron_bars[east=false,north=false,south=false,waterlogged=false,west=true] 0,16 0,0,7,9,16,9
-shape player_head[powered=false,rotation=15] 0,8,16 4,0,4,12,8,12 dam=no
+shape player_head[powered=false,rotation=15] 0,8,16 4,0,4,12,8,12 washed dam=no
 shape birch_fence[east=false,north=false,south=true,waterlogged=false,west=true] 0,24 0,0,6,10,24,10 6,0,10,10,24,16 fence
 shape birch_fence[east=false,north=true,south=false,waterlogged=false,west=true] 0,24 0,0,6,10,24,10 6,0,0,10,24,6 fence
 shape birch_fence[east=true,north=true,south=false,waterlogged=false,west=false] 0,24 6,0,0,10,24,10 10,0,6,16,24,10 fence
-shape vine[east=false,north=true,south=false,up=false,west=false] - climb soft
+shape vine[east=false,north=true,south=false,up=false,west=false] - climb soft washed
 shape light_blue_stained_glass_pane[east=false,north=false,south=false,waterlogged=false,west=false] 0,16 7,0,7,9,16,9
 shape ladder[facing=south,waterlogged=false] 0,16 0,0,0,16,16,3 climb soft ladder=south dam=no
 shape white_stained_glass_pane[east=true,north=true,south=false,waterlogged=false,west=true] 0,16 0,0,7,16,16,9 7,0,0,9,16,7

@@ -121,7 +121,15 @@ impl Ebb {
         steps: &mut u64,
     ) -> Option<Self> {
         let mut chart = self.chart.clone();
-        chart.forget(changed);
+        if course.world.feels.len() != usize::from(self.feels) {
+            chart = Chart::new(course);
+        }
+        // Water that moves is found again at other times.
+        let mut changed = changed.to_vec();
+        changed.extend_from_slice(&chart.moving);
+        changed.extend_from_slice(&course.moving);
+        chart.forget(&changed);
+        chart.near(course);
         Self::on(chart, course, trips, room, threads, steps)
     }
 
@@ -267,7 +275,7 @@ impl Ebb {
                 .copied()
                 .filter(|&n| self.chart.rooms[at(n as usize)].to.is_none())
                 .collect();
-            let found = self.chart.list(course, from, &new, threads) as u64;
+            let found = self.chart.list(course, t.minus(1), from, &new, threads) as u64;
             *steps = (*steps).plus(found.times(FIND));
             if *steps > stop {
                 return None;

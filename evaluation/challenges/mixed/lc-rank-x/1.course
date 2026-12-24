@@ -11,8 +11,8 @@ shape ladder[facing=north,waterlogged=false] 0,16 0,0,13,16,16,16 climb soft lad
 shape dark_oak_stairs[facing=west,half=top,shape=straight,waterlogged=false] 0,8,16 0,0,0,8,16,16 8,8,0,16,16,16
 shape dark_oak_stairs[facing=east,half=top,shape=straight,waterlogged=false] 0,8,16 8,0,0,16,16,16 0,8,0,8,16,16
 shape dark_oak_slab[type=bottom,waterlogged=false] 0,8,16 0,0,0,16,8,16
-shape snow[layers=3] 0,4,8,12,16 0,0,0,16,4,16 dam=no
-shape snow[layers=2] 0,2,4,6,8,10,12,14,16 0,0,0,16,2,16 dam=no
+shape snow[layers=3] 0,4,8,12,16 0,0,0,16,4,16 washed dam=no
+shape snow[layers=2] 0,2,4,6,8,10,12,14,16 0,0,0,16,2,16 washed dam=no
 fill -2 -14 -11  -2 -14 7
 fill 3 -14 -11  4 -14 -11
 stone 5 -14 1

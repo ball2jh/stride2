@@ -14,6 +14,7 @@ mod passing;
 mod movement;
 mod scene;
 mod course;
+mod stream;
 mod table;
 mod reach;
 mod span;
@@ -23,15 +24,16 @@ mod bounds;
 mod route;
 mod pilot;
 
-pub use course::Course;
+pub use course::{Course, Edit, Later, Names};
 pub use movement::{Input, Keys, Player, State, SPAWN};
 pub use pilot::{Job, Pilot};
 pub use real::{real, single, whole, Functions, Real};
 pub use route::{read_route, read_state, write_memory, write_route, write_state};
-pub use search::{Map, Route, MAX_ROUTE};
+pub use search::{Map, Refuge, Route, MAX_ROUTE};
 pub use kind::Kind;
 pub use search::ebb::Reading;
 pub use search::flood::Bound;
+pub use stream::{Fit, Stream};
 pub use world::{Block, World};
 
 #[cfg(test)]

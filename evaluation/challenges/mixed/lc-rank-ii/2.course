@@ -10,7 +10,7 @@ shape sandstone_stairs[facing=north,half=top,shape=straight,waterlogged=false] 0
 shape smooth_stone_slab[type=bottom,waterlogged=false] 0,8,16 0,0,0,16,8,16
 shape sandstone_stairs[facing=south,half=top,shape=straight,waterlogged=false] 0,8,16 0,0,8,16,16,16 0,8,0,16,16,8
 shape smooth_stone_slab[type=top,waterlogged=false] 0,8,16 0,8,0,16,16,16
-shape oak_wall_sign[facing=west,waterlogged=false] - dam
+shape oak_wall_sign[facing=west,waterlogged=false] - dry dam
 shape stone_brick_stairs[facing=north,half=bottom,shape=straight,waterlogged=false] 0,8,16 0,0,0,16,8,16 0,8,0,16,16,8 sides=nd
 shape sandstone_stairs[facing=east,half=bottom,shape=inner_left,waterlogged=false] 0,8,16 0,0,0,16,8,16 0,8,0,16,16,8 8,8,8,16,16,16 sides=ned
 shape quartz_stairs[facing=west,half=bottom,shape=straight,waterlogged=false] 0,8,16 0,0,0,16,8,16 0,8,0,8,16,16 sides=wd

@@ -19,12 +19,12 @@ shape water[level=7] - water=1 pool
 shape oak_leaves[distance=7,persistent=true,waterlogged=false] 0,16 0,0,0,16,16,16 sides=none
 shape stone_brick_stairs[facing=south,half=bottom,shape=straight,waterlogged=false] 0,8,16 0,0,0,16,8,16 0,8,8,16,16,16 sides=sd
 shape light_gray_stained_glass_pane[east=false,north=true,south=false,waterlogged=false,west=false] 0,16 7,0,0,9,16,9
-shape green_carpet 0,1 0,0,0,16,1,16 dam=no
-shape oak_wall_sign[facing=east,waterlogged=false] - dam
+shape green_carpet 0,1 0,0,0,16,1,16 washed dam=no
+shape oak_wall_sign[facing=east,waterlogged=false] - dry dam
 shape cobblestone_wall[east=low,north=none,south=none,up=false,waterlogged=false,west=low] 0,24 0,0,5,16,24,11 wall
 shape cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=low] 0,24 0,0,5,12,24,11 4,0,4,12,24,5 4,0,11,12,24,12 wall
 shape chest[facing=south,type=single,waterlogged=false] 0,14 1,0,1,15,14,15
-shape potted_dandelion 0,6 5,0,5,11,6,11 dam=no
+shape potted_dandelion 0,6 5,0,5,11,6,11 washed dam=no
 shape magenta_stained_glass_pane[east=false,north=false,south=true,waterlogged=false,west=false] 0,16 7,0,7,9,16,16
 shape ladder[facing=south,waterlogged=false] 0,16 0,0,0,16,16,3 climb soft ladder=south dam=no
 shape light_gray_stained_glass_pane[east=false,north=true,south=true,waterlogged=false,west=false] 0,16 7,0,0,9,16,16
@@ -32,7 +32,7 @@ shape ladder[facing=west,waterlogged=false] 0,16 13,0,0,16,16,16 climb soft ladd
 shape brick_stairs[facing=north,half=bottom,shape=straight,waterlogged=false] 0,8,16 0,0,0,16,8,16 0,8,0,16,16,8 sides=nd
 shape iron_trapdoor[facing=east,half=top,open=true,powered=false,waterlogged=false] 0,16 0,0,0,3,16,16 hatch=east
 shape ladder[facing=east,waterlogged=false] 0,16 0,0,0,3,16,16 climb soft ladder=east dam=no
-shape vine[east=true,north=false,south=false,up=false,west=false] - climb soft
+shape vine[east=true,north=false,south=false,up=false,west=false] - climb soft washed
 shape spruce_fence[east=false,north=true,south=false,waterlogged=false,west=false] 0,24 6,0,0,10,24,10 fence
 shape cobblestone_wall[east=none,north=low,south=low,up=false,waterlogged=false,west=none] 0,24 5,0,0,11,24,16 wall
 fill -6 -8 -3  -6 -8 10

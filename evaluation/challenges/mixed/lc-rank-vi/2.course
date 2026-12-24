@@ -4,14 +4,14 @@
 # best 33 war203.67693,war199.39343,war193.5334,war186.7709,war180.38708,war175.3939,war171.97684,war169.89394,war167.82872,war165.79593,war163.8082,war161.87807,war160.01276,war158.22566,war156.51373,war155.06258,war157.17435,war160.06035,war164.19649,war170.48996,war180.8125,war190.09268,war204.26375,war203.93927,wrj158.53174,war203.16379,war202.77788,war202.23393,war201.4151,war200.06906,war197.44128,war190.22906,war135
 start 0 0 0
 goal -5 -6 -7
-shape lime_carpet 0,1 0,0,0,16,1,16 dam=no
+shape lime_carpet 0,1 0,0,0,16,1,16 washed dam=no
 shape stone_brick_slab[type=top,waterlogged=false] 0,8,16 0,8,0,16,16,16
 shape iron_bars[east=true,north=false,south=false,waterlogged=false,west=false] 0,16 7,0,7,16,16,9
 shape light_blue_stained_glass_pane[east=false,north=false,south=true,waterlogged=false,west=true] 0,16 0,0,7,9,16,9 7,0,9,9,16,16
-shape snow[layers=2] 0,2,4,6,8,10,12,14,16 0,0,0,16,2,16 dam=no
-shape snow[layers=3] 0,4,8,12,16 0,0,0,16,4,16 dam=no
+shape snow[layers=2] 0,2,4,6,8,10,12,14,16 0,0,0,16,2,16 washed dam=no
+shape snow[layers=3] 0,4,8,12,16 0,0,0,16,4,16 washed dam=no
 shape oak_leaves[distance=7,persistent=false,waterlogged=false] 0,16 0,0,0,16,16,16 sides=none
-shape potted_cactus 0,6 5,0,5,11,6,11 dam=no
+shape potted_cactus 0,6 5,0,5,11,6,11 washed dam=no
 shape iron_bars[east=true,north=false,south=false,waterlogged=false,west=true] 0,16 0,0,7,16,16,9
 shape sandstone_stairs[facing=west,half=top,shape=straight,waterlogged=false] 0,8,16 0,0,0,8,16,16 8,8,0,16,16,16
 shape spruce_stairs[facing=east,half=top,shape=straight,waterlogged=false] 0,8,16 8,0,0,16,16,16 0,8,0,8,16,16

@@ -13,7 +13,7 @@ shape quartz_stairs[facing=north,half=bottom,shape=straight,waterlogged=false] 0
 shape iron_trapdoor[facing=north,half=top,open=false,powered=false,waterlogged=false] 13,16 0,13,0,16,16,16
 shape smooth_stone_slab[type=top,waterlogged=false] 0,8,16 0,8,0,16,16,16
 shape iron_trapdoor[facing=east,half=bottom,open=false,powered=false,waterlogged=false] 0,3 0,0,0,16,3,16
-shape gray_carpet 0,1 0,0,0,16,1,16 dam=no
+shape gray_carpet 0,1 0,0,0,16,1,16 washed dam=no
 shape cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] 0,24 4,0,4,12,24,12 wall
 shape nether_brick_fence[east=false,north=false,south=false,waterlogged=false,west=false] 0,24 6,0,6,10,24,10 fence
 shape ladder[facing=north,waterlogged=false] 0,16 0,0,13,16,16,16 climb soft ladder=north dam=no

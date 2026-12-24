@@ -7,7 +7,7 @@ goal 29 -4 -13
 shape mossy_cobblestone_wall[east=tall,north=none,south=tall,up=true,waterlogged=false,west=none] 0,24 4,0,4,12,24,12 5,0,12,11,24,16 12,0,5,16,24,11 wall
 shape mossy_cobblestone_wall[east=tall,north=tall,south=tall,up=true,waterlogged=false,west=none] 0,24 4,0,4,12,24,12 5,0,0,11,24,4 5,0,12,11,24,16 12,0,5,16,24,11 wall
 shape quartz_stairs[facing=east,half=bottom,shape=straight,waterlogged=false] 0,8,16 0,0,0,16,8,16 8,8,0,16,16,16 sides=ed
-shape light_gray_carpet 0,1 0,0,0,16,1,16 dam=no
+shape light_gray_carpet 0,1 0,0,0,16,1,16 washed dam=no
 shape ladder[facing=south,waterlogged=false] 0,16 0,0,0,16,16,3 climb soft ladder=south dam=no
 shape oak_slab[type=bottom,waterlogged=false] 0,8,16 0,0,0,16,8,16
 shape stone_brick_slab[type=top,waterlogged=false] 0,8,16 0,8,0,16,16,16

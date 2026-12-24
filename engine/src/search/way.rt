@@ -64,7 +64,7 @@ impl World {
 impl Way {
     pub(super) fn new(course: &Course, start: Real) -> Self {
         let world = &course.world;
-        let mut stands = course.stands.clone();
+        let mut stands = course.stands.to_vec();
         let mut goal = [INFINITY, -INFINITY, INFINITY, -INFINITY];
         for pad in &course.pads {
             goal = [

@@ -22,7 +22,7 @@ shape cauldron 0,3,4,8,12,16 0,0,0,2,16,4 0,0,12,2,16,16 2,0,0,4,16,2 2,0,14,4,1
 shape water[level=7] - water=1 pool
 shape oak_fence[east=false,north=true,south=false,waterlogged=false,west=false] 0,24 6,0,0,10,24,10 fence
 shape oak_fence[east=false,north=false,south=false,waterlogged=false,west=true] 0,24 0,0,6,10,24,10 fence
-shape green_carpet 0,1 0,0,0,16,1,16 dam=no
+shape green_carpet 0,1 0,0,0,16,1,16 washed dam=no
 shape water[level=0] - water=source pool
 shape daylight_detector[inverted=false,power=0] 0,2,4,6,8,10,12,14,16 0,0,0,16,6,16
 shape slime_block 0,16 0,0,0,16,16,16 grip=0.8 bounce=1.0 slime
@@ -35,7 +35,7 @@ shape iron_trapdoor[facing=east,half=bottom,open=false,powered=false,waterlogged
 shape oak_trapdoor[facing=south,half=bottom,open=true,powered=false,waterlogged=false] 0,16 0,0,0,16,16,3 hatch=south
 shape white_stained_glass_pane[east=false,north=false,south=true,waterlogged=false,west=false] 0,16 7,0,7,9,16,16
 shape light_gray_stained_glass_pane[east=false,north=true,south=true,waterlogged=false,west=false] 0,16 7,0,0,9,16,16
-shape oak_wall_sign[facing=west,waterlogged=false] - dam
+shape oak_wall_sign[facing=west,waterlogged=false] - dry dam
 shape spruce_fence[east=false,north=false,south=true,waterlogged=false,west=false] 0,24 6,0,6,10,24,16 fence
 shape spruce_fence[east=true,north=true,south=false,waterlogged=false,west=false] 0,24 6,0,0,10,24,10 10,0,6,16,24,10 fence
 shape white_stained_glass_pane[east=false,north=true,south=false,waterlogged=false,west=false] 0,16 7,0,0,9,16,9

@@ -3,20 +3,30 @@
 use crate::real::{real, Real};
 use crate::movement::{Player, START};
 use crate::rules::{overlaps, HALF};
-use crate::kind;
+use crate::kind::{self, Kind};
 use crate::scene::Stand;
+use crate::stream::Stream;
+use crate::table::Checked;
 use crate::world::{Block, World};
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
-#[derive(Drop)]
+#[derive(Drop, Clone)]
 pub struct Course {
-    pub world: World,
+    pub world: Arc<World>,
+    /// The worlds to come, each with the tick from which it counts, in order.
+    /// Planning goes by them, as far as they are known.
+    pub(crate) later: Arc<Vec<(usize, Arc<World>)>>,
+    /// Every cell that differs in some of them.
+    pub(crate) moving: Arc<Vec<Block>>,
+    /// Ticks gone by since those were counted.
+    pub(crate) gone: usize,
     pub(crate) goal: Block,
     /// Height of the goal's top, and the rectangles that reach it.
     pub(crate) summit: Real,
     pub(crate) pads: Vec<[Real; 4]>,
     /// Everywhere to stand, climb or swim.
-    pub(crate) stands: Vec<Stand>,
+    pub(crate) stands: Arc<Vec<Stand>>,
 }
 
 const MAX_BLOCKS: usize = 1 << 20;
@@ -40,8 +50,137 @@ fn coordinates<'a, I: Iterator<Item = &'a str>>(words: &mut I) -> Result<Block, 
     Ok((x, y, z))
 }
 
+/// What a cell holds from now on.
+#[derive(Drop, Clone)]
+pub struct Edit {
+    pub place: Block,
+    pub(crate) what: What,
+}
+
+#[derive(Drop, Clone)]
+pub(crate) enum What {
+    Air,
+    Stone,
+    Other(Arc<Kind>),
+}
+
+/// Kinds of block by name, as `shape` lines give them.
+#[derive(Drop, Clone)]
+pub struct Names {
+    numbers: HashMap<String, u16>,
+    kinds: Vec<Arc<Kind>>,
+}
+
+impl std::fmt::Display for Edit {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let (x, y, z) = self.place;
+        match &self.what {
+            What::Air => write!(f, "air {x} {y} {z}"),
+            What::Stone => write!(f, "stone {x} {y} {z}"),
+            What::Other(kind) => match kind.fluid {
+                Some(fluid) => {
+                    let name = if fluid.lava { "lava" } else { "water" };
+                    // The game counts down from a source.
+                    let level = match (fluid.source, fluid.falling()) {
+                        (true, _) => 0,
+                        (_, true) => 8,
+                        _ => 8u8.saturating_sub(fluid.amount),
+                    };
+                    write!(f, "{name}[level={level}] {x} {y} {z}")
+                }
+                None => write!(f, "other {x} {y} {z}"),
+            },
+        }
+    }
+}
+
+impl Edit {
+    pub fn stone(place: Block) -> Self {
+        Self {
+            place,
+            what: What::Stone,
+        }
+    }
+
+    pub fn air(place: Block) -> Self {
+        Self {
+            place,
+            what: What::Air,
+        }
+    }
+}
+
+impl Names {
+    pub fn new() -> Self {
+        Self {
+            numbers: HashMap::new(),
+            kinds: Vec::new(),
+        }
+    }
+
+    // A name and then what it looks like. False if it was known before.
+    fn learn<'a, I: Iterator<Item = &'a str>>(
+        &mut self,
+        words: &mut I,
+    ) -> Result<bool, &'static str> {
+        let name = words.next().ok_or("Expected a shape's name.")?;
+        let number = u16::try_from(self.kinds.len()).map_err(|_| "Too many shapes.")?;
+        let kind = kind::read(words)?;
+        if self.numbers.contains_key(name) {
+            return Ok(false);
+        }
+        self.kinds.push(Arc::new(kind));
+        self.numbers.insert(name.to_string(), number);
+        Ok(true)
+    }
+
+    // What comes and where: stone, air or a name.
+    fn edit<'a, I: Iterator<Item = &'a str>>(&self, words: &mut I) -> Result<Edit, &'static str> {
+        let name = words.next().ok_or("Expected a block.")?;
+        let what = match name {
+            "stone" => What::Stone,
+            "air" => What::Air,
+            _ => {
+                let number = *self.numbers.get(name).ok_or("Unknown block.")?;
+                What::Other(
+                    self.kinds
+                        .get(number as usize)
+                        .cloned()
+                        .ok_or("Unknown block.")?,
+                )
+            }
+        };
+        Ok(Edit {
+            place: coordinates(words)?,
+            what,
+        })
+    }
+
+    /// A line that defines a shape, or says that a block changed.
+    pub fn hear(&mut self, line: &str) -> Result<Option<Edit>, &'static str> {
+        let mut words = line.split_whitespace().peekable();
+        if words.peek() == Some(&"shape") {
+            words.next();
+            self.learn(&mut words)?;
+            return Ok(None);
+        }
+        self.edit(&mut words).map(Some)
+    }
+}
+
+/// What changes while the player is on the way, and how near the player has to
+/// be to any of it.
+#[derive(Drop, Clone)]
+pub struct Later {
+    pub names: Names,
+    pub edits: Vec<Edit>,
+    pub sight: Real,
+}
+
+const SIGHT: Real = 5.0;
+
 impl Course {
-    pub fn new(world: World, goal: Block) -> Self {
+    pub fn new(world: Arc<World>, goal: Block) -> Self {
         let mut slabs = Vec::new();
         world.slabs(goal, &mut slabs);
         slabs.retain(|s| !s.murky);
@@ -61,48 +200,120 @@ impl Course {
             pads.push([x, x + 1.0, z, z + 1.0]);
         }
         Self {
-            stands: world.stands(),
+            stands: Arc::new(world.stands()),
             world,
+            later: Arc::new(Vec::new()),
+            moving: Arc::new(Vec::new()),
+            gone: 0,
             goal,
             summit,
             pads,
         }
     }
 
-    /// Stone that comes and cells that empty while the player is on the way.
-    pub fn later(text: &str) -> Result<(Vec<Block>, Vec<Block>), &'static str> {
-        let (mut come, mut gone) = (Vec::new(), Vec::new());
-        for line in text.lines() {
-            let mut words = line.split('#').next().unwrap().split_whitespace();
-            if words.next() != Some("later") {
-                continue;
-            }
-            let kind = words.next();
-            let place = coordinates(&mut words)?;
-            match kind {
-                Some("stone") => come.push(place),
-                Some("air") => gone.push(place),
-                _ => return Err("Expected later stone or later air."),
-            }
+    /// The world this many ticks from now.
+    pub(crate) fn at(&self, ticks: usize) -> &World {
+        if self.later.is_empty() {
+            return &self.world;
         }
-        Ok((come, gone))
+        let when = self.gone.plus(ticks);
+        let k = self.later.partition_point(|(from, _)| *from <= when);
+        // The first counts from the start.
+        match k.checked_sub(1).and_then(|k| self.later.get(k)) {
+            Some((_, world)) => world,
+            None => &self.world,
+        }
     }
 
-    /// The same course after stone came to these cells and others were emptied.
-    pub fn change(&self, come: &[Block], gone: &[Block]) -> Self {
+    /// The same worlds with another goal.
+    pub(crate) fn toward(&self, goal: Block) -> Self {
+        let mut course = Self::new(self.world.clone(), goal);
+        (course.later, course.gone) = (self.later.clone(), self.gone);
+        course.moving = self.moving.clone();
+        course
+    }
+
+    /// The course as it will be this many ticks from now.
+    pub fn after(&self, ticks: usize) -> Self {
+        self.when(self.gone.saturating_add(ticks))
+    }
+
+    /// The same if what is to come runs a tick late.
+    pub fn later(&self) -> Self {
+        self.when(self.gone.saturating_sub(1))
+    }
+
+    fn when(&self, gone: usize) -> Self {
+        let mut course = self.clone();
+        course.gone = gone;
+        if let Some((_, world)) = self.later.iter().rev().find(|(from, _)| *from <= gone) {
+            course.world = world.clone();
+        }
+        course
+    }
+
+    /// The same course, knowing where water and lava will go in the next `ticks`.
+    pub fn foresee(&self, stream: &Stream, ticks: usize) -> Self {
+        // Enough to plan by. Each takes a copy of the world.
+        const MOST: usize = 100;
+        let mut course = self.clone();
+        course.gone = 0;
+        let mut stream = stream.clone();
+        let (mut later, mut moving) = (Vec::new(), HashSet::new());
+        let mut world = self.world.clone();
+        for t in 1..=ticks {
+            if !stream.moves() || later.len() >= MOST {
+                break;
+            }
+            let edits = stream.step();
+            if edits.is_empty() {
+                continue;
+            }
+            moving.extend(edits.iter().map(|e| e.place));
+            world = Arc::new(world.edit(&edits));
+            if later.is_empty() {
+                later.push((0, self.world.clone()));
+            }
+            later.push((t, world.clone()));
+        }
+        course.later = Arc::new(later);
+        course.moving = Arc::new(moving.into_iter().collect());
+        course
+    }
+
+    /// Every cell of water or lava.
+    pub fn fluids(&self) -> Vec<Edit> {
         let world = &self.world;
-        let kept = |b: &Block| !gone.contains(b) && !come.contains(b);
-        let mut blocks: Vec<Block> = world.blocks.iter().filter(|b| kept(*b)).copied().collect();
-        blocks.extend_from_slice(come);
-        let odd = world.odd.iter().filter(|o| kept(&o.0)).copied().collect();
-        Self::new(World::with(blocks, odd, world.kinds.clone()), self.goal)
+        let mut all = Vec::new();
+        for &(place, number) in &world.odd {
+            if let Some(kind) = world.kinds.get(number as usize).filter(|k| k.liquid()) {
+                all.push(Edit {
+                    place,
+                    what: What::Other(kind.clone()),
+                });
+            }
+        }
+        all
+    }
+
+    /// The same course after these cells changed.
+    pub fn change(&self, edits: &[Edit]) -> Self {
+        Self::new(Arc::new(self.world.edit(edits)), self.goal)
     }
 
     pub fn parse(text: &str) -> Result<Self, &'static str> {
+        Ok(Self::read(text)?.0)
+    }
+
+    /// The course, and what changes on the way.
+    pub fn read(text: &str) -> Result<(Self, Later), &'static str> {
         let mut blocks = Vec::new();
         let mut odd: Vec<(Block, u16)> = Vec::new();
-        let mut shapes = Vec::new();
-        let mut names: HashMap<&str, u16> = HashMap::new();
+        let mut later = Later {
+            names: Names::new(),
+            edits: Vec::new(),
+            sight: SIGHT,
+        };
         let mut taken = HashSet::new();
         let mut start = false;
         let mut goal = None;
@@ -111,24 +322,31 @@ impl Course {
             let Some(kind) = words.next() else {
                 continue;
             };
-            // See `later`.
+            if kind == "sight" {
+                let sight: f64 = words
+                    .next()
+                    .and_then(|w| w.parse().ok())
+                    .ok_or("Expected a distance.")?;
+                later.sight = real(sight);
+                continue;
+            }
             if kind == "later" {
+                let edit = later.names.edit(&mut words)?;
+                later.edits.push(edit);
                 continue;
             }
             if kind == "shape" {
-                let name = words.next().ok_or("Expected a shape's name.")?;
-                let number = u16::try_from(shapes.len()).map_err(|_| "Too many shapes.")?;
-                shapes.push(kind::read(&mut words)?);
-                if names.insert(name, number).is_some() {
+                if !later.names.learn(&mut words)? {
                     return Err("A shape is defined twice.");
                 }
                 continue;
             }
+            let names = &later.names.numbers;
             // Between two corners. One is enough for a single block.
             let mut words = words.peekable();
             let mut goal_kind = None;
             if kind == "goal" {
-                if let Some(&name) = words.peek().and_then(|word| names.get(word)) {
+                if let Some(&name) = words.peek().and_then(|word| names.get(*word)) {
                     goal_kind = Some(name);
                     words.next();
                 }
@@ -180,11 +398,14 @@ impl Course {
         if blocks.iter().any(|b| taken.contains(b)) {
             return Err("Two shapes in one place.");
         }
-        let world = World::with(blocks, odd, shapes);
+        let world = World::with(blocks, odd, later.names.kinds.clone());
         if !world.free(START) {
             return Err("Obstructed spawn.");
         }
-        Ok(Self::new(world, goal.ok_or("Missing goal.")?))
+        Ok((
+            Self::new(Arc::new(world), goal.ok_or("Missing goal.")?),
+            later,
+        ))
     }
 
     /// On the ground at the goal's top height, with the footprint over it.

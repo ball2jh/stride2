@@ -9,6 +9,7 @@ use crate::course::Course;
 use crate::movement::{Input, Player};
 use crate::rules::{spans, HALF};
 use crate::world::{Block, World};
+use std::sync::Arc;
 
 // Blocks around the stretch that a detour may use.
 const ASIDE: Real = 9.0;
@@ -19,8 +20,8 @@ const ABOVE: Real = 6.0;
 pub(super) fn replay(course: &Course, from: Player, route: &[Input]) -> Vec<Player> {
     let mut all = vec![from];
     let mut player = from;
-    for &input in route {
-        player = course.world.tick(player, input).unwrap();
+    for (t, &input) in route.iter().enumerate() {
+        player = course.at(t).tick(player, input).unwrap();
         all.push(player);
     }
     all
@@ -111,7 +112,8 @@ fn nearby(course: &Course, path: &[Player], goal: Block) -> Course {
         .filter(|b| within(&&b.0))
         .copied()
         .collect();
-    Course::new(World::with(blocks, odd, world.kinds.clone()), goal)
+    let world = World::with(blocks, odd, world.kinds.clone());
+    Course::new(Arc::new(world), goal)
 }
 
 /// One run along `route` with stretches of about `length` ticks. Returns a
@@ -150,7 +152,13 @@ pub(super) fn relay(
         let Some(path) = old.get(now..=end) else {
             return (None, spent);
         };
-        let local = nearby(course, path, goal);
+        let then = course.after(word.len());
+        // A small world is quicker, but knows nothing of changes to come.
+        let local = if course.later.is_empty() {
+            nearby(course, path, goal)
+        } else {
+            then.toward(goal)
+        };
         let share = (real(0.7) * real(stretch) / real(left)).min(1.0);
         let budget = whole::<u64>(real(limit.saturating_sub(spent)) * share);
         // Losing some of the lead is better than giving up.
@@ -163,7 +171,7 @@ pub(super) fn relay(
             None => return (None, spent),
         };
         let changed = !same || plan.len() < stretch;
-        let states = replay(course, player, &plan);
+        let states = replay(&then, player, &plan);
         let mut keep = plan.len();
         if end < total {
             // Stop on the first landing past the middle.

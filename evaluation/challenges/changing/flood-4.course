@@ -1,0 +1,268 @@
+# Water comes down the slope.
+start 0 0 0
+goal 0 15 33
+shape water[level=0] - water=source pool
+fill -5 -1 -2  5 -1 -2
+fill -5 -1 -1  5 -1 -1
+fill -5 -1 0  5 -1 0
+fill -5 -1 1  5 -1 1
+fill -5 -1 2  5 -1 2
+fill -5 -1 3  5 -1 3
+fill -5 -1 4  5 -1 4
+fill -5 0 -2  5 0 -2
+fill -5 0 -1  5 0 -1
+fill -5 0 0  -1 0 0
+fill 1 0 0  5 0 0
+fill -5 0 1  5 0 1
+fill -5 0 2  5 0 2
+fill -5 0 3  5 0 3
+fill -5 0 4  5 0 4
+fill -5 0 5  -4 0 5
+fill -2 0 5  0 0 5
+stone 2 0 5
+fill 4 0 5  5 0 5
+fill -5 0 6  5 0 6
+stone -5 1 -2
+stone 5 1 -2
+stone -5 1 -1
+stone 5 1 -1
+stone -5 1 0
+stone 5 1 0
+stone -5 1 1
+stone 5 1 1
+stone -5 1 2
+stone 5 1 2
+stone -5 1 3
+stone 5 1 3
+stone -5 1 4
+stone 5 1 4
+fill -5 1 5  5 1 5
+fill -5 1 6  5 1 6
+fill -5 1 7  5 1 7
+fill -5 1 8  5 1 8
+stone -5 2 -2
+stone 5 2 -2
+stone -5 2 -1
+stone 5 2 -1
+stone -5 2 0
+stone 5 2 0
+stone -5 2 1
+stone 5 2 1
+stone -5 2 2
+stone 5 2 2
+stone -5 2 3
+stone 5 2 3
+stone -5 2 4
+stone 5 2 4
+stone -5 2 5
+stone -3 2 5
+stone 1 2 5
+stone 3 2 5
+stone 5 2 5
+stone -5 2 6
+stone 5 2 6
+fill -5 2 7  5 2 7
+fill -5 2 8  5 2 8
+fill -5 2 9  5 2 9
+fill -5 2 10  2 2 10
+fill 4 2 10  5 2 10
+stone -5 3 5
+stone 5 3 5
+stone -5 3 6
+stone 5 3 6
+stone -5 3 7
+stone 5 3 7
+stone -5 3 8
+stone 5 3 8
+fill -5 3 9  5 3 9
+fill -5 3 10  5 3 10
+fill -5 3 11  5 3 11
+stone -5 3 12
+fill -3 3 12  5 3 12
+stone -5 4 7
+stone 5 4 7
+stone -5 4 8
+stone 5 4 8
+stone -5 4 9
+stone 5 4 9
+stone -5 4 10
+stone 3 4 10
+stone 5 4 10
+fill -5 4 11  5 4 11
+stone -5 4 12
+fill -3 4 12  5 4 12
+fill -5 4 13  3 4 13
+stone 5 4 13
+fill -5 4 14  5 4 14
+stone -5 5 9
+stone 5 5 9
+stone -5 5 10
+stone 5 5 10
+stone -5 5 11
+stone 5 5 11
+fill -5 5 12  -4 5 12
+stone 5 5 12
+fill -5 5 13  3 5 13
+stone 5 5 13
+fill -5 5 14  5 5 14
+fill -5 5 15  5 5 15
+fill -5 5 16  5 5 16
+stone -5 6 11
+stone 5 6 11
+fill -5 6 12  -4 6 12
+stone 5 6 12
+stone -5 6 13
+stone 5 6 13
+stone -5 6 14
+stone 5 6 14
+fill -5 6 15  5 6 15
+fill -5 6 16  5 6 16
+fill -5 6 17  -2 6 17
+fill 0 6 17  5 6 17
+fill -5 6 18  -2 6 18
+fill 0 6 18  1 6 18
+fill 3 6 18  5 6 18
+stone -5 7 13
+fill 4 7 13  5 7 13
+stone -5 7 14
+stone 5 7 14
+stone -5 7 15
+stone 5 7 15
+stone -5 7 16
+stone 5 7 16
+fill -5 7 17  5 7 17
+fill -5 7 18  -2 7 18
+fill 0 7 18  5 7 18
+fill -5 7 19  -2 7 19
+fill 0 7 19  3 7 19
+stone 5 7 19
+fill -5 7 20  -2 7 20
+fill 0 7 20  5 7 20
+stone 4 8 13
+stone -5 8 15
+stone 5 8 15
+stone -5 8 16
+stone 5 8 16
+stone -5 8 17
+stone -1 8 17
+stone 5 8 17
+stone -5 8 18
+stone 2 8 18
+stone 5 8 18
+fill -5 8 19  5 8 19
+fill -5 8 20  5 8 20
+fill -5 8 21  5 8 21
+fill -5 8 22  5 8 22
+stone -5 9 17
+stone 5 9 17
+stone -5 9 18
+stone -1 9 18
+stone 5 9 18
+stone -5 9 19
+stone -1 9 19
+fill 4 9 19  5 9 19
+stone -5 9 20
+stone -1 9 20
+stone 5 9 20
+fill -5 9 21  5 9 21
+fill -5 9 22  5 9 22
+fill -5 9 23  -3 9 23
+fill -1 9 23  5 9 23
+fill -5 9 24  5 9 24
+stone -1 10 18
+stone -5 10 19
+stone 5 10 19
+stone -5 10 20
+stone 5 10 20
+stone -5 10 21
+stone 5 10 21
+stone -5 10 22
+stone 5 10 22
+fill -5 10 23  5 10 23
+fill -5 10 24  5 10 24
+fill -5 10 25  5 10 25
+fill -5 10 26  5 10 26
+stone -5 11 21
+stone 5 11 21
+stone -5 11 22
+stone 5 11 22
+stone -5 11 23
+stone -2 11 23
+stone 5 11 23
+stone -5 11 24
+stone 5 11 24
+fill -5 11 25  5 11 25
+fill -5 11 26  5 11 26
+stone -5 11 27
+fill -3 11 27  5 11 27
+fill -5 11 28  5 11 28
+stone -5 12 23
+stone 5 12 23
+stone -5 12 24
+stone 5 12 24
+stone -5 12 25
+stone 5 12 25
+stone -5 12 26
+stone 5 12 26
+fill -5 12 27  5 12 27
+fill -5 12 28  5 12 28
+fill -5 12 29  5 12 29
+fill -5 12 30  1 12 30
+fill 3 12 30  5 12 30
+stone -5 13 25
+stone 5 13 25
+stone -5 13 26
+stone 5 13 26
+fill -5 13 27  -4 13 27
+stone 5 13 27
+stone -5 13 28
+stone 5 13 28
+fill -5 13 29  5 13 29
+fill -5 13 30  5 13 30
+fill -5 13 31  5 13 31
+fill -5 13 32  5 13 32
+stone -5 14 27
+stone 5 14 27
+stone -5 14 28
+stone 5 14 28
+stone -5 14 29
+stone 5 14 29
+stone -5 14 30
+stone 2 14 30
+stone 5 14 30
+fill -5 14 31  5 14 31
+fill -5 14 32  5 14 32
+fill -5 14 33  5 14 33
+fill -5 14 34  5 14 34
+stone -5 15 29
+stone 5 15 29
+stone -5 15 30
+stone 5 15 30
+stone -5 15 31
+stone 5 15 31
+stone -5 15 32
+stone 5 15 32
+fill -5 15 33  -1 15 33
+fill 1 15 33  5 15 33
+fill -5 15 34  5 15 34
+fill -5 15 35  5 15 35
+stone -5 16 31
+stone 5 16 31
+stone -5 16 32
+stone 5 16 32
+stone -5 16 33
+stone 5 16 33
+stone -5 16 34
+stone 5 16 34
+fill -5 16 35  5 16 35
+stone -5 17 33
+stone 5 17 33
+stone -5 17 34
+stone 5 17 34
+stone -5 17 35
+stone 5 17 35
+stone -5 18 35
+stone 5 18 35
+sight 12
+later water[level=0] 0 13 28
+# best unknown

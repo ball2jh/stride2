@@ -11,11 +11,11 @@ shape packed_ice 0,16 0,0,0,16,16,16 grip=0.98
 shape quartz_stairs[facing=east,half=bottom,shape=straight,waterlogged=false] 0,8,16 0,0,0,16,8,16 8,8,0,16,16,16 sides=ed
 shape ladder[facing=west,waterlogged=false] 0,16 13,0,0,16,16,16 climb soft ladder=west dam=no
 shape brick_stairs[facing=west,half=top,shape=straight,waterlogged=false] 0,8,16 0,0,0,8,16,16 8,8,0,16,16,16
-shape green_carpet 0,1 0,0,0,16,1,16 dam=no
+shape green_carpet 0,1 0,0,0,16,1,16 washed dam=no
 shape birch_fence[east=false,north=true,south=false,waterlogged=false,west=true] 0,24 0,0,6,10,24,10 6,0,0,10,24,6 fence
 shape oak_fence[east=false,north=false,south=false,waterlogged=false,west=false] 0,24 6,0,6,10,24,10 fence
 shape iron_trapdoor[facing=west,half=top,open=true,powered=false,waterlogged=false] 0,16 13,0,0,16,16,16 hatch=west
-shape vine[east=false,north=false,south=true,up=false,west=false] - climb soft
+shape vine[east=false,north=false,south=true,up=false,west=false] - climb soft washed
 shape ladder[facing=north,waterlogged=false] 0,16 0,0,13,16,16,16 climb soft ladder=north dam=no
 shape white_stained_glass_pane[east=true,north=false,south=false,waterlogged=false,west=false] 0,16 7,0,7,16,16,9
 shape iron_bars[east=true,north=true,south=false,waterlogged=false,west=false] 0,16 7,0,0,9,16,9 9,0,7,16,16,9
