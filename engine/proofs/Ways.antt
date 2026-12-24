@@ -1,0 +1,179 @@
+from Prim.Native.Nat use suc, zero as nil, ℕ
+from Rattle.motion.specs use clip, spans
+from Rattle.motion.specs.Walls use
+    after, along, first, left, order, resolved, second, slid, slides, start, stop, stopped, tiny, zero, Slide
+from Rattle.motion.specs.Tick use eps
+from Rattle.motion.specs.Ways use Sides, ToFace, Went
+from Rattle.motion.types use collide-Piece as Piece
+from Rattle.core.specs.Numbers.F64 use abs
+from RattleIeee.Arithmetic use add, sub
+from RattleIeee.Bits use of_bits
+from RattleIeee.Compare use eq, le, lt
+from RattleIeee.Float use Float, binary64
+from native.Bool use eqb
+from native.List use get_or, set
+from std.Bool use Bool, cond, false, true, ◌&&◌
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Logic use inl, inr, ◌⊎◌
+from std.Path use ap, refl, subst, sym, ◌≡◌, ◌∙◌
+
+-- A choice among one that is free, one ahead and one behind.
+one_of : (a b c e f g h k : Bool) (x y d : Float)
+    → let r = cond a (cond b (cond c (cond e x d) d) d) (cond f (cond g (cond h (cond k y d) d) d) d) in
+        (r ≡ d) ⊎ (r ≡ x) ⊎ (r ≡ y)
+one_of true false c e f g h k x y d = inl refl
+one_of true true false e f g h k x y d = inl refl
+one_of true true true false f g h k x y d = inl refl
+one_of true true true true f g h k x y d = inr (inl refl)
+one_of false b c e false g h k x y d = inl refl
+one_of false b c e true false h k x y d = inl refl
+one_of false b c e true true false k x y d = inl refl
+one_of false b c e true true true false x y d = inl refl
+one_of false b c e true true true true x y d = inr (inr refl)
+
+abbrev top : Float → Float
+top b = add binary64 b (of_bits binary64 4607182418800017408)
+
+clipped : (lo hi b d : Float) → (clip lo hi b d ≡ d) ⊎ (clip lo hi b d ≡ sub binary64 b hi)
+    ⊎ (clip lo hi b d ≡ sub binary64 (top b) lo)
+clipped lo hi b d =
+    let ahead = sub binary64 b hi in
+    let behind = sub binary64 (top b) lo in
+    one_of (lt zero d) (lt (sub binary64 hi eps) b) (le (of_bits binary64 13725520251343122248) ahead) (lt ahead d)
+        (lt d zero) (le (top b) (add binary64 lo eps)) (le behind eps) (lt d behind) ahead behind d
+
+at_face : (i j k : ℕ) (lo hi : List Float) (b : Piece) (d : Float) → let r = stop i j k lo hi b d in
+    (r ≡ d) ⊎ (r ≡ sub binary64 (along b.at i) (along hi i))
+        ⊎ (r ≡ sub binary64 (add binary64 (along b.at i) (of_bits binary64 4607182418800017408)) (along lo i))
+at_face i j k lo hi b d = choose (spans (along lo j) (along hi j) (along b.at j)
+        && spans (along lo k) (along hi k) (along b.at k)) _ d _ _ (clipped (along lo i) (along hi i) (along b.at i) d)
+  where
+    choose : (c : Bool) (r d x y : Float) → (r ≡ d) ⊎ (r ≡ x) ⊎ (r ≡ y)
+        → (cond c r d ≡ d) ⊎ (cond c r d ≡ x) ⊎ (cond c r d ≡ y)
+    choose true r d x y h = h
+    choose false r d x y h = inl refl
+
+-- The far end of a move as it shrinks: free, at a face met so far, or nothing.
+later : (bs : List Piece) (b : Piece) (i : ℕ) (lo hi r : Float) → ToFace bs i lo hi r → ToFace (b ∷ bs) i lo hi r
+later bs b i lo hi r h = inr (inr h)
+
+joins : (bs cs : List Piece) (i : ℕ) (lo hi r : Float) → ToFace cs i lo hi r → ToFace (bs ++ cs) i lo hi r
+joins [] cs i lo hi r h = h
+joins (b ∷ bs) cs i lo hi r h = inr (inr (joins bs cs i lo hi r h))
+
+shrinks : (all : List Piece) (d v lo hi : Float) (i : ℕ) → Went all i lo hi v d → Went all i lo hi v (tiny d)
+shrinks all d v lo hi i (far, from, h) = small (lt (abs d) eps) refl h
+  where
+    small : (c : Bool) → lt (abs d) eps ≡ c → (d ≡ far) ⊎ ((d ≡ zero) × (lt (abs far) eps ≡ true))
+        → Went all i lo hi v (cond c zero d)
+    small false e h = (far, from, h)
+    small true e (inl g) = (far, from, inr (refl, subst (λ x. lt (abs x) eps ≡ true) g e))
+    small true e (inr g) = (far, from, inr (refl, g.1))
+
+through : (all bs : List Piece) (i j k : ℕ) (lo hi : List Float) (v d : Float)
+    → ((f : Float) → ToFace bs i (along lo i) (along hi i) f → ToFace all i (along lo i) (along hi i) f)
+    → Went all i (along lo i) (along hi i) v d → Went all i (along lo i) (along hi i) v (stopped i j k lo hi bs d)
+through all [] i j k lo hi v d sub_ h = h
+through all (b ∷ bs) i j k lo hi v d sub_ h =
+    let small = shrinks all d v (along lo i) (along hi i) i h in
+    let met : Went all i (along lo i) (along hi i) v (stop i j k lo hi b (tiny d)) =
+        elim (at_face i j k lo hi b (tiny d)) [
+          | inl e ↦ subst (Went all i (along lo i) (along hi i) v) (sym e) small
+          | inr (inl e) ↦ (_, inr (sub_ _ (inl e)), inl refl)
+          | inr (inr e) ↦ (_, inr (sub_ _ (inr (inl e))), inl refl)
+        ] in
+    through all bs i j k lo hi v (stop i j k lo hi b (tiny d)) (λ f t. sub_ f (inr (inr t))) met
+
+changed : (l : List Float) (i : ℕ) (x : Float) → eq (along l i) zero ≡ false → along (set l i x) i ≡ x
+changed [] i x h = absurd (std.Bool.false≢true (sym h))
+changed (y ∷ l) nil x h = refl
+changed (y ∷ l) (suc i) x h = changed l i x h
+
+others : (l : List Float) (i j : ℕ) (x : Float) → (i ≡ j → ⊥) → along (set l j x) i ≡ along l i
+others [] i j x h = refl
+others (y ∷ l) nil nil x h = absurd (h refl)
+others (y ∷ l) nil (suc j) x h = refl
+others (y ∷ l) (suc i) nil x h = refl
+others (y ∷ l) (suc i) (suc j) x h = others l i j x (λ e. h (ap suc e))
+
+mine : (bs : List Piece) (i : ℕ) (s : Slide)
+    → Went bs i (along s.lo i) (along s.hi i) (along s.d i) (along (slid bs i s).d i)
+mine bs i s = pick (eq (along s.d i) zero) refl
+  where
+    d : Float
+    d = left i s.lo s.hi bs (along s.d i)
+    pick : (c : Bool) → eq (along s.d i) zero ≡ c → Went bs i (along s.lo i) (along s.hi i) (along s.d i)
+        (along (cond c s (start (after i s.lo d) (after i s.hi d) (set s.d i d))).d i)
+    pick true e = (_, inl refl, inl refl)
+    pick false e =
+        let (far, from, gone) = through bs bs i (first i) (second i) s.lo s.hi (along s.d i) (along s.d i) (λ f t. t)
+            (_, inl refl, inl refl) in
+        subst (Went bs i (along s.lo i) (along s.hi i) (along s.d i)) (sym (changed s.d i d e)) (far, from, gone)
+
+abbrev Same : ℕ → Slide → Slide → Type 0
+Same i s t = (along t.lo i ≡ along s.lo i) × (along t.hi i ≡ along s.hi i) × (along t.d i ≡ along s.d i)
+
+-- Sliding along one axis leaves the others alone.
+aside : (bs : List Piece) (i j : ℕ) (s : Slide) → (i ≡ j → ⊥) → Same i s (slid bs j s)
+aside bs i j s h = pick (eq (along s.d j) zero)
+  where
+    d : Float
+    d = left j s.lo s.hi bs (along s.d j)
+    pick : (c : Bool) → Same i s (cond c s (start (after j s.lo d) (after j s.hi d) (set s.d j d)))
+    pick true = (refl, refl, refl)
+    pick false = (others s.lo i j _ h, others s.hi i j _ h, others s.d i j _ h)
+
+moved_by : (bs : List Piece) (i : ℕ) (s t : Slide) (r : Float) → Same i s t
+    → Went bs i (along t.lo i) (along t.hi i) (along t.d i) r → Went bs i (along s.lo i) (along s.hi i) (along s.d i) r
+moved_by bs i s t r (a, b, c) h = subst (λ x. Went bs i x (along s.hi i) (along s.d i) r) a
+    (subst (λ x. Went bs i (along t.lo i) x (along s.d i) r) b
+        (subst (λ x. Went bs i (along t.lo i) (along t.hi i) x r) c h))
+
+mod _ (bs : List Piece) (a b c : ℕ) (ab : a ≡ b → ⊥) (ac : a ≡ c → ⊥) (bc : b ≡ c → ⊥) (s : Slide) where
+  abbrev Outcome : ℕ → Type 0
+  Outcome i = Went bs i (along s.lo i) (along s.hi i) (along s.d i) (along (slides bs [ a, b, c ] s).d i)
+
+  first_axis : Outcome a
+  first_axis =
+      let t = slid bs a s in
+      let u = slid bs b t in
+      subst (Went bs a (along s.lo a) (along s.hi a) (along s.d a))
+          (sym ((aside bs a c u ac).2 ∙ (aside bs a b t ab).2)) (mine bs a s)
+
+  next_axis : Outcome b
+  next_axis =
+      let t = slid bs a s in
+      let u = slid bs b t in
+      subst (Went bs b (along s.lo b) (along s.hi b) (along s.d b)) (sym (aside bs b c u bc).2)
+          (moved_by bs b s t _ (aside bs b a s (λ e. ab (sym e))) (mine bs b t))
+
+  last_axis : Outcome c
+  last_axis =
+      let t = slid bs a s in
+      let u = slid bs b t in
+      let (p, q, r) = aside bs c a s (λ e. ac (sym e)) in
+      let (x, y, z) = aside bs c b t (λ e. bc (sym e)) in
+      moved_by bs c s u _ (x ∙ p, y ∙ q, z ∙ r) (mine bs c u)
+
+pub sides : Sides
+sides bs lo hi v i which = pick (lt (abs (along v 0)) (abs (along v 2))) which
+  where
+    s : Slide
+    s = start lo hi v
+    Goal : List ℕ → Type 0
+    Goal o = Went bs i (along lo i) (along hi i) (along v i) (along (slides bs o s).d i)
+    ne : (m n : ℕ) → eqb m n ≡ false → m ≡ n → ⊥
+    ne m n h e = absurd (grind only (h, e))
+    pick : (c : Bool) → (i ≡ 0) ⊎ (i ≡ 1) ⊎ (i ≡ 2) → Goal (cond c [ 1, 2, 0 ] [ 1, 0, 2 ])
+    pick true (inl e) = subst (λ i. Went bs i (along lo i) (along hi i) (along v i) (along (slides bs [ 1, 2, 0 ] s).d i))
+        (sym e) (last_axis bs 1 2 0 (ne 1 2 refl) (ne 1 0 refl) (ne 2 0 refl) s)
+    pick true (inr (inl e)) = subst (λ i. Went bs i (along lo i) (along hi i) (along v i) (along (slides bs [ 1, 2, 0 ] s).d i))
+        (sym e) (first_axis bs 1 2 0 (ne 1 2 refl) (ne 1 0 refl) (ne 2 0 refl) s)
+    pick true (inr (inr e)) = subst (λ i. Went bs i (along lo i) (along hi i) (along v i) (along (slides bs [ 1, 2, 0 ] s).d i))
+        (sym e) (next_axis bs 1 2 0 (ne 1 2 refl) (ne 1 0 refl) (ne 2 0 refl) s)
+    pick false (inl e) = subst (λ i. Went bs i (along lo i) (along hi i) (along v i) (along (slides bs [ 1, 0, 2 ] s).d i))
+        (sym e) (next_axis bs 1 0 2 (ne 1 0 refl) (ne 1 2 refl) (ne 0 2 refl) s)
+    pick false (inr (inl e)) = subst (λ i. Went bs i (along lo i) (along hi i) (along v i) (along (slides bs [ 1, 0, 2 ] s).d i))
+        (sym e) (first_axis bs 1 0 2 (ne 1 0 refl) (ne 1 2 refl) (ne 0 2 refl) s)
+    pick false (inr (inr e)) = subst (λ i. Went bs i (along lo i) (along hi i) (along v i) (along (slides bs [ 1, 0, 2 ] s).d i))
+        (sym e) (last_axis bs 1 0 2 (ne 1 0 refl) (ne 1 2 refl) (ne 0 2 refl) s)

@@ -1,0 +1,23 @@
+-- What the world says of a cell comes from its list of blocks or its grid.
+from RattleGenerated.Prelude use ThisTarget
+mod Stones ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use suc, zero, ℕ
+from RattleGenerated.Prelude use None, Some, true
+from Rattle.motion.crate.needs use world-listed-returns-then-eq-goal
+from Rattle.motion.specs.Stones use Among, Block
+from native.List use get_elem?
+from std.List use List, [], ◌∷◌
+from std.Logic use inl, inr
+from std.Path use ap, refl, subst, sym, ◌≡◌, ◌∙◌
+
+pub among : (bs : List Block) (i : ℕ) (b : Block) → get_elem? bs i ≡ Some b → Among bs b
+among [] i b h = absurd (grind_qf only (h))
+among (c ∷ bs) zero b h = inl (grind_qf only (h))
+among (c ∷ bs) (suc i) b h = inr (among bs i b h)
+
+pub world-listed-returns-then-eq {𝓁} : world-listed-returns-then-eq-goal {𝓁}
+world-listed-returns-then-eq known _ =
+    let same : known.element-blocks.value ≡ (known.args.x, known.args.y, known.args.z) = grind_qf in
+    subst (Among known.args.blocks.now) same
+        (among known.args.blocks.now known.middle.result known.element-blocks.value known.element-blocks.is)

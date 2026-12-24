@@ -1,0 +1,24 @@
+-- Which cells hold a stone cube.
+from Prim.Native.Nat use ℕ, ◌*◌, ◌+◌, ◌<◌
+from RattleGenerated.Prelude use Some, ℤ, ◌≤ℤ◌, ◌+ℤ◌, pos
+from Rattle.motion.types use world-Bounds as Bounds, world-Cell as Cell, world-World as World
+from native.List use get_elem?
+from std.List use List, [], ◌∷◌
+from std.Logic use ◌⊎◌
+from std.Path use ◌≡◌
+
+abbrev pub Block : Type 0
+Block = ℤ × ℤ × ℤ
+
+abbrev pub Among : List Block → Block → Type 0
+Among [] c = ⊥
+Among (b ∷ bs) c = (b ≡ c) ⊎ Among bs c
+
+-- Cells are numbered X fastest, then Y, then Z.
+abbrev pub Numbered : Bounds → Block → ℕ → Type 0
+Numbered g c i = (x y z : ℕ) × (c.0 ≡ g.corner.0 +ℤ pos x) × (c.1 ≡ g.corner.1 +ℤ pos y) × (c.2 ≡ g.corner.2 +ℤ pos z)
+    × (x < g.width) × (y < g.height) × (z < g.depth) × (i ≡ (z * g.height + y) * g.width + x)
+
+abbrev pub Stone : World → Block → Type 0
+Stone w c = ((w.grid.cells ≡ []) × Among w.blocks c)
+    ⊎ ((i : ℕ) × Numbered w.grid.bounds c i × (get_elem? w.grid.cells i ≡ Some Cell.Cube))

@@ -122,9 +122,14 @@ impl Feel {
     };
 }
 
+ghost { from Rattle.motion.specs.Walls use grip as grip_of_stone };
+ghost { from Rattle.motion.specs.Tick use speed };
+
 /// Strength of a push on the ground or in the air.
 #[total]
-pub(crate) fn strength(ground: bool, sprint: bool, grip: Single) -> Real {
+pub(crate) fn strength(ground: bool, sprint: bool, grip: Single) -> Real
+    ensures { grip ≡ grip_of_stone → result ≡ speed ground sprint }
+{
     if !ground {
         return if sprint { FLY_RUN } else { FLY_WALK };
     }

@@ -2,8 +2,13 @@ from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 
 pub mod Ascent
+pub mod Collide
 pub mod Gap
+pub mod Moves
+pub mod Pushes
 pub mod Shapes
+pub mod Stones
+pub mod Ways
 
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
 

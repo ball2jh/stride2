@@ -1,0 +1,401 @@
+-- A tick in a world of cubes is one of the kinds in `specs/Tick.antt`.
+from RattleGenerated.Prelude use ThisTarget
+mod Moves ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use ℕ
+from RattleGenerated.Prelude use None, Option, Some, ℤ, pos
+from Rattle.motion.crate.needs use
+    collide-length2-returns-goal, movement-put-returns-goal, movement-impl-World-go-returns-clause-gone-goal,
+    movement-impl-Input-push-returns-then-ahead-ne0-goal, movement-impl-Input-push-returns-then-strafe-ne0-goal,
+    movement-impl-Effort-thrust-returns-then-not-astray-goal, movement-impl-Effort-thrust-returns-goal,
+    movement-leap-returns-then-spring-eq-goal, movement-slowed-returns-then-grip-GRIP-goal,
+    movement-impl-World-tick-returns-goal
+from Rattle.motion.crate.proofs.Collide use at, cubes, three
+from Rattle.motion.specs use damp, drive, floor_hit, gravity, resets, vertical
+from Rattle.motion.specs.Tick use
+    Aimed, Compass, Dry, Gone, Key, Kept, Nowhere, Slowed, Thrust, Ticked, Turned, leapt, slowed, blocked, boosted, eps, length2, put, rested, sign, speed, tall, thrust
+from Rattle.motion.specs.Walls use Collided, along, even, grip, zero
+from Rattle.motion.types use movement-Direction as Direction, movement-Push as Push, movement-Player as Player, movement-State as State, world-World as World
+from RattleIeee.Arithmetic use add, mul, sub
+from RattleIeee.Compare use eq, le, lt, ne
+from RattleIeee.Float use Float, binary64, canonicalize, neg
+from native.List use get_elem?
+from std.Bool use Bool, cond, false, true, not, false≢true, ◌&&◌, ◌||◌
+from std.List use List, [], ◌∷◌
+from std.Logic use inl, inr, ◌⊎◌
+from std.Path use ap, refl, subst, sym, ◌≡◌, ◌∙◌
+
+pub collide-length2-returns {𝓁} : collide-length2-returns-goal {𝓁}
+collide-length2-returns known =
+    let v = known.args.v in
+    let square : Float → Float = λ x. mul binary64 x x in
+    ap (λ x. add binary64 (add binary64 (square x) (square known.element-v-2.value)) (square known.element-v-3.value))
+            (sym (at v 0 _ known.element-v.is))
+        ∙ ap (λ x. add binary64 (add binary64 (square (along v 0)) (square x)) (square known.element-v-3.value))
+            (sym (at v 1 _ known.element-v-2.is))
+        ∙ ap (λ x. add binary64 (add binary64 (square (along v 0)) (square (along v 1))) (square x))
+            (sym (at v 2 _ known.element-v-3.is))
+
+yes_ : {A : Type 0} (a b : Bool) (x y : A) → (a ≡ true) ⊎ (a ≡ false) × (b ≡ true) → x ≡ cond (a || b) x y
+yes_ a b x y (inl h) = rw h refl
+yes_ a b x y (inr (h, k)) = rw (h, k) refl
+
+no_ : {A : Type 0} (a b : Bool) (x y : A) → a ≡ false → b ≡ false → y ≡ cond (a || b) x y
+no_ a b x y h k = rw (h, k) refl
+
+pub movement-put-returns {𝓁} : movement-put-returns-goal {𝓁}
+movement-put-returns known =
+    let p = known.args.place in
+    let d = known.args.d in
+    let want = known.args.wanted in
+    let far : known.length2-far.result ≡ length2 d = known.length2-far.ensures.value in
+    let one = ap (λ x. lt eps x) (sym far) in
+    elim known.after-if-far-EPS.branch [
+      | inl way ↦ way.value-is ∙ three _ _ _ _ _ _
+            (ap (λ x. add binary64 x way.element-d.value) (sym (at p 0 _ way.element-place.is))
+                ∙ ap (add binary64 (along p 0)) (sym (at d 0 _ way.element-d.is)))
+            (ap (λ x. add binary64 x way.element-d-2.value) (sym (at p 1 _ way.element-place-2.is))
+                ∙ ap (add binary64 (along p 1)) (sym (at d 1 _ way.element-d-2.is)))
+            (ap (λ x. add binary64 x way.element-d-3.value) (sym (at p 2 _ way.element-place-3.is))
+                ∙ ap (add binary64 (along p 2)) (sym (at d 2 _ way.element-d-3.is)))
+            ∙ yes_ _ _ _ _ (elim way.after-if-far-EPS-2.branch [
+              | inl a ↦ inl (one ∙ a.if-far-EPS.is)
+              | inr a ↦ inr (one ∙ a.if-far-EPS.is,
+                    ap (λ x. lt (sub binary64 x (length2 d)) eps) (sym a.length2.ensures.value)
+                        ∙ ap (λ x. lt (sub binary64 a.length2.result x) eps) (sym far) ∙ a.if-length2-EPS.is)
+            ])
+      | inr way ↦ way.value-is ∙ no_ _ _ _ _ (one ∙ way.if-far-EPS.is)
+            (ap (λ x. lt (sub binary64 x (length2 d)) eps) (sym way.length2.ensures.value)
+                ∙ ap (λ x. lt (sub binary64 way.length2.result x) eps) (sym far) ∙ way.if-length2-EPS.is)
+    ]
+
+kept_at : (want d : List Float) (i : ℕ) (a b v w r : Float) (hit there : Bool)
+    → along want i ≡ a → along d i ≡ b → hit ≡ blocked a b → there ≡ hit → w ≡ v
+    → Kept there w r → Kept (blocked (along want i) (along d i)) v r
+kept_at want d i a b v w r hit there p q h t e k =
+    let c : there ≡ blocked (along want i) (along d i) =
+        t ∙ h ∙ ap (λ x. blocked x b) (sym p) ∙ ap (blocked (along want i)) (sym q) in
+    subst (λ c. Kept c v r) c (subst (λ u. Kept there u r) e k)
+
+upward : (hit c : Bool) (x v r : Float) → hit ≡ c → (hit ≡ true) × (r ≡ x) ⊎ (hit ≡ false) × (r ≡ v) → r ≡ cond c x v
+upward hit c x v r e (inl (h, k)) = rw (sym e ∙ h) k
+upward hit c x v r e (inr (h, k)) = rw (sym e ∙ h) k
+
+pub movement-impl-World-go-returns-clause-gone {𝓁} : movement-impl-World-go-returns-clause-gone-goal {𝓁}
+movement-impl-World-go-returns-clause-gone known plain dry =
+    let v = known.args.v in
+    let d = known.collide-d.result in
+    let want = known.if-sneaking.wanted in
+    let free : (known.after-match-stuck.v ≡ v) × (known.after-match-stuck.wanted ≡ v) =
+        elim known.after-match-stuck.branch [
+          | inl way ↦ absurd (grind_qf only (dry.0, way.in-Some.is))
+          | inr way ↦ (way.v-is, way.wanted-is)
+        ] in
+    let easy : (known.args.memory.old.sneaking ≡ false → want ≡ v) × (along want 1 ≡ along v 1) =
+        elim known.if-sneaking.branch [
+          | inl way ↦ (λ no_sneak. absurd (false≢true (sym no_sneak ∙ way.if-sneaking.is)),
+                ap (λ l. along l 1) way.wanted-is ∙ way.hold_back-wanted.ensures.value ∙ ap (λ l. along l 1) free.1)
+          | inr way ↦ (λ _. way.wanted-is ∙ free.1, ap (λ l. along l 1) (way.wanted-is ∙ free.1))
+        ] in
+    let hit : Collided known.args.self.now known.args.place (tall known.args.pose) known.args.ground want d =
+        subst (λ h. Collided known.args.self.now known.args.place h known.args.ground want d)
+            known.height.ensures.value (known.collide-d.ensures.value plain) in
+    let w1 = at want 1 _ known.element-wanted-3.is in
+    let d1 = at d 1 _ known.element-d-3.is in
+    let speed : (i : ℕ) (x : Float) → get_elem? known.after-match-stuck.v i ≡ Some x → x ≡ along v i =
+        λ i x h. sym (at known.after-match-stuck.v i x h) ∙ ap (λ l. along l i) free.0 in
+    let up : known.if-vertical.up ≡ cond (ne (along want 1) (along d 1))
+            (mul binary64 (sub binary64 zero (along v 1)) zero) (along v 1) =
+        upward known.vertical.result _ _ _ _
+            (known.vertical.is ∙ ap (λ x. not (eq x known.element-d-3.value)) (sym w1)
+                ∙ ap (λ x. not (eq (along want 1) x)) (sym d1))
+            (elim known.if-vertical.branch [
+              | inl way ↦ inl (way.if-vertical.is, way.up-is ∙ way.rebound-up.ensures.value plain
+                    ∙ ap (λ x. mul binary64 (sub binary64 zero x) zero) (speed 1 _ way.element-v.is))
+              | inr way ↦ inr (way.if-vertical.is, way.up-is ∙ speed 1 _ way.element-v.is)
+            ]) in
+    let slowed : Slowed want d v [ known.kept.result, known.if-vertical.up, known.kept-2.result ] =
+        (kept_at want d 0 _ _ _ _ _ _ _ (at want 0 _ known.element-wanted.is) (at d 0 _ known.element-d.is)
+                known.blocked.ensures.value (grind_qf only (known.element-hit.is)) (speed 0 _ known.element-v.is)
+                known.kept.ensures.value,
+            kept_at want d 2 _ _ _ _ _ _ _ (at want 2 _ known.element-wanted-2.is) (at d 2 _ known.element-d-2.is)
+                known.blocked-2.ensures.value (grind_qf only (known.element-hit-2.is)) (speed 2 _ known.element-v-2.is)
+                known.kept-2.ensures.value,
+            up) in
+    let last : known.if-not-is_empty.v ≡ [ known.kept.result, known.if-vertical.up, known.kept-2.result ] =
+        elim known.if-not-is_empty.branch [
+          | inl way ↦ absurd (grind_qf only (plain, known.is_empty.ensures.value, way.if-not-is_empty.is))
+          | inr way ↦ way.v-is
+        ] in
+    (want, d, easy.0, easy.1, hit, known.put-end.ensures.value, subst (Slowed want d v) (sym last) slowed,
+        known.floor_hit-grounded.ensures.value ∙ ap (λ x. floor_hit x known.element-d-3.value) (sym w1)
+            ∙ ap (floor_hit (along want 1)) (sym d1))
+
+clash : (b : Bool) → b ≡ true → b ≡ false → ⊥
+clash b h k = false≢true (sym k ∙ h)
+
+off : (b : Bool) → b && false ≡ false
+off true = refl
+off false = refl
+
+abbrev nowhere : Direction
+nowhere = record { x = zero; z = zero }
+
+key : (n : ℤ) → Key n ⊎ (n ≡ pos 0) → (n ≡ pos 0 → ⊥) → Key n
+key n (inl k) h = k
+key n (inr e) h = absurd (h e)
+
+pub movement-impl-Input-push-returns-then-ahead-ne0 {𝓁} : movement-impl-Input-push-returns-then-ahead-ne0-goal {𝓁}
+movement-impl-Input-push-returns-then-ahead-ne0 known up across p is =
+    let h = known.direction-h.result in
+    let left : Direction = record { x = h.z; z = canonicalize (neg h.x) } in
+    let a = key known.args.self.keys.ahead up known.if-ahead-ne0.is in
+    let turned = known.times.ensures.value in
+    let compass = known.direction-h.ensures.value in
+    let n = known.args.self.keys.ahead in
+    subst Aimed (some _ _ is) (elim known.if-strafe-ne0.branch [
+      | inl way ↦ (h, left, compass, refl, refl, n, known.args.self.keys.strafe, a, key _ across way.if-strafe-ne0.is, inl (turned,
+            inr (subst (Turned (sign known.args.self.keys.strafe) left) (sym way.side-is) way.times-side.ensures.value,
+                grind_qf only (way.if-strafe-ne0.is))))
+      | inr way ↦ (h, left, compass, refl, refl, n, pos 1, a, inl refl,
+            inl (turned, inl (way.side-is, grind_qf only (way.if-strafe-ne0.is))))
+    ])
+  where
+    some : (x y : Push) → Some x ≡ Some y → x ≡ y
+    some x y e = grind_qf
+
+pub movement-impl-Input-push-returns-then-strafe-ne0 {𝓁} : movement-impl-Input-push-returns-then-strafe-ne0-goal {𝓁}
+movement-impl-Input-push-returns-then-strafe-ne0 known up across p is =
+    let h = known.direction-h.result in
+    let left : Direction = record { x = h.z; z = canonicalize (neg h.x) } in
+    let q : Push = record { main = known.times-then-strafe-ne0.result; side = h; both = false } in
+    let got : Aimed q = (h, left, known.direction-h.ensures.value, refl, refl, pos 1, known.args.self.keys.strafe, inl refl,
+        key _ across known.if-strafe-ne0-2.is, inr (known.times-then-strafe-ne0.ensures.value, refl, refl)) in
+    subst Aimed (some _ _ is) got
+  where
+    some : (x y : Push) → Some x ≡ Some y → x ≡ y
+    some x y e = grind_qf
+
+pub movement-impl-Effort-thrust-returns-then-not-astray {𝓁} : movement-impl-Effort-thrust-returns-then-not-astray-goal {𝓁}
+movement-impl-Effort-thrust-returns-then-not-astray known _ _ _ _ =
+    let v = known.args.v in
+    let e = known.args.self in
+    let p = e.push in
+    (e.sprint, inl (three _ _ _ _ _ _
+        (known.drive.ensures.value ∙ ap (λ x. drive x p.main.x p.side.x e.ground e.sprint p.both e.jumps)
+            (sym (at v 0 _ known.element-v.is)))
+        (sym (at v 1 _ known.element-v-2.is))
+        (known.drive-then-not-astray.ensures.value
+            ∙ ap (λ x. drive x p.main.z p.side.z e.ground e.sprint p.both e.jumps) (sym (at v 2 _ known.element-v-3.is)))))
+
+pub movement-impl-Effort-thrust-returns {𝓁} : movement-impl-Effort-thrust-returns-goal {𝓁}
+movement-impl-Effort-thrust-returns known dry steady stone level =
+    let v = known.args.v in
+    let e = known.args.self in
+    let p = e.push in
+    let w = known.after-if-jumps.v in
+    let pace : known.if-afloat.speed ≡ speed e.ground e.sprint =
+        elim known.if-afloat.branch [
+          | inl way ↦ absurd (false≢true (sym dry ∙ way.if-afloat.is))
+          | inr way ↦ way.speed-is ∙ way.strength-speed.ensures.value stone
+        ] in
+    let launched : (look : Direction) × Compass look × (along w 0 ≡ boosted (e.jumps && e.sprint) look.x (along v 0))
+            × (along w 1 ≡ along v 1) × (along w 2 ≡ boosted (e.jumps && e.sprint) look.z (along v 2)) = elim known.after-if-jumps.branch [
+      | inl way ↦ (way.direction-ahead.result, way.direction-ahead.ensures.value,
+            ap (λ l. along l 0) way.v-is
+                ∙ ap (λ x. boosted true way.direction-ahead.result.x x) (sym (at v 0 _ way.element-v.is)) ∙ on _ _ way.direction-ahead.result.x (along v 0) way.if-jumps.is way.if-sprint.is,
+            ap (λ l. along l 1) way.v-is ∙ sym (at v 1 _ way.element-v-2.is),
+            ap (λ l. along l 2) way.v-is
+                ∙ ap (λ x. boosted true way.direction-ahead.result.z x) (sym (at v 2 _ way.element-v-3.is)) ∙ on _ _ way.direction-ahead.result.z (along v 2) way.if-jumps.is way.if-sprint.is)
+      | inr way ↦
+        let off : e.jumps && e.sprint ≡ false = elim way.not-then-jumps.branch [
+          | inl a ↦ rw a.if-jumps.is refl
+          | inr a ↦ rw (a.if-jumps.is, a.if-sprint.is) refl
+        ] in
+        (nowhere, (refl, refl, refl), ap (λ l. along l 0) way.v-is ∙ idle _ zero (along v 0) off, ap (λ l. along l 1) way.v-is,
+            ap (λ l. along l 2) way.v-is ∙ idle _ zero (along v 2) off)
+    ] in
+    let look = launched.0 in
+    let slow : e.slow ≡ true = elim known.not-then-not-afloat.branch [
+      | inl a ↦ absurd (clash _ a.if-not-afloat.is dry)
+      | inr (inl a) ↦ a.if-not-slow.is
+      | inr (inr (inl a)) ↦ absurd (clash _ (ap (λ g. eq g grip) stone) a.if-grip-GRIP.is)
+      | inr (inr (inr (inl a))) ↦ absurd (clash _ (ap (λ g. eq g even) level) a.if-spring-eq.is)
+      | inr (inr (inr (inr a))) ↦ absurd (clash _ a.if-not-astray.is steady)
+    ] in
+    (e.sprint, inr (look, launched.1, three _ _ _ _ _ _
+        (ap (λ x. add binary64 x known.thrust.result) (sym (at w 0 _ known.element-v.is) ∙ launched.2)
+            ∙ ap (add binary64 (boosted (e.jumps && e.sprint) look.x (along v 0)))
+                (known.thrust.ensures.value ∙ ap (λ s. thrust p.main.x p.side.x s e.slow p.both) pace
+                    ∙ ap (λ s. thrust p.main.x p.side.x (speed e.ground e.sprint) s p.both) slow))
+        (sym (at w 1 _ known.element-v-2.is) ∙ launched.3)
+        (ap (λ x. add binary64 x known.thrust-2.result) (sym (at w 2 _ known.element-v-3.is) ∙ launched.4)
+            ∙ ap (add binary64 (boosted (e.jumps && e.sprint) look.z (along v 2)))
+                (known.thrust-2.ensures.value ∙ ap (λ s. thrust p.main.z p.side.z s e.slow p.both) pace
+                    ∙ ap (λ s. thrust p.main.z p.side.z (speed e.ground e.sprint) s p.both) slow))))
+  where
+    on : (a b : Bool) (x y : Float) → a ≡ true → b ≡ true → boosted true x y ≡ boosted (a && b) x y
+    on a b x y h k = rw (h, k) refl
+    idle : (c : Bool) (x y : Float) → c ≡ false → y ≡ boosted c x y
+    idle c x y h = rw h refl
+
+pub movement-leap-returns-then-spring-eq {𝓁} : movement-leap-returns-then-spring-eq-goal {𝓁}
+movement-leap-returns-then-spring-eq known _ =
+    let v = known.args.v in
+    let x = at v 0 _ known.element-v.is in
+    let z = at v 2 _ known.element-v-2.is in
+    let slow : known.resets.result ≡ resets (along v 0) (along v 2) = known.resets.ensures.value
+        ∙ ap (λ a. resets a known.element-v-2.value) (sym x) ∙ ap (resets (along v 0)) (sym z) in
+    let sides : (known.if-resets.value-field-0 ≡ along (rested v) 0) × (known.if-resets.value-field-1 ≡ along (rested v) 2) =
+        elim known.if-resets.branch [
+          | inl way ↦ let e : rested v ≡ [ zero, along v 1, zero ] = rw (sym slow ∙ way.if-resets.is) refl in
+            (way.value-field-0-is ∙ sym (ap (λ l. along l 0) e), way.value-field-1-is ∙ sym (ap (λ l. along l 2) e))
+          | inr way ↦ let e : rested v ≡ v = rw (sym slow ∙ way.if-resets.is) refl in
+            (way.value-field-0-is ∙ sym x ∙ sym (ap (λ l. along l 0) e),
+                way.value-field-1-is ∙ sym z ∙ sym (ap (λ l. along l 2) e))
+        ] in
+    three _ _ _ _ _ _ sides.0
+        (known.vertical_speed.ensures.value ∙ ap (λ a. vertical a known.args.jumps) (sym (at v 1 _ known.element-v-3.is)))
+        sides.1
+
+pub movement-slowed-returns-then-grip-GRIP {𝓁} : movement-slowed-returns-then-grip-GRIP-goal {𝓁}
+movement-slowed-returns-then-grip-GRIP known _ =
+    let v = known.args.v in
+    let g = known.args.ground in
+    three _ _ _ _ _ _ (known.damp.ensures.value ∙ ap (λ a. damp a g) (sym (at v 0 _ known.element-v-2.is)))
+        (known.gravity-up.ensures.value ∙ ap gravity (sym (at v 1 _ known.element-v.is)))
+        (known.damp-then-grip-GRIP.ensures.value ∙ ap (λ a. damp a g) (sym (at v 2 _ known.element-v-3.is)))
+
+pub movement-impl-World-tick-returns {𝓁} : movement-impl-World-tick-returns-goal {𝓁}
+movement-impl-World-tick-returns known plain dry fair q is =
+    let p = known.args.player in
+    let m = p.motion in
+    let keys = known.args.input.keys in
+    let w = known.args.self.now in
+    let soak = known.soak-wet.ensures.value plain in
+    let water : known.soak-wet.result.water.height ≡ zero = ap (λ s. s.water.height) soak in
+    let lava : known.soak-wet.result.lava.height ≡ zero = ap (λ s. s.lava.height) soak in
+    let eyes : known.soak-wet.result.water.eyes ≡ false = ap (λ s. s.water.eyes) soak in
+    let eyes2 : known.soak-wet.result.lava.eyes ≡ false = ap (λ s. s.lava.eyes) soak in
+    let shallow : (than : Float) → lt than zero ≡ false
+            → lt than known.soak-wet.result.water.height || lt than known.soak-wet.result.lava.height ≡ false =
+        λ than h. ap (λ x. lt than x || lt than known.soak-wet.result.lava.height) water
+            ∙ ap (λ x. lt than zero || lt than x) lava ∙ ap (λ x. x || x) h in
+    let begun : known.carry-v.result ≡ [ m.vx, m.vy, m.vz ] =
+        known.carry-v.ensures.value (ap (λ s. s.current) soak) dry.3 in
+    let surface : known.submerged.result ≡ false = known.submerged.is ∙ ap (lt zero) water in
+    let ashore : known.any-afloat.result ≡ false = known.any-afloat.ensures.value ∙ shallow zero refl in
+    let walks : known.after-if-sprinting.swimming ≡ false = elim known.after-if-sprinting.branch [
+      | inr way ↦ way.swimming-is
+      | inl way ↦ absurd (elim way.if-swimming.branch [
+          | inl a ↦ clash _ a.if-swimming.is dry.1
+          | inr a ↦ elim a.after-if-eyes.branch [
+              | inl b ↦ clash _ b.if-eyes.is eyes
+              | inr b ↦ clash _ way.if-submerged.is (a.value-is ∙ b.value-is)
+            ]
+        ])
+    ] in
+    let one : known.after-if-submerged-2.v ≡ [ m.vx, m.vy, m.vz ] = elim known.after-if-submerged-2.branch [
+      | inl way ↦ absurd (clash _ way.if-submerged-3.is surface)
+      | inr way ↦ way.v-is ∙ begun
+    ] in
+    let deep : lt known.if-ground-2.shallows zero ≡ false = elim known.if-ground-2.branch [
+      | inl way ↦ ap (λ x. lt x zero) way.shallows-is
+      | inr way ↦ ap (λ x. lt x zero) way.shallows-is
+    ] in
+    let dips : known.after-if-jump.paddles ≡ false = elim known.after-if-jump.branch [
+      | inl way ↦ absurd (clash _ way.if-deeper.is (way.deeper.ensures.value ∙ shallow known.if-ground-2.shallows deep))
+      | inr way ↦ way.paddles-is
+    ] in
+    let jump = known.after-if-jump-2.jumps in
+    let floor : jump ≡ true → m.grounded ≡ true = λ h. elim known.after-if-jump-2.branch [
+      | inl way ↦ way.if-ground-then-not-paddles.is
+      | inr way ↦ absurd (clash _ h way.jumps-is)
+    ] in
+    let springy : known.if-jumps-2.spring ≡ even = elim known.if-jumps-2.branch [
+      | inl way ↦ way.spring-is ∙ way.spring-spring.ensures.value plain
+      | inr way ↦ way.spring-is
+    ] in
+    let two : known.leap-v.result ≡ leapt [ m.vx, m.vy, m.vz ] jump =
+        known.leap-v.ensures.value springy ∙ ap (λ v. leapt v jump) one in
+    let three_ : known.if-swimming-3.v ≡ leapt [ m.vx, m.vy, m.vz ] jump = elim known.if-swimming-3.branch [
+      | inl way ↦ absurd (clash _ way.if-swimming-3.is walks)
+      | inr way ↦ way.v-is ∙ elim known.if-paddles.branch [
+          | inl a ↦ absurd (clash _ a.if-paddles.is dips)
+          | inr a ↦ a.v-is ∙ two
+        ]
+    ] in
+    let stone : known.after-if-ground.grip ≡ grip = elim known.after-if-ground.branch [
+      | inl way ↦ way.grip-is ∙ way.grip-grip.ensures.value plain
+      | inr way ↦ way.grip-is
+    ] in
+    let steady : known.after-if-jumps.value ≡ false = elim known.after-if-jumps.branch [
+      | inr way ↦ way.value-is
+      | inl way ↦ absurd (elim known.if-swimming-2.branch [
+          | inl a ↦ clash _ a.if-swimming-2.is walks
+          | inr a ↦ elim a.after-if-not-shallow.branch [
+              | inl b ↦ grind_qf only (way.if-ahead-le0.is, b.if-ahead-gt0-then-not-shallow.is)
+              | inr b ↦ clash _ (sym (a.sprint-is ∙ a.sprint.is) ∙ way.if-sprint-then-jumps.is)
+                    (ap (λ x. known.after-if-sprinting-2.sprint && x) b.value-is ∙ off _)
+            ]
+        ])
+    ] in
+    let push = known.unwrap_or.result in
+    let aim : Aimed push ⊎ Nowhere push = pushes _ _ known.unwrap_or.ensures.chooses
+        (known.push-push.ensures.value fair.0 fair.1) in
+    let pushed = subst (λ v. Thrust v m.grounded jump push known.thrust-v.result) three_
+        (known.thrust-v.ensures.value ashore steady stone springy) in
+    let kept : known.after-if-not-afloat.v ≡ known.thrust-v.result = elim known.after-if-not-afloat.branch [
+      | inl way ↦ absurd (clash _ way.if-climbs.is (way.climbs.ensures.value plain))
+      | inr way ↦ way.v-is
+    ] in
+    let r = known.go-moved.result in
+    let went = subst (λ v. Gone w [ m.x, m.y, m.z ] v m.grounded (tall p.memory.pose) keys.sneak r) kept
+        (known.go-moved.ensures.gone plain dry) in
+    let level : known.after-if-climbing.v ≡ r.v = elim known.after-if-climbing.branch [
+      | inr way ↦ way.v-is
+      | inl way ↦ absurd (elim known.after-if-hit.branch [
+          | inl a ↦ clash _ a.if-climbs-then-not-afloat.is (a.climbs-then-not-afloat.ensures.value plain)
+          | inr a ↦ clash _ way.if-climbing.is a.climbing-is
+        ])
+    ] in
+    let slow : known.if-not-afloat-3.v ≡ slowed r.v m.grounded = elim known.if-not-afloat-3.branch [
+      | inl way ↦ way.v-is ∙ way.slowed-v.ensures.value stone ∙ ap (λ v. slowed v m.grounded) level
+      | inr way ↦ absurd (clash _ way.if-not-afloat-3.is ashore)
+    ] in
+    let bare : known.after-if-grounded.v ≡ known.if-not-afloat-3.v = elim known.after-if-grounded.branch [
+      | inl way ↦ absurd (grind_qf only (plain, way.is_empty.ensures.value, way.if-not-is_empty.is))
+      | inr way ↦ way.v-is
+    ] in
+    let pass = known.pass-passage.ensures.value plain in
+    let u : known.pass-passage.result.v ≡ slowed r.v m.grounded = ap (λ s. s.v) pass ∙ bare ∙ slow in
+    let wet : known.after-if-afloat.value ≡ false = elim known.after-if-afloat.branch [
+      | inr way ↦ way.value-is
+      | inl way ↦ absurd (elim way.after-if-afloat-2.branch [
+          | inl a ↦ elim a.after-if-afloat-3.branch [
+              | inl b ↦ clash _ b.if-afloat.is ashore
+              | inr b ↦ clash _ b.if-eyes-else-afloat.is eyes
+            ]
+          | inr a ↦ clash _ a.if-eyes-else-eyes.is eyes2
+        ])
+    ] in
+    let e = some _ _ is in
+    (subst (λ q. Dry q.memory) e (ap (λ s. s.stuck) pass, walks, eyes, wet), jump, floor, push, aim, known.thrust-v.result,
+        pushed, r, went, sym (ap (λ q. q.motion) e) ∙ place _ _ _ _ _ _ _ _ _ _ _ _ _
+            (sym (at r.place 0 _ known.element-moved-place.is)) (sym (at r.place 1 _ known.element-moved-place-2.is))
+            (sym (at r.place 2 _ known.element-moved-place-3.is))
+            (sym (at _ 0 _ known.element-v.is) ∙ ap (λ l. along l 0) u)
+            (sym (at _ 1 _ known.element-v-2.is) ∙ ap (λ l. along l 1) u)
+            (sym (at _ 2 _ known.element-v-3.is) ∙ ap (λ l. along l 2) u))
+  where
+    some : (x y : Player) → Some x ≡ Some y → x ≡ y
+    some x y e = grind_qf
+    pushes : (o : Option Push) (r : Push) → r ≡ elim o [ Some value ↦ value | None ↦ record { main = nowhere; side = nowhere; both = false } ]
+        → ((p : Push) → o ≡ Some p → Aimed p) → Aimed r ⊎ Nowhere r
+    pushes (Some x) r e h = inl (subst Aimed (sym e) (h x refl))
+    pushes None r e h = inr (subst Nowhere (sym e) (refl, refl, refl))
+    place : (a b c d e f a' b' c' d' e' f' : Float) (g : Bool)
+        → a ≡ a' → b ≡ b' → c ≡ c' → d ≡ d' → e ≡ e' → f ≡ f'
+        → let s : State = record { x = a; y = b; z = c; vx = d; vy = e; vz = f; grounded = g } in
+            s ≡ record { x = a'; y = b'; z = c'; vx = d'; vy = e'; vz = f'; grounded = g }
+    place a b c d e f a' b' c' d' e' f' g h i j k l n = rw (h, i, j, k, l, n) refl

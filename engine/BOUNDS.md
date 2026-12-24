@@ -50,8 +50,20 @@ The arithmetic at its heart is proved. [Shapes](specs/Shapes.antt) states, and t
   place is left alone once a trip through it would be too long.
 
 The proof is about formulas and takes for granted that the ways to move between
-places are complete. That part, the rounding, and that the code follows the
-formulas are tested, not proved.
+places are complete. Half of that is proved, for a course of stone cubes:
+
+- A [tick](specs/Tick.antt) of the [simulator](src/movement.rt) stops a slow player,
+  jumps, pushes, moves and slows down, in exact binary64. Every key counts, sneaking
+  too.
+- Along each axis [a move](specs/Ways.antt) goes all the way or to the face of a cube
+  that is really there, or less than 1e-7 blocks are left of it.
+- No keys add more than 0.3275 blocks a tick with a jump, 0.1301 on the ground and
+  0.0261 in the air, in any direction, with all rounding counted. Those are the
+  numbers behind the limit of 0.395.
+
+What is left is tested, not proved: that the code which lists the ways for the
+shapes has one for each of these, that a player never ends up inside a cube, and
+how far sneaking shortens a move at an edge.
 
 The proved bounds below are for special cases and exclude the sneak key.
 

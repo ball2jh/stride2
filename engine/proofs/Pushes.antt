@@ -1,0 +1,665 @@
+-- No keys push harder than `strength`, all rounding counted.
+from Prim.Native.Nat use ℕ
+from RattleFloats.Proofs.Whole use of_int_exact
+from RattleIntegers.Integer use negsuc
+use RattleIeee.Float as F
+from Rattle.motion.specs use damp, drive, keyboard
+from Rattle.motion.specs.Walls use along, zero
+from Rattle.motion.specs.Tick use
+    Aimed, Compass, Key, Nowhere, Thrust, Turned, boosted, driven, shoved, sign, speed, thrust, unit
+from Rattle.motion.specs.Ways use Pushes, Small, strength
+from Rattle.motion.types use movement-Direction as Direction, movement-Push as Push
+from Rattle.core.specs.Numbers.F64 use abs as absᶠ
+from RattleFloats.Proofs.FloatOps use InRange, abs_val, add_val, le_iff, mul_val, neg_val, val-zero
+from RattleFloats.Proofs.Rounding use fl_error
+from RattleGenerated.Prelude use ℤ, pos
+from RattleFloats.Value use HasVal, IsFinite, fl, grid_of, largest, val, unit_error, underflow_error
+from RattleFloats.Proofs.Bounds use T_of_true
+from RattleFloats.Solve.Rat use alike, atom, follows, lin, multiple, ring, square, ◌&◌, ◌✕◌
+from RattleIeee.Arithmetic use add, mul
+from RattleIeee.Bits use of_bits
+from RattleIeee.Compare use le
+from RattleIeee.Float use Float, binary64, canonicalize, fin, inf, nan
+from reals.Rational.Rat use abs, computes, nat, neg, ℚ, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌//◌, ◌≤◌
+from reals.Rational.RatLaws use ℚ_algebra, ≤_trans
+from reals.Solver.Order use abs-≤, abs_nonneg, neg-≤-abs, ≤-abs
+from std.Bool use Bool, cond, false, false≢true, true, ◌&&◌
+from std.List use List
+from std.Logic use inl, inr, ◌⊎◌
+from std.Path use ap, refl, subst, sym, ◌≡◌, ◌∙◌
+
+abbrev tick : ℚ
+tick = 1 // 1000000000000
+
+abbrev one : Float
+one = of_bits binary64 4607182418800017408
+
+abbrev Near : Float → ℚ → ℚ → Type 0
+Near r q e = IsFinite r × (val r - q ≤ e) × (q - val r ≤ e)
+
+abbrev Within : ℚ → ℚ → Type 0
+Within q b = (neg b ≤ q) × (q ≤ b)
+
+unit_pos : 𝟘 ≤ unit_error binary64
+unfolding computes
+unit_pos = tt
+
+little : unit_error binary64 * nat 64 + underflow_error binary64 ≤ tick
+unfolding computes
+little = tt
+
+vast : nat 64 ≤ largest binary64
+unfolding computes
+vast = tt
+
+-- One rounding of something of ordinary size is off by less than a tick.
+round : (r : Float) (q : ℚ) → HasVal r (fl binary64 q) → Within q (nat 64) → Near r q tick
+round r q got (lo, hi) =
+    let size : abs q ≤ nat 64 = abs-≤ ℚ_algebra q (nat 64) hi (lin lo (reify atom) unfold follows in tt) in
+    let err = fl_error binary64 q in
+    (got.0,
+        subst (λ v. v - q ≤ tick) (sym got.1) (lin (err & unit_pos ✕ size & little) (reify atom) unfold follows in tt),
+        subst (λ v. q - v ≤ tick) (sym got.1) (lin (err & unit_pos ✕ size & little) (reify atom) unfold follows in tt))
+
+none : 𝟘 ≤ 𝟙
+unfolding computes
+none = tt
+
+small_ : 𝟘 ≤ tick
+unfolding computes
+small_ = tt
+
+ordinary : (q : ℚ) → Within q (nat 64) → InRange binary64 q
+ordinary q (lo, hi) = (lin (lo & vast) (reify atom) unfold follows in tt, lin (hi & vast) (reify atom) unfold follows in tt)
+
+sum : (x y : Float) → IsFinite x → IsFinite y → Within (val x + val y) (nat 64)
+    → Near (add binary64 x y) (val x + val y) tick
+sum x y a b h = round _ _ (add_val binary64 x y a b (ordinary _ h)) h
+
+product : (x y : Float) → IsFinite x → IsFinite y → Within (val x * val y) (nat 64)
+    → Near (mul binary64 x y) (val x * val y) tick
+product x y a b h = round _ _ (mul_val binary64 x y a b (ordinary _ h)) h
+
+-- A product with something small: |x| ≤ a and |y| ≤ b.
+times : (x y a b : ℚ) → Within x a → Within y b → Within (x * y) (a * b)
+times x y a b (h, k) (m, n) = 
+    (lin (k ✕ n & h ✕ m) (reify atom) unfold follows in tt, lin (k ✕ m & h ✕ n) (reify atom) unfold follows in tt)
+
+-- Headings are numbers no larger than one.
+finite_ : (x : Float) → le (absᶠ x) one ≡ true → IsFinite x
+finite_ (nan s q p) h = absurd (false≢true h)
+finite_ (inf s) h = absurd (false≢true h)
+finite_ (fin s m e) h = tt
+
+unity : val one ≤ 𝟙
+unfolding val computes
+unity = tt
+
+within_one : (x : Float) → le (absᶠ x) one ≡ true → Within (val x) 𝟙
+within_one x h =
+    let fine = finite_ x h in
+    let (a, b) = abs_val x fine in
+    let most : abs (val x) ≤ val one = subst (λ y. y ≤ val one) b ((le_iff (absᶠ x) one a tt).0 (T_of_true _ h)) in
+    (lin (neg-≤-abs ℚ_algebra (val x) & most & unity) (reify atom) unfold follows in tt,
+        lin (≤-abs ℚ_algebra (val x) & most & unity) (reify atom) unfold follows in tt)
+
+bound : val unit ≤ 10000003 // 10000000
+unfolding val computes
+bound = tt
+
+tiny_square : (nat 11 * tick) * (nat 11 * tick) ≤ 1 // 1000000000000000000000
+unfolding computes
+tiny_square = tt
+
+nothing : val zero ≡ 𝟘
+nothing = val-zero false (pos 0)
+
+little_two : nat 2 * tick ≤ 1 // 2
+unfolding computes
+little_two = tt
+
+fifth_pos : 𝟘 ≤ 1 // 5
+unfolding computes
+fifth_pos = tt
+
+-- Two products added up.
+pair : (a f c s : Float) → IsFinite a → IsFinite f → IsFinite c → IsFinite s
+    → Within (val a) 𝟙 → Within (val f) (nat 2) → Within (val c) 𝟙 → Within (val s) (nat 2)
+    → Near (add binary64 (mul binary64 a f) (mul binary64 c s)) (val a * val f + val c * val s) (nat 3 * tick)
+        × Within (val (add binary64 (mul binary64 a f) (mul binary64 c s))) (nat 5)
+pair a f c s fa ff fc fs ha hf hc hs =
+    let p = times (val a) (val f) 𝟙 (nat 2) ha hf in
+    let q = times (val c) (val s) 𝟙 (nat 2) hc hs in
+    let (pf, pa, pb) = product a f fa ff (lin (p.0 & none) (reify atom) unfold follows in tt, lin (p.1 & none) (reify atom) unfold follows in tt) in
+    let (qf, qa, qb) = product c s fc fs (lin (q.0 & none) (reify atom) unfold follows in tt, lin (q.1 & none) (reify atom) unfold follows in tt) in
+    let (rf, ra, rb) = sum (mul binary64 a f) (mul binary64 c s) pf qf
+        (lin (p.0 & pb & q.0 & qb & none) (reify atom) unfold follows in tt,
+            lin (p.1 & pa & q.1 & qa & none) (reify atom) unfold follows in tt) in
+    ((rf, lin (ra & pa & qa) (reify atom) unfold follows in tt, lin (rb & pb & qb) (reify atom) unfold follows in tt),
+        (lin (rb & p.0 & pb & q.0 & qb & none) (reify atom) unfold follows in tt,
+            lin (ra & p.1 & pa & q.1 & qa & none) (reify atom) unfold follows in tt))
+
+-- The push of the keys on top of a speed, and maybe that of a sprint jump.
+plain : (v a f c s : Float) → Small v (nat 8) → IsFinite a → IsFinite f → IsFinite c → IsFinite s
+    → Within (val a) 𝟙 → Within (val f) (nat 2) → Within (val c) 𝟙 → Within (val s) (nat 2)
+    → Near (add binary64 v (add binary64 (mul binary64 a f) (mul binary64 c s)))
+        (val v + (val a * val f + val c * val s)) (nat 6 * tick)
+plain v a f c s hv fa ff fc fs ha hf hc hs =
+    let ((tf, ta, tb), w) = pair a f c s fa ff fc fs ha hf hc hs in
+    let (rf, ra, rb) = sum v _ hv.0 tf
+        (lin (hv.1 & w.0 & none) (reify atom) unfold follows in tt, lin (hv.2 & w.1 & none) (reify atom) unfold follows in tt) in
+    (rf, lin (ra & ta & none) (reify atom) unfold follows in tt, lin (rb & tb & none) (reify atom) unfold follows in tt)
+
+abbrev fifth : Float
+fifth = of_bits binary64 4596373779694328218
+
+near_fifth : IsFinite fifth × (𝟘 ≤ val fifth) × (val fifth ≤ 1 // 4)
+    × (neg (1 // 10000000000000) ≤ val fifth - 1 // 5) × (val fifth - 1 // 5 ≤ 1 // 10000000000000)
+unfolding val computes
+near_fifth = (tt, tt, tt, tt, tt)
+
+lifted : (v a f c s g : Float) → Small v (nat 8) → IsFinite a → IsFinite f → IsFinite c → IsFinite s → IsFinite g
+    → Within (val a) 𝟙 → Within (val f) (nat 2) → Within (val c) 𝟙 → Within (val s) (nat 2) → Within (val g) (nat 2)
+    → Near (add binary64 (add binary64 v (mul binary64 g fifth)) (add binary64 (mul binary64 a f) (mul binary64 c s)))
+        (val v + 1 // 5 * val g + (val a * val f + val c * val s)) (nat 7 * tick)
+lifted v a f c s g hv fa ff fc fs fg ha hf hc hs hg =
+    let ((tf, ta, tb), w) = pair a f c s fa ff fc fs ha hf hc hs in
+    let b = near_fifth in
+    let p = times (val g) (val fifth) (nat 2) 𝟙 hg (lin (b.1 & none) (reify atom) unfold follows in tt, lin (b.2 & none) (reify atom) unfold follows in tt) in
+    let (pf, pa, pb) = product g fifth fg b.0 (lin (p.0 & none) (reify atom) unfold follows in tt, lin (p.1 & none) (reify atom) unfold follows in tt) in
+    let (qf, qa, qb) = sum v _ hv.0 pf
+        (lin (hv.1 & p.0 & pb & none) (reify atom) unfold follows in tt, lin (hv.2 & p.1 & pa & none) (reify atom) unfold follows in tt) in
+    let (rf, ra, rb) = sum _ _ qf tf
+        (lin (hv.1 & p.0 & pb & qb & w.0 & none) (reify atom) unfold follows in tt,
+            lin (hv.2 & p.1 & pa & qa & w.1 & none) (reify atom) unfold follows in tt) in
+    let o = times (val g) (val fifth - 1 // 5) (nat 2) (1 // 10000000000000) hg (b.3, b.4) in
+    (rf, lin (ra & qa & pa & ta & o.1 & none) (reify atom) unfold follows in tt,
+        lin (rb & qb & pb & tb & o.0 & none) (reify atom) unfold follows in tt)
+
+-- The strengths of the keys, rounded up a little.
+abbrev part : Bool → Bool → Bool → Bool → Float
+part ground sprint left slow = cond slow (mul binary64 (of_bits binary64 4598967853612269568) (speed ground sprint))
+    (keyboard ground sprint left)
+
+abbrev top : Bool → Bool → Bool → Bool → ℚ
+top ground sprint left slow =
+    cond slow (cond ground (383 // 10000) (77 // 10000))
+        (cond ground (cond left (9193 // 100000) (12741 // 100000)) (cond left (1839 // 100000) (2549 // 100000)))
+
+parts : (ground sprint left slow : Bool)
+    → IsFinite (part ground sprint left slow) × (𝟘 ≤ val (part ground sprint left slow))
+        × (val (part ground sprint left slow) ≤ top ground sprint left slow)
+unfolding val computes
+parts true true true true = (tt, tt, tt)
+parts true true true false = (tt, tt, tt)
+parts true true false true = (tt, tt, tt)
+parts true true false false = (tt, tt, tt)
+parts true false true true = (tt, tt, tt)
+parts true false true false = (tt, tt, tt)
+parts true false false true = (tt, tt, tt)
+parts true false false false = (tt, tt, tt)
+parts false true true true = (tt, tt, tt)
+parts false true true false = (tt, tt, tt)
+parts false true false true = (tt, tt, tt)
+parts false true false false = (tt, tt, tt)
+parts false false true true = (tt, tt, tt)
+parts false false true false = (tt, tt, tt)
+parts false false false true = (tt, tt, tt)
+parts false false false false = (tt, tt, tt)
+
+-- ---- Geometry. A heading (x, z) turned by c and s, with c² + s² at most one.
+
+abbrev Flat : Float → Float → Type 0
+Flat x z = IsFinite x × IsFinite z × Within (val x) 𝟙 × Within (val z) 𝟙
+    × (val x * val x + val z * val z ≤ 1000001 // 1000000)
+
+heading : (h : Direction) → Compass h → Flat h.x h.z
+heading h (a, b, c) =
+    let fx = finite_ h.x a in
+    let fz = finite_ h.z b in
+    let x = within_one h.x a in
+    let z = within_one h.z b in
+    let wide : (q : ℚ) → Within q 𝟙 → Within q (nat 2) = λ q w.
+        (lin (w.0 & none) (reify atom) unfold follows in tt, lin (w.1 & none) (reify atom) unfold follows in tt) in
+    let ((f, u, l), _) = pair h.x h.x h.z h.z fx fx fz fz x (wide _ x) z (wide _ z) in
+    let most = (le_iff (add binary64 (mul binary64 h.x h.x) (mul binary64 h.z h.z)) unit f tt).0 (T_of_true _ c) in
+    (fx, fz, x, z, lin (most & l & bound) (reify atom) unfold follows in tt)
+
+-- What the push of a direction key looks like, up to rounding.
+record Turn (p : Push) (x z c s d t : ℚ) : Type 0 where
+  main_x : Near p.main.x (c * x + s * z) (nat 2 * tick)
+  main_z : Near p.main.z (c * z - s * x) (nat 2 * tick)
+  side_x : Near p.side.x (d * x + t * z) (nat 2 * tick)
+  side_z : Near p.side.z (d * z - t * x) (nat 2 * tick)
+  main_1 : c * c + s * s ≤ 𝟙
+  side_1 : d * d + t * t ≤ 𝟙
+  across : c * d + s * t ≡ 𝟘
+
+abbrev Unitary : Float → Type 0
+Unitary x = IsFinite x × ((val x ≡ 𝟙) ⊎ (val x ≡ neg 𝟙))
+
+one_is : nat 1 ≡ 𝟙
+unfolding computes
+one_is = refl
+
+signed_ : (n : ℤ) → Key n → Unitary (sign n)
+signed_ n (inl e) = let (f, v) = of_int_exact (pos 1) omega in
+    subst (λ n. Unitary (sign n)) (sym e) (f.0, inl (v ∙ one_is))
+signed_ n (inr e) = let (f, v) = of_int_exact (negsuc 0) omega in
+    subst (λ n. Unitary (sign n)) (sym e) (f.0, inr (v ∙ ap neg one_is))
+
+unit_square : (x : Float) → Unitary x → val x * val x ≤ 𝟙
+unit_square x (f, inl e) = lin (multiple (val x) e & e) (reify atom) unfold follows in tt
+unit_square x (f, inr e) = lin (multiple (val x) e & e) (reify atom) unfold follows in tt
+
+unit_size : (x : Float) → Unitary x → Within (val x) 𝟙
+unit_size x (f, inl e) = (lin (e & none) (reify atom) unfold follows in tt, lin (e & none) (reify atom) unfold follows in tt)
+unit_size x (f, inr e) = (lin (e & none) (reify atom) unfold follows in tt, lin (e & none) (reify atom) unfold follows in tt)
+
+opposite : (x : Float) → IsFinite x → IsFinite (canonicalize (F.neg x)) × (val (canonicalize (F.neg x)) ≡ neg (val x))
+opposite (fin s m e) h = neg_val (fin s m e) h
+opposite (inf s) h = absurd h
+opposite (nan s q p) h = absurd h
+
+exact : (x : Float) (q : ℚ) → IsFinite x → val x ≡ q → Near x q (nat 2 * tick)
+exact x q f e = (f, lin (e & small_) (reify atom) unfold follows in tt, lin (e & small_) (reify atom) unfold follows in tt)
+
+-- A side of the heading, times a sign.
+times_sign : (x y g : Float) (q : ℚ) → y ≡ mul binary64 x g → IsFinite x → Within (val x) 𝟙 → Unitary g → val x * val g ≡ q
+    → Near y q (nat 2 * tick)
+times_sign x y g q e f w u is =
+    let p = times (val x) (val g) 𝟙 𝟙 w (unit_size g u) in
+    let (a, b, c) = product x g f u.0 (lin (p.0 & none) (reify atom) unfold follows in tt, lin (p.1 & none) (reify atom) unfold follows in tt) in
+    subst (λ y. Near y q (nat 2 * tick)) (sym e)
+        (a, lin (b & is & small_) (reify atom) unfold follows in tt, lin (c & is & small_) (reify atom) unfold follows in tt)
+
+turned : (p : Push) → Aimed p → (x z c s d t : ℚ) × (x * x + z * z ≤ 1000001 // 1000000)
+    × Within x 𝟙 × Within z 𝟙 × Turn p x z c s d t
+turned p (h, left, compass, lx, lz, a, b, ka, kb, way) =
+    let (fx, fz, wx, wz, len) = heading h compass in
+    let (nf, nv) = opposite h.x fx in
+    let gx : IsFinite left.x = subst IsFinite (sym lx) fz in
+    let gz : IsFinite left.z = subst IsFinite (sym lz) nf in
+    let vx : val left.x ≡ val h.z = ap val lx in
+    let vz : val left.z ≡ neg (val h.x) = ap val lz ∙ nv in
+    let ux : Within (val left.x) 𝟙 = subst (λ q. Within q 𝟙) (sym vx) wz in
+    let uz : Within (val left.z) 𝟙 = (lin (vz & wx.1) (reify atom) unfold follows in tt, lin (vz & wx.0) (reify atom) unfold follows in tt) in
+    let x = val h.x in
+    let z = val h.z in
+    let σ = val (sign a) in
+    let τ = val (sign b) in
+    let sa = signed_ a ka in
+    let sb = signed_ b kb in
+    elim way [
+      | inl ((mx, mz), inl (is, _)) ↦ (x, z, σ, 𝟘, 𝟘, 𝟙, len, wx, wz, record {
+            main_x = times_sign h.x p.main.x (sign a) _ mx fx wx sa (ring (reify atom) (unfold alike in tt));
+            main_z = times_sign h.z p.main.z (sign a) _ mz fz wz sa (ring (reify atom) (unfold alike in tt));
+            side_x = subst (λ s. Near s.x _ _) (sym is) (exact left.x _ gx (vx ∙ (ring (reify atom) (unfold alike in tt))));
+            side_z = subst (λ s. Near s.z _ _) (sym is) (exact left.z _ gz (vz ∙ (ring (reify atom) (unfold alike in tt))));
+            main_1 = (lin (unit_square (sign a) sa) (reify atom) unfold follows in tt); side_1 = (lin (none) (reify atom) unfold follows in tt); across = (ring (reify atom) (unfold alike in tt)) })
+      | inl ((mx, mz), inr ((sx, sz), _)) ↦ (x, z, σ, 𝟘, 𝟘, τ, len, wx, wz, record {
+            main_x = times_sign h.x p.main.x (sign a) _ mx fx wx sa (ring (reify atom) (unfold alike in tt));
+            main_z = times_sign h.z p.main.z (sign a) _ mz fz wz sa (ring (reify atom) (unfold alike in tt));
+            side_x = times_sign left.x p.side.x (sign b) _ sx gx ux sb (ap (λ q. q * τ) vx ∙ (ring (reify atom) (unfold alike in tt)));
+            side_z = times_sign left.z p.side.z (sign b) _ sz gz uz sb (ap (λ q. q * τ) vz ∙ (ring (reify atom) (unfold alike in tt)));
+            main_1 = (lin (unit_square (sign a) sa) (reify atom) unfold follows in tt); side_1 = (lin (unit_square (sign b) sb) (reify atom) unfold follows in tt); across = (ring (reify atom) (unfold alike in tt)) })
+      | inr ((mx, mz), is, _) ↦ (x, z, 𝟘, τ, 𝟙, 𝟘, len, wx, wz, record {
+            main_x = times_sign left.x p.main.x (sign b) _ mx gx ux sb (ap (λ q. q * τ) vx ∙ (ring (reify atom) (unfold alike in tt)));
+            main_z = times_sign left.z p.main.z (sign b) _ mz gz uz sb (ap (λ q. q * τ) vz ∙ (ring (reify atom) (unfold alike in tt)));
+            side_x = subst (λ s. Near s.x _ _) (sym is) (exact h.x _ fx (ring (reify atom) (unfold alike in tt)));
+            side_z = subst (λ s. Near s.z _ _) (sym is) (exact h.z _ fz (ring (reify atom) (unfold alike in tt)));
+            main_1 = (lin (unit_square (sign b) sb) (reify atom) unfold follows in tt); side_1 = (lin (none) (reify atom) unfold follows in tt); across = (ring (reify atom) (unfold alike in tt)) })
+    ]
+
+-- The strongest push there is from a turn w long along and e across.
+longest : (c s d t w e W E : ℚ) → c * c + s * s ≤ 𝟙 → d * d + t * t ≤ 𝟙 → c * d + s * t ≡ 𝟘
+    → 𝟘 ≤ w → w ≤ W → 𝟘 ≤ e → e ≤ E
+    → (w * c + e * d) * (w * c + e * d) + (w * s + e * t) * (w * s + e * t) ≤ W * W + E * E
+longest c s d t w e W E one two right w0 w1 e0 e1 =
+    let whole : (w * c + e * d) * (w * c + e * d) + (w * s + e * t) * (w * s + e * t)
+            ≡ w * w * (c * c + s * s) + nat 2 * (w * e) * (c * d + s * t) + e * e * (d * d + t * t) =
+        ring (reify atom) (unfold alike in tt) in
+    let ww : w * w ≤ W * W = lin (w0 ✕ w1 & w1 ✕ (≤_trans _ _ _ w0 w1)) (reify atom) unfold follows in tt in
+    let ee : e * e ≤ E * E = lin (e0 ✕ e1 & e1 ✕ (≤_trans _ _ _ e0 e1)) (reify atom) unfold follows in tt in
+    lin (whole & square w ✕ one & square e ✕ two & multiple (nat 2 * (w * e)) right & ww & ee) (reify atom)
+        unfold follows in tt
+
+rotated : (X Y x z G : ℚ) → X * X + Y * Y ≤ G → x * x + z * z ≤ 1000001 // 1000000 → 𝟘 ≤ G
+    → (X * x + Y * z) * (X * x + Y * z) + (X * z - Y * x) * (X * z - Y * x) ≤ G * (1000001 // 1000000)
+rotated X Y x z G big len pos_ =
+    let same : (X * x + Y * z) * (X * x + Y * z) + (X * z - Y * x) * (X * z - Y * x) ≡ (X * X + Y * Y) * (x * x + z * z) =
+        ring (reify atom) (unfold alike in tt) in
+    let long : 𝟘 ≤ x * x + z * z = lin (square x & square z) (reify atom) unfold follows in tt in
+    lin (same & big ✕ long & pos_ ✕ len) (reify atom) unfold follows in tt
+
+-- An error of eleven ticks hardly matters.
+blurred : (a b p q G : ℚ) → Within (a - p) (nat 11 * tick) → Within (b - q) (nat 11 * tick)
+    → p * p + q * q ≤ G → G ≤ 𝟙 → a * a + b * b ≤ G + 1 // 1000000
+blurred a b p q G u v h k =
+    let e = a - p in
+    let f = b - q in
+    let big = nat 10000000 in
+    let ee : e * e ≤ 1 // 100000000000000000000 = lin (u.0 ✕ u.1 & tiny_square) (reify atom) unfold follows in tt in
+    let ff : f * f ≤ 1 // 100000000000000000000 = lin (v.0 ✕ v.1 & tiny_square) (reify atom) unfold follows in tt in
+    lin (square (p - big * e) & square (q - big * f) & ee & ff & h & k) (reify atom) unfold follows in tt
+
+-- From a speed (vx, vz) to (rx, rz): b along the main push, a along it, e across.
+reached : (p : Push) (x z c s d t rx rz vx vz b a e B A E : ℚ) → Turn p x z c s d t
+    → x * x + z * z ≤ 1000001 // 1000000
+    → Within (rx - (vx + b * val p.main.x + (a * val p.main.x + e * val p.side.x))) (nat 7 * tick)
+    → Within (rz - (vz + b * val p.main.z + (a * val p.main.z + e * val p.side.z))) (nat 7 * tick)
+    → 𝟘 ≤ b → b ≤ B → 𝟘 ≤ a → a ≤ A → 𝟘 ≤ e → e ≤ E → B + A ≤ 1 // 2 → E ≤ 1 // 2
+    → ((B + A) * (B + A) + E * E) * (1000001 // 1000000) ≤ 𝟙
+    → (rx - vx) * (rx - vx) + (rz - vz) * (rz - vz)
+        ≤ ((B + A) * (B + A) + E * E) * (1000001 // 1000000) + 1 // 1000000
+reached p x z c s d t rx rz vx vz b a e B A E turn len hx hz b0 b1 a0 a1 e0 e1 half half2 room =
+    let w = b + a in
+    let X = w * c + e * d in
+    let Y = w * s + e * t in
+    let w0 : 𝟘 ≤ w = lin (b0 & a0) (reify atom) unfold follows in tt in
+    let w1 : w ≤ B + A = lin (b1 & a1) (reify atom) unfold follows in tt in
+    let G = (B + A) * (B + A) + E * E in
+    let nonneg : 𝟘 ≤ G = lin (square (B + A) & square E) (reify atom) unfold follows in tt in
+    let strong = longest c s d t w e (B + A) E turn.main_1 turn.side_1 turn.across w0 w1 e0 e1 in
+    let ideal = rotated X Y x z G strong len nonneg in
+    let w2 : w ≤ 1 // 2 = lin (w1 & half) (reify atom) unfold follows in tt in
+    let e2 : e ≤ 1 // 2 = lin (e1 & half2) (reify atom) unfold follows in tt in
+    let near_x : Within ((rx - vx) - (X * x + Y * z)) (nat 11 * tick) =
+        (lin (hx.0 & w0 ✕ turn.main_x.2 & w2 ✕ small_ & e0 ✕ turn.side_x.2 & e2 ✕ small_ & small_) (reify atom) unfold follows in tt,
+            lin (hx.1 & w0 ✕ turn.main_x.1 & w2 ✕ small_ & e0 ✕ turn.side_x.1 & e2 ✕ small_ & small_) (reify atom) unfold follows in tt) in
+    let near_z : Within ((rz - vz) - (X * z - Y * x)) (nat 11 * tick) =
+        (lin (hz.0 & w0 ✕ turn.main_z.2 & w2 ✕ small_ & e0 ✕ turn.side_z.2 & e2 ✕ small_ & small_) (reify atom) unfold follows in tt,
+            lin (hz.1 & w0 ✕ turn.main_z.1 & w2 ✕ small_ & e0 ✕ turn.side_z.1 & e2 ✕ small_ & small_) (reify atom) unfold follows in tt) in
+    blurred (rx - vx) (rz - vz) (X * x + Y * z) (X * z - Y * x) (G * (1000001 // 1000000)) near_x near_z ideal room
+
+still : (p : Push) → Nowhere p → Turn p 𝟘 𝟘 𝟘 𝟘 𝟘 𝟘
+still p (m, s, _) = record {
+    main_x = subst (λ s. Near s.x _ _) (sym m) nought; main_z = subst (λ s. Near s.z _ _) (sym m) nought2;
+    side_x = subst (λ t. Near t.x _ _) (sym s) nought; side_z = subst (λ t. Near t.z _ _) (sym s) nought2;
+    main_1 = lin none (reify atom) unfold follows in tt; side_1 = lin none (reify atom) unfold follows in tt;
+    across = ring (reify atom) (unfold alike in tt) }
+  where
+    nought : Near zero (𝟘 * 𝟘 + 𝟘 * 𝟘) (nat 2 * tick)
+    nought = exact zero _ tt (nothing ∙ ring (reify atom) (unfold alike in tt))
+    nought2 : Near zero (𝟘 * 𝟘 - 𝟘 * 𝟘) (nat 2 * tick)
+    nought2 = exact zero _ tt (nothing ∙ ring (reify atom) (unfold alike in tt))
+
+below_one : (c s : ℚ) → c * c + s * s ≤ 𝟙 → Within c 𝟙 × Within s 𝟙
+below_one c s h =
+    ((lin (h & square s & square (c + 𝟙)) (reify atom) unfold follows in tt, lin (h & square s & square (c - 𝟙)) (reify atom) unfold follows in tt),
+        (lin (h & square c & square (s + 𝟙)) (reify atom) unfold follows in tt, lin (h & square c & square (s - 𝟙)) (reify atom) unfold follows in tt))
+
+-- Pushes are at most two along each axis, which is plenty.
+wide : (r : Float) (c s x z : ℚ) → Near r (c * x + s * z) (nat 2 * tick) → c * c + s * s ≤ 𝟙 → x * x + z * z ≤ 1000001 // 1000000
+    → Within (val r) (nat 2)
+wide r c s x z (f, a, b) len two =
+    (lin (b & len & two & square (c + x) & square (s + z) & little_two & none) (reify atom) unfold follows in tt,
+        lin (a & len & two & square (c - x) & square (s - z) & little_two & none) (reify atom) unfold follows in tt)
+
+abbrev boost : Bool → Bool → ℚ
+boost jump sprint = cond jump (cond sprint (1 // 5) 𝟘) 𝟘
+
+abbrev other : Bool → Float → Float
+other left a = cond left a zero
+
+modest : (ground sprint left slow : Bool) → top ground sprint left slow ≤ 1 // 2
+unfolding computes
+modest true true true true = tt
+modest true true true false = tt
+modest true true false true = tt
+modest true true false false = tt
+modest true false true true = tt
+modest true false true false = tt
+modest true false false true = tt
+modest true false false false = tt
+modest false true true true = tt
+modest false true true false = tt
+modest false true false true = tt
+modest false true false false = tt
+modest false false true true = tt
+modest false false true false = tt
+modest false false false true = tt
+modest false false false false = tt
+
+-- The strength of the main push and of the one across.
+both_parts : (ground sprint left slow : Bool)
+    → let a = part ground sprint left slow in
+        let e = other left a in
+        let A = top ground sprint left slow in
+        IsFinite a × (𝟘 ≤ val a) × (val a ≤ A) × IsFinite e × (𝟘 ≤ val e) × (val e ≤ cond left A 𝟘)
+both_parts g sp true sl = let (f, a, b) = parts g sp true sl in (f, a, b, f, a, b)
+both_parts g sp false sl = let (f, a, b) = parts g sp false sl in
+    (f, a, b, tt, lin nothing (reify atom) unfold follows in tt, lin nothing (reify atom) unfold follows in tt)
+
+under_one : (q A : ℚ) → 𝟘 ≤ q → q ≤ A → A ≤ 1 // 2 → Within q 𝟙
+under_one q A a b c = (lin (a & none) (reify atom) unfold follows in tt, lin (b & c & none) (reify atom) unfold follows in tt)
+
+driven_near : (v f s : Float) (ground sprint left jump : Bool) → Small v (nat 8) → IsFinite f → IsFinite s
+    → Within (val f) (nat 2) → Within (val s) (nat 2)
+    → let a = part ground sprint left false in
+        Near (drive v f s ground sprint left jump)
+            (val v + boost jump sprint * val f + (val a * val f + val (other left a) * val s)) (nat 7 * tick)
+driven_near v f s ground sprint left jump hv ff fs wf ws =
+    let a = part ground sprint left false in
+    let e = other left a in
+    let (fa, a0, a1, fe, e0, e1) = both_parts ground sprint left false in
+    let A = modest ground sprint left false in
+    let wa = under_one (val a) _ a0 a1 A in
+    let we = under_one (val e) (1 // 2) e0 (across_modest left _ _ e1 A) half_ in
+    go a e jump sprint fa fe wa we
+  where
+    half_ : 1 // 2 ≤ 1 // 2
+    half_ = lin none (reify atom) unfold follows in tt
+    across_modest : (l : Bool) (q A : ℚ) → q ≤ cond l A 𝟘 → A ≤ 1 // 2 → q ≤ 1 // 2
+    across_modest true q A h k = ≤_trans _ _ _ h k
+    across_modest false q A h k = lin (h & none) (reify atom) unfold follows in tt
+    flat : (a e : Float) → IsFinite a → IsFinite e → Within (val a) 𝟙 → Within (val e) 𝟙
+        → Near (add binary64 v (add binary64 (mul binary64 a f) (mul binary64 e s)))
+            (val v + 𝟘 * val f + (val a * val f + val e * val s)) (nat 7 * tick)
+    flat a e fa fe wa we =
+        let (r, x, y) = plain v a f e s hv fa ff fe fs wa wf we ws in
+        (r, lin (x & small_) (reify atom) unfold follows in tt, lin (y & small_) (reify atom) unfold follows in tt)
+    go : (a e : Float) (jump sprint : Bool) → IsFinite a → IsFinite e → Within (val a) 𝟙 → Within (val e) 𝟙
+        → Near (add binary64 (cond jump (cond sprint (add binary64 v (mul binary64 f fifth)) v) v)
+                (add binary64 (mul binary64 a f) (mul binary64 e s)))
+            (val v + boost jump sprint * val f + (val a * val f + val e * val s)) (nat 7 * tick)
+    go a e true true fa fe wa we = lifted v a f e s f hv fa ff fe fs ff wa wf we ws wf
+    go a e true false fa fe wa we = flat a e fa fe wa we
+    go a e false sprint fa fe wa we = flat a e fa fe wa we
+
+fits : (ground sprint left jump : Bool) → (jump ≡ true → ground ≡ true)
+    → let A = top ground sprint left false in
+        let B = boost jump sprint in
+        let E = cond left A 𝟘 in
+        (((B + A) * (B + A) + E * E) * (1000001 // 1000000) + 1 // 1000000 ≤ strength ground jump * strength ground jump)
+            × (((B + A) * (B + A) + E * E) * (1000001 // 1000000) ≤ 𝟙) × (B + A ≤ 1 // 2) × (E ≤ 1 // 2)
+unfolding computes
+fits true true true true h = (tt, tt, tt, tt)
+fits true true true false h = (tt, tt, tt, tt)
+fits true true false true h = (tt, tt, tt, tt)
+fits true true false false h = (tt, tt, tt, tt)
+fits true false true true h = (tt, tt, tt, tt)
+fits true false true false h = (tt, tt, tt, tt)
+fits true false false true h = (tt, tt, tt, tt)
+fits true false false false h = (tt, tt, tt, tt)
+fits false true true true h = absurd (false≢true (h refl))
+fits false true true false h = (tt, tt, tt, tt)
+fits false true false true h = absurd (false≢true (h refl))
+fits false true false false h = (tt, tt, tt, tt)
+fits false false true true h = absurd (false≢true (h refl))
+fits false false true false h = (tt, tt, tt, tt)
+fits false false false true h = absurd (false≢true (h refl))
+fits false false false false h = (tt, tt, tt, tt)
+
+drives : (v r : List Float) (ground sprint jump : Bool) (p : Push) → (jump ≡ true → ground ≡ true)
+    → Small (along v 0) (nat 8) → Small (along v 2) (nat 8)
+    → (x z c s d t : ℚ) → x * x + z * z ≤ 1000001 // 1000000 → Turn p x z c s d t
+    → r ≡ driven v p ground sprint jump
+    → IsFinite (along r 0) × IsFinite (along r 2)
+        × (let x = val (along r 0) - val (along v 0) in
+            let z = val (along r 2) - val (along v 2) in
+            x * x + z * z ≤ strength ground jump * strength ground jump)
+drives v r ground sprint jump p floor hx hz x z c s d t len turn is =
+    let left = p.both in
+    let mx = wide p.main.x c s x z turn.main_x turn.main_1 len in
+    let mz = wide p.main.z c (neg s) z x (swap _ _ _ turn.main_z (ring (reify atom) (unfold alike in tt))) (lin (turn.main_1) (reify atom) unfold follows in tt) (lin (len) (reify atom) unfold follows in tt) in
+    let sx = wide p.side.x d t x z turn.side_x turn.side_1 len in
+    let sz = wide p.side.z d (neg t) z x (swap _ _ _ turn.side_z (ring (reify atom) (unfold alike in tt))) (lin (turn.side_1) (reify atom) unfold follows in tt) (lin (len) (reify atom) unfold follows in tt) in
+    let nx = driven_near (along v 0) p.main.x p.side.x ground sprint left jump hx turn.main_x.0 turn.side_x.0 mx sx in
+    let nz = driven_near (along v 2) p.main.z p.side.z ground sprint left jump hz turn.main_z.0 turn.side_z.0 mz sz in
+    let (fa, a0, a1, fe, e0, e1) = both_parts ground sprint left false in
+    let (fit, room, half1, half2) = fits ground sprint left jump floor in
+    let rx = ap (λ l. along l 0) is in
+    let rz = ap (λ l. along l 2) is in
+    let done = reached p x z c s d t (val (along (driven v p ground sprint jump) 0))
+        (val (along (driven v p ground sprint jump) 2)) (val (along v 0)) (val (along v 2)) (boost jump sprint) _ _ (boost jump sprint) _ _
+        turn len (lin (nx.2) (reify atom) unfold follows in tt, lin (nx.1) (reify atom) unfold follows in tt) (lin (nz.2) (reify atom) unfold follows in tt, lin (nz.1) (reify atom) unfold follows in tt) (positive jump sprint) (lin none (reify atom) unfold follows in tt) a0 a1 e0 e1 half1 half2 room in
+    (subst IsFinite (sym rx) nx.0, subst IsFinite (sym rz) nz.0,
+        subst (λ a. let x = val a - val (along v 0) in
+                let z = val (along r 2) - val (along v 2) in
+                x * x + z * z ≤ strength ground jump * strength ground jump) (sym rx)
+            (subst (λ b. let x = val (along (driven v p ground sprint jump) 0) - val (along v 0) in
+                    let z = val b - val (along v 2) in
+                    x * x + z * z ≤ strength ground jump * strength ground jump) (sym rz)
+                (≤_trans _ _ _ done fit)))
+  where
+    positive : (j s : Bool) → 𝟘 ≤ boost j s
+    positive true true = fifth_pos
+    positive true false = lin none (reify atom) unfold follows in tt
+    positive false s = lin none (reify atom) unfold follows in tt
+    swap : (r : Float) (q q' : ℚ) → Near r q (nat 2 * tick) → q ≡ q' → Near r q' (nat 2 * tick)
+    swap r q q' h e = subst (λ q. Near r q (nat 2 * tick)) e h
+
+-- Sneaking is so slow that the jump may point anywhere.
+shoved_near : (v f s g : Float) (ground sprint left jump : Bool) → Small v (nat 8) → IsFinite f → IsFinite s → IsFinite g
+    → Within (val f) (nat 2) → Within (val s) (nat 2) → Within (val g) (nat 2)
+    → let a = part ground sprint left true in
+        Near (add binary64 (boosted (jump && sprint) g v) (thrust f s (speed ground sprint) true left))
+            (val v + boost jump sprint * val g + (val a * val f + val (other left a) * val s)) (nat 7 * tick)
+shoved_near v f s g ground sprint left jump hv ff fs fg wf ws wg =
+    let a = part ground sprint left true in
+    let e = other left a in
+    let (fa, a0, a1, fe, e0, e1) = both_parts ground sprint left true in
+    let A = modest ground sprint left true in
+    let wa = under_one (val a) _ a0 a1 A in
+    let we = under_one (val e) (1 // 2) e0 (across_modest left _ _ e1 A) half_ in
+    go a e jump sprint fa fe wa we
+  where
+    half_ : 1 // 2 ≤ 1 // 2
+    half_ = lin none (reify atom) unfold follows in tt
+    across_modest : (l : Bool) (q A : ℚ) → q ≤ cond l A 𝟘 → A ≤ 1 // 2 → q ≤ 1 // 2
+    across_modest true q A h k = ≤_trans _ _ _ h k
+    across_modest false q A h k = lin (h & none) (reify atom) unfold follows in tt
+    flat : (a e : Float) → IsFinite a → IsFinite e → Within (val a) 𝟙 → Within (val e) 𝟙
+        → Near (add binary64 v (add binary64 (mul binary64 a f) (mul binary64 e s)))
+            (val v + 𝟘 * val g + (val a * val f + val e * val s)) (nat 7 * tick)
+    flat a e fa fe wa we =
+        let (r, x, y) = plain v a f e s hv fa ff fe fs wa wf we ws in
+        (r, lin (x & small_) (reify atom) unfold follows in tt, lin (y & small_) (reify atom) unfold follows in tt)
+    go : (a e : Float) (jump sprint : Bool) → IsFinite a → IsFinite e → Within (val a) 𝟙 → Within (val e) 𝟙
+        → Near (add binary64 (boosted (jump && sprint) g v) (add binary64 (mul binary64 a f) (mul binary64 e s)))
+            (val v + boost jump sprint * val g + (val a * val f + val e * val s)) (nat 7 * tick)
+    go a e true true fa fe wa we = lifted v a f e s g hv fa ff fe fs fg wa wf we ws wg
+    go a e true false fa fe wa we = flat a e fa fe wa we
+    go a e false sprint fa fe wa we = flat a e fa fe wa we
+
+-- Two pushes in unlike directions are at most this together.
+together : (a b u v G : ℚ) → (a - u) * (a - u) + (b - v) * (b - v) ≤ G
+    → a * a + b * b ≤ nat 2 * (u * u + v * v) + nat 2 * G
+together a b u v G h =
+    lin (h & square (a - nat 2 * u) & square (b - nat 2 * v)) (reify atom) unfold follows in tt
+
+slack : (ground sprint left jump : Bool) → (jump ≡ true → ground ≡ true)
+    → let A = top ground sprint left true in
+        let B = boost jump sprint in
+        let E = cond left A 𝟘 in
+        (nat 2 * (B * B * (1000001 // 1000000)) + nat 2 * (((𝟘 + A) * (𝟘 + A) + E * E) * (1000001 // 1000000) + 1 // 1000000)
+                ≤ strength ground jump * strength ground jump)
+            × (((𝟘 + A) * (𝟘 + A) + E * E) * (1000001 // 1000000) ≤ 𝟙) × (𝟘 + A ≤ 1 // 2) × (E ≤ 1 // 2)
+unfolding computes
+slack true true true true h = (tt, tt, tt, tt)
+slack true true true false h = (tt, tt, tt, tt)
+slack true true false true h = (tt, tt, tt, tt)
+slack true true false false h = (tt, tt, tt, tt)
+slack true false true true h = (tt, tt, tt, tt)
+slack true false true false h = (tt, tt, tt, tt)
+slack true false false true h = (tt, tt, tt, tt)
+slack true false false false h = (tt, tt, tt, tt)
+slack false true true true h = absurd (false≢true (h refl))
+slack false true true false h = (tt, tt, tt, tt)
+slack false true false true h = absurd (false≢true (h refl))
+slack false true false false h = (tt, tt, tt, tt)
+slack false false true true h = absurd (false≢true (h refl))
+slack false false true false h = (tt, tt, tt, tt)
+slack false false false true h = absurd (false≢true (h refl))
+slack false false false false h = (tt, tt, tt, tt)
+
+shoves : (v r : List Float) (ground sprint jump : Bool) (p : Push) (look : Direction) → Compass look
+    → (jump ≡ true → ground ≡ true) → Small (along v 0) (nat 8) → Small (along v 2) (nat 8)
+    → (x z c s d t : ℚ) → x * x + z * z ≤ 1000001 // 1000000 → Turn p x z c s d t
+    → r ≡ shoved v p look ground sprint true jump
+    → IsFinite (along r 0) × IsFinite (along r 2)
+        × (let x = val (along r 0) - val (along v 0) in
+            let z = val (along r 2) - val (along v 2) in
+            x * x + z * z ≤ strength ground jump * strength ground jump)
+shoves v r ground sprint jump p look compass floor hx hz x z c s d t len turn is =
+    let left = p.both in
+    let (lx, lz, bx, bz, far) = heading look compass in
+    let two : (q : ℚ) → Within q 𝟙 → Within q (nat 2) = λ q w.
+        (lin (w.0 & none) (reify atom) unfold follows in tt, lin (w.1 & none) (reify atom) unfold follows in tt) in
+    let mx = wide p.main.x c s x z turn.main_x turn.main_1 len in
+    let mz = wide p.main.z c (neg s) z x (swap _ _ _ turn.main_z (ring (reify atom) (unfold alike in tt)))
+        (lin (turn.main_1) (reify atom) unfold follows in tt) (lin (len) (reify atom) unfold follows in tt) in
+    let sx = wide p.side.x d t x z turn.side_x turn.side_1 len in
+    let sz = wide p.side.z d (neg t) z x (swap _ _ _ turn.side_z (ring (reify atom) (unfold alike in tt)))
+        (lin (turn.side_1) (reify atom) unfold follows in tt) (lin (len) (reify atom) unfold follows in tt) in
+    let nx = shoved_near (along v 0) p.main.x p.side.x look.x ground sprint left jump hx turn.main_x.0 turn.side_x.0 lx mx sx (two _ bx) in
+    let nz = shoved_near (along v 2) p.main.z p.side.z look.z ground sprint left jump hz turn.main_z.0 turn.side_z.0 lz mz sz (two _ bz) in
+    let (fa, a0, a1, fe, e0, e1) = both_parts ground sprint left true in
+    let (fit, room, half1, half2) = slack ground sprint left jump floor in
+    let rx = ap (λ l. along l 0) is in
+    let rz = ap (λ l. along l 2) is in
+    let out = shoved v p look ground sprint true jump in
+    let B = boost jump sprint in
+    let ox = val (along out 0) in
+    let oz = val (along out 2) in
+    let vx = val (along v 0) in
+    let vz = val (along v 2) in
+    let u = B * val look.x in
+    let w = B * val look.z in
+    let zero_ : 𝟘 ≤ 𝟘 = lin none (reify atom) unfold follows in tt in
+    let rest = reached p x z c s d t (ox - u) (oz - w) vx vz 𝟘 _ _ 𝟘 _ _ turn len
+        (lin (nx.2) (reify atom) unfold follows in tt, lin (nx.1) (reify atom) unfold follows in tt)
+        (lin (nz.2) (reify atom) unfold follows in tt, lin (nz.1) (reify atom) unfold follows in tt)
+        zero_ zero_ a0 a1 e0 e1 half1 half2 room in
+    let A = top ground sprint left true in
+    let E = cond left A 𝟘 in
+    let G = ((𝟘 + A) * (𝟘 + A) + E * E) * (1000001 // 1000000) + 1 // 1000000 in
+    let done = together (ox - vx) (oz - vz) u w G (lin rest (reify atom) unfold follows in tt) in
+    let launch : u * u + w * w ≤ B * B * (1000001 // 1000000) = lin (square B ✕ far) (reify atom) unfold follows in tt in
+    (subst IsFinite (sym rx) nx.0, subst IsFinite (sym rz) nz.0,
+        subst (λ a. let x = val a - vx in
+                let z = val (along r 2) - vz in
+                x * x + z * z ≤ strength ground jump * strength ground jump) (sym rx)
+            (subst (λ b. let x = ox - vx in
+                    let z = val b - vz in
+                    x * x + z * z ≤ strength ground jump * strength ground jump) (sym rz)
+                (lin (done & launch & fit) (reify atom) unfold follows in tt)))
+  where
+    swap : (r : Float) (q q' : ℚ) → Near r q (nat 2 * tick) → q ≡ q' → Near r q' (nat 2 * tick)
+    swap r q q' h e = subst (λ q. Near r q (nat 2 * tick)) e h
+
+pub pushes : Pushes
+pushes v r ground jump p floor hx hz (inl aimed) (sprint, way) =
+    let (x, z, c, s, d, t, len, wx, wz, turn) = turned p aimed in
+    elim way [
+      | inl is ↦ drives v r ground sprint jump p floor hx hz x z c s d t len turn is
+      | inr (look, compass, is) ↦ shoves v r ground sprint jump p look compass floor hx hz x z c s d t len turn is
+    ]
+pushes v r ground jump p floor hx hz (inr idle) (sprint, way) =
+    let turn = still p idle in
+    let len : 𝟘 * 𝟘 + 𝟘 * 𝟘 ≤ 1000001 // 1000000 = lin none (reify atom) unfold follows in tt in
+    elim way [
+      | inl is ↦ drives v r ground sprint jump p floor hx hz 𝟘 𝟘 𝟘 𝟘 𝟘 𝟘 len turn is
+      | inr (look, compass, is) ↦ shoves v r ground sprint jump p look compass floor hx hz 𝟘 𝟘 𝟘 𝟘 𝟘 𝟘 len turn is
+    ]

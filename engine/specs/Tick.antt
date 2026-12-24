@@ -1,0 +1,161 @@
+-- One tick of a player in a world of stone cubes: everything that can happen.
+from RattleGenerated.Prelude use None, Some, ℤ, pos
+from RattleIntegers.Integer use negsuc
+from Rattle.motion.specs use damp, drive, floor_hit, gravity, resets, vertical
+from Rattle.motion.specs.Walls use Collided, along, tiny, zero
+from Rattle.motion.types use
+    movement-Memory as Memory, movement-Moved as Moved, movement-Player as Player, movement-Keys as Keys, movement-Pose as Pose, movement-Direction as Direction, movement-Push as Push, world-World as World
+from Rattle.core.specs.Numbers.F64 use abs
+from Rattle.core.specs.Numbers.F64.OrNan use IsNegation
+from RattleIeee.Arithmetic use add, mul, sub
+from RattleIeee.Bits use of_bits
+from RattleIeee.Convert use of_int
+from RattleIeee.Compare use eq, le, lt, ne
+from RattleIeee.Float use Float, binary64
+from std.Bool use Bool, cond, false, true, not, ◌&&◌, ◌||◌
+from std.List use List, [], ◌∷◌
+from std.Logic use ◌⊎◌
+from std.Path use ◌≡◌
+
+-- Not held by a web, and not in a fluid.
+abbrev pub Dry : Memory → Type 0
+Dry m = (m.stuck ≡ None) × (m.swimming ≡ false) × (m.under ≡ false) × (m.wet ≡ false)
+
+-- Slower than this, a player stops.
+abbrev pub rested : List Float → List Float
+rested v = cond (resets (along v 0) (along v 2)) [ zero, along v 1, zero ] v
+
+abbrev pub Pair : Type 0
+Pair = Float × Float
+
+-- A single key while sneaking, or the odd ways to push.
+abbrev pub thrust : Float → Float → Float → Bool → Bool → Float
+thrust forward side speed slow both =
+    let part = cond slow (of_bits binary64 4598967853612269568)
+        (cond both (of_bits binary64 4604544270571929600) (of_bits binary64 4607002274986721280)) in
+    let a = mul binary64 part speed in
+    add binary64 (mul binary64 a forward) (mul binary64 (cond both a zero) side)
+
+abbrev pub speed : Bool → Bool → Float
+speed ground sprint = cond ground
+    (cond sprint (of_bits binary64 4593851764268072960) (of_bits binary64 4591870180174331904))
+    (cond sprint (of_bits binary64 4583151210806116352) (of_bits binary64 4581421828802609152))
+
+abbrev pub tall : Pose → Float
+tall Pose.Standing = of_bits binary64 4610785298287165440
+tall Pose.Crouching = of_bits binary64 4609434218613702656
+tall Pose.Swimming = of_bits binary64 4603579539312869376
+
+abbrev pub length2 : List Float → Float
+length2 v = add binary64 (add binary64 (mul binary64 (along v 0) (along v 0)) (mul binary64 (along v 1) (along v 1)))
+    (mul binary64 (along v 2) (along v 2))
+
+abbrev pub tolerance : Float
+tolerance = of_bits binary64 4532020583461814272
+
+abbrev pub eps : Float
+eps = of_bits binary64 4502148214488346440
+
+-- Where a move of `d` ends. The game drops one that is too short, if it was cut short.
+abbrev pub put : List Float → List Float → List Float → List Float
+put place want d = cond (lt eps (length2 d) || lt (sub binary64 (length2 want) (length2 d)) eps)
+    [ add binary64 (along place 0) (along d 0), add binary64 (along place 1) (along d 1),
+        add binary64 (along place 2) (along d 2) ]
+    place
+
+abbrev pub blocked : Float → Float → Bool
+blocked want d = le tolerance (abs (sub binary64 want d))
+
+-- What is hit takes all speed along its axis. It leaves a zero of either sign.
+abbrev pub Nought : Float → Float → Type 0
+Nought v r = (m : Float) × IsNegation v m × (r ≡ mul binary64 m zero)
+
+abbrev pub Kept : Bool → Float → Float → Type 0
+Kept hit v r = (hit ≡ true) × Nought v r ⊎ (hit ≡ false) × (r ≡ v)
+
+abbrev pub Slowed : List Float → List Float → List Float → List Float → Type 0
+Slowed want d v r = Kept (blocked (along want 0) (along d 0)) (along v 0) (along r 0)
+    × Kept (blocked (along want 2) (along d 2)) (along v 2) (along r 2)
+    × (along r 1 ≡ cond (ne (along want 1) (along d 1)) (mul binary64 (sub binary64 zero (along v 1)) zero) (along v 1))
+
+-- One move. Only sneaking makes it want less than its speed.
+abbrev pub Gone : World → List Float → List Float → Bool → Float → Bool → Moved → Type 0
+Gone w place v ground height sneaking r = (want d : List Float)
+    × (sneaking ≡ false → want ≡ v) × (along want 1 ≡ along v 1)
+    × Collided w place height ground want d
+    × (r.place ≡ put place want d) × Slowed want d v r.v
+    × (r.grounded ≡ floor_hit (along want 1) (along d 1))
+
+-- A heading is hardly longer than one. A key or two keys push along it or across.
+abbrev pub unit : Float
+unit = of_bits binary64 4607182419700737333
+
+abbrev one : Float
+one = of_bits binary64 4607182418800017408
+
+abbrev pub Compass : Direction → Type 0
+Compass h = (le (abs h.x) one ≡ true) × (le (abs h.z) one ≡ true)
+    × (le (add binary64 (mul binary64 h.x h.x) (mul binary64 h.z h.z)) unit ≡ true)
+
+abbrev pub Turned : Float → Direction → Direction → Type 0
+Turned by h r = (r.x ≡ mul binary64 h.x by) × (r.z ≡ mul binary64 h.z by)
+
+abbrev pub sign : ℤ → Float
+sign n = of_int binary64 n
+
+abbrev pub Key : ℤ → Type 0
+Key n = (n ≡ pos 1) ⊎ (n ≡ negsuc 0)
+
+-- The heading, and the same a quarter to the left.
+abbrev pub Aimed : Push → Type 0
+Aimed p = (h left : Direction) × Compass h × (left.x ≡ h.z) × IsNegation h.x left.z × (a b : ℤ) × Key a × Key b
+    × ((Turned (sign a) h p.main × ((p.side ≡ left) × (p.both ≡ false) ⊎ Turned (sign b) left p.side × (p.both ≡ true)))
+        ⊎ (Turned (sign b) left p.main × (p.side ≡ h) × (p.both ≡ false)))
+
+abbrev pub Nowhere : Push → Type 0
+Nowhere p = (p.main ≡ record { x = zero; z = zero }) × (p.side ≡ record { x = zero; z = zero }) × (p.both ≡ false)
+
+-- A sprint jump pushes along the view as well.
+abbrev pub boosted : Bool → Float → Float → Float
+boosted on ahead v = cond on (add binary64 v (mul binary64 ahead (of_bits binary64 4596373779694328218))) v
+
+abbrev pub shoved : List Float → Push → Direction → Bool → Bool → Bool → Bool → List Float
+shoved v p look ground sprint slow jump =
+    let on = jump && sprint in
+    let s = speed ground sprint in
+    [ add binary64 (boosted on look.x (along v 0)) (thrust p.main.x p.side.x s slow p.both), along v 1,
+        add binary64 (boosted on look.z (along v 2)) (thrust p.main.z p.side.z s slow p.both) ]
+
+abbrev pub driven : List Float → Push → Bool → Bool → Bool → List Float
+driven v p ground sprint jump =
+    [ drive (along v 0) p.main.x p.side.x ground sprint p.both jump, along v 1,
+        drive (along v 2) p.main.z p.side.z ground sprint p.both jump ]
+
+-- The speed after the keys had their say.
+abbrev pub Thrust : List Float → Bool → Bool → Push → List Float → Type 0
+Thrust v ground jump p r = (sprint : Bool) × ((r ≡ driven v p ground sprint jump)
+    ⊎ ((look : Direction) × Compass look × (r ≡ shoved v p look ground sprint true jump)))
+
+abbrev pub Fair : Keys → Type 0
+Fair k = (Key k.ahead ⊎ (k.ahead ≡ pos 0)) × (Key k.strafe ⊎ (k.strafe ≡ pos 0))
+
+abbrev pub leapt : List Float → Bool → List Float
+leapt v jump = [ along (rested v) 0, vertical (along v 1) jump, along (rested v) 2 ]
+
+abbrev pub slowed : List Float → Bool → List Float
+slowed v ground = [ damp (along v 0) ground, gravity (along v 1), damp (along v 2) ground ]
+
+-- Everything that a tick can do to a player: stop if slow, jump, push, move, and
+-- lose some speed.
+abbrev pub Ticked : World → Player → Keys → Player → Type 0
+Ticked w p keys q =
+    let m = p.motion in
+    Dry q.memory × (jump : Bool) × (jump ≡ true → m.grounded ≡ true)
+        × (push : Push) × (Aimed push ⊎ Nowhere push)
+        × (v : List Float) × Thrust (leapt [ m.vx, m.vy, m.vz ] jump) m.grounded jump push v
+        × (r : Moved) × Gone w [ m.x, m.y, m.z ] v m.grounded (tall p.memory.pose) keys.sneak r
+        × (let u = slowed r.v m.grounded in
+            q.motion ≡ record {
+                x = along r.place 0; y = along r.place 1; z = along r.place 2;
+                vx = along u 0; vy = along u 1; vz = along u 2;
+                grounded = r.grounded })

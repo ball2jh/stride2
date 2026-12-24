@@ -7,6 +7,9 @@ use crate::shape::Vector;
 use crate::world::{Block, Cell, World};
 
 /// How a player stands in one fluid.
+ghost { from Rattle.motion.specs.Walls use zero };
+ghost { from RattleIeee.Compare use lt as float_lt };
+
 #[derive(Clone, Copy)]
 pub(crate) struct Depth {
     /// From the feet up to the highest surface touched.
@@ -30,19 +33,32 @@ pub(crate) struct Wet {
 }
 
 impl Wet {
-    pub(crate) const NO: Wet = Wet {
-        water: DRY,
-        lava: DRY,
-        current: None,
-    };
-
     #[total]
-    pub(crate) fn any(&self) -> bool {
+    pub(crate) fn any(&self) -> bool
+        ensures { result ≡ float_lt zero self.now.water.height || float_lt zero self.now.lava.height }
+    {
         self.water.height > 0.0 || self.lava.height > 0.0
     }
 
+    /// The speed after the current had its way. `before` says whether a player
+    /// was in a fluid on the last tick.
     #[total]
-    pub(crate) fn deeper(&self, than: Real) -> bool {
+    pub(crate) fn carry(&self, v: Vector, before: bool) -> Vector
+        ensures { self.now.current ≡ None → before ≡ false → result ≡ v }
+    {
+        if let Some(current) = self.current {
+            [v[0] + current[0], v[1] + current[1], v[2] + current[2]]
+        } else if before {
+            [v[0] + 0.0, v[1] + 0.0, v[2] + 0.0]
+        } else {
+            v
+        }
+    }
+
+    #[total]
+    pub(crate) fn deeper(&self, than: Real) -> bool
+        ensures { result ≡ float_lt than self.now.water.height || float_lt than self.now.lava.height }
+    {
         self.water.height > than || self.lava.height > than
     }
 }
@@ -69,7 +85,9 @@ fn normal(v: Vector) -> Vector {
 
 impl World {
     #[total]
-    pub(crate) fn fluid(&self, at: Block) -> Option<Fluid> {
+    pub(crate) fn fluid(&self, at: Block) -> Option<Fluid>
+        ensures { self.now.odd ≡ [] → result ≡ None }
+    {
         self.special(at).and_then(|kind| kind.fluid)
     }
 
@@ -147,9 +165,27 @@ impl World {
     /// The fluids around a player with this body and these eyes, moving with
     /// speed `v`.
     #[total]
-    pub(crate) fn soak(&self, place: Vector, body: Body, eyes: Real, v: Vector) -> Wet {
-        if !self.wet {
-            return Wet::NO;
+    pub(crate) fn soak(&self, place: Vector, body: Body, eyes: Real, v: Vector) -> Wet
+        ensures {
+            self.now.odd ≡ [] → result ≡ record {
+                water = record { height = zero; eyes = false };
+                lava = record { height = zero; eyes = false };
+                current = None;
+            }
+        }
+    {
+        if !self.wet || self.odd.is_empty() {
+            return Wet {
+                water: Depth {
+                    height: 0.0,
+                    eyes: false,
+                },
+                lava: Depth {
+                    height: 0.0,
+                    eyes: false,
+                },
+                current: None,
+            };
         }
         let body = body.within(0.001);
         let feet = place[1];

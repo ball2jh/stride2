@@ -162,7 +162,11 @@ impl World {
         grounded: bool,
         fall: Real,
         v: Vector,
-    ) -> Passage {
+    ) -> Passage
+        ensures {
+            self.now.odd ≡ [] → result ≡ record { v = v; stuck = None; caught = false; water = false; lava = false }
+        }
+    {
         let mut out = Passage {
             v,
             stuck: None,

@@ -2,10 +2,15 @@ from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
 
 from Rattle.motion.crate.given use
+    collide-impl-Body-room-given, collide-impl-World-cubes-given,
+    collide-heights-given, collide-impl-World-step_up-given,
     table-Table-is_parametric-goal, bounds-bank_rows-given, bounds-layered-given, world-impl-Grid-new-given, world-impl-Grid-patched-given, world-listed-given
+from RattleIeee.Float use Float
+from std.List use []
 from native.List use length-map
 from Rattle.motion.specs.Ascent use Layers
 from Rattle.motion.specs.Gap use Rows
+from Rattle.motion.specs.Walls use Cubes, Line, Real, Rises, along, left
 from RattleGenerated.Prelude use length, ⊤, ◌*◌, ◌-◌, ◌≡◌, ◌≤◌
 
 abbrev pub bounds-layered {𝓁} : bounds-layered-given {𝓁, _}
@@ -16,6 +21,36 @@ bounds-layered = record {
 abbrev pub bounds-bank_rows {𝓁} : bounds-bank_rows-given {𝓁, _}
 bounds-bank_rows = record {
     loop-block = λ now. Rows now.x_axis now.block-iterator → Rows now.x_axis now.blocks.now;
+}
+
+-- What the blocks still to come leave is what all of them leave.
+abbrev pub collide-impl-Body-room {𝓁} : collide-impl-Body-room-given {𝓁, _}
+collide-impl-Body-room = record {
+    loop-b = λ now. Cubes now.args.blocks.now → Cubes now.b-iterator
+        × (left now.axis now.self.now.lo now.self.now.hi now.b-iterator now.left
+            ≡ left now.axis now.self.now.lo now.self.now.hi now.args.blocks.now now.args.want);
+}
+
+abbrev pub collide-impl-World-cubes {𝓁} : collide-impl-World-cubes-given {𝓁, _}
+collide-impl-World-cubes = record {
+    loop-z = λ now. Real now.self.now now.found;
+    loop-y = λ now. Real now.self.now now.found;
+    loop-x = λ now. Real now.self.now now.found;
+}
+
+abbrev pub collide-heights {𝓁} : collide-heights-given {𝓁, _}
+collide-heights = record {
+    loop-b = λ now. Cubes now.args.blocks.now → Cubes now.b-iterator
+        × ((y : Float) → Line now.b-iterator y → Line now.args.blocks.now y)
+        × Rises now.args.blocks.now now.args.low now.found;
+    -- Cubes have no shape to list the lines of.
+    loop-line = λ now. Cubes now.args.blocks.now → ⊥;
+}
+
+abbrev pub collide-impl-World-step_up {𝓁} : collide-impl-World-step_up-given {𝓁, _}
+collide-impl-World-step_up = record {
+    loop-height = λ now. now.self.now.odd ≡ [] → Real now.self.now now.blocks
+        × Rises now.blocks (along now.body.lo 1) now.height-iterator;
 }
 
 -- Filling the grid never changes its size.

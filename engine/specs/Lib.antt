@@ -1,12 +1,19 @@
 pub mod Ascent
 pub mod Gap
 pub mod Shapes
+pub mod Stones
+pub mod Walls
+pub mod Tick
+pub mod Ways
 
 from Rattle.core.specs.Numbers.F64 use abs
 from RattleIeee.Arithmetic use add, mul, sub
 from RattleIeee.Bits use of_bits
 from RattleIeee.Compare use le, lt, ne
+from Rattle.core.specs.Numbers.Int.Conversions use float_as_signed
+from RattleIeee.Convert use of_int
 from RattleIeee.Float use Float, binary64
+from RattleGenerated.Prelude use ℕ, ℤ, pos
 from std.Bool use Bool, cond, false, true
 from std.Path use ◌≡◌
 
@@ -72,3 +79,13 @@ clip lo hi b d =
         (cond (lt d zero)
             (cond (le (top b) (add binary64 lo epsilon))
                 (cond (le behind epsilon) (cond (lt d behind) behind d) d) d) d)
+
+-- A number as the nearest binary64.
+abbrev pub OfSigned : ℤ → Float → Type 0
+OfSigned n x = x ≡ of_int binary64 n
+
+abbrev pub OfUnsigned : ℕ → Float → Type 0
+OfUnsigned n x = x ≡ of_int binary64 (pos n)
+
+abbrev pub Truncated : Float → ℤ → Type 0
+Truncated x n = n ≡ float_as_signed 32 x

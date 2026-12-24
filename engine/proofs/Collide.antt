@@ -1,0 +1,391 @@
+-- The collision code among cubes does what `specs/Walls.antt` says.
+from RattleGenerated.Prelude use ThisTarget
+mod Collide ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌<◌
+from RattleGenerated.Prelude use None, Some, cond, eqb, inl, inr, length, true, false, Bool, ◌&&◌, ◌≤◌
+from Rattle.motion.crate.needs use
+    collide-impl-Body-shift-returns-clause-lo-goal, collide-impl-Body-shift-returns-clause-hi-goal,
+    collide-impl-Body-meet-returns-goal, collide-impl-Body-room-returns-goal,
+    collide-impl-Body-slide-returns-goal, collide-impl-Body-resolve-returns-goal,
+    collide-impl-World-cubes-loop-x-preserved-goal,
+    collide-heights-loop-b-preserved-goal, collide-heights-returns-goal,
+    collide-impl-Body-of-returns-clause-lo-goal, collide-impl-Body-of-returns-clause-hi-goal,
+    collide-impl-World-step_up-loop-height-init-goal, collide-impl-World-step_up-returns-then-horizontal2-horizontal2-goal,
+    collide-impl-World-collide-returns-then-v-d-goal, collide-impl-World-collide-returns-goal
+from Rattle.motion.specs use clip, floor_hit, spans
+from Rattle.motion.types use collide-Piece as Piece, world-World as World
+from Rattle.motion.specs.Stones use Stone
+from Rattle.motion.specs.Walls use
+    Cubes, Line, Raised, Real, Rise, Rises, after, along, coarse, corner, first, half, over, second, under, left, order, resolved, slid, slides, start, step, Slide, stop, tiny, stopped, zero as nought
+from Rattle.core.specs.Numbers.F64 use abs
+from RattleIeee.Bits use of_bits
+from RattleIeee.Arithmetic use add, sub
+from RattleIeee.Compare use eq, le, lt
+from RattleIeee.Float use Float, binary64
+from native.List use elements, get_elem?, get_or, set
+from std.Bool use false≢true, ◌||◌
+from std.List use List, Permᴰ, [], ◌++◌, ◌∷◌
+from std.Logic use ◌⊎◌
+from std.Path use ap, refl, subst, sym, ◌≡◌, ◌∙◌
+
+pub at : (xs : List Float) (i : ℕ) (v : Float) → get_elem? xs i ≡ Some v → along xs i ≡ v
+at [] i v h = grind_qf
+at (x ∷ xs) zero v h = grind_qf
+at (x ∷ xs) (suc i) v h = at xs i v h
+
+pub collide-impl-Body-shift-returns-clause-lo {𝓁} : collide-impl-Body-shift-returns-clause-lo-goal {𝓁}
+collide-impl-Body-shift-returns-clause-lo known = grind_qf (at known.args.self.old.lo known.args.axis known.element-self-lo.value known.element-self-lo.is)
+
+pub collide-impl-Body-shift-returns-clause-hi {𝓁} : collide-impl-Body-shift-returns-clause-hi-goal {𝓁}
+collide-impl-Body-shift-returns-clause-hi known = grind_qf (at known.args.self.old.hi known.args.axis known.element-self-hi.value known.element-self-hi.is)
+
+-- Three elements read at one place, for a test or a formula `f` of them.
+same : {A : Type 0} (f : Float → Float → Float → A) (lo hi here : List Float) (n m : ℕ) (a b c : Float) (r : A)
+    → n ≡ m → get_elem? lo n ≡ Some a → get_elem? hi n ≡ Some b → get_elem? here n ≡ Some c
+    → r ≡ f a b c → r ≡ f (along lo m) (along hi m) (along here m)
+same f lo hi here n m a b c r e x y z h =
+    let p : along lo m ≡ a = subst (λ i. along lo i ≡ a) e (at lo n a x) in
+    let q : along hi m ≡ b = subst (λ i. along hi i ≡ b) e (at hi n b y) in
+    let t : along here m ≡ c = subst (λ i. along here i ≡ c) e (at here n c z) in
+    h ∙ sym (ap (λ i. f i b c) p) ∙ sym (ap (λ i. f (along lo m) i c) q)
+        ∙ sym (ap (λ i. f (along lo m) (along hi m) i) t)
+
+both : (p q : Bool) (x d v : Float) → p ≡ true → q ≡ true → v ≡ x → v ≡ cond (p && q) x d
+both p q x d v a b h = grind_qf
+
+neither : (p q : Bool) (x d : Float) → (p ≡ false) ⊎ (q ≡ false) → d ≡ cond (p && q) x d
+neither p q x d (inl h) = grind_qf
+neither p q x d (inr h) = grind_qf
+
+pub collide-impl-Body-meet-returns {𝓁} : collide-impl-Body-meet-returns-goal {𝓁}
+collide-impl-Body-meet-returns known cube =
+    let i = known.args.axis in
+    let lo = known.args.self.now.lo in
+    let hi = known.args.self.now.hi in
+    let here = known.args.block.now.at in
+    let axes : (known.match-axis.value-field-0 ≡ first i) × (known.match-axis.value-field-1 ≡ second i) =
+        elim known.match-axis.branch [
+          | inl way ↦ grind_qf
+          | inr (inl way) ↦ grind_qf
+          | inr (inr way) ↦ grind_qf
+        ] in
+    let one : known.overlaps_face.result ≡ spans (along lo (first i)) (along hi (first i)) (along here (first i)) =
+        same spans lo hi here _ _ _ _ _ _ axes.0 known.element-self-lo.is known.element-self-hi.is
+            known.element-block-at.is known.overlaps_face.ensures.value in
+    elim known.after-if-overlaps_face.branch [
+      | inl way ↦ both _ _ _ _ _ (sym one ∙ way.if-overlaps_face.is)
+            (sym (same spans lo hi here _ _ _ _ _ _ axes.1 way.element-self-lo-2.is way.element-self-hi-2.is
+                way.element-block-at-2.is way.overlaps_face-then-overlaps_face.ensures.value)
+                ∙ way.if-overlaps_face-then-overlaps_face.is)
+            (way.value-is ∙ same (λ a b c. clip a b c known.args.left) lo hi here _ _ _ _ _ _ refl
+                way.element-self-lo-3.is way.element-self-hi-3.is way.element-block-at-3.is way.clip_face.ensures.value)
+      | inr way ↦ way.value-is ∙ neither _ _ _ _ (elim way.not-then-overlaps_face.branch [
+          | inl off ↦ inl (sym one ∙ off.if-overlaps_face.is)
+          | inr off ↦ inr (sym (same spans lo hi here _ _ _ _ _ _ axes.1 off.element-self-lo-2.is off.element-self-hi-2.is
+                off.element-block-at-2.is off.overlaps_face-then-overlaps_face.ensures.value)
+                ∙ off.if-overlaps_face-then-overlaps_face.is)
+        ])
+    ]
+
+still : (x : Float) (c : Bool) → x ≡ nought → cond c x nought ≡ nought
+still x true h = h
+still x false h = refl
+
+-- Once nothing is left, nothing is left.
+gone : (i j k : ℕ) (lo hi : List Float) (bs : List Piece) → stopped i j k lo hi bs nought ≡ nought
+gone i j k lo hi [] = refl
+gone i j k lo hi (b ∷ bs) =
+    ap (stopped i j k lo hi bs) (still _ (spans (along lo j) (along hi j) (along b.at j)
+        && spans (along lo k) (along hi k) (along b.at k)) refl) ∙ gone i j k lo hi bs
+
+small : (d : Float) → lt (abs d) (of_bits binary64 4502148214488346440) ≡ true → tiny d ≡ nought
+small d h = rw h refl
+
+ends : (i j k : ℕ) (lo hi : List Float) (b : Piece) (bs : List Piece) (d : Float)
+    → lt (abs d) (of_bits binary64 4502148214488346440) ≡ true
+    → stopped i j k lo hi (b ∷ bs) d ≡ nought
+ends i j k lo hi b bs d h =
+    subst (λ t. stopped i j k lo hi bs (stop i j k lo hi b t) ≡ nought) (sym (small d h))
+        (gone i j k lo hi (b ∷ bs))
+
+pub collide-impl-Body-room-returns {𝓁} : collide-impl-Body-room-returns-goal {𝓁}
+collide-impl-Body-room-returns known cubes =
+    let so = known.loop-b.invariant cubes in
+    let i = known.args.axis in
+    let lo = known.args.self.now.lo in
+    let hi = known.args.self.now.hi in
+    elim known.after-loop-b.branch [
+      | inl way ↦
+        let front : known.loop-b.b-iterator ≡ way.in-Some.field-0.now ∷ known.borrow-next.new =
+            grind_qf only (known.next.ensures.value, way.in-Some.is) in
+        let short : lt (abs known.loop-b.left) (of_bits binary64 4502148214488346440) ≡ true =
+            subst (λ t. lt t (of_bits binary64 4502148214488346440) ≡ true) way.abs.ensures.value way.if-abs-EPS.is in
+        way.left-is ∙ sym (ends i (first i) (second i) lo hi way.in-Some.field-0.now known.borrow-next.new known.loop-b.left short)
+            ∙ sym (ap (λ l. left i lo hi l known.loop-b.left) front) ∙ so.1
+      | inr way ↦
+        let none : known.loop-b.b-iterator ≡ [] =
+            grind_qf only (known.next.ensures.value, way.in-None.is) in
+        way.left-is ∙ sym (ap (λ l. left i lo hi l known.loop-b.left) none) ∙ so.1
+    ]
+
+moves : (bs : List Piece) (i : ℕ) (lo hi d : List Float) (v w : Float) → along d i ≡ v → eq v nought ≡ false
+    → w ≡ left i lo hi bs v
+    → start (after i lo w) (after i hi w) (set d i w) ≡ slid bs i (start lo hi d)
+moves bs i lo hi d v w a b c =
+    rw c (rw a (pick (eq v nought) b))
+  where
+    pick : {A : Type 0} {x y : A} (c : Bool) → c ≡ false → y ≡ cond c x y
+    pick true h = absurd (false≢true (sym h))
+    pick false h = refl
+
+pub collide-impl-Body-slide-returns {𝓁} : collide-impl-Body-slide-returns-goal {𝓁}
+collide-impl-Body-slide-returns known cubes =
+    let i = known.args.axis in
+    let lo = known.args.self.old.lo in
+    let hi = known.args.self.old.hi in
+    let d = known.args.d.old in
+    let bs = known.args.blocks.now in
+    let v = known.element-d.value in
+    let w = known.room-left.result in
+    let out = moves bs i lo hi d v w (at d i v known.element-d.is) known.if-d-eq0.is
+        (known.room-left.ensures.value cubes) in
+    ap (λ l. start l known.args.self.new.hi known.args.d.new) known.shift.ensures.lo
+        ∙ ap (λ h. start (after i lo w) h known.args.d.new) known.shift.ensures.hi
+        ∙ ap (λ e. start (after i lo w) (after i hi w) e) known.end-d ∙ out
+
+chain : (bs : List Piece) (a b c : ℕ) (s t u v : Slide)
+    → t ≡ slid bs a s → u ≡ slid bs b t → v ≡ slid bs c u → v ≡ slides bs [ a, b, c ] s
+chain bs a b c s t u v x y z = z ∙ ap (slid bs c) (y ∙ ap (slid bs b) x)
+
+pub collide-impl-Body-resolve-returns {𝓁} : collide-impl-Body-resolve-returns-goal {𝓁}
+collide-impl-Body-resolve-returns known cubes =
+    let d = known.args.d in
+    let bs = known.args.blocks.now in
+    let whole = start known.args.self.lo known.args.self.hi d in
+    let one = known.borrow-slide-2.new in
+    let begun = known.slide.ensures.value cubes in
+    let side : known.z_first.result ≡ lt (abs (along d 0)) (abs (along d 2)) =
+        known.z_first.is ∙ ap (λ a. lt a known.abs-2.result)
+                (known.abs.ensures.value ∙ ap abs (sym (at d 0 known.element-d.value known.element-d.is)))
+            ∙ ap (λ a. lt (abs (along d 0)) a)
+                (known.abs-2.ensures.value ∙ ap abs (sym (at d 2 known.element-d-2.value known.element-d-2.is))) in
+    elim known.if-z_first.branch [
+      | inl way ↦
+        let mid = way.borrow-slide-then-z_first-2.new in
+        let end = way.borrow-slide-then-z_first-4.new in
+        way.d-is ∙ ap (λ s. s.d) (chain bs 1 2 0 whole (start one.lo one.hi known.borrow-slide.new)
+                (start mid.lo mid.hi way.borrow-slide-then-z_first.new)
+                (start end.lo end.hi way.borrow-slide-then-z_first-3.new)
+                begun (way.slide-then-z_first.ensures.value cubes) (way.slide-then-z_first-2.ensures.value cubes))
+            ∙ ap (λ c. (slides bs (cond c [ 1, 2, 0 ] [ 1, 0, 2 ]) whole).d) (sym way.if-z_first.is ∙ side)
+      | inr way ↦
+        let mid = way.borrow-slide-else-z_first-2.new in
+        let end = way.borrow-slide-else-z_first-4.new in
+        way.d-is ∙ ap (λ s. s.d) (chain bs 1 0 2 whole (start one.lo one.hi known.borrow-slide.new)
+                (start mid.lo mid.hi way.borrow-slide-else-z_first.new)
+                (start end.lo end.hi way.borrow-slide-else-z_first-3.new)
+                begun (way.slide-else-z_first.ensures.value cubes) (way.slide-else-z_first-2.ensures.value cubes))
+            ∙ ap (λ c. (slides bs (cond c [ 1, 2, 0 ] [ 1, 0, 2 ]) whole).d) (sym way.if-z_first.is ∙ side)
+    ]
+
+pub one_more : (w : World) (bs : List Piece) (b : Piece) → Real w bs
+    → b.shape ≡ None → b.at ≡ corner b.cell → Stone w b.cell → Real w (bs ++ [ b ])
+one_more w [] b h x y z = (x, y, z, tt)
+one_more w (c ∷ cs) b h x y z = (h.0, h.1, h.2, one_more w cs b h.3 x y z)
+
+pub cubes : (w : World) (bs : List Piece) → Real w bs → Cubes bs
+cubes w [] h = tt
+cubes w (b ∷ bs) h = (h.0, cubes w bs h.3)
+
+pub three : (a b c x y z : Float) → a ≡ x → b ≡ y → c ≡ z → [ a, b, c ] ≡ [ x, y, z ]
+three a b c x y z p q r = ap (λ t. [ t, b, c ]) p ∙ ap (λ t. [ x, t, c ]) q ∙ ap (λ t. [ x, y, t ]) r
+
+pub collide-impl-World-cubes-loop-x-preserved {𝓁} : collide-impl-World-cubes-loop-x-preserved-goal {𝓁}
+collide-impl-World-cubes-loop-x-preserved known =
+    let w = known.args.self.now in
+    elim known.if-contains.branch [
+      | inl way ↦ subst (Real w) (sym (way.found-is ∙ way.push.ensures.value))
+            (one_more w known.loop-x.found _ known.loop-x.invariant refl
+                (three _ _ _ _ _ _ way.real.ensures.value way.real-then-contains.ensures.value
+                    way.real-then-contains-2.ensures.value)
+                (known.contains.ensures.value way.if-contains.is))
+      | inr way ↦ subst (Real w) (sym way.found-is) known.loop-x.invariant
+    ]
+
+grown : (bs : List Piece) (low y : Float) (old new : List Float) → Line bs y → Rises bs low old
+    → (new ≡ old) ⊎ ((new ≡ old ++ [ coarse (sub binary64 y low) ]) × (le nought (coarse (sub binary64 y low)) ≡ true)
+        × (le (coarse (sub binary64 y low)) step ≡ true))
+    → Rises bs low new
+grown bs low y old new line h (inl e) = subst (Rises bs low) (sym e) h
+grown bs low y old new line h (inr (e, a, b)) = subst (Rises bs low) (sym e) (last old h)
+  where
+    last : (hs : List Float) → Rises bs low hs → Rises bs low (hs ++ [ coarse (sub binary64 y low) ])
+    last [] r = ((y, line, refl, a, b), tt)
+    last (x ∷ xs) r = (r.0, last xs r.1)
+
+pub collide-heights-loop-b-preserved {𝓁} : collide-heights-loop-b-preserved-goal {𝓁}
+collide-heights-loop-b-preserved known all =
+    let b = known.in-Some.field-0.now in
+    let rest = known.borrow-next.new in
+    let low = known.args.low in
+    let bs = known.args.blocks.now in
+    let front : known.loop-b.b-iterator ≡ b ∷ rest =
+        grind_qf only (known.next.ensures.value, known.in-Some.is) in
+    let so = known.loop-b.invariant all in
+    let cubic = subst Cubes front so.0 in
+    let line : (y : Float) → Line (b ∷ rest) y → Line bs y = subst (λ l. (y : Float) → Line l y → Line bs y) front so.1 in
+    (cubic.1, λ y l. line y (inr (inr l)),
+        elim known.match-shape.branch [
+          | inl way ↦
+            let base = at b.at 1 way.element-b-at.value way.element-b-at.is in
+            let y = way.element-b-at.value in
+            subst (Rises bs low) (sym way.found-is)
+                (grown bs low (add binary64 y (of_bits binary64 4607182418800017408)) _ _ (line _ (inr (inl (ap (λ v. add binary64 v (of_bits binary64 4607182418800017408)) (sym base)))))
+                    (grown bs low y _ _ (line y (inl (sym base))) so.2 way.offer.ensures.value)
+                    way.offer-in-None.ensures.value)
+          | inr way ↦ absurd (way.loop-line.invariant all)
+        ])
+
+shuffle : (bs : List Piece) (low : Float) (xs ys : List Float) → Permᴰ xs ys → Rises bs low xs → Rises bs low ys
+shuffle bs low _ _ Permᴰ.nil h = h
+shuffle bs low _ _ (Permᴰ.cons e p) h = (subst (Rise bs low) e h.0, shuffle bs low _ _ p h.1)
+shuffle bs low _ _ (Permᴰ.swap e f) h = (subst (Rise bs low) f h.1.0, (subst (Rise bs low) e h.0, h.1.1))
+shuffle bs low _ _ (Permᴰ.trans p q) h = shuffle bs low _ _ q (shuffle bs low _ _ p h)
+
+pub collide-heights-returns {𝓁} : collide-heights-returns-goal {𝓁}
+collide-heights-returns known all =
+    let before : known.loop-b.found ≡ known.deref_mut.result.old = grind_qf only (known.deref_mut.ensures.before) in
+    let after : known.deref_mut.result.new ≡ known.borrow-deref_mut.new = grind_qf only (known.deref_mut.ensures.after) in
+    subst (Rises known.args.blocks.now known.args.low) after
+        (shuffle _ _ _ _ known.sort_unstable_by.ensures.moves
+            (subst (Rises known.args.blocks.now known.args.low) before (known.loop-b.invariant all).2))
+
+pub collide-impl-Body-of-returns-clause-lo {𝓁} : collide-impl-Body-of-returns-clause-lo-goal {𝓁}
+collide-impl-Body-of-returns-clause-lo known =
+    let p = known.args.place in
+    three _ _ _ _ _ _ (ap (λ x. sub binary64 x half) (sym (at p 0 _ known.element-place.is)))
+        (sym (at p 1 _ known.element-place-2.is)) (ap (λ x. sub binary64 x half) (sym (at p 2 _ known.element-place-3.is)))
+
+pub collide-impl-Body-of-returns-clause-hi {𝓁} : collide-impl-Body-of-returns-clause-hi-goal {𝓁}
+collide-impl-Body-of-returns-clause-hi known =
+    let p = known.args.place in
+    three _ _ _ _ _ _ (ap (λ x. add binary64 x half) (sym (at p 0 _ known.element-place.is)))
+        (ap (λ x. add binary64 x known.args.height) (sym (at p 1 _ known.element-place-2.is)))
+        (ap (λ x. add binary64 x half) (sym (at p 2 _ known.element-place-3.is)))
+
+pub collide-impl-World-step_up-loop-height-init {𝓁} : collide-impl-World-step_up-loop-height-init-goal {𝓁}
+collide-impl-World-step_up-loop-height-init known plain =
+    let w = known.args.self.now in
+    let held : Real w known.near-blocks.result = known.near-blocks.ensures.value plain in
+    let low = sym (at known.args.body.lo 1 _ known.element-body-lo.is) in
+    let same : known.near-blocks.result ≡ known.deref.result.now = grind_qf only (known.deref.ensures.value) in
+    let all : Rises known.deref.result.now known.element-body-lo.value known.heights.result =
+        known.heights.ensures.value (subst Cubes same (cubes w _ held)) in
+    let rows : known.into_iter.result ≡ known.heights.result = grind_qf only (known.into_iter.ensures.value) in
+    (held, subst (Rises known.near-blocks.result _) (sym rows)
+        (subst (λ l. Rises known.near-blocks.result l known.heights.result) low
+            (subst (λ bs. Rises bs known.element-body-lo.value known.heights.result) (sym same) all)))
+
+raise : (r s place lo : List Float) (e p l : Float) → r ≡ s → along r 1 ≡ e → along place 1 ≡ p → along lo 1 ≡ l
+    → set r 1 (sub binary64 e (sub binary64 p l))
+        ≡ set s 1 (sub binary64 (along s 1) (sub binary64 (along place 1) (along lo 1)))
+raise r s place lo e p l a b c d =
+    let inner = ap (λ x. sub binary64 x l) (sym c) ∙ ap (λ x. sub binary64 (along place 1) x) (sym d) in
+    ap (λ x. set r 1 (sub binary64 x (sub binary64 p l))) (sym b)
+        ∙ ap (λ x. set r 1 (sub binary64 (along r 1) x)) inner
+        ∙ ap (λ t. set t 1 (sub binary64 (along t 1) (sub binary64 (along place 1) (along lo 1)))) a
+
+pub collide-impl-World-step_up-returns-then-horizontal2-horizontal2 {𝓁} :
+    collide-impl-World-step_up-returns-then-horizontal2-horizontal2-goal {𝓁}
+collide-impl-World-step_up-returns-then-horizontal2-horizontal2 known plain up is =
+    let w = known.args.self.now in
+    let (held, all) = known.loop-height.invariant plain in
+    let h = known.in-Some.field-0 in
+    let bs = known.near-blocks.result in
+    let v = known.args.v in
+    let lo = known.args.body.lo in
+    let hi = known.args.body.hi in
+    let front : known.loop-height.height-iterator ≡ h ∷ known.borrow-next.new =
+        grind_qf only (known.next.ensures.value, known.in-Some.is) in
+    let same : bs ≡ known.deref-2.result.now = grind_qf only (known.deref-2.ensures.value) in
+    let want : [ known.element-v.value, h, known.element-v-2.value ] ≡ [ along v 0, h, along v 2 ] =
+        three _ _ _ _ _ _ (sym (at v 0 _ known.element-v.is)) refl (sym (at v 2 _ known.element-v-2.is)) in
+    let got : known.resolve-up.result ≡ resolved lo hi [ along v 0, h, along v 2 ] bs =
+        known.resolve-up.ensures.value (subst Cubes same (cubes w _ held))
+            ∙ ap (resolved lo hi [ known.element-v.value, h, known.element-v-2.value ]) (sym same)
+            ∙ ap (λ t. resolved lo hi t bs) want in
+    (bs, held, h, (subst (Rises bs (along lo 1)) front all).0, some up _ is ∙ raise _ _ known.args.place lo _ _ _ got (at _ 1 _ known.element-up.is)
+            (at known.args.place 1 _ known.element-place.is) (at lo 1 _ known.element-body-lo.is))
+  where
+    some : (x y : List Float) → Some y ≡ Some x → x ≡ y
+    some x y e = grind_qf
+
+begun : (a b lo hi v r : List Float) (bs cs : List Piece) → a ≡ lo → b ≡ hi → cs ≡ bs → Cubes bs
+    → (Cubes cs → r ≡ resolved a b v cs) → r ≡ resolved lo hi v bs
+begun a b lo hi v r bs cs p q e c h =
+    h (subst Cubes (sym e) c) ∙ ap (λ l. resolved l b v cs) p ∙ ap (λ u. resolved lo u v cs) q ∙ ap (resolved lo hi v) e
+
+pub collide-impl-World-collide-returns-then-v-d {𝓁} : collide-impl-World-collide-returns-then-v-d-goal {𝓁}
+collide-impl-World-collide-returns-then-v-d known plain =
+    let bs = known.near.result in
+    let held = known.near.ensures.value plain in
+    let same : known.deref.result.now ≡ bs = grind_qf only (known.deref.ensures.value) in
+    (bs, held, inl (begun known.of-body.result.lo known.of-body.result.hi _ _ known.args.v _ bs known.deref.result.now
+        known.of-body.ensures.lo known.of-body.ensures.hi same (cubes known.args.self.now bs held) known.resolve-d.ensures.value))
+
+choice : {A : Type 0} (c : Bool) (x y a : A) → (c ≡ true) × (a ≡ x) ⊎ (c ≡ false) × (a ≡ y) → a ≡ cond c x y
+choice c x y a (inl (e, h)) = rw e h
+choice c x y a (inr (e, h)) = rw e h
+
+pub collide-impl-World-collide-returns {𝓁} : collide-impl-World-collide-returns-goal {𝓁}
+collide-impl-World-collide-returns known plain =
+    let w = known.args.self.now in
+    let place = known.args.place in
+    let lo = under place in
+    let hi = over place known.args.stance.height in
+    let v = known.args.v in
+    let bs = known.near.result in
+    let r = known.resolve-d.result in
+    let held = known.near.ensures.value plain in
+    let same : known.deref.result.now ≡ bs = grind_qf only (known.deref.ensures.value) in
+    let d = resolved lo hi v bs in
+    let first : r ≡ d = begun known.of-body.result.lo known.of-body.result.hi lo hi v r bs known.deref.result.now
+        known.of-body.ensures.lo known.of-body.ensures.hi same (cubes w bs held) known.resolve-d.ensures.value in
+    elim known.match-step_up.branch [
+      | inr way ↦ (bs, held, inl (way.value-is ∙ first))
+      | inl way ↦
+        let up = way.in-Some.field-0 in
+        let landed : known.floor_hit-landed.result ≡ floor_hit (along v 1) (along d 1) =
+            known.floor_hit-landed.ensures.value
+                ∙ ap (λ a. floor_hit a known.element-d.value) (sym (at v 1 _ known.element-v.is))
+                ∙ ap (λ a. floor_hit (along v 1) a) (sym (at r 1 _ known.element-d.is) ∙ ap (λ t. along t 1) first) in
+        let sunk : known.element-d.value ≡ along d 1 = sym (at r 1 _ known.element-d.is) ∙ ap (λ t. along t 1) first in
+        let low : known.if-landed-2.body.lo ≡ cond (floor_hit (along v 1) (along d 1)) (after 1 lo (along d 1)) lo =
+            choice _ _ _ _ (elim known.if-landed-2.branch [
+              | inl on ↦ inl (sym landed ∙ on.if-landed-2.is, ap (λ b. b.lo) on.body-is ∙ on.shift.ensures.lo
+                    ∙ ap (λ l. after 1 l known.element-d.value) known.of-body.ensures.lo ∙ ap (after 1 lo) sunk)
+              | inr off ↦ inr (sym landed ∙ off.if-landed-2.is, ap (λ b. b.lo) off.body-is ∙ known.of-body.ensures.lo)
+            ]) in
+        let high : known.if-landed-2.body.hi ≡ cond (floor_hit (along v 1) (along d 1)) (after 1 hi (along d 1)) hi =
+            choice _ _ _ _ (elim known.if-landed-2.branch [
+              | inl on ↦ inl (sym landed ∙ on.if-landed-2.is, ap (λ b. b.hi) on.body-is ∙ on.shift.ensures.hi
+                    ∙ ap (λ l. after 1 l known.element-d.value) known.of-body.ensures.hi ∙ ap (after 1 hi) sunk)
+              | inr off ↦ inr (sym landed ∙ off.if-landed-2.is, ap (λ b. b.hi) off.body-is ∙ known.of-body.ensures.hi)
+            ]) in
+        let reach : known.args.grounded || floor_hit (along v 1) (along d 1) ≡ true =
+            elim known.after-if-grounded-4.branch [
+              | inl on ↦ either _ _ (inl on.if-grounded.is)
+              | inr on ↦ either _ _ (inr (sym landed ∙ on.if-landed.is))
+            ] in
+        let raised = known.step_up.ensures.value plain up way.in-Some.is in
+        let there = subst (λ b. Raised w place known.if-landed-2.body.lo b v up) high raised in
+        let a = cond (floor_hit (along v 1) (along d 1)) (after 1 lo (along d 1)) lo in
+        let b = cond (floor_hit (along v 1) (along d 1)) (after 1 hi (along d 1)) hi in
+        (bs, held, inr (reach, subst (Raised w place a b v) (sym way.value-is)
+            (subst (λ a. Raised w place a b v up) low there)))
+    ]
+  where
+    either : (a b : Bool) → (a ≡ true) ⊎ (b ≡ true) → a || b ≡ true
+    either a b (inl h) = grind_qf
+    either a b (inr h) = grind_qf

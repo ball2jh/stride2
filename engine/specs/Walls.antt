@@ -1,0 +1,152 @@
+-- Moving a box among stone cubes, one axis at a time.
+from Prim.Native.Nat use ℕ
+from RattleGenerated.Prelude use None, ⊤
+from Rattle.motion.specs use clip, floor_hit, spans
+from Rattle.motion.types use collide-Piece as Piece, world-World as World
+from Rattle.motion.specs.Stones use Block, Stone
+from Rattle.core.specs.Numbers.F64 use abs
+from RattleIeee.Bits use of_bits
+from RattleIeee.Convert use of_int, rounded
+from RattleIeee.Compare use eq, le, lt
+from RattleIeee.Float use Float, binary32, binary64
+from RattleIeee.Arithmetic use add, sub
+from native.Bool use eqb
+from native.List use get_or, set
+from std.Bool use Bool, cond, true, ◌&&◌, ◌||◌
+from std.List use List, [], ◌∷◌
+from std.Logic use ◌⊎◌
+from std.Path use ◌≡◌
+
+abbrev pub zero : Float
+zero = of_bits binary64 0
+
+abbrev one : Float
+one = of_bits binary64 4607182418800017408
+
+abbrev pub step : Float
+step = of_bits binary64 4603579539312869376
+
+abbrev pub along : List Float → ℕ → Float
+along v i = get_or v i zero
+
+abbrev pub Cubes : List Piece → Type 0
+Cubes [] = ⊤
+Cubes (b ∷ bs) = (b.shape ≡ None) × Cubes bs
+
+-- Where the corner of a cell is.
+abbrev pub corner : Block → List Float
+corner c = [ of_int binary64 c.0, of_int binary64 c.1, of_int binary64 c.2 ]
+
+-- Every one of these is a stone cube of the world.
+abbrev pub Real : World → List Piece → Type 0
+Real w [] = ⊤
+Real w (b ∷ bs) = (b.shape ≡ None) × (b.at ≡ corner b.cell) × Stone w b.cell × Real w bs
+
+abbrev pub tiny : Float → Float
+tiny d = cond (lt (abs d) (of_bits binary64 4502148214488346440)) zero d
+
+-- What one cube leaves of a move of `d` along `i`, for a box between `lo` and `hi`.
+abbrev pub stop : ℕ → ℕ → ℕ → List Float → List Float → Piece → Float → Float
+stop i j k lo hi b d = cond (spans (along lo j) (along hi j) (along b.at j)
+        && spans (along lo k) (along hi k) (along b.at k))
+    (clip (along lo i) (along hi i) (along b.at i) d) d
+
+abbrev pub stopped : ℕ → ℕ → ℕ → List Float → List Float → List Piece → Float → Float
+stopped i j k lo hi [] d = d
+stopped i j k lo hi (b ∷ bs) d = stopped i j k lo hi bs (stop i j k lo hi b (tiny d))
+
+-- The other two axes.
+abbrev pub first : ℕ → ℕ
+first i = cond (eqb i 0) 1 0
+
+abbrev pub second : ℕ → ℕ
+second i = cond (eqb i 2) 1 2
+
+abbrev pub left : ℕ → List Float → List Float → List Piece → Float → Float
+left i lo hi = stopped i (first i) (second i) lo hi
+
+-- What is left of a move, for a box that slides along one axis after another.
+abbrev pub after : ℕ → List Float → Float → List Float
+after i side d = set side i (add binary64 (along side i) d)
+
+pub record Slide : Type 0 where
+  pub lo : List Float
+  pub hi : List Float
+  pub d : List Float
+
+abbrev pub start : List Float → List Float → List Float → Slide
+start lo hi d = record { lo = lo; hi = hi; d = d }
+
+abbrev pub slid : List Piece → ℕ → Slide → Slide
+slid bs i s =
+    let d = left i s.lo s.hi bs (along s.d i) in
+    cond (eq (along s.d i) zero) s
+        (record { lo = after i s.lo d; hi = after i s.hi d; d = set s.d i d })
+
+-- Height first, then the longer way.
+abbrev pub order : List Float → List ℕ
+order d = cond (lt (abs (along d 0)) (abs (along d 2))) [ 1, 2, 0 ] [ 1, 0, 2 ]
+
+abbrev pub slides : List Piece → List ℕ → Slide → Slide
+slides bs [] s = s
+slides bs (i ∷ is) s = slides bs is (slid bs i s)
+
+-- As binary32, and back.
+abbrev pub coarse : Float → Float
+coarse x = rounded binary64 (rounded binary32 x)
+
+-- The top or bottom of one of these.
+abbrev pub Line : List Piece → Float → Type 0
+Line [] y = ⊥
+Line (b ∷ bs) y = (y ≡ along b.at 1) ⊎ (y ≡ add binary64 (along b.at 1) one) ⊎ Line bs y
+
+-- A height worth stepping up to for feet at `low`.
+abbrev pub Rise : List Piece → Float → Float → Type 0
+Rise bs low h = (y : Float) × Line bs y × (h ≡ coarse (sub binary64 y low))
+    × (le zero h ≡ true) × (le h step ≡ true)
+
+abbrev pub Rises : List Piece → Float → List Float → Type 0
+Rises bs low [] = ⊤
+Rises bs low (h ∷ hs) = Rise bs low h × Rises bs low hs
+
+-- The box of a player with its feet here.
+abbrev pub half : Float
+half = of_bits binary64 4599075939685498880
+
+abbrev pub under : List Float → List Float
+under p = [ sub binary64 (along p 0) half, along p 1, sub binary64 (along p 2) half ]
+
+abbrev pub over : List Float → Float → List Float
+over p height = [ add binary64 (along p 0) half, add binary64 (along p 1) height, add binary64 (along p 2) half ]
+
+-- What is left of a move for a box among these.
+abbrev pub resolved : List Float → List Float → List Float → List Piece → List Float
+resolved lo hi v bs = (slides bs (order v) (start lo hi v)).d
+
+-- The same from a little higher up, for a box that may be below `place` by now.
+abbrev pub Raised : World → List Float → List Float → List Float → List Float → List Float → Type 0
+Raised w place lo hi v r = (bs : List Piece) × Real w bs × (h : Float) × Rise bs (along lo 1) h
+    × (let up = resolved lo hi [ along v 0, h, along v 2 ] bs in
+        r ≡ set up 1 (sub binary64 (along up 1) (sub binary64 (along place 1) (along lo 1))))
+
+-- That takes a floor in reach.
+abbrev pub Stepped : World → List Float → List Float → List Float → Bool → List Float → List Float → List Float → Type 0
+Stepped w place lo hi grounded v d r =
+    let landed = floor_hit (along v 1) (along d 1) in
+    (grounded || landed ≡ true)
+        × Raised w place (cond landed (after 1 lo (along d 1)) lo) (cond landed (after 1 hi (along d 1)) hi) v r
+
+-- All that can become of a move of `v` in a world of cubes.
+abbrev pub Collided : World → List Float → Float → Bool → List Float → List Float → Type 0
+Collided w place height grounded v r =
+    let lo = under place in
+    let hi = over place height in
+    (bs : List Piece) × Real w bs
+        × (let d = resolved lo hi v bs in (r ≡ d) ⊎ Stepped w place lo hi grounded v d r)
+
+-- Factors in binary32: one that changes nothing, and the grip of stone.
+abbrev pub even : Float
+even = of_bits binary32 1065353216
+
+abbrev pub grip : Float
+grip = of_bits binary32 1058642330

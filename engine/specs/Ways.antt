@@ -1,0 +1,49 @@
+-- What the exact rules of a tick among cubes come down to.
+from Prim.Native.Nat use ℕ
+from Rattle.motion.specs.Walls use Real, along, resolved, zero
+from Rattle.motion.specs.Tick use Aimed, Nowhere, Thrust, eps
+from Rattle.motion.types use collide-Piece as Piece, movement-Push as Push, world-World as World
+from Rattle.core.specs.Numbers.F64 use abs
+from RattleIeee.Arithmetic use add, sub
+from RattleIeee.Bits use of_bits
+from RattleIeee.Compare use lt
+from RattleIeee.Float use Float, binary64
+from RattleFloats.Value use IsFinite, val
+from reals.Rational.Rat use nat, neg, ℚ, ◌*◌, ◌+◌, ◌-◌, ◌//◌, ◌≤◌
+from std.Bool use Bool, cond, true
+from std.List use List, [], ◌∷◌
+from std.Logic use ◌⊎◌
+from std.Path use ◌≡◌
+
+-- As far as a face of one of these: its near one for the front of a box, or its
+-- far one for the back.
+abbrev pub ToFace : List Piece → ℕ → Float → Float → Float → Type 0
+ToFace [] i lo hi r = ⊥
+ToFace (b ∷ bs) i lo hi r = (r ≡ sub binary64 (along b.at i) hi)
+    ⊎ (r ≡ sub binary64 (add binary64 (along b.at i) (of_bits binary64 4607182418800017408)) lo)
+    ⊎ ToFace bs i lo hi r
+
+-- A move of `v` along an axis goes all the way or to a face. Less than 1e-7 is nothing.
+abbrev pub Went : List Piece → ℕ → Float → Float → Float → Float → Type 0
+Went bs i lo hi v r = (far : Float) × ((far ≡ v) ⊎ ToFace bs i lo hi far)
+    × ((r ≡ far) ⊎ ((r ≡ zero) × (lt (abs far) eps ≡ true)))
+
+abbrev pub Sides : Type 0
+Sides = (bs : List Piece) (lo hi v : List Float) (i : ℕ) → (i ≡ 0) ⊎ (i ≡ 1) ⊎ (i ≡ 2)
+    → Went bs i (along lo i) (along hi i) (along v i) (along (resolved lo hi v bs) i)
+
+-- The most that keys and a jump can add to the speed, in blocks a tick.
+abbrev pub strength : Bool → Bool → ℚ
+strength ground jump = cond ground (cond jump (3275 // 10000) (1301 // 10000)) (261 // 10000)
+
+abbrev pub Small : Float → ℚ → Type 0
+Small x most = IsFinite x × (neg most ≤ val x) × (val x ≤ most)
+
+abbrev pub Pushes : Type 0
+Pushes = (v r : List Float) (ground jump : Bool) (p : Push) → (jump ≡ true → ground ≡ true)
+    → Small (along v 0) (nat 8) → Small (along v 2) (nat 8)
+    → Aimed p ⊎ Nowhere p → Thrust v ground jump p r
+    → IsFinite (along r 0) × IsFinite (along r 2)
+        × (let x = val (along r 0) - val (along v 0) in
+            let z = val (along r 2) - val (along v 2) in
+            x * x + z * z ≤ strength ground jump * strength ground jump)

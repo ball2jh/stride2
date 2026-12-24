@@ -14,6 +14,14 @@ use crate::rules::{
 use crate::shape::Vector;
 use crate::world::{Block, World};
 
+ghost { from Rattle.motion.specs.Walls use along, even, grip, zero };
+ghost { from Rattle.motion.specs.Walls use grip as grip_of_stone };
+ghost { from RattleIeee.Arithmetic use mul as float_mul, sub as float_sub };
+ghost { from RattleIeee.Float use binary64 };
+ghost { from Rattle.motion.specs.Tick use Dry, Gone, Kept, blocked, put, tall };
+ghost { from Rattle.motion.specs.Tick use Aimed, Compass, Key, Turned, sign as factor };
+ghost { from Rattle.motion.specs.Tick use Fair, Thrust, Ticked, leapt, slowed, thrust };
+
 #[derive(Clone, Copy)]
 pub struct State {
     pub x: Real,
@@ -69,7 +77,9 @@ impl Pose {
     }
 
     #[total]
-    fn height(self) -> Real {
+    fn height(self) -> Real
+        ensures { result ≡ tall self }
+    {
         match self {
             Pose::Standing => HEIGHT,
             Pose::Crouching => CROUCH,
@@ -210,7 +220,9 @@ struct Direction {
 
 impl Direction {
     #[total]
-    fn times(self, sign: i8) -> Self {
+    fn times(self, sign: i8) -> Self
+        ensures { Turned (factor sign) self result }
+    {
         Self {
             x: self.x * real(sign),
             z: self.z * real(sign),
@@ -261,15 +273,25 @@ fn look(pitch: f32) -> Real {
 }
 
 #[total]
-fn direction(yaw: f32) -> Direction {
+fn direction(yaw: f32) -> Direction
+    ensures { Compass result }
+{
     let radians = Single::new(yaw) * 0.017453292;
     let index = Real::from(radians.abs()) * SCALE;
     let sin = sine(index + 0.5);
-    Direction {
-        x: if radians < 0.0 { sin } else { -sin },
-        z: sine(index + 16384.0 + 0.5),
+    let (x, z) = (
+        if radians < 0.0 { sin } else { -sin },
+        sine(index + 16384.0 + 0.5),
+    );
+    // This never happens. The longest of all 2^32 angles is 1.00000008. Asking
+    // is easier than proving it.
+    if !(x.abs() <= 1.0 && z.abs() <= 1.0 && x * x + z * z <= UNIT) {
+        return Direction { x: 0.0, z: 0.0 };
     }
+    Direction { x, z }
 }
+
+const UNIT: Real = 1.0000002;
 
 // The rotated thrust before scaling by speed. Two held keys use the smaller
 // component. A single key still carries the other axis's signed zero.
@@ -283,7 +305,12 @@ struct Push {
 impl Input {
     // None when no direction key is held.
     #[total]
-    fn push(self) -> Option<Push> {
+    fn push(self) -> Option<Push>
+        ensures {
+            Key self.keys.ahead ⊎ (self.keys.ahead ≡ pos 0) → Key self.keys.strafe ⊎ (self.keys.strafe ≡ pos 0) →
+                (p : _) → result ≡ Some p → Aimed p
+        }
+    {
         let k = self.keys;
         let h = direction(self.yaw);
         let left = Direction { x: h.z, z: -h.x };
@@ -310,9 +337,67 @@ impl Input {
     }
 }
 
+// All that decides how hard a player pushes.
+#[derive(Clone, Copy)]
+struct Effort {
+    push: Push,
+    yaw: f32,
+    astray: bool,
+    ground: bool,
+    jumps: bool,
+    sprint: bool,
+    slow: bool,
+    afloat: bool,
+    grip: Single,
+    spring: Single,
+}
+
+impl Effort {
+    // The speed with that push added.
+    #[total]
+    fn thrust(self, mut v: Vector) -> Vector
+        ensures {
+            self.afloat ≡ false → self.astray ≡ false → self.grip ≡ grip → self.spring ≡ even →
+                Thrust v self.ground self.jumps self.push result
+        }
+    {
+        let Push { main, side, both } = self.push;
+        let (ground, sprint, jumps) = (self.ground, self.sprint, self.jumps);
+        if !self.afloat
+            && !self.slow
+            && self.grip == GRIP
+            && (self.spring == 1.0 || !sprint)
+            && !self.astray
+        {
+            return [
+                drive(v[0], main.x, side.x, ground, sprint, both, jumps),
+                v[1],
+                drive(v[2], main.z, side.z, ground, sprint, both, jumps),
+            ];
+        }
+        if jumps && sprint {
+            // The way it looks, whatever the keys say.
+            let ahead = direction(self.yaw);
+            v = [v[0] + ahead.x * 0.2, v[1], v[2] + ahead.z * 0.2];
+        }
+        let speed: Real = if self.afloat {
+            0.019999999552965164
+        } else {
+            strength(ground, sprint, self.grip)
+        };
+        [
+            v[0] + thrust(main.x, side.x, speed, self.slow, both),
+            v[1],
+            v[2] + thrust(main.z, side.z, speed, self.slow, both),
+        ]
+    }
+}
+
 // Speed gained along one axis from a move that is not a plain step on stone.
 #[total]
-fn thrust(forward: Real, side: Real, speed: Real, slow: bool, both: bool) -> Real {
+fn thrust(forward: Real, side: Real, speed: Real, slow: bool, both: bool) -> Real
+    ensures { result ≡ thrust forward side speed slow both }
+{
     let component = match (slow, both) {
         (true, _) => SNEAK,
         (false, true) => DIAGONAL,
@@ -340,7 +425,12 @@ impl World {
     /// One client tick. None if a view angle is not finite. Anything else
     /// always gives an answer.
     #[total]
-    pub fn tick(&self, player: Player, input: Input) -> Option<Player> {
+    pub fn tick(&self, player: Player, input: Input) -> Option<Player>
+        ensures {
+            self.now.odd ≡ [] → Dry player.memory → Fair input.keys →
+                (q : _) → result ≡ Some q → Ticked self.now player input.keys q
+        }
+    {
         if !input.yaw.is_finite() || !input.pitch.is_finite() {
             return None;
         }
@@ -355,11 +445,7 @@ impl World {
         let under = memory.under;
         let pose = memory.pose;
         let wet = self.soak(place, Body::of(place, pose.height()), p.y + pose.eyes(), v);
-        if let Some(current) = wet.current {
-            v = [v[0] + current[0], v[1] + current[1], v[2] + current[2]];
-        } else if memory.wet {
-            v = [v[0] + 0.0, v[1] + 0.0, v[2] + 0.0];
-        }
+        v = wet.carry(v, memory.wet);
         let submerged = wet.water.height > 0.0;
         let swimming = player.sprinting
             && if memory.swimming {
@@ -396,10 +482,6 @@ impl World {
         if submerged && keys.sneak {
             v = lift(v, -0.03999999910593033);
         }
-        if resets(v[0], v[2]) {
-            v[0] = 0.0;
-            v[2] = 0.0;
-        }
         memory.wait = memory.wait.saturating_sub(1);
         // Fluid deep enough to push up from replaces the jump.
         let shallows: Real = if ground { 0.4 } else { 0.0 };
@@ -415,15 +497,7 @@ impl World {
         } else {
             1.0
         };
-        if spring == 1.0 {
-            v[1] = vertical_speed(v[1], jumps);
-        } else {
-            let power = real(Single::new(0.42) * spring);
-            v[1] = vertical_speed(v[1], false);
-            if power > TOL {
-                v[1] = v[1].max(power);
-            }
-        }
+        v = leap(v, jumps, spring);
         if paddles {
             v = lift(v, 0.03999999910593033);
         }
@@ -440,37 +514,32 @@ impl World {
 
         // The push from the keys.
         let push = input.push();
-        let zero = Direction { x: 0.0, z: 0.0 };
-        let (main, side, both) = match push {
-            Some(q) => (q.main, q.side, q.both),
-            None => (zero, zero, false),
-        };
         let afloat = wet.any();
         let grip = if ground && !afloat {
             self.grip(self.underfoot(place, memory.support, 0.5000010132789612))
         } else {
             GRIP
         };
-        // In water a sprint outlasts the forward key.
-        let astray = jumps && sprint && keys.ahead <= 0;
-        if !afloat && !slow && grip == GRIP && (spring == 1.0 || !sprint) && !astray {
-            v[0] = drive(v[0], main.x, side.x, ground, sprint, both, jumps);
-            v[2] = drive(v[2], main.z, side.z, ground, sprint, both, jumps);
-        } else {
-            if jumps && sprint {
-                // The way it looks, whatever the keys say.
-                let ahead = direction(input.yaw);
-                v[0] = v[0] + ahead.x * 0.2;
-                v[2] = v[2] + ahead.z * 0.2;
-            }
-            let speed: Real = if afloat {
-                0.019999999552965164
-            } else {
-                strength(ground, sprint, grip)
-            };
-            v[0] = v[0] + thrust(main.x, side.x, speed, slow, both);
-            v[2] = v[2] + thrust(main.z, side.z, speed, slow, both);
+        let still = Direction { x: 0.0, z: 0.0 };
+        let idle = Push {
+            main: still,
+            side: still,
+            both: false,
+        };
+        v = Effort {
+            push: push.unwrap_or(idle),
+            yaw: input.yaw,
+            // In water a sprint outlasts the forward key.
+            astray: jumps && sprint && keys.ahead <= 0,
+            ground,
+            jumps,
+            sprint,
+            slow,
+            afloat,
+            grip,
+            spring,
         }
+        .thrust(v);
 
         memory.sneaking = keys.sneak;
         if !afloat && self.climbs(place) {
@@ -495,15 +564,7 @@ impl World {
         }
 
         if !afloat {
-            v[1] = gravity(v[1]);
-            if grip == GRIP {
-                v[0] = damp(v[0], ground);
-                v[2] = damp(v[2], ground);
-            } else {
-                let drag = real(grip * 0.91);
-                v[0] = v[0] * drag;
-                v[2] = v[2] * drag;
-            }
+            v = slowed(v, ground, grip);
         } else {
             v = self.sink(v, submerged, wet, sprint);
             // Climb out of the fluid onto whatever is in the way.
@@ -663,7 +724,9 @@ impl World {
 
     // A factor from the block the feet are in, or else the one underfoot.
     #[total]
-    fn spring(&self, place: Vector, support: Option<Block>) -> Single {
+    fn spring(&self, place: Vector, support: Option<Block>) -> Single
+        ensures { self.now.odd ≡ [] → result ≡ even }
+    {
         if self.odd.is_empty() {
             return 1.0;
         }
@@ -679,7 +742,9 @@ impl World {
     }
 
     #[total]
-    fn pace(&self, place: Vector, support: Option<Block>) -> Single {
+    fn pace(&self, place: Vector, support: Option<Block>) -> Single
+        ensures { self.now.odd ≡ [] → result ≡ even }
+    {
         let here = self.special(feet(place));
         let factor = here.map_or(Single::new(1.0), |kind| kind.pace);
         if factor == 1.0 && !here.is_some_and(|kind| kind.pool) {
@@ -692,7 +757,9 @@ impl World {
 
     // On a ladder or the like, or in an open trapdoor right above one.
     #[total]
-    fn climbs(&self, place: Vector) -> bool {
+    fn climbs(&self, place: Vector) -> bool
+        ensures { self.now.odd ≡ [] → result ≡ false }
+    {
         let at = feet(place);
         self.special(at).is_some_and(|kind| {
             kind.climb
@@ -742,7 +809,9 @@ impl World {
     // Sneaking keeps a player from walking off an edge it could not step back
     // up. Shorten the move a little at a time until there is floor.
     #[total]
-    fn hold_back(&self, place: Vector, v: Vector, ground: bool, stance: Stance) -> Vector {
+    fn hold_back(&self, place: Vector, v: Vector, ground: bool, stance: Stance) -> Vector
+        ensures { along result 1 ≡ along v 1 }
+    {
         let body = Body::of(place, stance.height);
         let falls = |dx: Real, dz: Real, by: Real| -> bool {
             let (a, b) = (body.lo, body.hi);
@@ -799,7 +868,13 @@ impl World {
         push: Option<Push>,
         slow: bool,
         memory: &mut Memory,
-    ) -> Moved {
+    ) -> Moved
+        ensures dry { self.now.odd ≡ [] → Dry memory.old → Dry memory.new }
+        ensures gone {
+            self.now.odd ≡ [] → Dry memory.old →
+                Gone self.now place v ground (tall pose) memory.old.sneaking result
+        }
+    {
         let stance = Stance {
             height: pose.height(),
             sneaking: memory.sneaking,
@@ -815,29 +890,20 @@ impl World {
             wanted = self.hold_back(place, wanted, ground, stance);
         }
         let d = self.collide(place, stance, ground, wanted);
-        let far = length2(d);
-        let mut end = place;
-        let mut by = [real(0.0); 3];
-        if far > EPS || length2(wanted) - far < EPS {
-            end = [place[0] + d[0], place[1] + d[1], place[2] + d[2]];
-            // The game works this back from the rounded places.
-            by = [end[0] - place[0], end[1] - place[1], end[2] - place[2]];
-        }
-        let hit_x = (wanted[0] - d[0]).abs() >= TOL;
-        let hit_z = (wanted[2] - d[2]).abs() >= TOL;
+        let end = put(place, wanted, d);
+        // The game works this back from the rounded places.
+        let by = [end[0] - place[0], end[1] - place[1], end[2] - place[2]];
+        let hit = [blocked(wanted[0], d[0]), blocked(wanted[2], d[2])];
         let vertical = wanted[1] != d[1];
         let grounded = floor_hit(wanted[1], d[1]);
         self.rest(end, d, grounded, stance, memory);
 
-        if hit_x {
-            v[0] = -v[0] * 0.0;
-        }
-        if hit_z {
-            v[2] = -v[2] * 0.0;
-        }
-        if vertical {
-            v[1] = self.rebound(end, v[1], d[1], grounded, *memory);
-        }
+        let up = if vertical {
+            self.rebound(end, v[1], d[1], grounded, *memory)
+        } else {
+            v[1]
+        };
+        let mut v = [kept(hit[0], v[0]), up, kept(hit[1], v[2])];
         if !self.odd.is_empty() {
             let pace = real(self.pace(end, memory.support));
             v[0] = v[0] * pace;
@@ -849,16 +915,21 @@ impl World {
             wanted,
             v,
             grounded,
-            hit: hit_x || hit_z,
-            hard_wall: (hit_x || hit_z) && !minor(push, slow, d),
+            hit: hit[0] || hit[1],
+            hard_wall: (hit[0] || hit[1]) && !minor(push, slow, d),
         }
     }
 
     // Vertical speed after hitting a floor or ceiling.
     #[total]
-    fn rebound(&self, place: Vector, vy: Real, dy: Real, floor: bool, memory: Memory) -> Real {
+    fn rebound(&self, place: Vector, vy: Real, dy: Real, floor: bool, memory: Memory) -> Real
+        ensures {
+            self.now.odd ≡ [] → result ≡ float_mul binary64 (float_sub binary64 zero vy) zero
+        }
+    {
         // Hitting a ceiling leaves a negative zero.
-        let still = (real(0.0) - vy) * 0.0;
+        let zero: Real = 0.0;
+        let still = (zero - vy) * 0.0;
         if !floor || memory.sneaking || -vy <= 0.08 || self.odd.is_empty() {
             return still;
         }
@@ -876,7 +947,9 @@ impl World {
     // Find the block that holds the player up. Without one, look where the
     // move started, but only once.
     #[total]
-    fn rest(&self, place: Vector, d: Vector, grounded: bool, stance: Stance, memory: &mut Memory) {
+    fn rest(&self, place: Vector, d: Vector, grounded: bool, stance: Stance, memory: &mut Memory)
+        ensures { self.now.odd ≡ [] → memory.new ≡ memory.old }
+    {
         if self.odd.is_empty() {
             return;
         }
@@ -896,6 +969,69 @@ impl World {
         memory.support = found;
         memory.floating = found.is_none();
     }
+}
+
+// Where a move ends that got as far as `d`. The game drops a tiny one that was cut
+// short.
+#[total]
+fn put(place: Vector, wanted: Vector, d: Vector) -> Vector
+    ensures { result ≡ put place wanted d }
+{
+    let far = length2(d);
+    if far > EPS || length2(wanted) - far < EPS {
+        [place[0] + d[0], place[1] + d[1], place[2] + d[2]]
+    } else {
+        place
+    }
+}
+
+#[total]
+fn blocked(want: Real, d: Real) -> bool
+    ensures { result ≡ blocked want d }
+{
+    (want - d).abs() >= TOL
+}
+
+// The speed left along an axis.
+#[total]
+fn kept(hit: bool, v: Real) -> Real
+    ensures { Kept hit v result }
+{
+    if hit { -v * 0.0 } else { v }
+}
+
+// Slow motion stops. Then a jump gives a fixed speed upward.
+#[total]
+fn leap(v: Vector, jumps: bool, spring: Single) -> Vector
+    ensures { spring ≡ even → result ≡ leapt v jumps }
+{
+    let (x, z): (Real, Real) = if resets(v[0], v[2]) {
+        (0.0, 0.0)
+    } else {
+        (v[0], v[2])
+    };
+    if spring == 1.0 {
+        return [x, vertical_speed(v[1], jumps), z];
+    }
+    let power = real(Single::new(0.42) * spring);
+    let mut up = vertical_speed(v[1], false);
+    if power > TOL {
+        up = up.max(power);
+    }
+    [x, up, z]
+}
+
+// Gravity, and drag from the air or the floor.
+#[total]
+fn slowed(v: Vector, ground: bool, grip: Single) -> Vector
+    ensures { grip ≡ grip_of_stone → result ≡ slowed v ground }
+{
+    let up = gravity(v[1]);
+    if grip == GRIP {
+        return [damp(v[0], ground), up, damp(v[2], ground)];
+    }
+    let drag = real(grip * 0.91);
+    [v[0] * drag, up, v[2] * drag]
 }
 
 // Adding to the vertical speed also turns a sideways -0 into 0.

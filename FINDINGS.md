@@ -340,6 +340,46 @@ recorded route.
 - **Touching is not standing.** A shape sliding along a wall can meet the goal
   block with no overlap at all. Compare such limits exactly.
 
+## One loop instead of many parts
+
+A look at the whole design on the local branch `study/foundations`. Nothing here
+is a proof: sets leave out sneaking and ticks held back by a wall, and are merged
+with a tolerance.
+
+- **Sets that follow the map honestly find a route and a limit at once.** With no
+  greed and ten million steps they ran out on 69 of 146 courses, so nothing they
+  can do beats the record. Without the map it was 45. Where they did not run out,
+  the total they had reached was still 89% to 92% of the record on maps, mixed
+  courses and terrain. On the double neo it took 33,000 steps instead of 4,090,000.
+- **The map loses its ticks on the ground.** On 55 routes and maps, 18% of ticks
+  start on the ground and hold 62% of what the map misses. In 41% it misses
+  nothing. Cells of half a block for all rooms cost five times the steps and gain
+  one or two points. For rooms on the ground alone they gain about as much on
+  routes for a third to a half more.
+- **No part of the planner is needed much.** At ten million steps on 105 courses all
+  parts together are 2.6% over the best known. Leaving out any one of them gives
+  2.7% to 3.2%, and leaving out the map 3.3%.
+- **The map is the better bound on long courses.** It says 88% of the record on maps
+  where `flood` says 60%, with more steps. On short jumps `flood` settles 90 of
+  152 and the map 23, since only `flood` knows where the player starts.
+
+## Proving the rules
+
+What a tick does among cubes is proved from the code up, in
+[Collide](engine/proofs/Collide.antt), [Moves](engine/proofs/Moves.antt),
+[Ways](engine/proofs/Ways.antt) and [Pushes](engine/proofs/Pushes.antt).
+
+- **Give each small step its own contract.** A tick of 250 lines cannot be proved in
+  one go. Cut into named steps, most contracts prove themselves, and the last one only
+  has to show that water, ladders and slime play no part.
+- **Say exactly what the code does first, and what it means after.** The first part is
+  about bits and needs no arithmetic. The second needs no code.
+- **Headings are not quite of length one.** Minecraft looks up both parts in a table. For
+  views turned round very many times the two are not a quarter turn apart. The longest
+  of all 2^32 is 1.00000004, so the push has to be rounded up by a hair.
+- **A run-time check that never fires is a cheap lemma.** Checking the length of the
+  heading takes the place of a proof about sines.
+
 ## Planning
 
 - **One spare tick simplifies everything.** On one extreme course the fastest

@@ -6,6 +6,10 @@ use crate::course::{Edit, What};
 use std::collections::HashSet;
 use std::sync::Arc;
 
+ghost { from Rattle.motion.specs.Stones use Among, Numbered, Stone };
+ghost { from Rattle.motion.specs.Walls use grip };
+ghost { from native.List use get_elem? };
+
 pub type Block = (i32, i32, i32);
 
 /// Stone cubes and other kinds of block. Everything else is air.
@@ -55,6 +59,7 @@ impl Bounds {
     fn index(self, x: i32, y: i32, z: i32) -> Option<usize>
         requires { self.width * self.height * self.depth < 2 ^ 64 }
         ensures inside { (i : ℕ) → result ≡ Some i → i < self.width * self.height * self.depth }
+        ensures place { (i : ℕ) → result ≡ Some i → Numbered self (x, y, z) i }
     {
         let (a, b, c) = self.corner;
         if x < a || y < b || z < c {
@@ -164,7 +169,11 @@ impl Grid {
     }
 
     #[total]
-    fn cell(&self, x: i32, y: i32, z: i32) -> Cell {
+    fn cell(&self, x: i32, y: i32, z: i32) -> Cell
+        ensures {
+            result ≡ types.world-Cell.Cube → (i : ℕ) × Numbered self.now.bounds (x, y, z) i × (get_elem? self.now.cells i ≡ Some types.world-Cell.Cube)
+        }
+    {
         match self.bounds.index(x, y, z) {
             Some(i) => self.cells[i],
             None => Cell::Air,
@@ -174,7 +183,9 @@ impl Grid {
 
 // Sorted order: Z first, then Y, then X.
 #[total]
-fn listed(blocks: &[Block], x: i32, y: i32, z: i32) -> bool {
+fn listed(blocks: &[Block], x: i32, y: i32, z: i32) -> bool
+    ensures { result ≡ true → Among blocks.now (x, y, z) }
+{
     let mut lo = 0;
     let mut hi = blocks.len();
     'search: while lo < hi {
@@ -346,7 +357,9 @@ impl World {
 
     /// Whether a stone cube is here.
     #[total]
-    pub fn contains(&self, x: i32, y: i32, z: i32) -> bool {
+    pub fn contains(&self, x: i32, y: i32, z: i32) -> bool
+        ensures { result ≡ true → Stone self.now (x, y, z) }
+    {
         if self.grid.cells.is_empty() {
             listed(&self.blocks, x, y, z)
         } else {
@@ -378,7 +391,12 @@ impl World {
 
     /// The block here, unless it is stone or air.
     #[total]
-    pub(crate) fn special(&self, at: Block) -> Option<&Kind> {
+    pub(crate) fn special(&self, at: Block) -> Option<&Kind>
+        ensures { self.now.odd ≡ [] → result ≡ None }
+    {
+        if self.odd.is_empty() {
+            return None;
+        }
         match self.cell(at.0, at.1, at.2) {
             Cell::Odd(number) => self.kind(number),
             _ => None,
@@ -386,7 +404,9 @@ impl World {
     }
 
     #[total]
-    pub(crate) fn grip(&self, at: Block) -> Single {
+    pub(crate) fn grip(&self, at: Block) -> Single
+        ensures { self.now.odd ≡ [] → result ≡ grip }
+    {
         self.special(at).map_or(GRIP, |kind| kind.grip)
     }
 

@@ -215,7 +215,9 @@ not help.
 
 Everything is plain Rattle, so the build proves that no integer overflows and
 no index is out of bounds. One tick of movement is also proved to finish
-without panicking, for any player, input and world. In the search some of
+without panicking, for any player, input and world. Among stone cubes it is proved
+to follow a [short list of rules](engine/specs/Tick.antt) exactly, to the last bit. In
+the search some of
 those facts would be laborious to prove. There `xs[at(i)]` and `a.plus(b)` are
 checked while running and stop the program if they fail, while a plain `xs[i]`
 or `a + b` is proved. None of this says that a route is fast or that a rule

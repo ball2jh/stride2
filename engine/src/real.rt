@@ -2,6 +2,9 @@
 //! its arithmetic needs no proof that it isn't one, and gives exactly the
 //! results of Java's `double`. Casts say what they do: `whole` drops the
 //! fraction and stops at the ends of its type, like Java's `(int)`.
+ghost { from RattleIeee.Convert use rounded };
+ghost { from RattleIeee.Float use Float, binary64 };
+
 use std::cmp::Ordering;
 use std::num::casts::FloatCast;
 use std::num::MaybeNan;
@@ -16,12 +19,17 @@ pub(crate) const INFINITY: Real = ONE / 0.0;
 
 /// Anything with a nearest binary64.
 pub trait Number {
-    fn real(self) -> Real;
+    ghost becomes: { Self → Float → Type 0 } = { λ _ _. ⊤ };
+
+    fn real(self) -> Real
+        ensures { becomes self result };
 }
 
 macro_rules! numbers {
-    ($($T:ident)*) => {$(
+    ($gives:path: $($T:ident)*) => {$(
         impl Number for $T {
+            ghost becomes = { $gives };
+
             #[inline]
             #[total]
             fn real(self) -> Real {
@@ -31,7 +39,8 @@ macro_rules! numbers {
     )*};
 }
 
-numbers!(i8 u8 i32 u32 i64 u64 usize);
+numbers!(specs::OfSigned: i8 i32 i64);
+numbers!(specs::OfUnsigned: u8 u32 u64 usize);
 
 impl Number for f64 {
     #[inline]
@@ -42,6 +51,8 @@ impl Number for f64 {
 }
 
 impl Number for Single {
+    ghost becomes = { λ value result. result ≡ rounded binary64 value };
+
     #[inline]
     #[total]
     fn real(self) -> Real {
@@ -59,17 +70,50 @@ impl Number for f32 {
 
 #[inline]
 #[total]
-pub fn real<T: Number>(value: T) -> Real {
+pub fn real<T: Number>(value: T) -> Real
+    ensures { T-Number.becomes value result }
+{
     value.real()
+}
+
+/// A type that takes the whole part of a number.
+pub trait Whole {
+    ghost takes: { Float → Self → Type 0 } = { λ _ _. ⊤ };
+
+    fn whole(value: Real) -> Self
+        ensures { takes value result };
+}
+
+macro_rules! wholes {
+    ($($T:ident)*) => {$(
+        impl Whole for $T {
+            #[inline]
+            #[total]
+            fn whole(value: Real) -> Self {
+                FloatCast::cast(value)
+            }
+        }
+    )*};
+}
+
+wholes!(i64 u64 usize);
+
+impl Whole for i32 {
+    ghost takes = { specs.Truncated };
+
+    #[inline]
+    #[total]
+    fn whole(value: Real) -> Self {
+        FloatCast::cast(value)
+    }
 }
 
 #[inline]
 #[total]
-pub fn whole<T>(value: Real) -> T
-where
-    Real: FloatCast<T>,
+pub fn whole<T: Whole>(value: Real) -> T
+    ensures { T-Whole.takes value result }
 {
-    FloatCast::cast(value)
+    T::whole(value)
 }
 
 /// The nearest binary32.
