@@ -1,0 +1,61 @@
+//! The map of time left, against routes that are the fastest known.
+use crate::movement::Player;
+use crate::real::real;
+use crate::search::ebb::Ebb;
+use crate::table::Checked;
+use crate::{Course, SPAWN};
+
+// Around a pillar, with one block of floor at a time.
+const NEO: &str = "start 0 0 0\ngoal 0 0 7\nfill 0 0 1 0 0 5\nfill 0 0 8 0 0 11\nfill 0 1 6 1 2 6";
+
+fn map(course: &Course, from: Player, last: Option<usize>) -> Ebb {
+    let mut steps = 0;
+    Ebb::new(course, from, last, 100_000_000, 1, &mut steps).unwrap()
+}
+
+// Whatever route anyone takes, the map never claims more time than it took.
+#[test]
+fn time_left_is_never_too_high() {
+    for layout in [
+        NEO,
+        "start 0 0 0\nstone 0 0 4\nstone 3 0 7\nstone 3 0 11\ngoal 6 0 14",
+    ] {
+        let course = Course::parse(layout).unwrap();
+        let route = course
+            .plan(SPAWN, 200, 400_000, |_, _| ())
+            .unwrap()
+            .best
+            .unwrap();
+        let map = map(&course, SPAWN, Some(route.len()));
+        let mut player = SPAWN;
+        let mut close = 0usize;
+        for (t, &input) in route.iter().enumerate() {
+            let left = real(route.len().minus(t));
+            let said = map.player(player.motion).unwrap();
+            assert!(said <= left);
+            close = close.plus((left - said < 7.0) as usize);
+            player = course.world.tick(player, input).unwrap();
+        }
+        assert!(course.reached(player));
+        // And it is not far off.
+        assert!(close > route.len() / 2);
+    }
+}
+
+// Nobody gets there from below, and the map knows without being told how long
+// a trip may be.
+#[test]
+fn a_map_grows_until_it_finds_the_player() {
+    let course = Course::parse(NEO).unwrap();
+    let map = map(&course, SPAWN, None);
+    let left = map.player(SPAWN.motion).unwrap();
+    assert!(left > 18.0 && left < 26.0);
+}
+
+#[test]
+fn a_map_that_costs_too_much_is_left_alone() {
+    let course = Course::parse(NEO).unwrap();
+    let mut steps = 0;
+    assert!(Ebb::new(&course, SPAWN, Some(30), 1000, 1, &mut steps).is_none());
+    assert!(steps < 20_000);
+}

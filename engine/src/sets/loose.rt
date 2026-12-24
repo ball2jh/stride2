@@ -120,6 +120,129 @@ fn sides(room: Patch, axis: Axis) -> [Real; 2] {
     [room[at(2 * axis.number())], room[at(2 * axis.number() + 1)]]
 }
 
+/// How a set moved: sides it had to be on before and after, walls that stopped
+/// it, and its push and drag.
+#[derive(Drop, Clone)]
+pub(crate) struct Recipe {
+    pub before: Vec<(Axis, Real, Real)>,
+    pub after: Vec<(Axis, Real, Real)>,
+    pub stops: Vec<(Axis, Real, Real)>,
+    pub push: Real,
+    pub drag: Real,
+}
+
+impl Recipe {
+    /// Whether a player stopped in this corner was in the span already.
+    pub(crate) fn done(&self, fan: &crate::span::Fan, span: &Span) -> bool {
+        let mut place = [real(0.0); 2];
+        for &(axis, _, edge) in &self.stops {
+            place[axis] = edge;
+        }
+        fan.point(place, [0.0; 2]).inside(span, 0.0)
+    }
+
+    /// Whether the sides to end on leave any of this rectangle.
+    pub(crate) fn fits(&self, rect: Patch) -> bool {
+        self.after.iter().all(|&(a, sign, bound)| {
+            let [low, high] = sides(rect, a);
+            (if sign > 0.0 { low } else { -high }) <= bound
+        })
+    }
+
+    /// A quick check that someone from this rectangle might.
+    pub(crate) fn may(&self, span: &Span, rect: Patch, cap: Real) -> bool {
+        const SLACK: Real = 1e-5;
+        let far = cap + self.push + SLACK;
+        let [x, z] = AXES;
+        self.after.iter().all(|&(a, sign, bound)| {
+            (if sign > 0.0 {
+                span.low(a)
+            } else {
+                -span.high(a)
+            }) <= bound + SLACK
+        }) && self.stops.iter().all(|&(a, _, edge)| {
+            span.low(a) <= edge + SLACK
+                && span.high(a) >= edge - SLACK
+                && span.pace(a, 1.0) >= -SLACK
+                && span.pace(a, -1.0) >= -SLACK
+        }) && span.low(x) - far <= rect[1]
+            && span.high(x) + far >= rect[0]
+            && span.low(z) - far <= rect[3]
+            && span.high(z) + far >= rect[2]
+    }
+
+    /// Everyone from this rectangle who ends up in `span` this way. None if they
+    /// are all in `known` already.
+    pub(crate) fn undo(
+        &self,
+        fan: &crate::span::Fan,
+        span: &Span,
+        rect: Patch,
+        cap: Real,
+        known: Option<&Span>,
+    ) -> Option<Span> {
+        let mut span = *span;
+        for &(a, sign, bound) in &self.after {
+            span.within(a, sign, bound);
+        }
+        for &(a, _, edge) in &self.stops {
+            for sign in [real(1.0), real(-1.0)] {
+                span.within(a, sign, sign * edge);
+                span.slower(a, sign, 1e-9);
+            }
+        }
+        let cut = !self.after.is_empty() || !self.stops.is_empty();
+        if cut && !(fan.trim(&mut span, true, true) && fan.settle(&mut span)) {
+            return None;
+        }
+        let mut old = fan.back(&span, self.push, self.drag, cap);
+        for &(a, sign, edge) in &self.stops {
+            fan.unhold(&mut old, a, sign, edge, self.push, cap);
+        }
+        for &(a, sign, bound) in &self.before {
+            old.within(a, sign, bound);
+        }
+        for (a, sign, edge) in walls(rect) {
+            old.within(a, sign, sign * edge);
+        }
+        // Most add nobody. Often a rough look is enough to see that.
+        fan.couple(&mut old);
+        if known.is_some_and(|k| old.inside(k, 0.0)) {
+            return None;
+        }
+        (fan.trim(&mut old, true, true) && fan.settle(&mut old)).then_some(old)
+    }
+}
+
+impl Set {
+    /// How this set moved in its last tick.
+    pub(crate) fn recipe(&self, explorer: &Explorer) -> Option<Recipe> {
+        let push = self.pushes.get(1)?;
+        let feels = &explorer.world.feels;
+        let sides = |when: usize| {
+            self.limits
+                .iter()
+                .filter_map(|l| match *l {
+                    Limit::Side {
+                        axis,
+                        tick,
+                        sign,
+                        bound,
+                    } if tick == when => Some((axis, sign, bound)),
+                    _ => None,
+                })
+                .collect()
+        };
+        Some(Recipe {
+            before: sides(1),
+            after: sides(2),
+            stops: self.loose.as_ref()?.stops.clone(),
+            push: push.strength(feels) + 1e-6,
+            drag: push.drag(feels),
+        })
+    }
+}
+
 impl<'a> Explorer<'a> {
     /// The starting player, without a past.
     pub(crate) fn begin(&self) -> Set {
@@ -221,6 +344,68 @@ impl<'a> Explorer<'a> {
     // move is shorter than a wall is thick.
     pub(super) fn fit(&mut self, next: &Set, old: &Set, out: &mut Vec<Set>) {
         let hair = PLANNING.margin;
+        if self.bare {
+            // Whoever is not stopped ends up in open space, which is left to
+            // whoever asks. Each side of a wall counts once.
+            out.push(next.clone());
+            let push = next
+                .pushes
+                .last()
+                .map_or(real(0.0), |p| p.strength(&self.world.feels));
+            // Each side of a wall, and how far along it a player may end.
+            let mut faces: Vec<(Side, Real, Real)> = Vec::new();
+            for patch in self.patches(next, body(next.y, old.low), 0.7) {
+                for (axis, sign, edge) in around(patch) {
+                    if -old.along(axis, -sign) > sign * edge + hair
+                        || next.along(axis, sign) < sign * edge - hair
+                    {
+                        continue;
+                    }
+                    let other = axis.other();
+                    let [low, high] = edges(patch, other);
+                    let pace = |s: Real| old.span().map_or(real(1.0), |v| v.pace(other, s)).max(0.0)
+                        + push;
+                    // It may slide off within the same move.
+                    let (low, high) = (low - pace(-1.0), high + pace(1.0));
+                    if next.low(other) > high || next.high(other) < low {
+                        continue;
+                    }
+                    let same = |f: &&mut (Side, Real, Real)| f.0 == (axis, sign, edge)
+                        && f.1 <= high
+                        && low <= f.2;
+                    match faces.iter_mut().find(same) {
+                        Some(f) => (f.1, f.2) = (f.1.min(low), f.2.max(high)),
+                        None => faces.push(((axis, sign, edge), low, high)),
+                    }
+                }
+            }
+            let mut all: Vec<(Vec<Side>, Vec<Side>)> = Vec::new();
+            for &(side, low, high) in &faces {
+                let other = side.0.other();
+                all.push((vec![side], vec![(other, 1.0, high), (other, -1.0, low)]));
+                if side.0 == Axis::X {
+                    for &(z, first, last) in faces.iter().filter(|f| f.0.0 == Axis::Z) {
+                        if low <= z.2 && z.2 <= high && first <= side.2 && side.2 <= last {
+                            all.push((vec![side, z], Vec::new()));
+                        }
+                    }
+                }
+            }
+            for (stops, along) in all {
+                let mut held = next.clone();
+                held.far.clear();
+                for (axis, sign, bound) in along {
+                    held.limit(side(axis, 2, sign, bound));
+                }
+                if let Some(loose) = &mut held.loose {
+                    loose.stops = stops;
+                }
+                if self.sweep(&mut held) {
+                    out.push(held);
+                }
+            }
+            return;
+        }
         for room in self.free(next, old.low) {
             // Which sides may stop someone, on each axis.
             let stops = |a: Axis| {
@@ -277,7 +462,7 @@ impl<'a> Explorer<'a> {
     }
 
     // The largest rectangles a body at this height fits in, by its middle.
-    fn free(&self, set: &Set, low: bool) -> Vec<Patch> {
+    pub(crate) fn free(&self, set: &Set, low: bool) -> Vec<Patch> {
         let mut found = self.map(set, &[body(set.y, low)], 0.0).rectangles(false);
         for room in found.iter_mut() {
             *room = [

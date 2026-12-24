@@ -1,0 +1,15 @@
+# The floor ahead vanishes. After maps/ccpk-gray/3.
+start 0 0 0
+goal -17 -2 -12
+fill -18 -2 -13  -17 -2 -13
+stone -18 -2 -12
+fill -9 -1 -13  -8 -1 -12
+fill -14 -1 -12  -13 -1 -11
+fill -5 0 -10  -4 0 -9
+fill -3 0 -5  -2 0 -4
+fill 1 0 0  1 0 1
+stone 0 0 1
+later air -9 -1 -12
+later air -8 -1 -12
+later air -9 -1 -13
+# best unknown

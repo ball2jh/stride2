@@ -1,0 +1,30 @@
+# The floor ahead vanishes. After routes/scatter/3.
+start 0 0 0
+goal -5 0 20
+stone -7 -1 -1
+stone 4 -1 6
+stone -4 -1 8
+stone 7 -1 11
+stone -5 -1 15
+stone 6 -1 19
+stone 4 0 -3
+stone 4 0 1
+stone -7 0 2
+stone -4 0 2
+fill 0 0 3  1 0 3
+stone 7 0 3
+stone 3 0 7
+stone 4 0 8
+stone -1 0 11
+stone -7 0 12
+stone 6 0 14
+stone 0 0 15
+stone -7 0 17
+stone 4 0 17
+stone -1 0 19
+stone 2 0 19
+stone -5 1 0
+stone 5 1 15
+stone 6 1 16
+later air -4 -1 8
+# best unknown

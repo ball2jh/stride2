@@ -1,0 +1,18 @@
+# A wall beside the way opens. After maps/linkcraft-mcpro-io/3.
+start 0 0 0
+goal 0 0 58
+fill 0 -1 -3  1 -1 0
+fill 1 -1 1  1 5 61
+fill 0 -1 3  0 0 14
+fill 0 -1 17  0 0 28
+fill 0 -1 31  0 0 42
+fill 0 -1 45  0 0 56
+fill 0 -1 58  0 -1 61
+fill 0 0 -3  1 0 -1
+fill 1 0 0  1 5 0
+fill 0 0 59  0 0 61
+fill 1 1 -3  1 5 -1
+later air 1 2 36
+later air 1 3 36
+later air 1 4 36
+# best unknown

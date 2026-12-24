@@ -14,7 +14,7 @@
 //! A set usually knows its whole past, which makes it exact and costs a solver.
 //! `loose` has sets that only remember the last tick. Those leave nothing out.
 use crate::real::{real, whole, Functions, PI, Real};
-use crate::movement::Player;
+use crate::movement::{Player, State};
 use crate::scene::Slab;
 use crate::reach::{Drive, Limit, Solver, PLANNING};
 use crate::kind::Feel;
@@ -30,6 +30,7 @@ use std::marker::Unconditional;
 mod loose;
 
 use loose::Loose;
+pub(crate) use loose::Recipe;
 
 /// How one tick is pushed. Only the direction is left open.
 #[derive(Clone, Copy, PartialEq)]
@@ -267,6 +268,8 @@ pub(crate) struct Explorer<'a> {
     pub fan: Fan,
     /// Look at each edge of a floor on its own when a loose set may sneak.
     pub fine: bool,
+    /// Leave open space around walls to whoever asks for a loose set's moves.
+    pub bare: bool,
     /// Rules to leave out of loose sets, to check that tests miss them.
     pub off: u32,
 }
@@ -288,6 +291,7 @@ impl<'a> Explorer<'a> {
             speed,
             fan: Fan::new(),
             fine: false,
+            bare: false,
             off: 0,
         }
     }
@@ -313,6 +317,15 @@ impl<'a> Explorer<'a> {
             low: false,
             loose: None,
         }
+    }
+
+    /// A member's place and speed as a whole state.
+    pub(crate) fn state(&self, set: &Set, member: [Real; 4]) -> State {
+        let mut state = self.start.motion;
+        (state.x, state.y, state.z) = (member[0], set.y, member[1]);
+        (state.vx, state.vy, state.vz) = (member[2], set.vy, member[3]);
+        state.grounded = set.grounded;
+        state
     }
 
     // How the floor under the starting player feels.
@@ -546,17 +559,14 @@ impl<'a> Explorer<'a> {
         let reach: Real = if jump { 0.75 } else { 0.7 };
         let loose = set.loose.is_some();
         for feel in self.world.feelings() {
-            let slice = if jump && loose {
-                // Anything beside the standing body is in the way at either
-                // height.
-                let head = height(set.low) - 1e-6;
-                Slice::Body(set.y + head, y + head)
+            let patches = if jump && loose {
+                self.lintels(set, y, reach)
             } else if jump {
-                body(y, set.low)
+                self.patches(set, body(y, set.low), reach)
             } else {
-                Slice::Top(set.y, feel)
+                self.patches(set, Slice::Top(set.y, feel), reach)
             };
-            for patch in self.patches(set, slice, reach) {
+            for patch in patches {
                 if jump && set.inside(patch) {
                     continue;
                 }
@@ -812,6 +822,22 @@ impl<'a> Explorer<'a> {
         found
     }
 
+    // What is in the way of a jump to height `y`, but not of staying down. A
+    // wall that reaches the floor stops both, so it is not among them.
+    fn lintels(&self, set: &Set, y: Real, reach: Real) -> Vec<Patch> {
+        let (up, down) = (body(y, set.low), body(set.y, set.low));
+        let mut both = self.map(set, &[up, down], reach);
+        let (up, down) = (self.map(set, &[up], reach), self.map(set, &[down], reach));
+        for i in 0..both.solid.height() {
+            for j in 0..both.solid.width() {
+                let x = (both.xs[at(j)] + both.xs[at(j.plus(1))]) / 2.0;
+                let z = (both.zs[at(i)] + both.zs[at(i.plus(1))]) / 2.0;
+                both.solid[(i, j)] = up.at(x, z) && !down.at(x, z);
+            }
+        }
+        both.rectangles(true)
+    }
+
     // Limits that keep the footprint off every face at this height, one list
     // for each empty rectangle the set could be in.
     fn rooms(&self, set: &Set, face: Real, tops: bool) -> Vec<Vec<Limit>> {
@@ -948,11 +974,34 @@ struct Map {
 }
 
 impl Map {
+    // Whether this point is over something solid.
+    fn at(&self, x: Real, z: Real) -> bool {
+        let find = |lines: &[Real], v: Real| lines.iter().rposition(|l| *l <= v);
+        match (find(&self.zs, z), find(&self.xs, x)) {
+            (Some(i), Some(j)) if i < self.solid.height() && j < self.solid.width() => self.solid[(
+                i, j,
+            )],
+            _ => false,
+        }
+    }
+
     // Every rectangle of solid (or empty) columns that cannot grow. From each
     // top left corner, extend down.
     fn rectangles(&self, solid: bool) -> Vec<Patch> {
         let mut found = Vec::new();
         let (w, d) = (self.solid.width(), self.solid.height());
+        // Often there is nothing at all.
+        if (0..d).all(|i| (0..w).all(|j| !self.solid[(i, j)])) {
+            if !solid && w > 0 && d > 0 {
+                found.push([
+                    self.xs[at(0)],
+                    self.xs[at(w)],
+                    self.zs[at(0)],
+                    self.zs[at(d)],
+                ]);
+            }
+            return found;
+        }
         let is = |row: usize, column: usize| self.solid[(row, column)] == solid;
         for top in 0..d {
             for left in 0..w {

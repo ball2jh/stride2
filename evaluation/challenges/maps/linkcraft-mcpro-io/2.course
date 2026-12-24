@@ -1,7 +1,7 @@
 # linkcraft_mcpro_io 2
 # Real map section. The start block is 7388 4 -3183 in "linkcraft_mcpro_io".
 # Cut automatically, so it may not follow the intended path.
-# best 44 wr90,wr,wrj-134.5512,war-40.82411,war,war,war,war,war,war,war,wrj-85.446884,war-40.44688,war,war,war,war,war,war,war,war,war,war,wrj-83.06987,war-38.06987,war,war,war,war,war,war,war,war,war,war,war-45,war,war0,war,war-45,war,war,war,wr-85.72712
+# best 43 wr90,warj-42.31756,war-46.66329,war-46.001125,war-45.98277,war-45.960663,war-45.93408,war-45.901943,war-45.86322,war-45.81665,wrj-90.760956,war-46.02496,war-45.95891,war-45.88776,war-45.810505,war-45.728493,war-45.64234,war-45.553368,war-45.4606,war-45.365067,war-45.266277,war-45.170967,wrj-90.102425,wr-90.12177,war-45.006405,war-45.006454,war-45.00651,war-45.00657,war-45.00663,war-45.006695,war-45.00676,war-45.006824,war-45.00689,war-45.006947,war-45.006996,war-45.007217,war-45.00751,war-45.007923,war-45.008537,war-45.007736,war-45.008762,war-45.007153,war-45.009724
 start 0 0 0
 goal 13 1 0
 fill -3 -1 -1  16 -1 3

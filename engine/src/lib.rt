@@ -26,10 +26,11 @@ mod pilot;
 pub use course::Course;
 pub use movement::{Input, Keys, Player, State, SPAWN};
 pub use pilot::{Job, Pilot};
-pub use real::{real, single, Functions, Real};
+pub use real::{real, single, whole, Functions, Real};
 pub use route::{read_route, read_state, write_memory, write_route, write_state};
 pub use search::{Route, MAX_ROUTE};
 pub use kind::Kind;
+pub use search::ebb::Reading;
 pub use search::flood::Bound;
 pub use world::{Block, World};
 

@@ -44,12 +44,37 @@ pub(super) fn exact(
     let mut solver = Solver::new();
     let mut steps = 0;
     for aim in AIMS {
-        let route = follow(course, from, explorer, set, aim, &mut solver, &mut steps);
-        if route.is_some() {
-            return (route, steps.plus(solver.work / VISITS));
+        if let Some((word, player)) = follow(
+            course,
+            from,
+            explorer,
+            set,
+            aim,
+            &mut solver,
+            &mut steps,
+        ) {
+            if course.reached(player) {
+                return (Some(word), steps.plus(solver.work / VISITS));
+            }
         }
     }
     (None, steps.plus(solver.work / VISITS))
+}
+
+/// Inputs for the member of this set that gets furthest along `aim`, and where
+/// they leave a real player.
+pub(super) fn toward(
+    course: &Course,
+    from: Player,
+    explorer: &Explorer,
+    set: &Set,
+    aim: [Real; 4],
+    steps: &mut u64,
+) -> Option<(Vec<Input>, Player)> {
+    let mut solver = Solver::new();
+    let found = follow(course, from, explorer, set, aim, &mut solver, steps);
+    *steps = (*steps).plus(solver.work / VISITS);
+    found
 }
 
 // The part of the plan that starts after this many ticks.
@@ -92,7 +117,7 @@ fn follow(
     aim: [Real; 4],
     solver: &mut Solver,
     steps: &mut u64,
-) -> Option<Vec<Input>> {
+) -> Option<(Vec<Input>, Player)> {
     let mut player = from;
     let mut word = Vec::new();
     let whole = explorer.drive(&set.pushes);
@@ -152,10 +177,10 @@ fn follow(
         *steps = (*steps).plus(1);
         word.push(input);
         if course.reached(player) {
-            return Some(word);
+            break;
         }
     }
-    None
+    Some((word, player))
 }
 
 // Inputs close to the push we want, nearest first, with what each really does.

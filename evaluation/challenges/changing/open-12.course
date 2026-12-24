@@ -1,0 +1,19 @@
+# A wall beside the way opens. After maps/lc-rank-i/1.
+start 0 0 0
+goal -15 -1 0
+fill -18 -2 -4  3 -2 3
+fill -6 -1 -1  -2 -1 -1
+fill 0 -1 -1  1 -1 -1
+fill -18 -1 0  -16 -1 0
+fill -14 -1 0  -10 -1 0
+fill -8 -1 0  -6 -1 0
+fill -2 -1 0  0 -1 0
+stone -5 0 -1
+stone -3 0 -1
+stone -18 0 0
+stone -14 0 0
+fill -10 0 0  -7 0 0
+stone -9 1 0
+later air -8 -1 0
+later air -8 0 0
+# best unknown

@@ -207,6 +207,11 @@ impl Way {
             ) < left
     }
 
+    /// Straight across this distance over open floor.
+    pub(super) fn dash(&self, distance: Real, speed: Real) -> Real {
+        real(self.pace.ticks(distance, speed, 0))
+    }
+
     /// Straight to the goal from the nearest point of a box, through any wall.
     pub(super) fn boxed(&self, b: [Real; 4], speed: Real) -> Real {
         let x = (self.goal[0] + self.goal[1]) / 2.0;

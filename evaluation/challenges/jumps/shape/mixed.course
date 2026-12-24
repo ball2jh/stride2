@@ -1,6 +1,6 @@
 # Shape: mixed
 # Farmland, a chest, a carpet, a wall and a lantern on the way up.
-# best 40 war45,war,war,war,war,wrj18.179302,war19.233355,war,war,war,war,war,war,war,war,war,war,wrj0.40215,war45.40215,war,war,war,war,war,war,war,war,war,war45,war,wrj-17.347937,war151.00201,war45,war,wr11.207573,wr12.350602,wr13.172596,wr13.78432,wrj1.1664424,war-147.45732
+# best 39 war31.095,war39.69,war25.785,war34.38,war42.975,wrj-7.965,war37.665,war46.26,war54.855,war40.95,war49.545,war35.64,war44.235,war52.83,war38.925,war47.52,war56.115,wrj-1.395,war50.805,war36.9,war45.495,war54.09,war40.185,war48.78,war34.875,war43.47,war52.065,war60.66,war69.255,wrj-6.075,war41.445,war50.04,war81.135,war22.23,war30.825,war61.92,war48.015,wrj-5.445,war155.205
 start 0 0 0
 goal 0 1 13
 shape farmland 0,15 0,0,0,16,15,16

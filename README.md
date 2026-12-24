@@ -113,12 +113,17 @@ counts.
    again after every tick. Where something hangs low, the last of the budget
    goes to sets that may duck.
 
-From 6,000,000 steps up, and if the course is not too large, the
-[clock](engine/src/search/clock.rt) works backwards from the goal first. It
-finds the least time left from every place and speed. A
-[crowd](engine/src/search/crowd.rt) of simulated players then follows it, and
-the sets use it to tell which of them are worth keeping. The last share always
-goes to sets without the clock, since it can be wrong.
+From 6,000,000 steps up, the planner first works out how long every place still
+needs. The [map](engine/src/search/ebb.rt) runs whole crowds of players backwards
+from the goal, one tick at a time, and is never too high. It only looks at places
+that a trip faster than the best route could pass. A
+[crowd](engine/src/search/crowd.rt) of simulated players then follows it, and the
+sets use it to leave out whoever is too late.
+
+The map leaves out sneaking, so sets that duck do without it. On courses with
+ladders, water, webs or honey, and where a map would take too long, an older
+[clock](engine/src/search/clock.rt) takes its place. It can be wrong, so there
+the last share goes to sets without it.
 
 ## Play live
 
@@ -132,7 +137,8 @@ planning as it goes. Time passes during a search, so each one starts from
 where the player will be 1, 2, 4, 8, 16 or 32 ticks later. A better route is
 taken up if the player is still on the way to where it starts. If the game
 moves the player somewhere unexpected, the old keys carry on until a new
-search answers. The [mod](evaluation/live/Live.java) only reports the player's
+search answers. The [changing](evaluation/challenges/changing/) courses gain or
+lose blocks as the player comes near, and `practice` plays them. The [mod](evaluation/live/Live.java) only reports the player's
 state and presses the keys it is told. `practice` in
 [evaluation/pilot](evaluation/pilot/src/main.rt) runs the same pilot without
 Minecraft, and gives the same answer every time.

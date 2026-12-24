@@ -42,7 +42,10 @@ fn run() -> Result<(), &'static str> {
     }
     match (mode, shove) {
         ("live", None) => live(&course, pace),
-        ("practice", None) => practice(&course, pace, 0),
+        ("practice", None) => match Course::later(&text)? {
+            Some((after, places)) => change(&course, &after, &places, pace),
+            None => practice(&course, pace, 0),
+        },
         ("practice", Some(shove)) => {
             practice(&course, pace, shove.parse().map_err(|_| "Invalid shove.")?)
         }
@@ -172,5 +175,77 @@ fn practice(course: &Course, pace: u64, shove: usize) -> Result<(), &'static str
     if shoves == 0 {
         println!("--replay {}", write_route(&route));
     }
+    Ok(())
+}
+
+// How near a change the player has to be to see it.
+const SIGHT: Real = 5.0;
+// Steps to spend on what could have been.
+const HINDSIGHT: u64 = 20000000;
+
+// Play a course that changes on the way. The pilot learns of it when near, and
+// starts over from where it is.
+#[unconfined]
+fn change(
+    before: &Course,
+    after: &Course,
+    places: &[(i32, i32, i32)],
+    pace: u64,
+) -> Result<(), &'static str> {
+    let mut player = SPAWN;
+    let mut course = before;
+    let mut pilot = Pilot::new(before, player);
+    let mut waiting: Vec<(Job, Vec<Input>)> = Vec::new();
+    let (mut ticks, mut seen, mut ideal) = (0usize, None, 0usize);
+    while !course.reached(player) || seen.is_none() {
+        if ticks > seen.map_or(600, |s: usize| s.saturating_add(300))
+            || player.motion.y < -70.0
+            || (course.reached(player) && seen.is_none())
+        {
+            let why = if player.motion.y < -70.0 {
+                "fell"
+            } else if !course.reached(player) {
+                "stuck"
+            } else {
+                "missed"
+            };
+            println!("{why} at {ticks} changed {} ideal {ideal}", seen.unwrap_or(0));
+            return Ok(());
+        }
+        let p = player.motion;
+        let near = |&(x, _, z): &(i32, i32, i32)| (real(x) + 0.5 - p.x).hypot(real(z) + 0.5 - p.z)
+            < SIGHT;
+        if seen.is_none() && places.iter().any(near) {
+            seen = Some(ticks);
+            course = after;
+            let plan = after.plan(player, 2000, HINDSIGHT, |_, _| ())?;
+            ideal = plan.best.map_or(0, |r| r.len().saturating_add(ticks));
+            pilot = Pilot::new(after, player);
+            waiting.clear();
+        }
+        pilot.see(player);
+        let now = pilot.now();
+        waiting.retain(|(job, route)| {
+            if job.start == now {
+                pilot.offer(*job, route);
+            }
+            job.start > now
+        });
+        let found: Found = Mutex::new(Vec::new());
+        std::thread::scope(|threads| {
+            for job in pilot.jobs(pace, |_| true) {
+                let found = &found;
+                threads.spawn(move || search(course, job, found));
+            }
+        });
+        waiting.append(&mut found.lock());
+        waiting.sort_by_key(|(job, route)| (job.start, route.len()));
+        player = course
+            .world
+            .tick(player, pilot.act())
+            .ok_or("Jumped in the air.")?;
+        ticks = ticks.saturating_add(1);
+    }
+    println!("reached at {ticks} changed {} ideal {ideal}", seen.unwrap_or(0));
     Ok(())
 }

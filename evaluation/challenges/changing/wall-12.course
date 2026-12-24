@@ -1,0 +1,26 @@
+# A wall appears across the way. After routes/one-way/3.
+start 0 0 0
+goal 0 0 21
+fill -1 -3 8  1 -3 18
+fill -1 0 0  -1 0 4
+fill 1 0 0  1 0 4
+fill 0 0 1  0 0 4
+fill -6 0 4  -2 0 4
+stone -6 0 7
+stone -6 0 10
+stone -6 0 13
+stone -6 0 16
+fill -6 0 20  -3 0 21
+fill -1 0 20  1 0 20
+stone -1 0 21
+stone 1 0 21
+later stone -8 1 12
+later stone -8 2 12
+later stone -8 3 12
+later stone -7 1 12
+later stone -7 2 12
+later stone -7 3 12
+later stone -6 1 12
+later stone -6 2 12
+later stone -6 3 12
+# best unknown

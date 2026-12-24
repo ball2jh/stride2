@@ -10,7 +10,8 @@
 use crate::table::{Checked};
 use crate::real::{real, whole, Real};
 use super::plan::exact;
-use super::clock::{at_least, Clock};
+use super::clock::at_least;
+use super::Guide;
 use super::way::Way;
 use crate::course::Course;
 use crate::movement::{Input, Player};
@@ -75,7 +76,7 @@ pub(super) const VISITS: u64 = 12;
 const LOST: Real = 6.0;
 
 #[derive(Drop)]
-struct Frontier {
+pub(super) struct Frontier {
     queue: BTreeMap<(i64, i64, u64), Rc<Set>>,
     // By height, fall speed and contact.
     kept: HashMap<(i64, i64, bool, u16, bool), Vec<Rc<Set>>>,
@@ -87,7 +88,27 @@ struct Frontier {
 }
 
 impl Frontier {
-    fn add(&mut self, set: Rc<Set>, order: Real) {
+    pub(super) fn new(merge: Real, greed: Real) -> Self {
+        Self {
+            queue: BTreeMap::new(),
+            kept: HashMap::new(),
+            merge,
+            greed,
+            added: 0,
+            compared: 0,
+        }
+    }
+
+    pub(super) fn pop(&mut self) -> Option<Rc<Set>> {
+        Some(self.queue.pop_first()?.1)
+    }
+
+    /// Steps' worth of comparing sets so far.
+    pub(super) fn effort(&self) -> u64 {
+        self.compared / 4
+    }
+
+    pub(super) fn add(&mut self, set: Rc<Set>, order: Real) {
         self.added = self.added.plus(1);
         let ticks = i64::from(set.ticks().place());
         self.queue
@@ -95,7 +116,7 @@ impl Frontier {
     }
 
     // One kept set, or several together, already reach everything this does.
-    fn covered(&mut self, set: &Set, directions: &[[Real; 4]]) -> bool {
+    pub(super) fn covered(&mut self, set: &Set, directions: &[[Real; 4]]) -> bool {
         let key = (
             whole::<i64>((set.y * 1e5).round()),
             whole::<i64>((set.vy * 1e5).round()),
@@ -127,7 +148,7 @@ impl Frontier {
         true
     }
 
-    fn keep(&mut self, set: &Rc<Set>) {
+    pub(super) fn keep(&mut self, set: &Rc<Set>) {
         let key = (
             whole::<i64>((set.y * 1e5).round()),
             whole::<i64>((set.vy * 1e5).round()),
@@ -158,7 +179,7 @@ pub(super) fn refine<F: FnMut(u64, &[Input]) + Drop + Unconditional>(
     from: Player,
     mut ceiling: usize,
     limit: u64,
-    clock: Option<&Clock>,
+    clock: Option<Guide>,
     ducks: bool,
     publish: &mut F,
 ) -> Refined {
@@ -166,18 +187,15 @@ pub(super) fn refine<F: FnMut(u64, &[Input]) + Drop + Unconditional>(
     let mut spent = 0;
     let mut dry = true;
     let way = Way::new(course, from.motion.y);
-    let passes: &[Pass] = if clock.is_some() { &TIMED } else { &PASSES };
+    let passes: &[Pass] = if matches!(clock, Some(Guide::Clock(_))) {
+        &TIMED
+    } else {
+        &PASSES
+    };
     for pass in passes {
         let budget = whole::<u64>(real(limit) * pass.share);
         let mut explorer = Explorer::new(&course.world, from, pass.directions);
-        let mut frontier = Frontier {
-            queue: BTreeMap::new(),
-            kept: HashMap::new(),
-            merge: pass.merge,
-            greed: pass.greed,
-            added: 0,
-            compared: 0,
-        };
+        let mut frontier = Frontier::new(pass.merge, pass.greed);
         let before = spent;
         let mut extra = 0;
         let mut rejected = 0;
@@ -244,8 +262,15 @@ pub(super) fn refine<F: FnMut(u64, &[Input]) + Drop + Unconditional>(
                             }
                         }
                     }
-                    let (soonest, slack) = match clock.and_then(|c| c.soonest(&next)) {
-                        Some(s) if s < 1e5 => (s, s - at_least(s)),
+                    let known = match clock {
+                        Some(Guide::Map(map)) => map.soonest(&next).map(|s| (s, real(0.0))),
+                        Some(Guide::Clock(clock)) => clock
+                            .soonest(&next)
+                            .map(|s| (s, s - at_least(s))),
+                        None => None,
+                    };
+                    let (soonest, slack) = match known {
+                        Some((s, slack)) if s < 1e5 => (s, slack),
                         // The clock gave up on it. It may still be useful.
                         Some(_) => (way.soonest(&next) + LOST, LOST),
                         None => (way.soonest(&next), real(0.0)),

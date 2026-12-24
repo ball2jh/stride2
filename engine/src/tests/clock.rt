@@ -2,7 +2,8 @@
 use crate::table::{Checked};
 use crate::real::{real, Real};
 use crate::search::clock::Clock;
-use crate::search::crowd::crowd;
+use crate::search::Guide;
+use crate::search::crowd::{crowd, Size};
 use crate::{Course, SPAWN};
 
 const NEO: &str = "start 0 0 0\nfill 0 0 1 0 0 5\nfill 0 0 10 0 0 13\nfill 0 1 6 0 2 8\ngoal 0 0 9";
@@ -48,7 +49,19 @@ fn a_crowd_finds_its_way_out() {
     let course = Course::parse(&layout).unwrap();
     let mut steps = 0;
     let clock = Clock::new(&course, SPAWN, 200, u64::MAX, &mut steps).unwrap();
-    let route = crowd(&course, SPAWN, &clock, 200, 100, u64::MAX / 2, &mut steps).unwrap();
+    let route = crowd(
+        &course,
+        SPAWN,
+        Guide::Clock(&clock),
+        200,
+        Size {
+            width: 100,
+            cell: [0.3, 0.1],
+        },
+        u64::MAX / 2,
+        &mut steps,
+    )
+    .unwrap();
     let mut player = SPAWN;
     for &input in &route {
         player = course.world.tick(player, input).unwrap();

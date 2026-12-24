@@ -1,0 +1,715 @@
+//! The least time left from any place and speed, worked out from the goal back.
+//!
+//! First list every [`Recipe`]: how one tick can take a player from one stretch
+//! of open space to another, landing, falling, jumping or stopped by a wall.
+//! Each depends only on the blocks nearby.
+//!
+//! Then start with a [`Span`] of everyone at the goal and undo the recipes, one
+//! tick at a time. After `t` rounds each stretch holds a shape around everyone
+//! there who could arrive within `t` ticks. Outside it nobody can, so the time
+//! left is never too high. It leaves out sneaking, and worlds with ladders or
+//! water.
+use super::flood::{Key, Stage};
+use super::way::Way;
+use crate::course::Course;
+use crate::movement::{Input, Player, State, SPAWN};
+use crate::real::{real, whole, Functions, Real};
+use crate::rules::{gravity, HALF};
+use crate::sets::{Explorer, Recipe, Set};
+use crate::span::{Fan, Span, OVERLOOKED};
+use crate::table::{at, Checked, AXES};
+use std::collections::{HashMap, HashSet};
+use std::marker::Unconditional;
+use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
+use std::sync::{Arc, Mutex};
+
+// Cells only keep shapes from growing too long. What matters is that each covers
+// one stretch of open space.
+const SIZE: Real = 4.0;
+// Nobody on stone goes faster after a tick.
+const CAP: Real = 0.395;
+// Steps that undoing one recipe and finding one are worth.
+const UNDO: u64 = 7;
+const FIND: u64 = 15;
+const NONE: u32 = u32::MAX;
+// What a link costs in all, at the least.
+const LINK: u64 = 6;
+
+type Spot = [i32; 2];
+type Rect = [Real; 4];
+
+// A stretch of open space at one height and fall speed.
+#[derive(Drop)]
+struct Node {
+    stage: Stage,
+    rect: Rect,
+    /// Who comes here. Where they go from here, and how.
+    from: Vec<u32>,
+    to: Vec<(u32, u32)>,
+    /// Everyone here who makes it, and in how many ticks. Each holds the last.
+    grown: Vec<(usize, Span)>,
+}
+
+#[derive(Drop)]
+pub(crate) struct Ebb {
+    nodes: Vec<Node>,
+    index: HashMap<(Key, Spot), Vec<u32>>,
+    stages: HashSet<Key>,
+    feels: u16,
+    fan: Fan,
+    /// Nobody outside every shape makes it in this many ticks.
+    ticks: usize,
+    pub(crate) links: usize,
+}
+
+// Do this for every stretch of up to 32 numbers below `count`, sharing the work.
+// Results keep their order.
+fn spread<T: Send + Drop, F: Fn(usize, usize) -> Vec<T> + Sync + Unconditional>(
+    count: usize,
+    threads: usize,
+    work: &F,
+) -> Vec<T> {
+    const SHARE: usize = 32;
+    if threads < 2 || count < 2 * SHARE {
+        return work(0, count);
+    }
+    let next = AtomicUsize::new(0);
+    let found: Mutex<Vec<(usize, Vec<T>)>> = Mutex::new(Vec::new());
+    std::thread::scope(|scope| {
+        for _ in 0..threads.min(count / SHARE + 1) {
+            let (next, found) = (&next, &found);
+            scope.spawn(move || loop {
+                let from = next.fetch_add(SHARE, Relaxed);
+                if from >= count {
+                    break;
+                }
+                let some = work(from, SHARE.min(count - from));
+                found.lock().push((from, some));
+            });
+        }
+    });
+    let mut all = found.into_inner();
+    all.sort_by_key(|(from, _)| *from);
+    all.into_iter().flat_map(|(_, some)| some).collect()
+}
+
+fn across(low: Real, high: Real) -> (i32, i32) {
+    let first = whole::<i32>((low / SIZE).floor());
+    (
+        first,
+        whole::<i32>((high / SIZE).ceil()).minus(1).max(first),
+    )
+}
+
+fn spots(r: Rect) -> Vec<Spot> {
+    let (xs, zs) = (across(r[0], r[1]), across(r[2], r[3]));
+    let mut all = Vec::new();
+    for x in xs.0..=xs.1 {
+        for z in zs.0..=zs.1 {
+            all.push([x, z]);
+        }
+    }
+    all
+}
+
+fn square([x, z]: Spot) -> Rect {
+    let (x, z) = (real(x) * SIZE, real(z) * SIZE);
+    [x, x + SIZE, z, z + SIZE]
+}
+
+// Rectangles that cover the open space of a cell, large ones first.
+fn open(explorer: &Explorer, stage: Stage, spot: Spot) -> Vec<Rect> {
+    let cell = square(spot);
+    let mut set = explorer.start();
+    stage.give(&mut set);
+    set.blur(Arc::new(explorer.fan.room(cell, 0.0)));
+    let mut all: Vec<Rect> = explorer
+        .free(&set, stage.low)
+        .into_iter()
+        .map(|r| [
+            r[0].max(cell[0]),
+            r[1].min(cell[1]),
+            r[2].max(cell[2]),
+            r[3].min(cell[3]),
+        ])
+        .filter(|r| r[0] <= r[1] && r[2] <= r[3])
+        .collect();
+    if all.len() < 2 {
+        return all;
+    }
+    let area = |r: &Rect| (r[1] - r[0]) * (r[3] - r[2]);
+    all.sort_by(|a, b| area(b).order(area(a)));
+    // Every side and the middle between any two tell all places apart.
+    let lines = |k: usize| {
+        let mut lines: Vec<Real> = all
+            .iter()
+            .flat_map(|r| [r[at(k)], r[at(k.plus(1))]])
+            .collect();
+        lines.sort_by(|a, b| a.order(*b));
+        lines.dedup();
+        let middles: Vec<Real> = lines
+            .iter()
+            .zip(lines.iter().skip(1))
+            .map(|(a, b)| (*a + *b) / 2.0)
+            .collect();
+        lines.extend(middles);
+        lines
+    };
+    let zs = lines(2);
+    let mut left: Vec<[Real; 2]> = lines(0)
+        .into_iter()
+        .flat_map(|x| zs.iter().map(move |z| [x, *z]))
+        .collect();
+    all.retain(|r| {
+        let before = left.len();
+        left.retain(|p| p[0] < r[0] || p[0] > r[1] || p[1] < r[2] || p[1] > r[3]);
+        left.len() < before
+    });
+    all
+}
+
+// One way on from a node: how, to which height, and where they may end up.
+#[derive(Drop)]
+struct Move {
+    recipe: Recipe,
+    stage: Stage,
+    reach: Rect,
+}
+
+fn moves(explorer: &mut Explorer, node: &Node) -> Vec<Move> {
+    let mut set = explorer.start();
+    node.stage.give(&mut set);
+    set.blur(Arc::new(explorer.fan.room(node.rect, CAP)));
+    let mut all = Vec::new();
+    for jump in [true, false] {
+        if jump && !set.grounded {
+            continue;
+        }
+        for next in explorer.drift(&set, jump, false) {
+            let (Some(recipe), Some(span)) = (next.recipe(explorer), next.span()) else {
+                continue;
+            };
+            let [x, z] = AXES;
+            all.push(Move {
+                recipe,
+                stage: Stage::of(&next),
+                reach: [span.low(x), span.high(x), span.low(z), span.high(z)],
+            });
+        }
+    }
+    all
+}
+
+// The cells to look at. Nobody passes one on a short enough trip if even the
+// straight way there and on to the goal takes too long.
+#[derive(Drop)]
+struct Trip {
+    way: Way,
+    from: State,
+    last: Option<usize>,
+}
+
+impl Trip {
+    fn passes(&self, spot: Spot) -> bool {
+        let Some(last) = self.last else {
+            return true;
+        };
+        let cell = square(spot);
+        let off = |low: Real, high: Real, p: Real| (low - p).max(p - high).max(0.0);
+        let p = self.from;
+        let distance = off(cell[0], cell[1], p.x).hypot(off(cell[2], cell[3], p.z));
+        let there = self.way.dash(distance, p.vx.hypot(p.vz));
+        there + self.way.boxed(cell, CAP) <= real(last)
+    }
+}
+
+impl Ebb {
+    /// Work back until every trip of up to `last` ticks from this player is
+    /// covered, or without one, until somewhat past the player's own time. None
+    /// if it takes more than `room` steps.
+    pub(crate) fn new(
+        course: &Course,
+        from: Player,
+        last: Option<usize>,
+        room: u64,
+        threads: usize,
+        steps: &mut u64,
+    ) -> Option<Self> {
+        let trip = Trip {
+            way: Way::new(course, from.motion.y),
+            from: from.motion,
+            last,
+        };
+        let mut ebb = Self {
+            nodes: Vec::new(),
+            index: HashMap::new(),
+            stages: HashSet::new(),
+            feels: u16::try_from(course.world.feels.len()).unwrap_or(1),
+            fan: Fan::new(),
+            ticks: 0,
+            links: 0,
+        };
+        let recipes = ebb.list(course, from, &trip, room, threads, steps)?;
+        ebb.links = ebb.nodes.iter().map(|n| n.to.len()).sum();
+        *steps = (*steps).plus((recipes.len() as u64).times(FIND));
+        // Each link is undone again and again as more players turn up.
+        if (ebb.links as u64).times(LINK) > room {
+            return None;
+        }
+        let caps = ebb.fastest(from, &recipes);
+        let mut grew = ebb.arrive(course, &caps);
+        let listed = (recipes.len() as u64).times(FIND);
+        let mut spent = listed;
+        let mut stop = last;
+        loop {
+            if grew.is_empty() || stop.is_some_and(|stop| ebb.ticks >= stop) {
+                return Some(ebb);
+            }
+            let undone;
+            (grew, undone) = ebb.undo(&recipes, &caps, grew, threads);
+            let cost = undone.times(UNDO);
+            spent = spent.plus(cost);
+            *steps = (*steps).plus(cost);
+            // Ticks far from the goal cost about as much as those near it.
+            let waves = real(spent.saturating_sub(listed)) / real(ebb.ticks);
+            let hopeless = last.is_some_and(|last| {
+                real(listed) + waves * real(last) > real(room) * 2.5
+            });
+            if spent > room || (spent > room / 4 && hopeless) {
+                return None;
+            }
+            if stop.is_none()
+                && ebb
+                    .player(from.motion)
+                    .is_some_and(|left| left <= real(ebb.ticks))
+            {
+                stop = Some(ebb.ticks.plus(ebb.ticks / 4).plus(10));
+            }
+        }
+    }
+
+    // Every stretch a player may come to, and all the ways between them.
+    fn list(
+        &mut self,
+        course: &Course,
+        from: Player,
+        trip: &Trip,
+        room: u64,
+        threads: usize,
+        steps: &mut u64,
+    ) -> Option<Vec<Recipe>> {
+        let explorer = || {
+            let mut explorer = Explorer::new(&course.world, from, 4);
+            explorer.bare = true;
+            explorer
+        };
+        let mut recipes: Vec<Recipe> = Vec::new();
+        // From which node, how, and to where.
+        let mut links: Vec<(u32, u32, Key, Rect)> = Vec::new();
+        let mut asked: HashSet<(Key, Spot)> = HashSet::new();
+        let mut wanted: Vec<(Stage, Spot)> = Vec::new();
+        // Anyone may stand anywhere there is a floor.
+        for stand in &course.stands {
+            let [a, b, c, d] = stand.rect;
+            let stage = Stage {
+                y: stand.top,
+                vy: gravity(0.0),
+                grounded: true,
+                feel: stand.feel,
+                low: false,
+            };
+            for spot in spots([a - HALF, b + HALF, c - HALF, d + HALF]) {
+                if trip.passes(spot) && asked.insert((stage.key(), spot)) {
+                    wanted.push((stage, spot));
+                }
+            }
+        }
+        let start = Stage::of(&explorer().start());
+        for spot in spots([from.motion.x, from.motion.x, from.motion.z, from.motion.z]) {
+            if asked.insert((start.key(), spot)) {
+                wanted.push((start, spot));
+            }
+        }
+        while !wanted.is_empty() {
+            let rects = spread(
+                wanted.len(),
+                threads,
+                &|from, count| {
+                    let explorer = explorer();
+                    let mut known: HashMap<(i64, bool, Spot), Vec<Rect>> = HashMap::new();
+                    wanted
+                        .iter()
+                        .skip(from)
+                        .take(count)
+                        .map(|&(stage, spot)| {
+                            known
+                                .entry((stage.key().0, stage.low, spot))
+                                .or_insert_with(|| open(&explorer, stage, spot))
+                                .clone()
+                        })
+                        .collect()
+                },
+            );
+            let first = self.nodes.len();
+            for ((stage, spot), rects) in wanted.drain(..).zip(rects) {
+                let mut all = Vec::new();
+                for rect in rects {
+                    all.push(u32::try_from(self.nodes.len()).ok()?);
+                    self.nodes.push(Node {
+                        stage,
+                        rect,
+                        from: Vec::new(),
+                        to: Vec::new(),
+                        grown: Vec::new(),
+                    });
+                }
+                self.stages.insert(stage.key());
+                self.index.insert((stage.key(), spot), all);
+            }
+            let found = spread(
+                self.nodes.len().minus(first),
+                threads,
+                &|from, count| {
+                    let mut explorer = explorer();
+                    self.nodes
+                        .iter()
+                        .skip(first.plus(from))
+                        .take(count)
+                        .map(|node| moves(&mut explorer, node))
+                        .collect()
+                },
+            );
+            for m in found.iter().flatten() {
+                for spot in spots(m.reach) {
+                    if trip.passes(spot) && asked.insert((m.stage.key(), spot)) {
+                        wanted.push((m.stage, spot));
+                    }
+                }
+            }
+            for (i, all) in found.into_iter().enumerate() {
+                let from = u32::try_from(first.plus(i)).ok()?;
+                for m in all {
+                    links.push((
+                        from,
+                        u32::try_from(recipes.len()).ok()?,
+                        m.stage.key(),
+                        m.reach,
+                    ));
+                    recipes.push(m.recipe);
+                }
+            }
+            // Give up early, while it is cheap.
+            if (recipes.len() as u64).times(FIND) > room {
+                *steps = (*steps).plus((recipes.len() as u64).times(FIND));
+                return None;
+            }
+        }
+        const HAIR: Real = 1e-6;
+        for (from, number, key, reach) in links {
+            for spot in spots(reach) {
+                for &to in self.index.get(&(key, spot)).into_iter().flatten() {
+                    let node = &mut self.nodes[at(to as usize)];
+                    let r = node.rect;
+                    let meets = r[0] <= reach[1] + HAIR
+                        && r[1] >= reach[0] - HAIR
+                        && r[2] <= reach[3] + HAIR
+                        && r[3] >= reach[2] - HAIR;
+                    // Touching is not standing, so this has to fit exactly.
+                    if !meets || !recipes[at(number as usize)].fits(r) {
+                        continue;
+                    }
+                    if node.from.last() != Some(&from) {
+                        node.from.push(from);
+                    }
+                    self.nodes[at(from as usize)].to.push((to, number));
+                }
+            }
+        }
+        Some(recipes)
+    }
+
+    // The fastest anyone goes at each height and fall speed. Someone about to
+    // land has been slowing down for long.
+    fn fastest(&self, from: Player, recipes: &[Recipe]) -> Vec<Real> {
+        let mut number: HashMap<Key, usize> = HashMap::new();
+        for node in &self.nodes {
+            let fresh = number.len();
+            number.entry(node.stage.key()).or_insert(fresh);
+        }
+        let of = |node: &Node| number.get(&node.stage.key()).copied().unwrap_or(0);
+        // The strongest push for each pair of stages and drag.
+        let mut ways: HashMap<(usize, usize, u64), (Real, Real)> = HashMap::new();
+        for node in &self.nodes {
+            for &(to, recipe) in &node.to {
+                let r = &recipes[at(recipe as usize)];
+                let way = ways
+                    .entry((of(node), of(&self.nodes[at(to as usize)]), r.drag.to_bits()))
+                    .or_insert((r.push, r.drag));
+                way.0 = way.0.max(r.push);
+            }
+        }
+        let p = from.motion;
+        let mut caps = vec![real(0.004); number.len()];
+        for (key, &n) in &number {
+            if key.2 == p.grounded && (key.0 == whole::<i64>((p.y * 1e5).round())) {
+                caps[at(n)] = caps[at(n)].max(p.vx.hypot(p.vz));
+            }
+        }
+        for _ in 0..400 {
+            let mut moved = false;
+            for (&(a, b, _), &(push, drag)) in &ways {
+                let speed = drag * (caps[at(a)] + push) + 1e-6;
+                if speed > caps[at(b)] + 1e-7 {
+                    caps[at(b)] = speed;
+                    moved = true;
+                }
+            }
+            if !moved {
+                break;
+            }
+        }
+        self.nodes.iter().map(|node| caps[at(of(node))]).collect()
+    }
+
+    // Everyone at the goal. Returns the nodes that have some.
+    fn arrive(&mut self, course: &Course, caps: &[Real]) -> Vec<u32> {
+        let mut found = Vec::new();
+        for (i, (node, &cap)) in self.nodes.iter_mut().zip(caps).enumerate() {
+            if !node.stage.grounded || node.stage.y != course.summit {
+                continue;
+            }
+            let mut all: Option<Span> = None;
+            for pad in &course.pads {
+                let hair = OVERLOOKED * 0.01;
+                let r = [
+                    node.rect[0].max(pad[0] - HALF + hair),
+                    node.rect[1].min(pad[1] + HALF - hair),
+                    node.rect[2].max(pad[2] - HALF + hair),
+                    node.rect[3].min(pad[3] + HALF - hair),
+                ];
+                if r[0] > r[1] || r[2] > r[3] {
+                    continue;
+                }
+                let some = self.fan.room(r, cap);
+                match &mut all {
+                    Some(all) => all.wrap(&some),
+                    None => all = Some(some),
+                }
+            }
+            if let Some(all) = all {
+                node.grown.push((0, all));
+                found.extend(u32::try_from(i).ok());
+            }
+        }
+        found
+    }
+
+    // One more tick. Takes the nodes that grew last and returns those that grow
+    // now, with the number of recipes undone.
+    fn undo(
+        &mut self,
+        recipes: &[Recipe],
+        caps: &[Real],
+        grew: Vec<u32>,
+        threads: usize,
+    ) -> (Vec<u32>, u64) {
+        self.ticks = self.ticks.plus(1);
+        // Those who grew, by node. A wall takes no speed from whoever it barely
+        // stops, so shapes are a hair larger here.
+        let mut fresh: Vec<u32> = vec![NONE; self.nodes.len()];
+        let mut shapes: Vec<Span> = Vec::new();
+        let mut asked: Vec<u32> = Vec::new();
+        for &n in &grew {
+            if let Some((_, span)) = self.nodes[at(n as usize)].grown.last() {
+                let mut span = *span;
+                span.swell(OVERLOOKED);
+                fresh[at(n as usize)] = u32::try_from(shapes.len()).unwrap_or(NONE);
+                shapes.push(span);
+            }
+            asked.extend_from_slice(&self.nodes[at(n as usize)].from);
+        }
+        asked.sort_unstable();
+        asked.dedup();
+        let found = spread(
+            asked.len(),
+            threads,
+            &|from, count| {
+                asked
+                    .iter()
+                    .skip(from)
+                    .take(count)
+                    .map(|&n| self.grow(n as usize, recipes, caps, &fresh, &shapes))
+                    .collect()
+            },
+        );
+        let mut next = Vec::new();
+        let mut undone = 0;
+        for (n, (span, count)) in asked.into_iter().zip(found) {
+            undone = undone.plus(count);
+            if let Some(span) = span {
+                self.nodes[at(n as usize)].grown.push((self.ticks, span));
+                next.push(n);
+            }
+        }
+        (next, undone)
+    }
+
+    // Everyone at a node who can now make it, if there are more than before.
+    fn grow(
+        &self,
+        n: usize,
+        recipes: &[Recipe],
+        caps: &[Real],
+        fresh: &[u32],
+        shapes: &[Span],
+    ) -> (Option<Span>, u64) {
+        let node = &self.nodes[at(n)];
+        let cap = caps[at(n)];
+        let mut all = node.grown.last().map(|(_, span)| *span);
+        let (mut more, mut undone) = (false, 0);
+        for &(to, recipe) in &node.to {
+            let Some(there) = shapes.get(fresh[at(to as usize)] as usize) else {
+                continue;
+            };
+            let recipe = &recipes[at(recipe as usize)];
+            if !recipe.may(there, node.rect, cap) {
+                continue;
+            }
+            // Stopped in a corner, a player has one place and no speed. Once that
+            // was good enough it adds nobody more.
+            if recipe.stops.len() == 2 {
+                let before = self.nodes[at(to as usize)].grown.iter().rev().nth(1);
+                if before.is_some_and(|(_, old)| recipe.done(&self.fan, old)) {
+                    continue;
+                }
+            }
+            undone = undone.plus(1);
+            let Some(mut here) = recipe.undo(&self.fan, there, node.rect, cap, all.as_ref()) else {
+                continue;
+            };
+            match &mut all {
+                Some(all) if here.inside(all, 0.0) => continue,
+                Some(all) => {
+                    here.pad(OVERLOOKED);
+                    all.wrap(&here);
+                }
+                None => all = Some(here),
+            }
+            more = true;
+        }
+        (all.filter(|_| more), undone)
+    }
+
+    /// The least time left for a player in this state, with a guess at the part
+    /// of a tick. None if the map does not know such a state.
+    pub(crate) fn player(&self, p: State) -> Option<Real> {
+        let fine = |x: Real| whole::<i64>((x * 1e5).round());
+        let here = self.fan.point([p.x, p.z], [p.vx, p.vz]);
+        let mut most: Option<Real> = None;
+        for feel in 0..if p.grounded { self.feels } else { 1 } {
+            let key = (fine(p.y), fine(p.vy), p.grounded, feel, false);
+            if !self.stages.contains(&key) {
+                continue;
+            }
+            // On a seam either floor may be the one that counts.
+            let left = self.left(
+                key,
+                [p.x, p.x, p.z, p.z],
+                |span| here.inside(span, 1e-6),
+                |now, last| {
+                    let (out, room) = (here.beyond(last), here.within_by(now));
+                    out / (out + room + 1e-9)
+                },
+            );
+            most = Some(most.map_or(left, |m: Real| m.min(left)));
+        }
+        most
+    }
+
+    /// The least time left for anyone in a set. None if the map does not know
+    /// such a height and fall speed.
+    pub(crate) fn soonest(&self, set: &Set) -> Option<Real> {
+        let key = Stage::of(set).key();
+        if !self.stages.contains(&key) {
+            return None;
+        }
+        let [x, z] = AXES;
+        let hull = self.fan.hull(&set.far);
+        let r = [set.low(x), set.high(x), set.low(z), set.high(z)];
+        Some(self.left(
+            key,
+            r,
+            |span| !hull.apart(span),
+            |_, last| hull.gap(last) / 0.3,
+        ))
+    }
+
+    // The soonest shape that fits, over the stretches this rectangle meets. A
+    // smaller part of a tick means closer to the one before.
+    fn left<
+        A: Fn(&Span) -> bool + Drop + Unconditional,
+        B: Fn(&Span, &Span) -> Real + Drop + Unconditional,
+    >(&self, key: Key, r: Rect, fits: A, part: B) -> Real {
+        let mut least = real(self.ticks.plus(1));
+        for spot in spots(r) {
+            for &n in self.index.get(&(key, spot)).into_iter().flatten() {
+                let node = &self.nodes[at(n as usize)];
+                const HAIR: Real = 1e-6;
+                if r[1] < node.rect[0] - HAIR
+                    || r[0] > node.rect[1] + HAIR
+                    || r[3] < node.rect[2] - HAIR
+                    || r[2] > node.rect[3] + HAIR
+                {
+                    continue;
+                }
+                let k = node.grown.partition_point(|(_, span)| !fits(span));
+                let Some((t, now)) = node.grown.get(k) else {
+                    continue;
+                };
+                let part = match k.checked_sub(1).and_then(|k| node.grown.get(k)) {
+                    Some((_, last)) => part(now, last).max(0.0).min(1.0),
+                    None => real(1.0),
+                };
+                least = least.min((real(*t) - 1.0 + part).max(0.0));
+            }
+        }
+        least
+    }
+}
+
+/// What a map says of a route.
+#[derive(Drop)]
+pub struct Reading {
+    /// Stretches of open space, and steps to make the map.
+    pub nodes: usize,
+    pub links: usize,
+    pub steps: u64,
+    /// The least time left before each tick.
+    pub left: Vec<Option<Real>>,
+}
+
+impl Course {
+    /// Make a map for trips of up to `last` ticks and hold it against a route.
+    pub fn chart(
+        &self,
+        route: &[Input],
+        last: Option<usize>,
+        room: u64,
+        threads: usize,
+    ) -> Option<Reading> {
+        let mut steps = 0;
+        let ebb = Ebb::new(self, SPAWN, last, room, threads, &mut steps)?;
+        let mut player = SPAWN;
+        let mut left = Vec::new();
+        for &input in route {
+            left.push(ebb.player(player.motion));
+            player = self.world.tick(player, input)?;
+        }
+        Some(Reading {
+            nodes: ebb.nodes.len(),
+            links: ebb.links,
+            steps,
+            left,
+        })
+    }
+}

@@ -4,7 +4,7 @@
 //! that arrives is a real route.
 use crate::table::{at, Checked};
 use crate::real::{real, single, whole, Functions, Real};
-use super::clock::Clock;
+use super::Guide;
 use crate::course::Course;
 use crate::movement::{Input, Keys, Player};
 use crate::rules::resets;
@@ -18,22 +18,30 @@ struct Member {
     last: usize,
 }
 
+/// How many players move on each tick, and how far apart in place and speed they
+/// have to be to count as two. Spreading out matters more than numbers.
+#[derive(Clone, Copy)]
+pub(crate) struct Size {
+    pub width: usize,
+    pub cell: [Real; 2],
+}
+
 const NONE: usize = usize::MAX;
 
 // Players this alike are one choice, and the one with less time left stays.
-fn alike(player: Player) -> [i32; 6] {
+fn alike(player: Player, cell: [Real; 2]) -> [i32; 6] {
     let p = player.motion;
     let fast = if resets(p.vx, p.vz) {
         [0, 0]
     } else {
         [
-            whole::<i32>((p.vx / 0.03).round()),
-            whole::<i32>((p.vz / 0.03).round()),
+            whole::<i32>((p.vx / cell[1]).round()),
+            whole::<i32>((p.vz / cell[1]).round()),
         ]
     };
     [
-        whole::<i32>((p.x / 0.1).round()),
-        whole::<i32>((p.z / 0.1).round()),
+        whole::<i32>((p.x / cell[0]).round()),
+        whole::<i32>((p.z / cell[0]).round()),
         fast[0],
         fast[1],
         whole::<i32>((p.y * 64.0).round()),
@@ -45,9 +53,9 @@ fn alike(player: Player) -> [i32; 6] {
 pub(crate) fn crowd(
     course: &Course,
     from: Player,
-    clock: &Clock,
+    clock: Guide,
     ceiling: usize,
-    width: usize,
+    size: Size,
     limit: u64,
     steps: &mut u64,
 ) -> Option<Vec<Input>> {
@@ -60,48 +68,55 @@ pub(crate) fn crowd(
             let ground = m.player.motion.grounded;
             // Turn the fan a little every tick so that it covers all directions.
             let lean = real(0.382) * real(tick);
-            for k in 0..TURNS * if ground { 3 } else { 1 } {
-                let jump = ground && k >= TURNS;
+            for jump in [true, false] {
+                if jump && !ground {
+                    continue;
+                }
                 let count = if jump { 2 * TURNS } else { TURNS };
-                let turn = real(360.0) * (real(k % count) + lean) / real(count);
-                let input = Input {
-                    pitch: 0.0,
-                    yaw: single(turn.rem_euclid(360.0) - 180.0),
-                    keys: Keys {
-                        sneak: false,
-                        ahead: 1,
-                        strafe: !jump as i8,
-                        sprint: true,
-                        jump,
-                    },
-                };
-                let Some(player) = course.world.tick(m.player, input) else {
-                    continue;
-                };
-                *steps = (*steps).plus(2);
-                if course.reached(player) {
-                    let mut word = vec![input];
-                    let mut last = m.last;
-                    while last != NONE {
-                        word.push(trail[at(last)].1);
-                        last = trail[at(last)].0;
+                let apart = real(360.0) / real(count);
+                for k in 0..count {
+                    let turn = apart * (real(k) + lean);
+                    let input = Input {
+                        pitch: 0.0,
+                        yaw: single(turn.rem_euclid(360.0) - 180.0),
+                        keys: Keys {
+                            sneak: false,
+                            ahead: 1,
+                            strafe: !jump as i8,
+                            sprint: true,
+                            jump,
+                        },
+                    };
+                    let Some(player) = course.world.tick(m.player, input) else {
+                        continue;
+                    };
+                    *steps = (*steps).plus(4);
+                    if course.reached(player) {
+                        let mut word = vec![input];
+                        let mut last = m.last;
+                        while last != NONE {
+                            word.push(trail[at(last)].1);
+                            last = trail[at(last)].0;
+                        }
+                        word.reverse();
+                        return Some(word);
                     }
-                    word.reverse();
-                    return Some(word);
-                }
-                let p = player.motion;
-                if p.y < real(course.world.bottom) {
-                    continue;
-                }
-                let left = match clock.player(p) {
-                    Some(left) if real(tick) + left < real(ceiling.plus(3)) => left,
-                    _ => continue,
-                };
-                let entry = next
-                    .entry(alike(player))
-                    .or_insert((left, player, m.last, input));
-                if left < entry.0 {
-                    *entry = (left, player, m.last, input);
+                    let p = player.motion;
+                    if p.y < real(course.world.bottom) {
+                        continue;
+                    }
+                    let Some(left) = clock.player(p) else {
+                        continue;
+                    };
+                    if real(tick) + left >= real(ceiling.plus(3)) {
+                        continue;
+                    }
+                    let entry = next
+                        .entry(alike(player, size.cell))
+                        .or_insert((left, player, m.last, input));
+                    if left < entry.0 {
+                        *entry = (left, player, m.last, input);
+                    }
                 }
             }
         }
@@ -120,7 +135,7 @@ pub(crate) fn crowd(
         // Spread out. The best spot may turn out to be a jump that just misses.
         let mut shares: HashMap<[i32; 3], usize> = HashMap::new();
         for (_, player, last, input) in order {
-            if members.len() == width {
+            if members.len() == size.width {
                 break;
             }
             let p = player.motion;
@@ -131,7 +146,7 @@ pub(crate) fn crowd(
                     whole::<i32>(p.z.floor()),
                 ])
                 .or_insert(0);
-            if *share >= (width / 4).max(1) {
+            if *share >= (size.width / 4).max(1) {
                 continue;
             }
             *share += 1;

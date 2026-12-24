@@ -6,7 +6,7 @@
 use crate::table::{at, Checked};
 use crate::real::{real, whole, Real};
 use crate::course::Course;
-use crate::movement::{Input, Player};
+use crate::movement::{Input, Player, State};
 use crate::rules::{gravity, CROUCH, HEIGHT};
 use crate::world::Cell;
 use std::collections::{BTreeMap, HashMap};
@@ -18,11 +18,14 @@ mod plan;
 mod refine;
 mod relay;
 pub(crate) mod flood;
+pub(crate) mod ebb;
 pub(crate) mod terrain;
 mod way;
 
 use aim::Aim;
 use clock::Clock;
+use crowd::Size;
+use ebb::Ebb;
 use terrain::Terrain;
 use std::marker::Unconditional;
 
@@ -266,8 +269,32 @@ impl<'a> Frontier<'a> {
 const QUICK: u64 = 100_000;
 // From here on it pays to work out the time left everywhere.
 const AMPLE: u64 = 6_000_000;
-// Sizes of the crowds that follow the clock.
-const CROWDS: [usize; 2] = [100, 400];
+// What tells the time left. The map is never too late but only knows worlds
+// without ladders and water. The clock knows all, and can be wrong.
+#[derive(Clone, Copy)]
+pub(crate) enum Guide<'a> {
+    Map(&'a Ebb),
+    Clock(&'a Clock),
+}
+
+impl<'a> Guide<'a> {
+    fn player(self, p: State) -> Option<Real> {
+        match self {
+            Guide::Map(map) => map.player(p),
+            Guide::Clock(clock) => clock.player(p),
+        }
+    }
+}
+
+// Crowds that follow the guide: the share of what is left for each, and how far
+// apart its players are. The first finds a way, the others a fast one.
+const CROWDS: [(Real, [Real; 2]); 3] = [
+    (0.08, [0.5, 0.1]),
+    (0.15, [0.2, 0.06]),
+    (0.25, [0.2, 0.06]),
+];
+// Steps for one player to try a tick in every direction, on average.
+const TURN: usize = 90;
 
 // Long routes are shortened in stretches of about this many ticks, starting
 // with this many steps for each tick of the route.
@@ -402,11 +429,33 @@ impl Course {
             return;
         }
         let room = plan.after(limit, 0.5).minus(plan.steps);
-        let clock = Clock::new(self, from, ceiling.plus(4), room, &mut plan.steps);
-        if let Some(clock) = &clock {
-            for width in CROWDS {
-                let room = limit.saturating_sub(plan.steps) / 3;
-                let found = crowd::crowd(self, from, clock, ceiling, width, room, &mut plan.steps);
+        let (mut map, mut clock) = (None, None);
+        if self.floods() {
+            // Only what could still beat the best route matters.
+            let last = plan.best.as_ref().map(|r| r.len().minus(1));
+            map = Ebb::new(self, from, last, room, 1, &mut plan.steps);
+        }
+        if map.is_none() {
+            let room = plan.after(limit, 0.5).minus(plan.steps);
+            clock = Clock::new(self, from, ceiling.plus(4), room, &mut plan.steps);
+        }
+        let guide = match (&map, &clock) {
+            (Some(map), _) => Some(Guide::Map(map)),
+            (_, Some(clock)) => Some(Guide::Clock(clock)),
+            _ => None,
+        };
+        if let Some(guide) = guide {
+            for (share, cell) in CROWDS {
+                let room = plan.after(limit, share).minus(plan.steps);
+                // Without a route the length is anyone's guess.
+                let ticks = ceiling.min(600).times(TURN).max(1);
+                let width = usize::try_from(room).unwrap_or(0) / ticks;
+                let size = Size {
+                    width: width.max(30).min(4000),
+                    cell,
+                };
+                let room = room.times(2);
+                let found = crowd::crowd(self, from, guide, ceiling, size, room, &mut plan.steps);
                 if let Some(word) = found {
                     ceiling = word.len();
                     publish(plan.steps, &word);
@@ -416,8 +465,8 @@ impl Course {
             self.sets(
                 from,
                 &mut ceiling,
-                plan.after(limit, 0.7),
-                Some(clock),
+                plan.after(limit, if map.is_some() { 0.85 } else { 0.7 }),
+                Some(guide),
                 false,
                 plan,
                 publish,
@@ -438,7 +487,7 @@ impl Course {
             }
         }
         if plan.best.is_some() {
-            let share = plan.after(limit, 0.4);
+            let share = plan.after(limit, if map.is_some() { 0.8 } else { 0.4 });
             self.guess(from, &mut ceiling, share, &SNEAKING, plan, publish);
             if self.low() {
                 let share = plan.after(limit, 0.5);
@@ -471,7 +520,7 @@ impl Course {
         from: Player,
         ceiling: &mut usize,
         stop: u64,
-        clock: Option<&Clock>,
+        clock: Option<Guide>,
         ducks: bool,
         plan: &mut Route,
         publish: &mut F,

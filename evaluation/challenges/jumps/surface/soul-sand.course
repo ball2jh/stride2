@@ -1,6 +1,6 @@
 # Surface: soul sand
 # Straight on through soul sand, or around it on stone.
-# best 60 war53.595,war62.19,war48.285,war79.38,war65.475,wrj14.535,war82.665,war68.76,war54.855,war63.45,war72.045,war58.14,war66.735,war30.33,war16.425,war115.02,war56.115,war87.21,war95.805,war81.9,war67.995,war99.09,war85.185,war93.78,war102.375,war65.97,war74.565,war60.66,war46.755,war32.85,war63.945,war50.04,wrj-4.4325,war22.23,war53.325,war39.42,war70.515,war34.11,war-2.295,war-16.2,war14.895,war45.99,war32.085,war40.68,war26.775,war57.87,war43.965,war52.56,war61.155,war24.75,war33.345,war41.94,war5.535,war-8.37,war0.225,war-13.68,war-27.585,war-18.99,war-10.395,war-24.3
+# best 51 war8.595,war-5.31,war-19.215,war11.88,war-2.025,war-15.93,war-7.335,war1.26,war9.855,war-4.05,war4.545,war-9.36,war44.235,war30.33,wrj-3.0375,war47.52,war56.115,war42.21,war50.805,war36.9,war45.495,war54.09,war40.185,war48.78,war34.875,war43.47,wrj3.5325,war60.66,war69.255,war55.35,war63.945,war50.04,war58.635,war44.73,war53.325,war39.42,war25.515,war101.61,war65.205,war28.8,war37.395,war90.99,war77.085,war85.68,war94.275,war102.87,war88.965,war97.56,war83.655,war114.75,war10.845
 start 0 0 0
 goal 0 0 14
 shape soul_sand 0,2,4,6,8,10,12,14,16 0,0,0,16,14,16 pace=0.4 sides=neswd

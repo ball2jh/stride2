@@ -33,6 +33,7 @@ use std::sync::{Arc, Mutex};
 struct Size {
     air: Real,
     ground: Real,
+    pace: Real,
 }
 
 // From rough to fine.
@@ -40,18 +41,22 @@ const SIZES: [Size; 4] = [
     Size {
         air: 4.0,
         ground: 4.0,
+        pace: PACE,
     },
     Size {
         air: 1.0,
         ground: 0.5,
+        pace: PACE,
     },
     Size {
         air: 0.25,
         ground: 0.125,
+        pace: PACE,
     },
     Size {
         air: 0.125,
         ground: 0.0625,
+        pace: PACE,
     },
 ];
 
@@ -63,21 +68,32 @@ const ROOM: Real = 1e-5;
 
 /// All a set has besides its shape.
 #[derive(Clone, Copy)]
-struct Stage {
-    y: Real,
-    vy: Real,
-    grounded: bool,
-    feel: u16,
-    low: bool,
+pub(super) struct Stage {
+    pub y: Real,
+    pub vy: Real,
+    pub grounded: bool,
+    pub feel: u16,
+    pub low: bool,
 }
 
 // Stages that match but for rounding.
-type Key = (i64, i64, bool, u16, bool);
+pub(super) type Key = (i64, i64, bool, u16, bool);
 // Column and row of the place and the speed.
 type Spot = [i32; 4];
 
 impl Stage {
-    fn of(set: &Set) -> Self {
+    /// Give a set this height, fall speed and the rest.
+    pub(super) fn give(self, set: &mut Set) {
+        (set.y, set.vy, set.grounded, set.feel, set.low) = (
+            self.y,
+            self.vy,
+            self.grounded,
+            self.feel,
+            self.low,
+        );
+    }
+
+    pub(super) fn of(set: &Set) -> Self {
         Self {
             y: set.y,
             vy: set.vy,
@@ -87,7 +103,7 @@ impl Stage {
         }
     }
 
-    fn key(&self) -> Key {
+    pub(super) fn key(&self) -> Key {
         let fine = |x: Real| whole::<i64>((x * 1e5).round());
         (
             fine(self.y),
@@ -112,9 +128,9 @@ fn across(low: Real, high: Real, size: Real) -> (i32, i32) {
     )
 }
 
-fn cover(span: &Span, size: Real) -> [(i32, i32); 4] {
+fn cover(span: &Span, size: Real, pace: Real) -> [(i32, i32); 4] {
     let [x, z] = AXES;
-    let pace = |a| across(-span.pace(a, -1.0), span.pace(a, 1.0), PACE);
+    let pace = |a| across(-span.pace(a, -1.0), span.pace(a, 1.0), pace);
     [
         across(span.low(x), span.high(x), size),
         across(span.low(z), span.high(z), size),
@@ -353,7 +369,7 @@ impl<'a> Task<'a> {
         let size = stage.cell(self.size);
         let spare = self.limit.map_or(NEVER, |limit| limit.saturating_sub(t));
         let goes = set.grounded && set.y == self.course.summit;
-        let [x, z, vx, vz] = cover(whole, size);
+        let [x, z, vx, vz] = cover(whole, size, self.size.pace);
         let alone = x.0 == x.1 && z.0 == z.1;
         let mut places = Vec::new();
         for [x, z] in pairs(x, z) {
@@ -372,8 +388,8 @@ impl<'a> Task<'a> {
         for [vx, vz] in pairs(vx, vz) {
             let mut slow = **whole;
             for (axis, c) in [(Axis::X, vx), (Axis::Z, vz)] {
-                slow.slower(axis, 1.0, (real(c) + 1.0) * PACE);
-                slow.slower(axis, -1.0, -real(c) * PACE);
+                slow.slower(axis, 1.0, (real(c) + 1.0) * self.size.pace);
+                slow.slower(axis, -1.0, -real(c) * self.size.pace);
             }
             if !explorer.fan.trim(&mut slow, false, true) {
                 continue;
@@ -414,7 +430,7 @@ impl<'a> Task<'a> {
                 }
                 let lost = |g: &Map| !g.hopes(
                     &stage,
-                    cover(&span, stage.cell(g.size)),
+                    cover(&span, stage.cell(g.size), g.size.pace),
                     Some(&span),
                     spare,
                 );
@@ -589,6 +605,7 @@ impl Course {
         let size = Size {
             air: 1e3,
             ground: 1e3,
+            pace: PACE,
         };
         let task = Task {
             course: self,

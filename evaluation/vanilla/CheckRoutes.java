@@ -28,7 +28,8 @@ final class CheckRoutes {
             for (String line : Files.readAllLines(file)) {
                 if (line.startsWith("# best ") && !line.equals("# best unknown")) route = line.split(" ")[3];
                 String text = line.split("#", 2)[0].trim();
-                if (text.isEmpty()) continue;
+                // Blocks that change later have no recorded route to replay.
+                if (text.isEmpty() || text.startsWith("later ")) continue;
                 String[] parts = text.split("\\s+");
                 if (parts[0].equals("shape")) {
                     var state = Geometry.parse(parts[1]);

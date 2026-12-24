@@ -29,10 +29,13 @@ fn run() -> Result<(), &'static str> {
     let course = Course::parse(&text)?;
     let (mut ticks, mut moves, mut threads) = (None, 1000000usize, 8usize);
     let (mut players, mut seed, mut without) = (0u64, 0u64, 0u32);
+    let mut map = false;
+    let whole = |x: motion::Real| motion::whole::<i64>(x);
     while let Some(name) = words.next() {
         let value: u64 = words.next().and_then(|w| w.parse().ok()).ok_or(USAGE)?;
         let count = usize::try_from(value).unwrap_or(usize::MAX);
         match name {
+            "--map" => map = value > 0,
             "--ticks" => ticks = Some(count),
             "--moves" => moves = count,
             "--threads" => threads = count.min(256),
@@ -45,6 +48,29 @@ fn run() -> Result<(), &'static str> {
     let best = record(&text)?;
     if !course.floods() {
         println!("declined");
+        return Ok(());
+    }
+    if map {
+        let begun = std::time::Instant::now();
+        let Some(r) = course.chart(&best, Some(best.len()), u64::MAX / 2, threads) else {
+            return Err("No map.");
+        };
+        let took = begun.elapsed();
+        let (mut over, mut lost, mut share, mut first) = (0usize, 0usize, real(0.0), real(0.0));
+        for (t, said) in r.left.iter().enumerate() {
+            let left = real(best.len().saturating_sub(t));
+            let Some(said) = *said else {
+                lost = lost.saturating_add(1);
+                continue;
+            };
+            if t == 0 {
+                first = said;
+            }
+            over = over.saturating_add((said > left + 1e-6) as usize);
+            share += said / left;
+        }
+        let pct = (share * 100.0 / real(r.left.len().max(1))).round();
+        println!("map {took:.2?} start {} of {} mean {}% over {over} lost {lost} cells {} moves {} links {}", whole(first), best.len(), whole(pct), r.nodes, r.steps, r.links);
         return Ok(());
     }
     if players > 0 {

@@ -1,0 +1,18 @@
+# A wall appears across the way. After routes/ceiling/6.
+start 0 0 0
+goal 23 -1 2
+stone 20 -2 0
+stone 11 -1 0
+stone 16 -1 0
+fill 1 0 0  7 0 0
+fill 0 3 0  6 3 0
+later stone 11 0 -1
+later stone 11 1 -1
+later stone 11 2 -1
+later stone 12 0 -1
+later stone 12 1 -1
+later stone 12 2 -1
+later stone 13 0 -1
+later stone 13 1 -1
+later stone 13 2 -1
+# best unknown

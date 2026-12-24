@@ -206,6 +206,48 @@ This is no bound. The grid blurs, and landing zones are widened by a quarter
 block to offset it. A proof would have to round every step in the player's
 favour.
 
+## A map that runs backwards
+
+The [map](engine/src/search/ebb.rt) gives the least time left from any place and
+speed. It replaced the clock where it applies. With ten million steps it took
+held-out courses from 4.2% over the best known times to 1.9%, and with twenty
+million from 2.1% to 0.4%, in less time. Below six million it does not pay.
+
+- **Run it from the goal, not from everywhere.** Movement can be undone: one tick
+  back turns `place + s * speed` into `place + (s - 1) / drag * speed`, less the
+  push. Starting with players everywhere and counting back from the goal gave 55%
+  of the true time left. Undoing gives about 94% along 450 recorded routes.
+- **One set of rules serves both ways.** Moving a shape forward and undoing the
+  move need the same facts: the sides to be on before and after, the walls that
+  stopped it, push and drag.
+- **Never start inside a wall.** Shapes reached into walls, where the blocks of the
+  wall itself bumped heads. A plain corridor then looked as fast as one with a low
+  roof. Giving each stretch of open space its own shape took a tower from 63 to
+  its true 72 ticks, and made the size of cells unimportant.
+- **Know the top speed at every moment of a jump.** Someone about to land has been
+  slowing down for ten ticks. One limit for all left 7% to 15% on the table.
+- **A wall beside you is no ceiling.** A jump that pushes without rising needs
+  something overhead with room below it.
+- **The place where a runner would coast to a stop** is `place + 2.2 * speed`, and
+  running keeps it that way. Shapes should know it.
+- **A crowd needs variety more than numbers.** Counting players within 0.5 blocks
+  as one instead of 0.1 took a crowd of 200 from 49 solved courses in 102 to 92,
+  for the same work. Close together they find faster routes, but fewer.
+- **Sets may rush when the guide is never too late.** Settings made for the clock
+  held them back.
+- **A change stays local.** After one block came or went, 94% to 100% of the places
+  that were there before kept their time.
+
+Tried and left out:
+
+| Idea | Result |
+|---|---|
+| Teaching the next crowd where the map was too hopeful | No better than a larger crowd, and worse in the planner |
+| Searching with sets only where a route loses time on the map | No gain. Sets cost hundreds of steps each |
+| Aiming each player at the angle with the most room | Half again the work for nothing |
+| Listing only places that are reached | Same speed, and the rules for height written out a third time |
+| Fewer rectangles for solid ground | None were spare |
+
 ## What cuts the search
 
 Measured with the set search on 337 open courses of every kind, without

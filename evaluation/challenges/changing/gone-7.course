@@ -1,0 +1,59 @@
+# The floor ahead vanishes. After routes/fork/5.
+start 0 0 0
+goal -30 0 -17
+fill -20 0 -23  -20 0 -21
+fill -23 0 -22  -23 0 -20
+stone -21 0 -22
+stone -19 0 -22
+fill -16 0 -22  -16 0 -20
+fill -12 0 -22  -12 0 -21
+stone -24 0 -21
+stone -22 0 -21
+stone -17 0 -21
+fill -8 0 -21  -8 0 -20
+fill -4 0 -21  -4 0 -19
+fill 0 0 -21  0 0 -19
+fill -27 0 -20  -27 0 -18
+stone -9 0 -20
+stone -5 0 -20
+stone -3 0 -20
+stone -1 0 -20
+stone 1 0 -20
+stone -28 0 -19
+stone -26 0 -19
+fill 2 0 -19  2 0 -17
+stone -30 0 -18
+stone 1 0 -18
+stone 3 0 -18
+stone -31 0 -17
+fill 1 0 -15  1 0 -13
+stone 0 0 -14
+fill -22 0 -12  -20 0 -12
+fill 0 0 -12  0 0 -10
+stone -21 0 -11
+stone -1 0 -11
+fill -19 0 -10  -16 0 -10
+fill -17 0 -9  -15 0 -9
+stone -16 0 -8
+fill -13 0 -8  -13 0 -6
+fill 0 0 -8  0 0 -7
+stone -14 0 -7
+stone -12 0 -7
+stone -1 0 -7
+stone 1 0 -7
+fill -10 0 -6  -9 0 -6
+stone -10 0 -5
+fill -8 0 -5  -8 0 -3
+stone -7 0 -4
+fill 0 0 -4  0 0 -1
+fill -6 0 -3  -5 0 -3
+stone 1 0 -3
+stone -5 0 -2
+fill -3 0 -2  -3 0 0
+stone -4 0 -1
+stone -1 0 0
+stone 1 0 0
+stone 0 0 1
+later air -4 0 -20
+later air -4 0 -19
+# best unknown

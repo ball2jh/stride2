@@ -1,0 +1,40 @@
+# A wall appears across the way. After routes/pillars/3.
+start 0 0 0
+goal -6 0 31
+fill -8 0 -1  8 0 -1
+fill -8 0 0  -1 0 30
+fill 1 0 0  8 0 31
+fill 0 0 1  0 0 31
+fill -8 0 31  -7 0 31
+fill -5 0 31  -1 0 31
+fill -7 1 3  -7 3 3
+fill -3 1 3  0 3 3
+fill -1 1 6  -1 3 12
+fill -3 1 7  -3 3 9
+fill 5 1 8  5 3 8
+fill 6 1 9  6 3 10
+fill 0 1 10  0 3 13
+fill -3 1 12  -3 3 16
+fill 2 1 14  5 3 14
+fill -8 1 15  -8 3 16
+fill 8 1 16  8 3 17
+fill -2 1 17  -2 3 17
+fill 0 1 21  0 3 21
+fill 6 1 22  7 3 22
+fill -5 1 23  -5 3 23
+fill -4 1 24  -4 3 27
+fill 8 1 26  8 3 26
+fill -1 1 27  -1 3 27
+fill -2 1 28  -2 3 28
+fill 6 1 28  8 3 28
+fill -4 1 29  -4 3 29
+later stone -7 1 12
+later stone -7 2 12
+later stone -7 3 12
+later stone -6 1 12
+later stone -6 2 12
+later stone -6 3 12
+later stone -5 1 12
+later stone -5 2 12
+later stone -5 3 12
+# best unknown

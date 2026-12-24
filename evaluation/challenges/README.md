@@ -21,6 +21,11 @@ does not make it impossible.
 - `mixed` holds sections of real maps with every kind of block they had. Goals
   that no search reached were left out, often because they sat inside a house.
 - `terrain` has patches of generated Minecraft worlds and long journeys.
+- `changing` courses gain or lose blocks once the player is within five blocks.
+  Only the pilot plays them: `./stride bazel run //evaluation/pilot -- practice
+  COURSE STEPS_PER_TICK`. It prints when it arrived and the `ideal`, found by a
+  long search from where it saw the change. `later stone X Y Z` and
+  `later air X Y Z` say what changes.
 - `heldout` mirrors `routes` with other seeds. Run it by name to confirm a
   finished change, never to tune one.
 
@@ -35,3 +40,4 @@ damage is ignored. Some terrain and drops would hurt a survival player.
 Replace `heldout` with one whenever it has influenced a design.
 [make/maps.py](make/maps.py) cuts new sections out of Minecraft saves. With
 `--all` it asks Minecraft what every block is.
+[make/changing.py](make/changing.py) makes courses that change on the way.
