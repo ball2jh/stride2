@@ -80,6 +80,8 @@ pub(crate) struct Feel {
     pub drag: Real,
     /// Factor on the speed of a player who ends a move on it.
     pub toll: Real,
+    /// Another, unless the player bounces.
+    pub trudge: Real,
     /// Speed of a jump.
     pub jump: Real,
     pub bounce: Real,
@@ -91,6 +93,7 @@ impl Feel {
         walk: WALK,
         drag: LAUNCH_DRAG,
         toll: 1.0,
+        trudge: 1.0,
         jump: JUMP,
         bounce: 0.0,
     };
@@ -112,13 +115,13 @@ pub(crate) fn strength(ground: bool, sprint: bool, grip: Single) -> Real {
 
 impl Kind {
     pub(crate) fn feel(&self) -> Feel {
-        // Slime also slows whoever is not bouncing.
-        let trudge: Real = if matches!(self.nature, Nature::Slime) { 0.41568 } else { 1.0 };
         Feel {
             run: strength(true, true, self.grip),
             walk: strength(true, false, self.grip),
             drag: real(self.grip * 0.91),
-            toll: real(self.pace) * trudge,
+            toll: real(self.pace),
+            // From the pull of one tick of gravity, 0.4 + 0.0784 / 5.
+            trudge: if matches!(self.nature, Nature::Slime) { 0.41568000316619873 } else { 1.0 },
             jump: real(Single::new(0.42) * self.spring),
             bounce: if matches!(self.nature, Nature::Honey) { 0.0 } else { real(self.bounce) },
         }

@@ -762,7 +762,7 @@ impl Clock {
                     .collect(),
             );
             let feel = world.feels[at(level.feel as usize)];
-            let drag = feel.drag * feel.toll;
+            let drag = feel.drag * feel.toll * feel.trudge;
             for (v, s) in clock.grid.speeds.iter().enumerate() {
                 let (vx, vz) = (real(s[0]) * SPEED, real(s[1]) * SPEED);
                 for d in turns.iter().chain([&[real(0.0), real(0.0)]]) {
