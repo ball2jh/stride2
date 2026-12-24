@@ -17,12 +17,12 @@ use crate::real::{real, single, whole, Functions, INFINITY, PI, Real};
 use crate::course::Course;
 use crate::movement::{Player, State};
 use crate::rules::{
-    gravity, vertical_speed, AIR_DRAG, FLY_RUN, FORWARD, HALF, HEIGHT, JUMP, LAUNCH_DRAG, RUN,
+    gravity, vertical_speed, AIR_DRAG, FLY_RUN, FORWARD, HALF, HEIGHT, STEP,
 };
+use crate::scene::{Hold, Slab, Stand};
 use crate::sets::Set;
-use crate::world::Block;
 use std::ops::{Add, Div, Mul, Sub};
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, HashMap};
 use std::simd::prelude::*;
 
 /// The clock can run late, more so further from the goal. This is what is left
@@ -147,7 +147,8 @@ struct Moves {
 #[derive(Drop)]
 struct Flight {
     level: usize,
-    walked: bool,
+    // Counts towards how far landing zones widen, as if it flew longer.
+    extra: usize,
     // Ticks at which a table is kept.
     stops: Vec<usize>,
     landings: Vec<(usize, usize)>,
@@ -162,7 +163,7 @@ struct Flight {
 #[derive(Drop)]
 pub(crate) struct Clock {
     grid: Grid,
-    levels: Vec<i32>,
+    levels: Vec<Level>,
     grounds: Vec<Table>,
     floors: Vec<Cover>,
     runs: Vec<Moves>,
@@ -173,6 +174,37 @@ pub(crate) struct Clock {
     // get there from the start.
     limits: Vec<f32>,
     work: u64,
+}
+
+/// Floors at one height that feel the same.
+#[derive(Clone, Copy, PartialEq)]
+struct Level {
+    top: Real,
+    feel: u16,
+}
+
+/// How to leave a level.
+#[derive(Clone, Copy)]
+enum Exit {
+    Jump,
+    /// Off the edge.
+    Walk,
+    /// Jump, and hit a ceiling this far above the floor.
+    Bump(Real),
+    /// Jump into the edge of a ceiling, which keeps the push but no height.
+    Edge,
+    /// Onto a floor beside it, at most a step up.
+    Step(usize),
+}
+
+/// Blocks that matter to a cover.
+#[derive(Clone, Copy)]
+enum Slice {
+    Top(Level),
+    Bottom(Real),
+    Body(Real, Real),
+    /// The same without what can be stepped over.
+    Runner(Real, Real),
 }
 
 fn heights(vy: Real, roof: Option<Real>) -> (Vec<Real>, Vec<Real>, Option<usize>) {
@@ -197,8 +229,7 @@ fn heights(vy: Real, roof: Option<Real>) -> (Vec<Real>, Vec<Real>, Option<usize>
 }
 
 // The move on which this flight lands `rise` blocks up.
-fn landing(heights: &[Real], rise: i32) -> Option<usize> {
-    let h = real(rise);
+fn landing(heights: &[Real], h: Real) -> Option<usize> {
     (1..60).find(|&n| heights[at(n)] < heights[at(n.minus(1))]
         && heights[at(n)] < h
         && h <= heights[at(n.minus(1))] + 1e-9)
@@ -291,27 +322,55 @@ impl Grid {
         }
     }
 
-    // Places within `reach` of a block in these rows.
-    fn cover(&self, course: &Course, rows: (i32, i32), reach: Real) -> Cover {
+    // Places within `reach` of the blocks that matter.
+    fn cover(&self, course: &Course, slice: Slice, reach: Real) -> Cover {
+        let world = &course.world;
         let mut all = vec![false; self.cells()];
         let blocks = |axis: Axis, count: usize| {
             let from = whole::<i32>(self.corner[axis].floor());
             from..=whole::<i32>((self.corner[axis] + real(count) * PLACE).ceil())
         };
-        let span = |axis: Axis, block: i32, count: usize| {
-            let first = (real(block) - reach - self.corner[axis]) / PLACE;
+        let span = |axis: Axis, low: Real, high: Real, count: usize| {
+            let first = (low - reach - self.corner[axis]) / PLACE;
             let first = whole::<usize>(first.ceil().max(0.0));
-            let last = ((real(block) + 1.0 + reach - self.corner[axis]) / PLACE).floor();
+            let last = ((high + reach - self.corner[axis]) / PLACE).floor();
             first..whole::<usize>((last + 1.0).max(0.0)).min(count)
         };
+        let mut mark = |x: [Real; 2], z: [Real; 2]| {
+            for i in span(Axis::X, x[0], x[1], self.width) {
+                for j in span(Axis::Z, z[0], z[1], self.depth) {
+                    all[at(i.times(self.depth).plus(j))] = true;
+                }
+            }
+        };
+        let (low, high) = match slice {
+            Slice::Top(level) => (level.top - 1.0, level.top - 1.0),
+            Slice::Bottom(y) => (y, y),
+            Slice::Body(low, high) | Slice::Runner(low, high) => (low, high),
+        };
+        let (low, high) = (whole::<i32>(low.floor()), whole::<i32>(high.floor()));
+        let wanted = |s: &Slab| match slice {
+            Slice::Top(level) => !s.murky && s.hi[1] == level.top && s.feel == level.feel,
+            Slice::Bottom(y) => !s.murky && s.lo[1] == y,
+            Slice::Body(low, high) => s.lo[1] < high && s.hi[1] > low,
+            Slice::Runner(low, high) => s.lo[1] < high && s.hi[1] > low + STEP,
+        };
+        let mut slabs = Vec::new();
         for x in blocks(Axis::X, self.width) {
             for z in blocks(Axis::Z, self.depth) {
-                if (rows.0..=rows.1).any(|y| course.world.contains(x, y, z)) {
-                    for i in span(Axis::X, x, self.width) {
-                        for j in span(Axis::Z, z, self.depth) {
-                            all[at(i.times(self.depth).plus(j))] = true;
-                        }
+                if world.odd.is_empty() {
+                    if (low..=high).any(|y| world.contains(x, y, z)) {
+                        mark([real(x), real(x) + 1.0], [real(z), real(z) + 1.0]);
                     }
+                    continue;
+                }
+                slabs.clear();
+                // Blocks may stick out above their cell.
+                for y in low.minus(1)..=high.plus(1) {
+                    world.slabs((x, y, z), &mut slabs);
+                }
+                for s in slabs.iter().filter(|s| wanted(s)) {
+                    mark([s.lo[0], s.hi[0]], [s.lo[2], s.hi[2]]);
                 }
             }
         }
@@ -568,38 +627,60 @@ impl Clock {
         let mut clock = Self::build(course, start, ceiling, limit)?;
         let done = clock.solve(start, limit.saturating_mul(2 * RATE));
         *steps = (*steps).plus(clock.work / RATE);
-        done.then_some(clock)
+        // Without a way over the floors alone, it has nothing to say.
+        let lost = !course.world.odd.is_empty()
+            && clock.player(start.motion).is_none_or(|left| left == INFINITY);
+        (done && !lost).then_some(clock)
     }
 
     fn build(course: &Course, start: Player, ceiling: usize, limit: u64) -> Option<Self> {
         let world = &course.world;
-        // It only knows whole levels of stone.
-        if !world.odd.is_empty() {
-            return None;
+        // It knows nothing of ladders and water, only of floors.
+        let mut places: Vec<(Level, [Real; 4])> = Vec::new();
+        for stand in course.stands.iter().filter(|s| s.hold == Hold::Floor) {
+            let level = Level {
+                top: stand.top,
+                feel: stand.feel,
+            };
+            places.push((level, stand.rect));
         }
-        let goal = course.goal;
-        let mut stands = world.standable();
-        stands.push(goal);
-        // Levels the player could get to by climbing one block at a time.
-        let every: BTreeSet<i32> = stands.iter().map(|b| b.1).collect();
-        let mut top = whole::<i32>(start.motion.y.round()).minus(1);
-        while every.contains(&top.plus(1)) {
-            top = top.plus(1);
+        let end = |l: &Level| l.top == course.summit;
+        if !places.iter().any(|(l, rect)| end(l) && course.pads.contains(rect)) {
+            for &pad in &course.pads {
+                places.push((
+                    Level {
+                        top: course.summit,
+                        feel: 0,
+                    },
+                    pad,
+                ));
+            }
         }
-        let levels: Vec<i32> = every
-            .into_iter()
-            .filter(|&y| y <= top || y == goal.1)
-            .collect();
-        stands.retain(|b| levels.contains(&b.1));
-        let (mut low, mut high) = ([i32::MAX; 2], [i32::MIN; 2]);
-        for b in &stands {
-            low = [low[0].min(b.0), low[1].min(b.2)];
-            high = [high[0].max(b.0.plus(1)), high[1].max(b.2.plus(1))];
+        let mut levels: Vec<Level> = Vec::new();
+        for (level, _) in &places {
+            if !levels.contains(level) {
+                levels.push(*level);
+            }
         }
-        let corner = low.map(|v| real(v) - 1.25);
+        levels.sort_by(|a, b| a.top.order(b.top).then(a.feel.cmp(&b.feel)));
+        // Levels the player could get to by climbing one jump at a time.
+        let mut top = start.motion.y;
+        for level in &levels {
+            if level.top > top && level.top <= top + 1.25 {
+                top = level.top;
+            }
+        }
+        levels.retain(|l| l.top <= top || end(l));
+        places.retain(|(l, _)| levels.contains(l));
+        let (mut low, mut high) = ([INFINITY; 2], [-INFINITY; 2]);
+        for (_, rect) in &places {
+            low = [low[0].min(rect[0]), low[1].min(rect[2])];
+            high = [high[0].max(rect[1]), high[1].max(rect[3])];
+        }
+        let corner = low.map(|v| v - 1.25);
         let size = [
-            (real(high[0].minus(low[0])) + 2.5) / PLACE,
-            (real(high[1].minus(low[1])) + 2.5) / PLACE,
+            (high[0] - low[0] + 2.5) / PLACE,
+            (high[1] - low[1] + 2.5) / PLACE,
         ];
         let reach = whole::<i32>((FASTEST / SPEED).round());
         let mut speeds = Vec::new();
@@ -629,7 +710,7 @@ impl Clock {
         let mut clock = Self {
             floors: levels
                 .iter()
-                .map(|&y| grid.cover(course, (y, y), HALF + WIDEN))
+                .map(|&level| grid.cover(course, Slice::Top(level), HALF + WIDEN))
                 .collect(),
             grid,
             levels,
@@ -641,8 +722,11 @@ impl Clock {
             work: 0,
         };
         // Nobody gets further than this in a tick, except under low ceilings.
-        let low_roof = |b: &Block| (3..=4).any(|h| world.contains(b.0, b.1.plus(h), b.2));
-        let pace: Real = if stands.iter().any(low_roof) {
+        let low_roof = |s: &Stand| {
+            let (x, y, z) = s.cell;
+            (3..=4).any(|h| world.contains(x, y.plus(h), z))
+        };
+        let pace: Real = if !world.odd.is_empty() || course.stands.iter().any(low_roof) {
             0.5
         } else {
             0.36
@@ -658,15 +742,18 @@ impl Clock {
         }
         let one = clock.grid.speeds.len().times(clock.grid.cells());
         let turns = directions(TURNS);
-        for (i, &y) in clock.levels.iter().enumerate() {
+        for (i, &level) in clock.levels.iter().enumerate() {
             if one.times(clock.grounds.len().plus(clock.flights.len().times(5))) > ROOM {
                 return None;
             }
             clock.grounds.push(clock.grid.table());
             let mut run = Moves::new(1, &clock.grid);
-            let body = clock
-                .grid
-                .cover(course, (y.plus(1), y.plus(2)), HALF - SLIMMER);
+            let feet = level.top;
+            let body = clock.grid.cover(
+                course,
+                Slice::Runner(feet + 1e-6, feet + HEIGHT - 1e-6),
+                HALF - SLIMMER,
+            );
             run.allowed.push(
                 clock.floors[at(i)]
                     .iter()
@@ -674,16 +761,18 @@ impl Clock {
                     .map(|(&f, &b)| f && !b)
                     .collect(),
             );
+            let feel = world.feels[at(level.feel as usize)];
+            let drag = feel.drag * feel.toll;
             for (v, s) in clock.grid.speeds.iter().enumerate() {
                 let (vx, vz) = (real(s[0]) * SPEED, real(s[1]) * SPEED);
                 for d in turns.iter().chain([&[real(0.0), real(0.0)]]) {
-                    let (x, z) = (vx + RUN * d[0], vz + RUN * d[1]);
-                    run.from[at(v)].extend(clock.grid.mix(LAUNCH_DRAG * x, LAUNCH_DRAG * z, x, z));
+                    let (x, z) = (vx + feel.run * d[0], vz + feel.run * d[1]);
+                    run.from[at(v)].extend(clock.grid.mix(drag * x, drag * z, x, z));
                 }
             }
             clock.runs.push(run);
-            for way in 0..5 {
-                let Some(flight) = clock.flight(course, i, way) else {
+            for exit in clock.exits(course, i) {
+                let Some(flight) = clock.flight(course, i, exit) else {
                     continue;
                 };
                 for (t, &key) in flight.timetable.iter().enumerate() {
@@ -699,15 +788,22 @@ impl Clock {
         // Setting up a table costs about as much as passing over it four times.
         let tables: usize = clock.flights.iter().map(|f| f.tables.len()).sum();
         clock.work = (one.times(tables.plus(clock.grounds.len())) as u64).times(4);
-        let level = clock.levels.iter().position(|&y| y == goal.1)?;
+        let finish: Vec<usize> =
+            (0..clock.levels.len()).filter(|&i| end(&clock.levels[at(i)])).collect();
+        if finish.is_empty() {
+            return None;
+        }
         let grid = &clock.grid;
         for i in 0..grid.width {
             for j in 0..grid.depth {
-                let on = |axis: Axis, k: usize, block: i32| {
+                let on = |axis: Axis, k: usize, low: Real, high: Real| {
                     let p = grid.corner[axis] + real(k) * PLACE;
-                    p > real(block) - HALF && p < real(block) + 1.0 + HALF
+                    p > low - HALF && p < high + HALF
                 };
-                if on(Axis::X, i, goal.0) && on(Axis::Z, j, goal.2) {
+                if !course.pads.iter().any(|r| on(Axis::X, i, r[0], r[1]) && on(Axis::Z, j, r[2], r[3])) {
+                    continue;
+                }
+                for &level in &finish {
                     let table = &mut clock.grounds[at(level)];
                     for v in 0..grid.speeds.len() {
                         table.ticks[at(v.times(grid.cells()).plus(i.times(grid.depth)).plus(j))] =
@@ -721,38 +817,71 @@ impl Clock {
         Some(clock)
     }
 
-    // Ways off the ground: a jump, a walk off the edge, jumps cut short by a
-    // ceiling two or three blocks up, and a jump into the edge of a ceiling,
-    // which keeps its push but gains no height.
-    fn flight(&self, course: &Course, level: usize, way: usize) -> Option<Flight> {
-        let y = self.levels[at(level)];
+    // Ways off a level. Among stone, ceilings that matter are two or three
+    // blocks up.
+    fn exits(&self, course: &Course, level: usize) -> Vec<Exit> {
+        let top = self.levels[at(level)].top;
+        let mut all = vec![Exit::Jump, Exit::Walk];
+        if course.world.odd.is_empty() {
+            all.extend([Exit::Bump(2.0), Exit::Bump(3.0), Exit::Edge]);
+            return all;
+        }
+        // The lowest few, which cut a jump the most.
+        let mut roofs: Vec<Real> = Vec::new();
+        let mut slabs = Vec::new();
+        for stand in course.stands.iter().filter(|s| s.top == top) {
+            let (x, y, z) = stand.cell;
+            for y in y.plus(1)..=y.plus(4) {
+                course.world.slabs((x, y, z), &mut slabs);
+            }
+        }
+        for s in &slabs {
+            let gap = s.lo[1] - top;
+            if !s.murky && gap >= HEIGHT && gap < HEIGHT + 1.25 && !roofs.contains(&gap) {
+                roofs.push(gap);
+            }
+        }
+        roofs.sort_by(|a, b| a.order(*b));
+        all.extend(roofs.into_iter().take(3).map(Exit::Bump));
+        all.push(Exit::Edge);
+        for (k, to) in self.levels.iter().enumerate() {
+            let rise = to.top - top;
+            if k != level && rise >= 0.0 && rise <= STEP {
+                all.push(Exit::Step(k));
+            }
+        }
+        all
+    }
+
+    fn flight(&self, course: &Course, level: usize, exit: Exit) -> Option<Flight> {
+        let from = self.levels[at(level)];
+        let y = from.top;
+        let feel = course.world.feels[at(from.feel as usize)];
         let grid = &self.grid;
         let fall = heights(gravity(0.0), None);
-        let (rise, speed, bump) = match way {
-            0 => heights(JUMP, None),
-            1 => heights(gravity(0.0), None),
-            2 | 3 => heights(JUMP, Some(real(way) - HEIGHT)),
-            _ => {
+        let (rise, speed, bump) = match exit {
+            Exit::Jump => heights(feel.jump, None),
+            Exit::Walk => heights(gravity(0.0), None),
+            Exit::Bump(gap) => heights(feel.jump, Some(gap - HEIGHT)),
+            Exit::Edge => {
                 let mut late = (vec![real(0.0)], vec![real(0.0)], None);
                 late.0.extend_from_slice(&fall.0);
                 late.1.push(gravity(0.0));
                 late.1.extend(fall.1.iter().skip(1).copied());
                 late
             }
+            Exit::Step(to) => {
+                let up = self.levels[at(to)].top - y;
+                (vec![real(0.0), up], vec![real(0.0), gravity(0.0)], None)
+            }
         };
         // Where the footprint has to be at one tick for this to happen.
-        let need: Option<(usize, Cover)> = match way {
-            2 | 3 => {
-                let row = y.plus(1).plus(way as i32);
-                Some((bump?, grid.cover(course, (row, row), HALF)))
-            }
-            4 => {
-                let jumped = real(y) + 1.0 + JUMP;
-                let rows = (
-                    whole::<i32>(jumped.floor()),
-                    whole::<i32>((jumped + HEIGHT - 1e-6).floor()),
-                );
-                Some((1, grid.cover(course, rows, HALF)))
+        let need: Option<(usize, Cover)> = match exit {
+            Exit::Bump(gap) => Some((bump?, grid.cover(course, Slice::Bottom(y + gap), HALF))),
+            Exit::Edge => {
+                let jumped = y + feel.jump;
+                let slice = Slice::Body(jumped, jumped + HEIGHT - 1e-6);
+                Some((1, grid.cover(course, slice, HALF)))
             }
             _ => None,
         };
@@ -760,12 +889,13 @@ impl Clock {
             return None;
         }
         let mut landings = Vec::new();
-        for (k, &to) in self.levels.iter().enumerate() {
-            let tick = match way {
-                1 if to >= y => None,
-                4 if to == y => Some(2),
-                4 if to > y => None,
-                _ => landing(&rise, to.minus(y)),
+        for (k, to) in self.levels.iter().enumerate() {
+            let tick = match exit {
+                Exit::Step(there) => (there == k).then_some(1),
+                Exit::Walk if to.top >= y => None,
+                Exit::Edge if to.top == y => Some(2),
+                Exit::Edge if to.top > y => None,
+                _ => landing(&rise, to.top - y),
             };
             landings.extend(tick.map(|t| (t, k)));
         }
@@ -785,14 +915,14 @@ impl Clock {
         // Places a body cannot be at each tick of the flight.
         let blocked: Vec<Cover> = (0..=end)
             .map(|t| {
-                let feet = real(y) + 1.0 + rise[at(t)];
-                let mut from = whole::<i32>((feet + 1e-6).floor());
+                let feet = y + rise[at(t)];
+                let mut from = feet + 1e-6;
                 if let Some(l) = landings.iter().find(|l| l.0 == t) {
-                    from = self.levels[at(l.1)].plus(1);
+                    from = self.levels[at(l.1)].top + 1e-6;
                 }
                 grid.cover(
                     course,
-                    (from, whole::<i32>((feet + HEIGHT - 1e-6).floor())),
+                    Slice::Body(from, feet + HEIGHT - 1e-6),
                     HALF - SLIMMER,
                 )
             })
@@ -814,17 +944,18 @@ impl Clock {
             Some((0, zone)) => zone.clone(),
             _ => vec![true; grid.cells()],
         });
-        let push = if way == 1 {
-            RUN
+        let runs = matches!(exit, Exit::Walk | Exit::Step(_));
+        let push = if runs {
+            feel.run
         } else {
-            real(0.2) + FORWARD * RUN
+            real(0.2) + FORWARD * feel.run
         };
-        let turns = directions(if way == 1 { TURNS } else { 3 * TURNS });
+        let turns = directions(if runs { TURNS } else { 3 * TURNS });
         for (v, s) in grid.speeds.iter().enumerate() {
             for d in &turns {
                 let x = real(s[0]) * SPEED + push * d[0];
                 let z = real(s[1]) * SPEED + push * d[1];
-                launch.from[at(v)].extend(grid.mix(LAUNCH_DRAG * x, LAUNCH_DRAG * z, x, z));
+                launch.from[at(v)].extend(grid.mix(feel.drag * x, feel.drag * z, x, z));
             }
         }
         let turns = directions(TURNS);
@@ -870,15 +1001,19 @@ impl Clock {
         }
         Some(Flight {
             level,
-            walked: way == 1,
+            extra: match exit {
+                Exit::Walk => 6,
+                Exit::Step(_) => 20,
+                _ => 0,
+            },
             tables: stops.iter().map(|_| grid.table()).collect(),
             stops,
             landings,
             clear,
             launch,
             steer,
-            timetable: (1..=end)
-                .map(|t| phase(real(y) + 1.0 + rise[at(t)], speed[at(t)]))
+            timetable: (1..=if matches!(exit, Exit::Step(_)) { 0 } else { end })
+                .map(|t| phase(y + rise[at(t)], speed[at(t)]))
                 .collect(),
         })
     }
@@ -889,7 +1024,7 @@ impl Clock {
         let mut zones: BTreeMap<(usize, usize), Cover> = BTreeMap::new();
         for flight in &self.flights {
             for &(t, level) in &flight.landings {
-                let long = t.plus(if flight.walked { 6 } else { 0 }).saturating_sub(13);
+                let long = t.plus(flight.extra).saturating_sub(13);
                 zones.entry((level, long)).or_insert_with(|| {
                     if long == 0 {
                         self.floors[at(level)].clone()
@@ -942,7 +1077,7 @@ impl Clock {
                         continue;
                     };
                     let k = flight.stops.iter().position(|&s| s == t).unwrap();
-                    let long = t.plus(if flight.walked { 6 } else { 0 }).saturating_sub(13);
+                    let long = t.plus(flight.extra).saturating_sub(13);
                     let zone = &zones[&(level, long)];
                     land(
                         &self.grid,
@@ -1021,21 +1156,20 @@ impl Clock {
     fn time(&self, grounded: bool, y: Real, vy: Real, m: [Real; 4]) -> Option<f32> {
         let grid = &self.grid;
         if grounded {
-            let level = self
-                .levels
-                .iter()
-                .position(|&l| l == whole::<i32>(y.round()).minus(1))?;
-            return Some(self.grounds[at(level)].at(grid, m[0], m[1], m[2], m[3]));
+            let mut best = None;
+            for (level, ground) in self.levels.iter().zip(&self.grounds) {
+                if (level.top - y).abs() < 1e-3 {
+                    let left = ground.at(grid, m[0], m[1], m[2], m[3]);
+                    best = Some(best.map_or(left, |b: f32| b.min(left)));
+                }
+            }
+            return best;
         }
         let mut best = NEVER;
         // Skimming a floor after a start at rest or a blocked jump. It holds the
         // player on the next tick.
-        let skim = vy == gravity(0.0) && y == y.round();
-        if let Some(level) = self
-            .levels
-            .iter()
-            .position(|&l| skim && l == whole::<i32>(y).minus(1))
-        {
+        let skim = vy == gravity(0.0) && self.levels.iter().any(|l| l.top == y);
+        if let Some(level) = self.levels.iter().position(|l| skim && l.top == y) {
             let p = glide([m[0], m[1]], [m[2], m[3]], [0.0, 0.0], 1);
             best = self.grounds[at(level)]
                 .at(grid, p[0], p[1], p[2], p[3])
