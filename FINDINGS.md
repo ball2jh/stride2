@@ -202,7 +202,7 @@ favour.
 Measured with the set search on 337 open courses of every kind. The score is
 the longest time it can rule out, as a share of the best known route. Sets are
 compared in sampled directions, so "ruled out" is strong evidence, not proof.
-The code is on the local branch `study/cut`.
+The code is on the local branch `study/bounds`.
 
 - **A better time left is worth more than a faster search.** A hundred times
   the work took the score from 74% to 84%. Take away the estimate of time left
