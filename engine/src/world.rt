@@ -219,7 +219,7 @@ impl World {
                 feels.push(one);
             }
         }
-        Self {
+        let mut world = Self {
             lowest,
             feels,
             feel,
@@ -234,7 +234,50 @@ impl World {
             wet: kinds.iter().any(|kind| kind.fluid.is_some()),
             kinds,
             plank: Shape::plank(),
+        };
+        // Floors thin enough to feel what is under them.
+        let mut thin = Vec::new();
+        for &(at, number) in &world.odd {
+            for part in world
+                .kind(number)
+                .iter()
+                .flat_map(|kind| kind.shape.parts.iter())
+            {
+                let feel = world.floor(at, number, part.hi[1]);
+                if !world.feels.contains(&feel) && !thin.contains(&feel) {
+                    thin.push(feel);
+                }
+            }
         }
+        world.feels.append(&mut thin);
+        world
+    }
+
+    // How this part of a block feels underfoot.
+    fn floor(&self, at: Block, number: u16, top: Real) -> Feel {
+        let of = |number: u16| {
+            let i = self.feel.get(number as usize).copied().unwrap_or(0);
+            self.feels.get(i as usize).copied().unwrap_or(Feel::STONE)
+        };
+        let own = of(number);
+        if top > 0.6 || self.feels.len() == 1 {
+            return own;
+        }
+        let below = match self.cell(at.0, at.1.saturating_sub(1), at.2) {
+            Cell::Odd(number) => of(number),
+            _ => Feel::STONE,
+        };
+        own.over(below, top)
+    }
+
+    /// The number of that feeling.
+    pub(crate) fn footing(&self, at: Block, number: u16, top: Real) -> u16 {
+        if self.feels.len() == 1 {
+            return 0;
+        }
+        let feel = self.floor(at, number, top);
+        let known = self.feels.iter().position(|f| *f == feel);
+        u16::try_from(known.unwrap_or(0)).unwrap_or(0)
     }
 
     /// Whether a stone cube is here.

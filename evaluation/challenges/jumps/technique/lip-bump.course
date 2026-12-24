@@ -1,6 +1,6 @@
 # Technique: lip bump
 # Bump a block above the gap to cut the jump short.
-# best 15 wrj45,war,wrc,warj,war-18.366804,war,war,war,war,war,war,war,war,war,war
+# best 9 war45,wrj-0.0000000000000035083546,warc45,warjc9.114854,warc45,war,war,war,war
 start 0 0 0
 goal 0 0 3
 stone 0 3 1

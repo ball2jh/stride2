@@ -1,8 +1,46 @@
 # Lower bounds
 
 A route shows that a time is possible. These bounds show what is not, each
-under stated assumptions, for any view angle and keys but sneak. Commands run from the repository root. All of them
+under stated assumptions. Commands run from the repository root. All of them
 assume the player starts at rest on the origin block.
+
+## Bound any course
+
+```sh
+./stride bound jumps/neo/single-forced-left   # one course
+./stride bound jumps routes --moves 600000    # a table
+./stride bound maps --players 200             # test the method itself
+```
+
+This covers every angle and key, sneaking included, on any course without
+ladders, fluids, webs or honey. It prints a time that nobody can beat. If that
+is the time of the recorded route, the route is as fast as can be.
+
+The [method](src/search/flood.rt) fills the course with players:
+
+1. Cut space into cells, four blocks wide at first. Each cell holds one
+   [shape](src/span.rt) around everyone who may ever be in it, at one height and
+   fall speed.
+2. Let everyone in a cell take [one tick](src/sets/loose.rt) in every way there
+   is. They may enter other cells, whose shapes grow to hold them.
+3. Go on until nothing changes or time is up. Nobody arrives before a shape
+   touches the goal.
+4. Count the ticks back from the goal. Now each cell knows a time that anyone in
+   it still needs, at the least.
+5. Do it again with cells a quarter as wide, but leave out those that the last
+   map says are too late.
+
+It is strong evidence but no proof yet. The rules for shapes are written by
+hand after the [movement rules](src/movement.rt) and tested against them:
+`--players` sends random players off the recorded routes and checks on every
+tick that each is still in a shape. The last runs lost none of 189,740 players
+over 16.8 million ticks. Leaving out a rule on purpose, with `--without`, loses
+some. Two more things are assumed. Shapes get a little leeway that should cover
+rounding, and players are left out if they could not make it even running
+straight at the goal at the pace of the [time estimate](src/search/way.rt),
+which has never been too slow for a recorded route.
+
+The proved bounds below are for special cases and exclude the sneak key.
 
 ## Check a flat gap at any steering angle
 

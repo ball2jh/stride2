@@ -1,7 +1,7 @@
 # CCPK Gray 1
 # Real map section. The start block is 89385 9 5446 in "CCPK Gray".
 # Cut automatically, so it may not follow the intended path.
-# best 73 war8.130102,war,war,war,wrj-36.86989,war8.130112,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj-41.752583,war3.247416,war,war,war,war,war,war,war,war,war,war,wrj-42.579765,war2.420233,war,war,war,war,war,war,war,war,war,war,wrj-44.449375,war0.5506242,war,war,war,war,war,war,war,war,war,war,wrj-72.34263,war110.16728,war,war,war,war,war,war,war,wrj132.55319,war98.78855,war,war,war,war,war,war,war
+# best 72 war8.130102,war,war,war,wrj-36.86989,war8.130112,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj-36.869484,war8.130514,war,war,war,war,war,war,war,war,war,war,war0,wrj-46.844315,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj-44.42718,war0.5728187,war,war,war,war,war,war,war,war,war,war,war0,war,war,war,war,wrj-31.046452,war13.953547,wrj117.973915,war-92.67013,war,war,war,war,war,war,war
 start 0 0 0
 goal 12 0 16
 shape smooth_stone_slab[type=bottom,waterlogged=false] 0,8,16 0,0,0,16,8,16

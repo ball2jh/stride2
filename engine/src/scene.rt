@@ -78,14 +78,13 @@ impl World {
                 if matches!(kind.nature, Nature::Snow) {
                     return;
                 }
-                let feel = self.feel.get(number as usize).copied().unwrap_or(0);
                 for part in &kind.shape.parts {
                     let [a, b, c] = part.lo;
                     let [d, e, f] = part.hi;
                     out.push(Slab {
                         lo: [low[0] + a, low[1] + b, low[2] + c],
                         hi: [low[0] + d, low[1] + e, low[2] + f],
-                        feel,
+                        feel: self.footing(at, number, e),
                         murky: false,
                         thick: 0.0,
                     });

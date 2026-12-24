@@ -1,7 +1,7 @@
 # LC Bonus 5 1
 # Real map section. The start block is -345 11 -174 in "LC Bonus 5".
 # Cut automatically, so it may not follow the intended path.
-# best 79 wrj110.3291,war166.19069,war,war,war,war,war,war,war,wrj165.33626,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj149.23709,war-131.99016,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,wr-45,wrj152.15323,war116.76585,war,war,war,war,war,war,war,war135,war,war,war,war,war,war,war90,war,war92.12095,war,war,war,war90,wrj47.053802,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
+# best 78 wrj110.3291,war166.19069,war,war,war,war,war,war,war,wrj172.39047,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,war-180,war-135,wrj-175.59706,war-139.41403,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj87.688286,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,war135,war,war,war,war,war,war93.21786,war,war,war,war90,wrj45.833893,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
 start 0 0 0
 goal -14 -4 -6
 shape smooth_stone_slab[type=bottom,waterlogged=false] 0,8,16 0,0,0,16,8,16

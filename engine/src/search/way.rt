@@ -207,6 +207,14 @@ impl Way {
             ) < left
     }
 
+    /// Straight to the goal from the nearest point of a box, through any wall.
+    pub(super) fn boxed(&self, b: [Real; 4], speed: Real) -> Real {
+        let x = (self.goal[0] + self.goal[1]) / 2.0;
+        let z = (self.goal[2] + self.goal[3]) / 2.0;
+        let distance = self.straight(x.max(b[0]).min(b[1]), z.max(b[2]).min(b[3]));
+        real(self.pace.ticks(distance, speed, 0))
+    }
+
     fn straight(&self, x: Real, z: Real) -> Real {
         let off = |low: Real, high: Real, p: Real| {
             (low - HALF - p).max(p - low - (high - low) - HALF).max(0.0)

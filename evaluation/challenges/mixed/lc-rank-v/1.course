@@ -1,7 +1,7 @@
 # LC Rank V 1
 # Real map section. The start block is 1611 58 -1010 in "LC Rank V".
 # Cut automatically, so it may not follow the intended path.
-# best 79 wrj170.53381,wr,wr,wr,wr,wr,wr,wr,wr,wrj170.54028,war-144.45972,wrj165.98491,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj131.00092,war-147.71921,war,war,war,war,war,war,war,wrj119.80811,war164.8081,war,war,war,war,war,war,war,wrj123.36732,war168.36731,war,war,war,war,war,war,war,war,war,war,war,war,wrj96.47381,war141.4738,war,war,war,war,war,war,war,war,war,war,war,war,war,war135,wr45,war-135,wrj139.02075,war-175.97925,war,war,war,war,war,war
+# best 78 wrj170.53381,wr,wr,wr,wr,wr,wr,wr,wr,wrj170.54028,war-144.45972,wrj165.98491,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj131.00092,war-147.71921,war,war,war,war,war,war,war,wrj119.80811,war164.8081,war,war,war,war,war,war,war,wrj123.36732,war168.36731,war,war,war,war,war,war,war,war,war,war,war,war,wrj126.96458,war171.96457,war,war,war,war,war,war,war,war,war,war,war,war,war,war135,war,war,war,war,war,war,war,war76.49441,war
 start 0 0 0
 goal -16 0 -17
 shape oak_slab[type=bottom,waterlogged=false] 0,8,16 0,0,0,16,8,16

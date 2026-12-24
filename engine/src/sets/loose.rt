@@ -1,0 +1,451 @@
+//! Sets that only remember the last tick, for bounds.
+//!
+//! Every player has to be in one of them, whatever they press. So these cover
+//! what other sets leave out: being stopped by walls, sneaking, tiny speeds
+//! that the game drops, and rounding. They may hold players who cannot exist.
+//!
+//! A tick starts from a span of everyone at tick 1 and ends at tick 2. The one
+//! push before that stands for the whole past.
+use super::{around, body, edges, feeling, side, Explorer, Patch, Push, Set, Slice, TOUCH};
+use crate::rules::{gravity, CROUCH, HALF, HEIGHT, JUMP, STEP};
+use crate::reach::{Limit, PLANNING};
+use crate::real::{real, Real};
+use crate::span::{Span, OVERLOOKED};
+use crate::table::{at, Axis, Checked, AXES};
+use std::sync::Arc;
+
+const PAST: Push = Push {
+    jump: false,
+    ground: false,
+    sprint: true,
+    feel: 0,
+    after: 0,
+    bounced: false,
+    slow: false,
+};
+
+#[derive(Drop, Clone)]
+pub(crate) struct Loose {
+    /// Everyone at the last tick, and now once measured.
+    from: Arc<Span>,
+    now: Option<Arc<Span>>,
+    /// Sides of walls that stop everyone in this move.
+    stops: Vec<Side>,
+}
+
+// A line across an axis, and which way is past it.
+type Side = (Axis, Real, Real);
+
+impl Set {
+    /// Everyone in this shape, whatever they did before.
+    pub(crate) fn blur(&mut self, span: Arc<Span>) {
+        self.far = ends(&span);
+        self.members.clear();
+        self.pushes = vec![PAST];
+        self.limits.clear();
+        self.fresh = true;
+        self.loose = Some(Loose {
+            from: span.clone(),
+            now: Some(span),
+            stops: Vec::new(),
+        });
+    }
+
+    pub(crate) fn span(&self) -> Option<&Arc<Span>> {
+        self.loose.as_ref()?.now.as_ref()
+    }
+
+    // How far anyone is along an axis, either way.
+    fn along(&self, axis: Axis, sign: Real) -> Real {
+        if sign > 0.0 {
+            self.high(axis)
+        } else {
+            -self.low(axis)
+        }
+    }
+
+    // Require everyone to be in this rectangle now. False if nobody can be.
+    fn enter(&mut self, room: Patch) -> bool {
+        let t = self.ticks();
+        for a in AXES {
+            let [low, high] = sides(room, a);
+            // A narrow gap has its sides the wrong way around.
+            if low > high || self.high(a) < low || self.low(a) > high {
+                return false;
+            }
+        }
+        for a in AXES {
+            let [low, high] = sides(room, a);
+            self.limit(side(a, t, 1.0, high));
+            self.limit(side(a, t, -1.0, low));
+        }
+        self.far.clear();
+        true
+    }
+
+    // Limits that exclude each other. Standing on a block takes some overlap
+    // with it, so touching its edge along a wall is not enough.
+    fn clashes(&self) -> bool {
+        self.limits.iter().any(|&a| {
+            let Limit::Side {
+                axis,
+                tick,
+                sign,
+                bound,
+            } = a
+            else {
+                return false;
+            };
+            sign > 0.0
+                && self.limits.iter().any(|&b| match b {
+                    Limit::Side {
+                        axis: x,
+                        tick: t,
+                        sign: s,
+                        bound: least,
+                    } => { x == axis && t == tick && s < 0.0 && bound + least < -1e-9 }
+                    _ => false,
+                })
+        })
+    }
+}
+
+fn ends(span: &Span) -> Vec<Real> {
+    AXES.iter()
+        .flat_map(|&a| [span.high(a), -span.low(a)])
+        .collect()
+}
+
+fn sides(room: Patch, axis: Axis) -> [Real; 2] {
+    [room[at(2 * axis.number())], room[at(2 * axis.number() + 1)]]
+}
+
+impl<'a> Explorer<'a> {
+    /// The starting player, without a past.
+    pub(crate) fn begin(&self) -> Set {
+        let mut set = self.start();
+        set.blur(Arc::new(self.fan.point(self.place, self.speed)));
+        set
+    }
+
+    /// Everyone in a loose set one tick later. Sneaking gives only those it
+    /// helps.
+    pub(crate) fn drift(&mut self, set: &Set, jump: bool, sneak: bool) -> Vec<Set> {
+        let mut out = self.press(set, jump, sneak);
+        if sneak {
+            // It matters where it fits a player under something, and on floors
+            // that bounce. Edges are left to `linger`. Anywhere else it only
+            // weakens the next push.
+            out.retain(|s| (s.grounded && self.slimy(s.feel))
+                || self.cramped(s, (-s.vy).max(0.0) + 0.1));
+        } else if set.low {
+            // Whoever has no room to stand up stays crouched.
+            let mut stuck = Vec::new();
+            for s in &out {
+                let head = Slice::Body(s.y + CROUCH + 1e-6, s.y + HEIGHT - 1e-6);
+                if !self.patches(s, head, 0.0).is_empty() {
+                    let mut s = s.clone();
+                    s.low = true;
+                    stuck.push(s);
+                }
+            }
+            out.append(&mut stuck);
+        }
+        out
+    }
+
+    // This needs no solver. Leaving out a limit only adds players.
+    pub(super) fn sweep(&self, set: &mut Set) -> bool {
+        if !set.far.is_empty() {
+            return true;
+        }
+        let Some(loose) = &set.loose else {
+            return false;
+        };
+        if set.clashes() {
+            return false;
+        }
+        let mut span = *loose.from;
+        let settle = |span: &mut Span| self.fan.trim(span, true, false) && self.fan.settle(span);
+        let sides = |span: &mut Span, when: usize| {
+            let mut any = false;
+            for limit in &set.limits {
+                match *limit {
+                    Limit::Side {
+                        axis,
+                        tick,
+                        sign,
+                        bound,
+                    } if tick == when => {
+                        span.within(axis, sign, bound);
+                        any = true;
+                    }
+                    _ => {}
+                }
+            }
+            any
+        };
+        let push = set.pushes.get(1).map(|p| {
+            let feels = &self.world.feels;
+            (p.strength(feels) + 1e-6, p.drag(feels))
+        });
+        let mut cut = sides(&mut span, 1);
+        for &(axis, sign, edge) in &loose.stops {
+            // They were not past it, and would have been.
+            span.within(axis, sign, sign * edge);
+            span.past(axis, sign, sign * edge - push.map_or(real(0.0), |p| p.0));
+            cut = true;
+        }
+        if cut && !settle(&mut span) {
+            return false;
+        }
+        if let Some((push, drag)) = push {
+            self.fan.rest(&mut span);
+            span = self.fan.step(&span, push, drag);
+            for &(axis, _, edge) in &loose.stops {
+                self.fan.hold(&mut span, axis, edge);
+            }
+            if sides(&mut span, 2) | !loose.stops.is_empty() && !settle(&mut span) {
+                return false;
+            }
+        }
+        set.far = ends(&span);
+        if let Some(loose) = &mut set.loose {
+            loose.now = Some(Arc::new(span));
+        }
+        true
+    }
+
+    // The sideways move. Whatever it runs into, a player ends in some empty
+    // rectangle, and at a side of it if stopped. Nobody crosses a wall, since a
+    // move is shorter than a wall is thick.
+    pub(super) fn fit(&mut self, next: &Set, old: &Set, out: &mut Vec<Set>) {
+        let hair = PLANNING.margin;
+        for room in self.free(next, old.low) {
+            // Which sides may stop someone, on each axis.
+            let stops = |a: Axis| {
+                walls(room).into_iter().filter(move |&(axis, sign, edge)| {
+                    axis == a
+                        && -old.along(a, -sign) <= sign * edge + hair
+                        && next.along(a, sign) >= sign * edge - hair
+                })
+            };
+            let narrow = |a: Axis| {
+                let [low, high] = sides(room, a);
+                low > high
+            };
+            let mut all: Vec<Vec<Side>> = Vec::new();
+            if !narrow(Axis::X) && !narrow(Axis::Z) {
+                all.push(Vec::new());
+            }
+            if self.off & 1 == 0 {
+                for x in stops(Axis::X) {
+                    all.push(vec![x]);
+                    all.extend(stops(Axis::Z).map(|z| vec![x, z]));
+                }
+                all.extend(stops(Axis::Z).map(|z| vec![z]));
+            }
+            for stops in all {
+                let free: Vec<Side> = walls(room)
+                    .into_iter()
+                    .filter(|w| !narrow(w.0) && !stops.iter().any(|s| s.0 == w.0))
+                    .collect();
+                // Where they end has to fit exactly. Only speed gets some leeway.
+                let mut exact = next.clone();
+                let mut held = next.clone();
+                held.far.clear();
+                for &(axis, sign, edge) in &free {
+                    exact.limit(side(axis, 2, sign, edge));
+                    held.limit(side(axis, 2, sign, edge + sign * OVERLOOKED));
+                }
+                if let Some(loose) = &mut held.loose {
+                    loose.stops = stops;
+                }
+                if exact.clashes() || !self.sweep(&mut held) {
+                    continue;
+                }
+                if let Some(Loose { now: Some(now), .. }) = &mut held.loose {
+                    let mut span = **now;
+                    for (axis, sign, edge) in free {
+                        self.fan.press(&mut span, axis, sign, sign * edge);
+                    }
+                    *now = Arc::new(span);
+                }
+                out.push(held);
+            }
+        }
+    }
+
+    // The largest rectangles a body at this height fits in, by its middle.
+    fn free(&self, set: &Set, low: bool) -> Vec<Patch> {
+        let mut found = self.map(set, &[body(set.y, low)], 0.0).rectangles(false);
+        for room in found.iter_mut() {
+            *room = [
+                room[0] + HALF,
+                room[1] - HALF,
+                room[2] + HALF,
+                room[3] - HALF,
+            ];
+        }
+        found
+    }
+
+    // When a sideways move is blocked the game may lift a player for part of
+    // it: over the patch on one axis now, and on the other only a tick ago.
+    pub(super) fn brush(&mut self, next: &Set, patch: Patch, old: &Set, out: &mut Vec<Set>) {
+        for axis in AXES {
+            let mut next = next.clone();
+            for (a, tick) in [(axis, 2), (axis.other(), 1)] {
+                let [low, high] = edges(patch, a);
+                next.limit(side(a, tick, 1.0, high - TOUCH));
+                next.limit(side(a, tick, -1.0, low + TOUCH));
+            }
+            self.clear(next, old, out);
+        }
+    }
+
+    fn slimy(&self, feel: u16) -> bool {
+        let feel = feeling(&self.world.feels, feel);
+        feel.trudge != 1.0 || feel.bounce > 0.0
+    }
+
+    // Something is near that a crouching player clears and a standing one hits.
+    // Looks one move ahead, or two after sinking by `sinks` in the first.
+    pub(super) fn cramped(&self, set: &Set, sinks: Real) -> bool {
+        // It may jump next.
+        let leap = if set.grounded || sinks > 0.0 {
+            JUMP.max(set.vy)
+        } else {
+            set.vy.max(0.0)
+        };
+        let mut rise = if sinks > 0.0 {
+            leap + gravity(leap).max(0.0)
+        } else {
+            leap
+        };
+        // Or it may step up.
+        if !self.world.odd.is_empty() && (set.grounded || set.vy <= 0.0) {
+            rise = rise.max(STEP);
+        }
+        let slice = Slice::Body(set.y - sinks + CROUCH - 1e-6, set.y + HEIGHT + rise + 1e-6);
+        !self.patches(set, slice, 0.8).is_empty()
+    }
+
+    /// Whether sneaking could do anything but hold a player at an edge. Cheap
+    /// and generous.
+    pub(crate) fn minds(&self, set: &Set) -> bool {
+        // It helps from the next tick, after falling twice.
+        self.off & 4 == 0
+            && (self.cramped(set, (-set.vy).max(0.0) * 2.0 + 0.3)
+                || self.world.feelings().any(|f| self.slimy(f)))
+    }
+
+    /// Everyone the edge of a floor may have held back in the move from `old` to
+    /// `to`, if they sneaked. All else is as in `next`. Such a player ends somewhere between the two
+    /// places on each axis and keeps its speed. Where nothing hangs overhead,
+    /// having crouched for it leaves a player no choice that a standing one
+    /// lacks.
+    pub(crate) fn linger(&mut self, next: &Set, to: &Span, old: &Set) -> Vec<Set> {
+        let mut out = Vec::new();
+        let (Some(push), Some(from)) = (next.pushes.last(), old.span()) else {
+            return out;
+        };
+        if self.off & 2 != 0 || push.jump || old.vy > 0.0 {
+            return out;
+        }
+        let floors = self.floors(old);
+        let near = |p: &Patch| {
+            around(*p).into_iter().any(|(a, sign, edge)| old.along(a, -sign) > -sign * edge - 0.75)
+        };
+        if !floors.iter().any(near) {
+            return out;
+        }
+        let feels = &self.world.feels;
+        let (push, drag) = (push.strength(feels) + 1e-6, push.drag(feels));
+        // Who is held on which axes, and past what.
+        let mut ways: Vec<([bool; 2], Vec<Side>)> = Vec::new();
+        if self.fine {
+            let mut found: Vec<Side> = Vec::new();
+            for patch in floors {
+                for (axis, sign, edge) in around(patch) {
+                    let out = (axis, -sign, -sign * edge);
+                    if !found.contains(&out) {
+                        found.push(out);
+                    }
+                }
+            }
+            for &(axis, sign, edge) in &found {
+                // The game shortens the move by a twentieth at a time.
+                let near = (axis, sign, edge - 0.050001);
+                ways.push(([axis == Axis::X, axis == Axis::Z], vec![near]));
+                // Past the edge already, there is no way to move but straight
+                // back.
+                ways.push(([true, true], vec![(axis, sign, edge)]));
+                let back = edge - from.pace(axis, -sign).max(0.0) - push;
+                ways.push(([axis != Axis::X, axis != Axis::Z], vec![(axis, sign, back)]));
+                for &(other, way, end) in &found {
+                    if axis == Axis::X && other == Axis::Z {
+                        ways.push(([true, true], vec![near, (other, way, end - 0.050001)]));
+                    }
+                }
+            }
+        } else {
+            ways.push(([true, true], Vec::new()));
+        }
+        let spans: Vec<Span> = ways
+            .into_iter()
+            .filter_map(|(axes, near)| {
+                let mut span = self.fan.linger(from, to, push, drag, axes, &near);
+                (self.fan.trim(&mut span, true, true) && self.fan.settle(&mut span)).then_some(span)
+            })
+            .collect();
+        for span in spans {
+            let mut held = next.clone();
+            held.blur(Arc::new(span));
+            for room in self.free(&held, old.low) {
+                let mut part = held.clone();
+                if part.enter(room) && self.sweep(&mut part) {
+                    if let Some(span) = part.span().cloned() {
+                        part.blur(span);
+                        out.push(part);
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    // Floors within a step below, which hold back a sneaking player.
+    fn floors(&self, set: &Set) -> Vec<Patch> {
+        let mut tops: Vec<Real> = Vec::new();
+        for s in self.near(set, set.y - STEP - 1.0, set.y, 0.7) {
+            let top = s.hi[1];
+            if !s.murky
+                && top <= set.y + 1e-9
+                && top >= set.y - STEP - 1e-6
+                && !tops.contains(&top)
+            {
+                tops.push(top);
+            }
+        }
+        let mut all: Vec<Patch> = Vec::new();
+        for top in tops {
+            for (patch, _) in self.tops(set, top, 0.7) {
+                if !all.contains(&patch) {
+                    all.push(patch);
+                }
+            }
+        }
+        all
+    }
+}
+
+// The sides of a room, each with the way out.
+fn walls(room: Patch) -> [Side; 4] {
+    [
+        (Axis::X, 1.0, room[1]),
+        (Axis::X, -1.0, room[0]),
+        (Axis::Z, 1.0, room[3]),
+        (Axis::Z, -1.0, room[2]),
+    ]
+}

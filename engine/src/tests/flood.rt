@@ -1,0 +1,74 @@
+//! Bounds on arrival, and whether their shapes keep up with real players.
+use crate::real::{real, single};
+use crate::table::Checked;
+use crate::{read_route, Course, Input, SPAWN};
+
+const NEO: &str = "start 0 0 0\ngoal 0 0 7\nfill 0 0 1 0 0 5\nfill 0 0 8 0 0 11\nfill 0 1 6 1 2 6";
+// Low ceilings, a corner, a step up and holes to sneak over.
+const CLUTTER: &str =
+    "start 0 0 0\ngoal 0 0 9\nfill -4 0 -4 4 0 3\nfill -4 0 5 4 0 9\nfill -4 2 -2 -1 2 1\nfill 2 1 -4 2 3 4\nstone -2 1 2\nstone 0 1 5\nfill -4 3 3 -1 3 6";
+
+fn ask(course: &str, last: usize) -> usize {
+    let course = Course::parse(course).unwrap();
+    course.soonest(last, 30000, 2, |_| ())
+}
+
+#[test]
+fn the_fastest_way_around_a_pillar_is_known() {
+    assert!(ask(NEO, 25) == 25);
+}
+
+#[test]
+fn a_flat_gap_takes_one_jump() {
+    let gap = "start 0 0 0\ngoal 0 0 3";
+    assert!(ask(gap, 12) == 12);
+    // Nobody arrives earlier, so asking for less finds nobody.
+    assert!(ask(gap, 11) == 12);
+}
+
+// Random players, some sneaking. Leaving out a rule has to lose some.
+fn lost(course: &str, without: u32) -> usize {
+    let course = Course::parse(course).unwrap();
+    let mut lost = 0usize;
+    for seed in 0..60u64 {
+        let mut state = seed;
+        let mut roll = |sides: u64| {
+            state = state
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            (state >> 33).checked_rem(sides).unwrap_or(0)
+        };
+        let mut route: Vec<Input> = Vec::new();
+        let mut player = SPAWN;
+        let mut input = *read_route("wr").unwrap().first().unwrap();
+        for _ in 0..40 {
+            if roll(6) == 0 {
+                input.yaw = single(real(roll(24)) * 15.0 - 180.0);
+                input.keys.sneak = roll(3) == 0;
+                input.keys.sprint = roll(4) != 0;
+            }
+            input.keys.jump = player.motion.grounded && roll(4) == 0;
+            player = course.world.tick(player, input).unwrap();
+            route.push(input);
+        }
+        let room = real(seed % 3) / 10.0;
+        if course
+            .slips(&route, [room, room / 10.0], seed % 2 == 0, without)
+            .is_some()
+        {
+            lost = lost.plus(1);
+        }
+    }
+    lost
+}
+
+#[test]
+fn nobody_leaves_the_shapes() {
+    assert!(lost(CLUTTER, 0) == 0);
+}
+
+#[test]
+fn a_missing_rule_would_show() {
+    assert!(lost(CLUTTER, 1) > 0);
+    assert!(lost(CLUTTER, 2) > 0);
+}

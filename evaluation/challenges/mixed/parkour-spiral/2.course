@@ -1,7 +1,7 @@
 # Parkour Spiral 2
 # Real map section. The start block is -10 210 43 in "Parkour Spiral".
 # Cut automatically, so it may not follow the intended path.
-# best 57 wrj101.30993,war146.30994,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj90.89921,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj120.17973,war165.17973,war,wrj120.28755,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr82.06445,war135,wrj90.69075,war124.354454,war,war,war,war,war,war,war
+# best 55 wrj101.30993,war146.30994,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war143.80968,war,war,war,war135,war,wr98.945816,wrj101.584404,war146.58441,wrj128.67776,war106.2873,war,wrj90,wr,wr,wrj115.30888,war141.80856,war,war,war,war,war,war,war,war,war,war,wrj90,wr,wr,wr,wr,wr,wr,wr,wr
 start 0 0 0
 goal -18 -4 -3
 shape dirt_path 0,15 0,0,0,16,15,16

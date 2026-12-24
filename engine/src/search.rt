@@ -7,7 +7,8 @@ use crate::table::{at, Checked};
 use crate::real::{real, whole, Real};
 use crate::course::Course;
 use crate::movement::{Input, Player};
-use crate::rules::gravity;
+use crate::rules::{gravity, CROUCH, HEIGHT};
+use crate::world::Cell;
 use std::collections::{BTreeMap, HashMap};
 
 mod aim;
@@ -16,6 +17,7 @@ pub(crate) mod crowd;
 mod plan;
 mod refine;
 mod relay;
+pub(crate) mod flood;
 pub(crate) mod terrain;
 mod way;
 
@@ -354,7 +356,12 @@ impl Course {
         self.guess(from, &mut ceiling, half, &PASSES, plan, publish);
         self.shorten(from, limit, plan, publish);
         ceiling = plan.best.as_ref().map_or(ceiling, |r| r.len());
-        self.sets(from, &mut ceiling, limit, None, plan, publish);
+        let low = self.low();
+        let stop = if low { plan.after(limit, 0.6) } else { limit };
+        self.sets(from, &mut ceiling, stop, None, false, plan, publish);
+        if low {
+            self.sets(from, &mut ceiling, limit, None, true, plan, publish);
+        }
     }
 
     // With ample time, find out how long each place and speed is from the goal
@@ -385,9 +392,13 @@ impl Course {
             &mut ceiling,
             plan.after(limit, 0.08),
             None,
+            false,
             plan,
             publish,
         ) {
+            if self.low() {
+                self.sets(from, &mut ceiling, limit, None, true, plan, publish);
+            }
             return;
         }
         let room = plan.after(limit, 0.5).minus(plan.steps);
@@ -407,6 +418,7 @@ impl Course {
                 &mut ceiling,
                 plan.after(limit, 0.7),
                 Some(clock),
+                false,
                 plan,
                 publish,
             );
@@ -428,9 +440,29 @@ impl Course {
         if plan.best.is_some() {
             let share = plan.after(limit, 0.4);
             self.guess(from, &mut ceiling, share, &SNEAKING, plan, publish);
+            if self.low() {
+                let share = plan.after(limit, 0.5);
+                self.sets(from, &mut ceiling, share, None, true, plan, publish);
+            }
         }
         // The clock can be wrong, so the last word goes to sets without it.
-        self.sets(from, &mut ceiling, limit, None, plan, publish);
+        self.sets(from, &mut ceiling, limit, None, false, plan, publish);
+    }
+
+    // Whether something hangs low enough over a floor to duck under.
+    fn low(&self) -> bool {
+        self.stands.iter().any(|s| {
+            let (x, _, z) = s.cell;
+            let row = |y: Real| whole::<i32>((s.top + y).floor());
+            // Something with nothing right below it.
+            (-1..=1).any(|i| {
+                (-1..=1).any(|j| {
+                    let air =
+                        |y: i32| matches!(self.world.cell(x.plus(i), y, z.plus(j)), Cell::Air);
+                    (row(CROUCH)..=row(HEIGHT + 1.2)).any(|y| !air(y) && air(y.minus(1)))
+                })
+            })
+        })
     }
 
     // Search with sets until `stop`. True if there was nothing left to try.
@@ -440,6 +472,7 @@ impl Course {
         ceiling: &mut usize,
         stop: u64,
         clock: Option<&Clock>,
+        ducks: bool,
         plan: &mut Route,
         publish: &mut F,
     ) -> bool {
@@ -453,6 +486,7 @@ impl Course {
             *ceiling,
             stop - before,
             clock,
+            ducks,
             &mut |spent, word: &[Input]| publish(before.plus(spent), word),
         );
         plan.steps = plan.steps.plus(done.steps);
@@ -473,7 +507,7 @@ impl Course {
         if limit < AMPLE / 4 {
             let mut bound = ceiling;
             self.guess(from, &mut bound, limit / 8, &PASSES, &mut plan, quiet);
-            self.sets(from, &mut bound, limit, None, &mut plan, quiet);
+            self.sets(from, &mut bound, limit, None, false, &mut plan, quiet);
         } else {
             self.attempt(from, ceiling, limit, false, &mut plan, quiet);
         }

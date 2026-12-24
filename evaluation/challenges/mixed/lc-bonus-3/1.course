@@ -1,7 +1,7 @@
 # LC Bonus 3 1
 # Real map section. The start block is 209 65 -203 in "LC Bonus 3".
 # Cut automatically, so it may not follow the intended path.
-# best 98 war-90,wrj-136.60014,war-51.331234,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj-145.71938,war-27.804924,war,wrj-151.20413,war-52.859585,war,wrj-82.66406,war-37.664066,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj-72.46411,war-27.464113,war,war,war,war,war,war,war,war,war,war,wrj-86.75161,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj-28.715338,war-31.647123,war,war,war,war,war,war,war,wrj-122.38441,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
+# best 97 war-90,wrj-136.60014,war-51.331234,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj-145.71938,war-27.804924,war,wrj-151.20413,war-52.859585,war,wrj-82.66406,war-37.664066,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj-72.46411,war-27.464113,war,war,war,war,war,war,war,war,war,war,wrj-61.5542,war-16.5542,war,war,war,war,war,war,war,war,war,war,wrj-74.65074,wr,wr,wr,wr,wr,wr,wr,wr,wrj-127.135826,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
 start 0 0 0
 goal 29 -15 -4
 shape soul_sand 0,2,4,6,8,10,12,14,16 0,0,0,16,14,16 pace=0.4 sides=neswd

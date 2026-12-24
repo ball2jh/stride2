@@ -1,0 +1,771 @@
+//! The soonest anyone could arrive, by filling the course with players.
+//!
+//! Space is cut into cells. Each holds one shape around everyone who may ever
+//! be in it at one height and fall speed, moving one of four ways. A shape
+//! grows as more players come in, and then sends everyone on again. Nobody can
+//! arrive before a shape touches the goal.
+//!
+//! Steps counted back from the goal give each cell a time that anyone in it
+//! still needs, at the least. A map with finer cells wraps less that cannot
+//! happen, and only fills those from which the rougher map still makes it in
+//! time. So detail goes where the answer is undecided.
+//!
+//! Why leaving cells out is safe: a real player who arrives in time is in some
+//! rough cell at every tick, and the count from there is no more than the ticks
+//! that player still takes.
+use super::way::Way;
+use crate::course::Course;
+use crate::kind::Nature;
+use crate::movement::{Input, SPAWN};
+use crate::real::{real, whole, Functions, Real};
+use crate::sets::{Explorer, Set};
+use crate::span::{Fan, Span};
+use crate::table::{at, Axis, Checked, AXES};
+use std::collections::HashMap;
+use std::marker::Unconditional;
+use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
+use std::sync::{Arc, Mutex};
+
+/// How wide cells are. A runner drifts to the far side of its cell on every
+/// tick, while a flight is carried along by its shape. So finer cells help most
+/// on the ground.
+#[derive(Clone, Copy)]
+struct Size {
+    air: Real,
+    ground: Real,
+}
+
+// From rough to fine.
+const SIZES: [Size; 4] = [
+    Size {
+        air: 4.0,
+        ground: 4.0,
+    },
+    Size {
+        air: 1.0,
+        ground: 0.5,
+    },
+    Size {
+        air: 0.25,
+        ground: 0.125,
+    },
+    Size {
+        air: 0.125,
+        ground: 0.0625,
+    },
+];
+
+const NEVER: usize = usize::MAX;
+// Speeds are only told apart by direction. Finer cells hardly helped.
+const PACE: Real = 8.0;
+// Room to grow, as a share of the cell, so that a shape does not creep.
+const ROOM: Real = 1e-5;
+
+/// All a set has besides its shape.
+#[derive(Clone, Copy)]
+struct Stage {
+    y: Real,
+    vy: Real,
+    grounded: bool,
+    feel: u16,
+    low: bool,
+}
+
+// Stages that match but for rounding.
+type Key = (i64, i64, bool, u16, bool);
+// Column and row of the place and the speed.
+type Spot = [i32; 4];
+
+impl Stage {
+    fn of(set: &Set) -> Self {
+        Self {
+            y: set.y,
+            vy: set.vy,
+            grounded: set.grounded,
+            feel: set.feel,
+            low: set.low,
+        }
+    }
+
+    fn key(&self) -> Key {
+        let fine = |x: Real| whole::<i64>((x * 1e5).round());
+        (
+            fine(self.y),
+            fine(self.vy),
+            self.grounded,
+            self.feel,
+            self.low,
+        )
+    }
+
+    fn cell(&self, size: Size) -> Real {
+        if self.grounded { size.ground } else { size.air }
+    }
+}
+
+// The cells between two ends. A line belongs to the cell above.
+fn across(low: Real, high: Real, size: Real) -> (i32, i32) {
+    let first = whole::<i32>((low / size).floor());
+    (
+        first,
+        whole::<i32>((high / size).ceil()).minus(1).max(first),
+    )
+}
+
+fn cover(span: &Span, size: Real) -> [(i32, i32); 4] {
+    let [x, z] = AXES;
+    let pace = |a| across(-span.pace(a, -1.0), span.pace(a, 1.0), PACE);
+    [
+        across(span.low(x), span.high(x), size),
+        across(span.low(z), span.high(z), size),
+        pace(x),
+        pace(z),
+    ]
+}
+
+fn pairs(x: (i32, i32), z: (i32, i32)) -> Vec<[i32; 2]> {
+    let mut all = Vec::new();
+    for i in x.0..=x.1 {
+        for j in z.0..=z.1 {
+            all.push([i, j]);
+        }
+    }
+    all
+}
+
+/// What a map says about a course.
+#[derive(Clone, Copy)]
+pub struct Bound {
+    /// Nobody arrives before this tick.
+    pub soonest: usize,
+    /// False if it ran out of moves, so that it stopped at that tick.
+    pub done: bool,
+    /// Cells sent on, the unit of effort.
+    pub moves: usize,
+    pub cells: usize,
+}
+
+/// The least time left from each cell.
+#[derive(Drop)]
+struct Map {
+    bound: Bound,
+    size: Size,
+    // By stage and place, then by speed.
+    left: HashMap<Key, HashMap<[i32; 2], Vec<Known>>>,
+}
+
+#[derive(Drop)]
+struct Known {
+    way: [i32; 2],
+    left: usize,
+    span: Span,
+}
+
+impl Map {
+    /// Whether anyone here could still arrive within `spare` ticks. Without a
+    /// span, asks for the cells that may be met at all.
+    fn hopes(
+        &self,
+        stage: &Stage,
+        own: [(i32, i32); 4],
+        span: Option<&Span>,
+        spare: usize,
+    ) -> bool {
+        let Some(places) = self.left.get(&stage.key()) else {
+            return false;
+        };
+        let [x, z, vx, vz] = own;
+        pairs(x, z)
+            .iter()
+            .filter_map(|p| places.get(p))
+            .flatten()
+            .any(|k| {
+                k.left <= spare
+                    && vx.0 <= k.way[0]
+                    && k.way[0] <= vx.1
+                    && vz.0 <= k.way[1]
+                    && k.way[1] <= vz.1
+                    && span.is_none_or(|s| !s.apart(&k.span))
+            })
+    }
+}
+
+#[derive(Drop)]
+struct Node {
+    stage: Stage,
+    span: Span,
+    /// Where players go from here.
+    to: Vec<u32>,
+    /// Ticks to the goal, once known.
+    left: usize,
+    waiting: bool,
+}
+
+// The cells so far.
+#[derive(Drop)]
+struct Cells {
+    size: Size,
+    nodes: Vec<Node>,
+    index: HashMap<Key, HashMap<Spot, u32>>,
+}
+
+impl Cells {
+    fn number(&self, key: &Key, spot: &Spot) -> Option<usize> {
+        Some(*self.index.get(key)?.get(spot)? as usize)
+    }
+}
+
+// Players on their way into a cell.
+#[derive(Drop)]
+struct Gain {
+    stage: Stage,
+    spot: Spot,
+    /// None if all of them fit in the shape already there.
+    span: Option<Span>,
+    from: Vec<usize>,
+    touches: bool,
+}
+
+// What one worker found, by cell.
+#[derive(Drop)]
+struct Batch {
+    gains: Vec<Gain>,
+    index: HashMap<(Key, Spot), usize>,
+}
+
+impl Batch {
+    fn new() -> Self {
+        Self {
+            gains: Vec::new(),
+            index: HashMap::new(),
+        }
+    }
+
+    fn gain(&mut self, key: Key, stage: Stage, spot: Spot, from: usize) -> &mut Gain {
+        let fresh = self.gains.len();
+        let i = *self.index.entry((key, spot)).or_insert(fresh);
+        if i == fresh {
+            self.gains.push(Gain {
+                stage,
+                spot,
+                span: None,
+                from: Vec::new(),
+                touches: false,
+            });
+        }
+        let gain = &mut self.gains[at(i)];
+        if gain.from.last() != Some(&from) {
+            gain.from.push(from);
+        }
+        gain
+    }
+}
+
+// What everyone who moves cells needs to know.
+#[derive(Clone, Copy)]
+struct Task<'a> {
+    course: &'a Course,
+    way: &'a Way,
+    guide: Option<&'a Map>,
+    size: Size,
+    /// The last tick at which arriving counts, if any.
+    limit: Option<usize>,
+    off: u32,
+}
+
+impl<'a> Task<'a> {
+    fn explorer(&self) -> Explorer<'a> {
+        let mut explorer = Explorer::new(&self.course.world, SPAWN, 4);
+        explorer.fine = self.size.ground < 0.9;
+        explorer.off = self.off;
+        explorer
+    }
+
+    // Straight ahead at the best speed anyone here has.
+    fn late(&self, span: &Span, t: usize) -> bool {
+        let Some(limit) = self.limit else {
+            return false;
+        };
+        let [x, z] = AXES;
+        let around = [span.low(x), span.high(x), span.low(z), span.high(z)];
+        real(t) + self.way.boxed(around, span.fastest()) > real(limit)
+    }
+
+    fn touches(&self, explorer: &mut Explorer, set: &Set, span: &Span) -> bool {
+        self.course.pads.iter().any(|&goal| {
+            let mut done = set.clone();
+            done.blur(Arc::new(*span));
+            let near = done.over(goal);
+            done.onto(goal, done.ticks(), None);
+            done.far.clear();
+            near && explorer.measure(&mut done, 4)
+        })
+    }
+
+    // Everyone in a cell one tick later, at tick `t`.
+    fn expand(&self, explorer: &mut Explorer, cells: &Cells, n: usize, t: usize, out: &mut Batch) {
+        let Some(node) = cells.nodes.get(n) else {
+            return;
+        };
+        let mut set = explorer.start();
+        let s = node.stage;
+        (set.y, set.vy, set.grounded, set.feel, set.low) = (s.y, s.vy, s.grounded, s.feel, s.low);
+        set.blur(Arc::new(node.span));
+        for (jump, sneak) in [(true, false), (false, false), (true, true), (false, true)] {
+            if (jump && !set.grounded) || (sneak && !explorer.minds(&set)) {
+                continue;
+            }
+            // Everyone who ends at one height, together.
+            let mut whole: Vec<(Key, Set, Span)> = Vec::new();
+            for next in explorer.drift(&set, jump, sneak) {
+                let key = Stage::of(&next).key();
+                if let Some(span) = next.span() {
+                    match whole.iter_mut().find(|w| w.0 == key) {
+                        Some((_, _, all)) => all.wrap(span),
+                        None => whole.push((key, next.clone(), **span)),
+                    }
+                }
+                self.split(explorer, cells, next, (n, t), out);
+            }
+            for (_, next, span) in whole {
+                for held in explorer.linger(&next, &span, &set) {
+                    self.split(explorer, cells, held, (n, t), out);
+                }
+            }
+        }
+    }
+
+    // Cut a set along the lines between cells, places and speeds each on their
+    // own.
+    fn split(
+        &self,
+        explorer: &mut Explorer,
+        cells: &Cells,
+        set: Set,
+        (from, t): (usize, usize),
+        out: &mut Batch,
+    ) {
+        let Some(whole) = set.span() else {
+            return;
+        };
+        let stage = Stage::of(&set);
+        let key = stage.key();
+        let size = stage.cell(self.size);
+        let spare = self.limit.map_or(NEVER, |limit| limit.saturating_sub(t));
+        let goes = set.grounded && set.y == self.course.summit;
+        let [x, z, vx, vz] = cover(whole, size);
+        let alone = x.0 == x.1 && z.0 == z.1;
+        let mut places = Vec::new();
+        for [x, z] in pairs(x, z) {
+            let mut span = **whole;
+            if !alone {
+                for (axis, c) in [(Axis::X, x), (Axis::Z, z)] {
+                    span.within(axis, 1.0, (real(c) + 1.0) * size);
+                    span.within(axis, -1.0, -real(c) * size);
+                }
+                if !explorer.fan.trim(&mut span, true, false) {
+                    continue;
+                }
+            }
+            places.push(([x, z], span));
+        }
+        for [vx, vz] in pairs(vx, vz) {
+            let mut slow = **whole;
+            for (axis, c) in [(Axis::X, vx), (Axis::Z, vz)] {
+                slow.slower(axis, 1.0, (real(c) + 1.0) * PACE);
+                slow.slower(axis, -1.0, -real(c) * PACE);
+            }
+            if !explorer.fan.trim(&mut slow, false, true) {
+                continue;
+            }
+            for ([x, z], place) in &places {
+                // Which rougher cells this one is part of.
+                let part = |c: i32, rough: Real| {
+                    across(real(c) * size + 1e-9, (real(c) + 1.0) * size - 1e-9, rough)
+                };
+                let closed = |g: &Map| {
+                    let rough = stage.cell(g.size);
+                    let own = [part(*x, rough), part(*z, rough), (vx, vx), (vz, vz)];
+                    !g.hopes(&stage, own, None, spare)
+                };
+                if self.guide.is_some_and(closed) {
+                    continue;
+                }
+                let spot = [*x, *z, vx, vz];
+                let mut span = *place;
+                span.take_speed(&slow);
+                // Most add nothing, which is cheap to see.
+                explorer.fan.couple(&mut span);
+                let old = cells.number(&key, &spot).and_then(|n| cells.nodes.get(n));
+                let fits = |span: &Span, out: &Batch| {
+                    old.is_some_and(|n| span.inside(&n.span, 0.0))
+                        || out
+                            .index
+                            .get(&(key, spot))
+                            .and_then(|&i| out.gains.get(i)?.span.as_ref())
+                            .is_some_and(|s| span.inside(s, 0.0))
+                };
+                if !goes && fits(&span, out) {
+                    out.gain(key, stage, spot, from);
+                    continue;
+                }
+                if !explorer.fan.settle(&mut span) || self.late(&span, t) {
+                    continue;
+                }
+                let lost = |g: &Map| !g.hopes(
+                    &stage,
+                    cover(&span, stage.cell(g.size)),
+                    Some(&span),
+                    spare,
+                );
+                if self.guide.is_some_and(lost) {
+                    continue;
+                }
+                let touches = goes && self.touches(explorer, &set, &span);
+                let known = fits(&span, out);
+                let gain = out.gain(key, stage, spot, from);
+                gain.touches |= touches;
+                if !known {
+                    match &mut gain.span {
+                        Some(all) => all.wrap(&span),
+                        None => gain.span = Some(span),
+                    }
+                }
+            }
+        }
+    }
+}
+
+impl Course {
+    /// Whether spans can follow this course at all. Ladders, fluids and honey
+    /// have rules they do not know.
+    pub fn floods(&self) -> bool {
+        !self
+            .world
+            .kinds
+            .iter()
+            .any(|k| k.murky() || matches!(k.nature, Nature::Honey))
+    }
+
+    /// The soonest anyone could be at the goal, or one more than `last` if
+    /// nobody can by then. Tells what each map found, from rough to fine, and
+    /// stops after `budget` moves.
+    pub fn soonest<F: FnMut(Bound) + Drop + Unconditional>(
+        &self,
+        last: usize,
+        budget: usize,
+        threads: usize,
+        mut tell: F,
+    ) -> usize {
+        let mut soonest = 1;
+        let mut guide: Option<Map> = None;
+        let mut left = budget;
+        if !self.floods() {
+            return soonest;
+        }
+        for size in SIZES {
+            let map = self.flood(last, left, size, guide.as_ref(), threads);
+            tell(map.bound);
+            left = left.saturating_sub(map.bound.moves);
+            // Even one that ran out covers everyone up to where it stopped.
+            soonest = soonest.max(map.bound.soonest);
+            if !map.bound.done || soonest >= last {
+                break;
+            }
+            guide = Some(map);
+        }
+        soonest
+    }
+
+    // Fill the course, up to the last tick at which arriving counts.
+    fn flood(
+        &self,
+        limit: usize,
+        budget: usize,
+        size: Size,
+        guide: Option<&Map>,
+        threads: usize,
+    ) -> Map {
+        let way = Way::new(self, SPAWN.motion.y);
+        let task = Task {
+            course: self,
+            way: &way,
+            guide,
+            size,
+            limit: Some(limit),
+            off: 0,
+        };
+        let mut explorers: Vec<Explorer> = (0..threads.max(1)).map(|_| task.explorer()).collect();
+        let begin = task.explorer().begin();
+        let m = SPAWN.motion;
+        let start = Node {
+            stage: Stage::of(&begin),
+            span: Fan::new().point([m.x, m.z], [m.vx, m.vz]),
+            to: Vec::new(),
+            left: NEVER,
+            waiting: false,
+        };
+        let mut cells = Cells {
+            size,
+            nodes: vec![start],
+            index: HashMap::new(),
+        };
+        let mut layer = vec![0usize];
+        let mut soonest = limit.plus(1);
+        let (mut done, mut moves) = (true, 0usize);
+        for t in 1..=limit {
+            if layer.is_empty() {
+                break;
+            }
+            if moves >= budget {
+                done = false;
+                soonest = soonest.min(t);
+                break;
+            }
+            moves = moves.plus(layer.len());
+            for &n in &layer {
+                let node = &mut cells.nodes[at(n)];
+                node.waiting = false;
+                // Later it may send fewer on in time. The earlier ways still count.
+                node.to.sort_unstable();
+                node.to.dedup();
+            }
+            let found = together(&task, &mut explorers, &cells, &layer, t);
+            layer.clear();
+            for gain in found {
+                if gain.touches {
+                    soonest = soonest.min(t);
+                }
+                if let Some(n) = cells.take(&gain) {
+                    layer.push(n);
+                }
+            }
+        }
+        lead(&mut cells.nodes);
+        let count = cells.nodes.len();
+        let Cells { nodes, index, .. } = cells;
+        let mut left = HashMap::new();
+        for (key, spots) in index {
+            let mut places: HashMap<[i32; 2], Vec<Known>> = HashMap::new();
+            for ([x, z, vx, vz], n) in spots {
+                let node = &nodes[at(n as usize)];
+                if node.left != NEVER {
+                    let known = Known {
+                        way: [vx, vz],
+                        left: node.left,
+                        span: node.span,
+                    };
+                    places.entry([x, z]).or_insert_with(Vec::new).push(known);
+                }
+            }
+            if !places.is_empty() {
+                left.insert(key, places);
+            }
+        }
+        Map {
+            bound: Bound {
+                soonest,
+                done,
+                moves,
+                cells: count,
+            },
+            size,
+            left,
+        }
+    }
+
+    /// Test the shapes on a player, wrapped at every tick in a box reaching
+    /// `room` around its place and speed. The first tick at which it is in none
+    /// of the shapes that follow. `without` leaves out rules, which a good test
+    /// has to notice: 1 for walls, 2 for edges, 4 for ducking.
+    pub fn slips(
+        &self,
+        route: &[Input],
+        room: [Real; 2],
+        fine: bool,
+        without: u32,
+    ) -> Option<usize> {
+        let way = Way::new(self, SPAWN.motion.y);
+        let size = Size {
+            air: 1e3,
+            ground: 1e3,
+        };
+        let task = Task {
+            course: self,
+            way: &way,
+            guide: None,
+            size,
+            limit: None,
+            off: without,
+        };
+        let mut explorer = task.explorer();
+        explorer.fine = fine;
+        let fan = Fan::new();
+        let mut player = SPAWN;
+        // Shapes that hold the player, by crouch and floor. On a seam there are
+        // several.
+        let mut holding = vec![(false, explorer.start().feel)];
+        for (t, &input) in route.iter().enumerate() {
+            let m = player.motion;
+            let mut span = fan.point([m.x, m.z], [m.vx, m.vz]);
+            for [a, b] in pairs((0, 1), (0, 1)) {
+                for [c, d] in pairs((0, 1), (0, 1)) {
+                    let [a, b, c, d] = [a, b, c, d].map(|v| real(v) * 2.0 - 1.0);
+                    let place = [m.x + a * room[0], m.z + b * room[0]];
+                    span.wrap(&fan.point(place, [m.vx + c * room[1], m.vz + d * room[1]]));
+                }
+            }
+            player = self.world.tick(player, input)?;
+            let p = player.motion;
+            if p.y < self.world.lowest {
+                return None;
+            }
+            let mut next = Vec::new();
+            for &(low, feel) in &holding {
+                let stage = Stage {
+                    y: m.y,
+                    vy: m.vy,
+                    grounded: m.grounded,
+                    feel,
+                    low,
+                };
+                let node = Node {
+                    stage,
+                    span,
+                    to: Vec::new(),
+                    left: NEVER,
+                    waiting: false,
+                };
+                let mut out = Batch::new();
+                task.expand(
+                    &mut explorer,
+                    &Cells {
+                        size,
+                        nodes: vec![node],
+                        index: HashMap::new(),
+                    },
+                    0,
+                    1,
+                    &mut out,
+                );
+                for gain in out.gains {
+                    let s = gain.stage;
+                    let level = (s.y - p.y).abs() < 1e-9
+                        && (s.vy - p.vy).abs() < 1e-9
+                        && s.grounded == p.grounded;
+                    let here = fan.point([p.x, p.z], [p.vx, p.vz]);
+                    let holds = gain.span.is_some_and(|s| here.inside(&s, 1e-7));
+                    if level && holds && !next.contains(&(s.low, s.feel)) {
+                        next.push((s.low, s.feel));
+                    }
+                }
+            }
+            if next.is_empty() {
+                return Some(t.plus(1));
+            }
+            holding = next;
+        }
+        None
+    }
+}
+
+impl Cells {
+    // Let players in. The number of the cell if it has to send them on.
+    fn take(&mut self, gain: &Gain) -> Option<usize> {
+        let spots = self
+            .index
+            .entry(gain.stage.key())
+            .or_insert_with(HashMap::new);
+        let known = spots.get(&gain.spot).map(|n| *n as usize);
+        let n = known.unwrap_or(self.nodes.len());
+        let number = u32::try_from(n).unwrap_or(0);
+        if known.is_none() {
+            let span = gain.span?;
+            spots.insert(gain.spot, number);
+            self.nodes.push(Node {
+                stage: gain.stage,
+                span,
+                to: Vec::new(),
+                left: NEVER,
+                waiting: false,
+            });
+        }
+        for &from in &gain.from {
+            self.nodes[at(from)].to.push(number);
+        }
+        let node = &mut self.nodes[at(n)];
+        if gain.touches {
+            node.left = 0;
+        }
+        let mut more = gain.span?;
+        if known.is_some() && more.inside(&node.span, 0.0) {
+            return None;
+        }
+        more.pad(ROOM * gain.stage.cell(self.size));
+        node.span.wrap(&more);
+        let first = !node.waiting;
+        node.waiting = true;
+        first.then_some(n)
+    }
+}
+
+// Move a layer on, sharing the work. Results keep the order of the layer.
+fn together(
+    task: &Task,
+    explorers: &mut [Explorer],
+    cells: &Cells,
+    layer: &[usize],
+    t: usize,
+) -> Vec<Gain> {
+    const SHARE: usize = 16;
+    let next = AtomicUsize::new(0);
+    let found: Mutex<Vec<(usize, Batch)>> = Mutex::new(Vec::new());
+    let busy = layer.len() / SHARE + 1;
+    std::thread::scope(|threads| {
+        for explorer in explorers.iter_mut().take(busy) {
+            let (next, found) = (&next, &found);
+            threads.spawn(move || loop {
+                let from = next.fetch_add(SHARE, Relaxed);
+                if from >= layer.len() {
+                    break;
+                }
+                let mut batch = Batch::new();
+                for &n in layer.iter().skip(from).take(SHARE) {
+                    task.expand(explorer, cells, n, t, &mut batch);
+                }
+                found.lock().push((from, batch));
+            });
+        }
+    });
+    let mut all = found.into_inner();
+    all.sort_by_key(|(from, _)| *from);
+    all.into_iter().flat_map(|(_, batch)| batch.gains).collect()
+}
+
+// Count the ticks back from the goal.
+fn lead(nodes: &mut Vec<Node>) {
+    let mut from: Vec<Vec<u32>> = vec![Vec::new(); nodes.len()];
+    for (i, node) in nodes.iter().enumerate() {
+        for &n in &node.to {
+            from[at(n as usize)].push(u32::try_from(i).unwrap_or(0));
+        }
+    }
+    let mut now: Vec<usize> = (0..nodes.len())
+        .filter(|&i| nodes[at(i)].left == 0)
+        .collect();
+    let mut left = 0usize;
+    while !now.is_empty() {
+        left = left.plus(1);
+        let mut next = Vec::new();
+        for i in now {
+            for &p in &from[at(i)] {
+                let node = &mut nodes[at(p as usize)];
+                if node.left == NEVER {
+                    node.left = left;
+                    next.push(p as usize);
+                }
+            }
+        }
+        now = next;
+    }
+}

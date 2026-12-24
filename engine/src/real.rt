@@ -65,7 +65,7 @@ pub fn real<T: Number>(value: T) -> Real {
 
 #[inline]
 #[total]
-pub(crate) fn whole<T>(value: Real) -> T
+pub fn whole<T>(value: Real) -> T
 where
     Real: FloatCast<T>,
 {
@@ -75,7 +75,7 @@ where
 /// The nearest binary32.
 #[inline]
 #[total]
-pub(crate) fn single(value: Real) -> f32 {
+pub fn single(value: Real) -> f32 {
     let narrow: MaybeNan<f32> = FloatCast::cast(value);
     f32::from_bits(narrow.to_bits())
 }

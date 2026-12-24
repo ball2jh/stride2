@@ -1,6 +1,6 @@
 # Ceiling: headhitter gap 3
 # Jump a 3-block gap from under a ceiling two blocks above the floor.
-# best 37 wrj,war45,war,war,war,war,war,war,war,war,war,war,wrj0,war45,wrj0,war45,war,wrj0,war45,war,wrj0,war45,war,war,war,wrj30.498116,war-0.0017249781,war,war,war,war,war,war,war,war,war,war
+# best 36 wrj-2.1912398,war42.74951,war42.74518,war42.740395,war42.735138,war42.7293,war42.722725,war42.715256,war42.706516,wr-2.3039186,wr-2.3058364,wr-2.3124754,wrj-2.3267055,wr-2.517681,wrj-2.5455396,wr-2.851684,wr-2.9000282,warj14.500473,wr-2.8098743,wr-2.9267848,warj14.35063,wr-2.838797,wr-3.2149842,wrc-4.0402303,wrj-7.749743,sa118.13537,sa117.885925,sa117.50024,sa116.81685,x0,sa116.04788,x0,x,x,wr-14.026593,x0
 start 0 0 0
 goal 0 0 12
 fill -1 0 0  -1 0 8

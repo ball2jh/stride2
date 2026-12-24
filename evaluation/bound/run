@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Bound the fastest time on every course below the given folders or files.
+set -euo pipefail
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+courses=$here/../challenges
+bound=$here/../../scratch/bazel-bin/evaluation/bound/bound
+fail() { echo "bound: $*" >&2; exit 1; }
+
+options=() paths=() players=false
+while (($#)); do
+    case $1 in
+        --players) players=true; options+=("$1" "${2:?}"); shift 2 ;;
+        --*) (($# > 1)) || fail "Missing value for $1."; options+=("$1" "$2"); shift 2 ;;
+        *) path=$1
+            for try in "$courses/$1" "$courses/$1.course"; do if [[ -e $try ]]; then path=$try; fi; done
+            paths+=("$path"); shift ;;
+    esac
+done
+((${#paths[@]})) || paths=("$courses"/{jumps,routes,maps,mixed,terrain})
+if [[ ${#paths[@]} == 1 && -f ${paths[0]} ]]; then
+    exec "$bound" "${paths[0]}" --threads "$(nproc)" "${options[@]}"
+fi
+
+one() {
+    local file=$1
+    shift
+    grep -q '^# best [0-9]' "$file" || return 0
+    line=$("$BOUND" "$file" "$@" --threads 2) || { echo "Failed on $file" >&2; return 1; }
+    tail -1 <<<"$line" | awk -v f="$file" '{ print f, $0 }' >"$RESULTS/$BASHPID"
+}
+export -f one
+RESULTS=$(mktemp -d)
+trap 'rm -rf "$RESULTS"' EXIT
+export BOUND=$bound RESULTS
+find "${paths[@]}" -name '*.course' -print0 |
+    xargs -0 -P "$(($(nproc) / 2 + 1))" -I{} bash -c 'one "$@"' _ {} "${options[@]}" || fail "Some courses failed."
+results=$(find "$RESULTS" -type f -exec cat {} + | sort -V)
+[[ -n $results ]] || fail "No courses with a recorded route found."
+if $players; then
+    awk '$2 == "players" { n++; p += $3; t += $5; if ($7) { lost += $7; print "Lost players on " $1 } }
+         END { printf "%d courses, %d players, %d ticks, %d lost\n", n, p, t, lost }' <<<"$results"
+    exit
+fi
+awk -v root="$courses/" '
+    { file = $1; sub(root, "", file); split(file, part, "/")
+      group = part[1] ~ /^(maps|mixed|terrain)$/ ? part[1] : part[1] "/" part[2]
+      if (!(group in total)) order[++groups] = group
+      total[group]++; all++
+      if ($2 == "declined") next
+      asked[group]++; share[group] += $3 / $5; proved[group] += $7 == 0
+      n++; sum += $3 / $5; sure += $7 == 0 }
+    END {
+      printf "%-20s %8s %8s %28s\n", "", "courses", "proven", "bound over best known time"
+      for (i = 1; i <= groups; i++) { g = order[i]
+        printf "%-20s %8d %8d %27s\n", g, total[g], proved[g], asked[g] ? sprintf("%.0f%%", 100 * share[g] / asked[g]) : "" }
+      printf "%-20s %8d %8d %27s\n", "all", all, sure, n ? sprintf("%.0f%%", 100 * sum / n) : "" }' <<<"$results"

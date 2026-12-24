@@ -1,0 +1,181 @@
+#![targets("x86_64-linux")]
+
+//! How soon could anyone reach the goal? And do the shapes that answer it lose
+//! any real player?
+
+use motion::{read_route, real, single, Course, Functions, Input, Keys, SPAWN};
+use std::process::ExitCode;
+
+const USAGE: &str =
+    "Expected COURSE [--ticks LAST] [--moves N] [--threads N], or COURSE --players N [--seed N] [--without RULES].";
+
+#[unconfined]
+fn main() -> ExitCode {
+    match run() {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(reason) => {
+            eprintln!("{reason}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+#[unconfined]
+fn run() -> Result<(), &'static str> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let mut words = args.iter().map(|word| word.as_str());
+    let file = words.next().ok_or(USAGE)?;
+    let text = std::fs::read_to_string(file).map_err(|_| "Cannot read course.")?;
+    let course = Course::parse(&text)?;
+    let (mut ticks, mut moves, mut threads) = (None, 1000000usize, 8usize);
+    let (mut players, mut seed, mut without) = (0u64, 0u64, 0u32);
+    while let Some(name) = words.next() {
+        let value: u64 = words.next().and_then(|w| w.parse().ok()).ok_or(USAGE)?;
+        let count = usize::try_from(value).unwrap_or(usize::MAX);
+        match name {
+            "--ticks" => ticks = Some(count),
+            "--moves" => moves = count,
+            "--threads" => threads = count.min(256),
+            "--players" => players = value,
+            "--seed" => seed = value,
+            "--without" => without = u32::try_from(value).unwrap_or(0),
+            _ => return Err(USAGE),
+        }
+    }
+    let best = record(&text)?;
+    if !course.floods() {
+        println!("declined");
+        return Ok(());
+    }
+    if players > 0 {
+        return check(&course, &best, players, seed, without);
+    }
+    // Asking up to the tick of the recorded route would show a mistake.
+    let last = match ticks {
+        Some(ticks) => ticks,
+        None if best.is_empty() => return Err("No recorded route. Give --ticks."),
+        None => best.len(),
+    };
+    let mut effort = 0usize;
+    let lower = course.soonest(last, moves, threads, |bound| {
+        effort = effort.saturating_add(bound.moves);
+        let so = if bound.done { "lower" } else { "stopped at" };
+        println!("{so} {} cells {} moves {}", bound.soonest, bound.cells, bound.moves);
+    });
+    if best.is_empty() || best.len() > last {
+        println!("lower {lower} moves {effort}");
+        return Ok(());
+    }
+    if lower > best.len() {
+        return Err("The bound rules out the recorded route, so it is wrong.");
+    }
+    println!("lower {lower} upper {} gap {} moves {effort}", best.len(), best.len().saturating_sub(lower));
+    Ok(())
+}
+
+fn record(text: &str) -> Result<Vec<Input>, &'static str> {
+    let line = text.lines().find_map(|line| line.strip_prefix("# best "));
+    match line.and_then(|line| line.split(' ').nth(1)) {
+        Some(word) => read_route(word),
+        None => Ok(Vec::new()),
+    }
+}
+
+// Longest a test player goes on after leaving the recorded route.
+const WANDER: usize = 60;
+
+// Send players off the recorded route at random, some sneaking, and see whether
+// the shapes keep up with each.
+#[unconfined]
+fn check(
+    course: &Course,
+    best: &[Input],
+    players: u64,
+    seed: u64,
+    without: u32,
+) -> Result<(), &'static str> {
+    let (mut ticks, mut lost) = (0usize, 0usize);
+    for n in 0..players {
+        let mut state = seed
+            .wrapping_mul(7919)
+            .wrapping_add(n)
+            .wrapping_mul(0x9E3779B97F4A7C15);
+        let mut roll = |sides: u16| -> u16 {
+            state = state
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            u16::try_from((state >> 33).checked_rem(u64::from(sides)).unwrap_or(0)).unwrap_or(0)
+        };
+        // The first follows the record to its end.
+        let split = if n == 0 {
+            best.len()
+        } else {
+            usize::from(roll(u16::try_from(best.len()).unwrap_or(u16::MAX)))
+        };
+        let mut route: Vec<Input> = best.iter().take(split).copied().collect();
+        let mut player = SPAWN;
+        for &input in &route {
+            player = course.world.tick(player, input).ok_or("Invalid angle.")?;
+        }
+        let mut input = Input {
+            pitch: 0.0,
+            yaw: 0.0,
+            keys: Keys {
+                ahead: 1,
+                strafe: 0,
+                sprint: true,
+                jump: false,
+                sneak: false,
+            },
+        };
+        // Some hold one heading for long, so as to lean on walls. Drifters often
+        // let go.
+        let turns = match n % 3 {
+            0 => 4,
+            1 => 14,
+            _ => 6,
+        };
+        for _ in 0..if n == 0 { 0 } else { WANDER } {
+            if roll(turns) == 0 {
+                let tenths = if roll(3) == 0 {
+                    roll(4).saturating_mul(900)
+                } else {
+                    roll(3600)
+                };
+                input.yaw = single(real(u32::from(tenths)) / 10.0 - 180.0);
+                input.keys.ahead = (roll(5) != 0) as i8;
+                input.keys.strafe = match roll(3) {
+                    0 => -1,
+                    1 => 0,
+                    _ => 1,
+                };
+                if n % 3 == 2 && roll(2) == 0 {
+                    (input.keys.ahead, input.keys.strafe) = (0, 0);
+                }
+                input.keys.sprint = roll(4) != 0;
+            }
+            if roll(3) == 0 {
+                input.keys.sneak = roll(2) == 0;
+            }
+            input.keys.jump = player.motion.grounded && roll(3) == 0;
+            let Some(next) = course.world.tick(player, input) else {
+                break;
+            };
+            player = next;
+            route.push(input);
+        }
+        ticks = ticks.saturating_add(route.len());
+        let room = if n % 2 == 0 {
+            real(0.0)
+        } else {
+            real(u32::from(roll(6))) / 10.0
+        };
+        if let Some(t) = course.slips(&route, [room, room / 10.0], n % 4 < 2, without) {
+            lost = lost.saturating_add(1);
+            let route: Vec<Input> = route.into_iter().take(t).collect();
+            println!("lost at {t} --replay {}", motion::write_route(&route));
+        }
+    }
+    println!("players {players} ticks {ticks} lost {lost}");
+    Ok(())
+}

@@ -68,10 +68,19 @@ Most of these are pinned in [findings.rt](engine/src/tests/findings.rt).
   at it. Trying only the heights of solid boxes went wrong in random play.
 - **Sneaking keeps speed at an edge.** The game shortens the move but not the
   speed, so a player can wait a tick at the edge and jump with the run-up it
-  had. One tick of it takes
-  [lip-bump](evaluation/challenges/jumps/technique/lip-bump.course) from 16 ticks
-  to 15, after long searches without sneaking had found nothing better. A bound
-  that leaves out a control is a bound on something else.
+  had.
+- **Ducking opens faster jumps.** A crouched player is 1.5 blocks tall instead of
+  1.8, from the tick after the key goes down. Sneaking on two ticks around
+  takeoff gets past the block above
+  [lip-bump](evaluation/challenges/jumps/technique/lip-bump.course) and takes it
+  from 15 ticks to 9. Nobody can do it in 8. Long searches that offered no
+  ducking had stuck at 16. A bound that leaves out a control is a bound on
+  something else.
+- **A wall forgives a tiny overshoot.** Being stopped by less than 0.00001 of a
+  block costs no speed, so a player can arrive at a wall and keep going at it.
+- **Thin floors feel like what is under them.** The game looks half a block down
+  for grip and a fifth for bounce. A slab on ice is slippery, and a carpet on
+  slime bounces.
 - **Sneaking is faster at an angle.** Two keys together move a sneaking player
   as fast as each would alone, along both axes, so 41% faster than one key.
 - **A bounce gives back about 70% of a fall** from five blocks onto slime, and a
@@ -199,10 +208,9 @@ favour.
 
 ## What cuts the search
 
-Measured with the set search on 337 open courses of every kind. The score is
-the longest time it can rule out, as a share of the best known route. Sets are
-compared in sampled directions, so "ruled out" is strong evidence, not proof.
-The code is on the local branch `study/bounds`.
+Measured with the set search on 337 open courses of every kind, without
+sneaking. The score is the longest time it can rule out, as a share of the best
+known route.
 
 - **A better time left is worth more than a faster search.** A hundred times
   the work took the score from 74% to 84%. Take away the estimate of time left
@@ -225,44 +233,59 @@ The code is on the local branch `study/bounds`.
 - **Dropping covered sets matters little here.** Without it the score falls
   from 78% to 76%. More than half of the sets kept come from walls, edges and
   missed landings met in the air.
-- **Wrapping sets that meet keeps the work from exploding.** Carry everyone
-  forward together, and wrap sets at the same moment, height and fall speed in
-  one larger shape. Nobody can arrive before the shapes touch the goal. The
-  number of shapes then grows with the length of the route, not with the number
-  of routes. Shapes are bounded in 16 directions of place and speed together,
-  so their sides can slant along the line between making a jump and missing.
-- **It is tight if it can finish.** In ten million steps 195 of 337 courses
-  finished, averaging 92% of the best known route, and none went over it. Before
-  the walls below were added, 224 finished, also at 92%, and `routes/flow/4`
-  closed at 152 of 152 ticks. At similar work it beats the set search on
-  ceilings (78% to 70%), forks (90% to 68%), hairpins (86% to 66%) and steps
-  (92% to 84%). An earlier test on a budget too small to finish had made
-  wrapping look useless.
-- **Many heights and walls make it slow.** 66 of 68 real maps and 24 of 26
-  terrain courses did not finish, nor did mazes, towers and pillars. Nearly all
-  the time goes into the solver. Solving more roughly saved little and lost
-  several ticks. Splitting on more than the largest wall cost more and changed
-  nothing on the courses that finished. The loosest results are turns around
-  walls: a U-turn stopped at 21 of 56.
-- **Nobody has escaped it since every move was covered.** It needed players
-  stopped by a wall, players leaving a wall they are pressed against, and
-  stepping back to floor height while blocked. 1,140 random players over 40,564
-  ticks and 253 wall stops all stayed inside. Rounding and tiny speeds snapping
-  to zero are not covered yet, so this is evidence, not proof.
-- **Test such shapes one at a time.** Wrapped shapes are roomy enough to hide a
-  missing rule: with walls left out, nobody escaped them. Following each player
-  through only the unwrapped shapes that match its path lost 104 instead.
-- **A wall stop is an event, not a thin shape.** Written as limits, a set pressed
-  flat against a wall made the solver give up early and allow a 0.66 block move.
-  Fixing the place and speed on that tick inside the solver keeps it exact.
-- **It reaches past cubes.** On slabs, ice, slime and soul sand it closed five
-  courses: 34 of 34 ticks on fence tops, 14 on slab steps, 32 on a bed, 63 on
-  ice and 35 off slime. 160 random players over 7,089 ticks stayed inside. It
-  declines ladders, fluids and honey, and leaves out sneaking. That code is on
-  the local branch `study/bounds`.
+
+## The soonest anyone could arrive
+
+[BOUNDS.md](engine/BOUNDS.md) explains how `./stride bound` works. With
+600,000 moves for each course, about half a minute, it proved 115 of 435 records
+to be the best there is, under the assumptions stated there. It declines 69
+courses. On the rest, the bound averages 96% of the best known time on jumps,
+84% on routes, 71% on real maps and 32% on terrain. No bound went over a
+recorded route.
+
+- **Bounds and searches point at each other's mistakes.** `lip-bump` had a bound
+  of 8 and a record of 15. The gap was in the search, which never tried to duck.
+- **Fill the course instead of following routes.** Wrapping everyone in one cell
+  into one shape makes the work grow with the size of the course and not with
+  the number of routes. The first version kept the past of each shape and needed
+  a solver. It finished 62 of 366 courses in ten million steps.
+- **Forgetting the past costs nothing if the shape says the right things.** A
+  shape that knows the most of `place + s * speed`, for a few `s`, moves by a
+  formula. One tick turns each such sum into the next, and the sum with `s`
+  near 7 is where a jump lands. Sums with `s` below zero say where a player
+  came from, which cut the number of moves by about a third. Six values of `s`
+  did as well as 13.
+- **Rough first, then only where it is undecided.** Steps counted back from the
+  goal in a map of four-block cells tell a finer map what to skip. One neo goes
+  from 22 ticks to its true 25 that way in a tenth of a second.
+- **Cut places finely and speeds hardly at all.** Four ways to be going did as
+  well as cells of 0.1 blocks per tick, for a fraction of the work.
+- **Runners creep, flights do not.** Each tick on the ground lets a player drift
+  to the far side of its cell. Cells on the ground want to be half as wide as in
+  the air. Cutting flights by where they began and would end instead of where
+  they are gained nothing.
+- **Give shapes no room to spare.** Padding them by 0.02 blocks, meant to save
+  work, loosened a map from 88 ticks to 68 and made more work.
+- **Think in rooms, not walls.** Splitting a move on the sides of each wall made
+  hundreds of overlapping pieces. Whatever a player runs into, it ends in some
+  largest empty rectangle, or at a side of one.
+- **Being held back at an edge is one shape.** Such a player ends between where
+  it was and where it wanted to be, with its speed. Unless something hangs
+  overhead, crouching for it gives no choice that a standing player lacks.
+- **Test one tick at a time.** Shapes that wrap many players are roomy enough to
+  hide a missing rule. Whole maps lost nobody even with walls left out. Wrapping
+  a single player afresh on every tick lost 172 of 2,000 instead, and turned up
+  most of the quirks above.
+- **Rare players need many tries.** After a million clean ticks, the next few
+  million still lost five players in three ways: two hanging past an edge who
+  stepped straight back, one leaning on a wall too gently to notice while another
+  wall stopped it, and two who crouched under a block during a long fall. An early
+  bound of 77 on one course was really 67. The missing rules had made it look
+  better.
+- **Keep every way out.** A cell sends players on many times. Dropping the ways
+  that came too late the last time made the count back from the goal too high.
 - **Touching is not standing.** A shape sliding along a wall can meet the goal
-  block with no overlap at all. Compare such limits exactly, not within the
-  solver's tolerance.
+  block with no overlap at all. Compare such limits exactly.
 
 ## Planning
 
@@ -295,7 +318,8 @@ The code is on the local branch `study/bounds`.
   took the course from unsolved to 69 ticks.
 - **Give sneaking its own share.** Offered everywhere, it crowded out better
   moves and took one neo from 28 ticks to 72. Tried alone once a route is known,
-  it cost nothing.
+  it cost nothing. The same went for ducking in the search over sets, which now
+  gets the last part of the budget where something hangs low.
 
 Tried on the challenges and left out:
 
@@ -332,16 +356,13 @@ real game at 20 ticks a second, four at a time on 16 cores.
   than the record left 25 records standing that a free search beat, one by 16
   ticks. We have not looked into why.
 
-## Bounds
+## Older bounds
 
-[BOUNDS.md](engine/BOUNDS.md) covers what the repository can show today.
-Stronger ideas await a port. All assume flat stone and are unproved.
+These assume flat stone and are unproved.
 
 - **Backward passes over grounded states** cut the summed gap on 84 flat
   courses from 300 ticks to 233, with eight directions
   (`scratch:round8/reach/refine.cpp`).
-- **A version for any angle** kept all 2,076 takeoffs in 157 known routes. It
-  is the place to start for free steering (`scratch:round9/refine.cpp`).
 - **Bounds from eight directions do not carry over.** One wrongly excluded a
   12-tick jump that an exact angle makes. The eight-direction planner and its
   exhaustive bounds were removed after commit `d29c561`.

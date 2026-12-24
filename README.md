@@ -86,7 +86,14 @@ The [planner](engine/src/search.rt) prints each faster route as it finds it.
 tick, or as much work on sets of players. The default `--limit` is 4,000,000,
 and a search may run slightly over. `upper unknown` means no route was found
 in that search.
-Some courses also have a [lower bound](engine/BOUNDS.md).
+
+```sh
+./stride bound evaluation/challenges/jumps/neo/double.course
+```
+
+This asks the opposite: how soon could anyone possibly arrive? It
+[fills the course](engine/BOUNDS.md) with every player there could be. If the
+answer is the time of the recorded route, nobody can beat it.
 
 Several searches share the budget. Each route they find is simulated before it
 counts.
@@ -103,7 +110,8 @@ counts.
    same ticks and pass the same side of each wall form one convex set, and a
    small [solver](engine/src/reach.rt) finds how far it reaches. This finds the
    fastest routes. [Exact inputs](engine/src/search/plan.rt) follow by aiming
-   again after every tick.
+   again after every tick. Where something hangs low, the last of the budget
+   goes to sets that may duck.
 
 From 6,000,000 steps up, and if the course is not too large, the
 [clock](engine/src/search/clock.rt) works backwards from the goal first. It
@@ -165,17 +173,19 @@ those above it.
 | [course](engine/src/course.rt) | A world with a goal, and the course file format |
 | [table](engine/src/table.rt) | Look-ups and sums that are checked while running |
 | [reach](engine/src/reach.rt) | How far a fixed timing can carry a player |
+| [span](engine/src/span.rt) | A shape of places and speeds that moves by a formula |
 | [sets](engine/src/sets.rt) | One tick of movement for a whole set of players |
 | [search](engine/src/search.rt) | Finding fast routes from any state. It proves nothing |
-| [bounds](engine/BOUNDS.md) | Times no route can beat, with their proofs |
+| [bounds](engine/BOUNDS.md) | Proved times for special cases. The rest are in [flood](engine/src/search/flood.rt) |
 | [pilot](engine/src/pilot.rt) | Steering a moving player while still planning |
 | [route](engine/src/route.rt) | Routes as text |
 
 A new movement rule changes `rules`, `world`, `movement` and `sets`, which
 restates movement for sets. A test follows random players to keep the two in
-step. A new planning idea changes only search. Sets of players keep out of
-ladders, water and webs, and never sneak. There only the guess finds the way.
-The [bounds](engine/BOUNDS.md) decline any world with more than stone cubes.
+step. The sets behind the [bounds](engine/BOUNDS.md) must miss nobody, and
+`./stride bound --players 200` tests that. A new planning idea changes only
+search. Sets of players keep out of ladders, water and webs, and sneak only to
+duck under things. There only the guess finds the way.
 
 [Findings](FINDINGS.md) lists what we have learned, including ideas that did
 not help.
@@ -188,7 +198,7 @@ checked while running and stop the program if they fail, while a plain `xs[i]`
 or `a + b` is proved. None of this says that a route is fast or that a rule
 matches Minecraft. Replays test that.
 
-[Evaluation](evaluation/) holds the planner and pilot commands, the challenges,
+[Evaluation](evaluation/) holds the planner, bound and pilot commands, the challenges,
 the [comparison with Minecraft's player code](evaluation/vanilla/) and the
 [live game](evaluation/live/).
 

@@ -78,7 +78,7 @@ const LOST: Real = 6.0;
 struct Frontier {
     queue: BTreeMap<(i64, i64, u64), Rc<Set>>,
     // By height, fall speed and contact.
-    kept: HashMap<(i64, i64, bool, u16), Vec<Rc<Set>>>,
+    kept: HashMap<(i64, i64, bool, u16, bool), Vec<Rc<Set>>>,
     merge: Real,
     greed: Real,
     added: u64,
@@ -101,6 +101,7 @@ impl Frontier {
             whole::<i64>((set.vy * 1e5).round()),
             set.grounded,
             set.feel,
+            set.low,
         );
         let merge = self.merge;
         let rivals = self.kept.entry(key).or_insert_with(Vec::new);
@@ -132,6 +133,7 @@ impl Frontier {
             whole::<i64>((set.vy * 1e5).round()),
             set.grounded,
             set.feel,
+            set.low,
         );
         self.kept
             .entry(key)
@@ -149,13 +151,15 @@ pub(super) struct Refined {
 }
 
 /// Look for routes shorter than `ceiling`, spending at most `limit` steps.
-/// Publishes each one as it is found, with the steps spent.
+/// Publishes each one as it is found, with the steps spent. Ducking under things
+/// makes for more sets to look at, so it is only tried when asked for.
 pub(super) fn refine<F: FnMut(u64, &[Input]) + Drop + Unconditional>(
     course: &Course,
     from: Player,
     mut ceiling: usize,
     limit: u64,
     clock: Option<&Clock>,
+    ducks: bool,
     publish: &mut F,
 ) -> Refined {
     let mut best = None;
@@ -190,11 +194,15 @@ pub(super) fn refine<F: FnMut(u64, &[Input]) + Drop + Unconditional>(
             if set.ticks().plus(1) >= ceiling {
                 continue;
             }
-            for jump in [true, false] {
-                if jump && !set.grounded {
+            for (jump, duck) in [(true, false), (false, false), (true, true), (false, true)] {
+                if (jump && !set.grounded) || (duck && !ducks) {
                     continue;
                 }
-                for mut next in explorer.tick(&set, jump) {
+                for mut next in if duck {
+                    explorer.duck(&set, jump)
+                } else {
+                    explorer.tick(&set, jump)
+                } {
                     let t = next.ticks();
                     // Nothing happened. Fly on.
                     if !next.fresh && !next.grounded {

@@ -88,6 +88,27 @@ pub(crate) struct Feel {
 }
 
 impl Feel {
+    /// How this floor feels when it is thin. The game looks half a block down
+    /// for grip and a fifth for bounce, so what lies below shows through.
+    pub(crate) fn over(self, below: Feel, top: Real) -> Feel {
+        let mut both = self;
+        if top < 0.2 {
+            both.bounce = below.bounce;
+            both.trudge = below.trudge;
+        }
+        if top < 0.500001 {
+            (both.run, both.walk, both.drag) = (below.run, below.walk, below.drag);
+            // Its own effect on speed and jumps counts first.
+            if self.toll == 1.0 {
+                both.toll = below.toll;
+            }
+            if self.jump == Feel::STONE.jump {
+                both.jump = below.jump;
+            }
+        }
+        both
+    }
+
     pub(crate) const STONE: Feel = Feel {
         run: RUN,
         walk: WALK,

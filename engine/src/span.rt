@@ -1,0 +1,524 @@
+//! A convex shape of places and speeds that moves without a solver.
+//!
+//! Its walls are fixed directions: for sixteen headings `d`, the furthest
+//! anyone is along `d`, the fastest anyone goes along `d`, and in between the
+//! most of `place + s * speed` for a few `s`. One tick turns each of these into
+//! another of the same kind:
+//!
+//!     place + s * speed  after  =  place + (1 + drag * s) * (speed + push)
+//!
+//! The values of `s` are ones a flight steps through, so flying loses little.
+//! Above zero, the sum tells where a jump will land. Below zero, it tells where
+//! a player came from: whoever is fast must have come far. Every step rounds
+//! outward. A span may hold players who cannot exist, but never misses one who
+//! can.
+use crate::real::{real, Functions, Real, PI};
+use crate::rules::AIR_DRAG;
+use crate::table::{at, Axis, Checked, AXES};
+use std::simd::prelude::*;
+
+/// Headings, evenly spread from +x towards +z.
+const TURNS: usize = 16;
+// How many ticks of flight each sum looks ahead. Others lie in between.
+const LEVELS: usize = 11;
+const LOOKS: [i32; LEVELS] = [-12, -7, -4, -2, -1, 0, 1, 2, 4, 7, 12];
+// The sum that is the place alone, and the next place without a push.
+const HERE: usize = 5;
+const NEXT: usize = 6;
+const HAIR: Real = 1e-10;
+const FAR: Real = 1e18;
+/// Being stopped by a wall this little costs no speed.
+pub(crate) const OVERLOOKED: Real = 1e-5;
+
+/// A number for each heading, kept as eight and the eight opposite them.
+#[derive(Clone, Copy)]
+struct Ring {
+    ahead: f64x8,
+    back: f64x8,
+}
+
+fn all(value: Real) -> f64x8 {
+    f64x8::splat(f64::from_bits(value.to_bits()))
+}
+
+// Plain comparisons, since nothing here is ever a NaN.
+fn less(a: f64x8, b: f64x8) -> f64x8 {
+    b.simd_lt(a).select(b, a)
+}
+
+fn more(a: f64x8, b: f64x8) -> f64x8 {
+    b.simd_gt(a).select(b, a)
+}
+
+impl Ring {
+    fn all(value: Real) -> Self {
+        Self {
+            ahead: all(value),
+            back: all(value),
+        }
+    }
+
+    fn of(values: [Real; 16]) -> Self {
+        let mut ring = Ring::all(0.0);
+        for (i, v) in values.into_iter().enumerate() {
+            ring.set(i, v);
+        }
+        ring
+    }
+
+    fn get(&self, i: usize) -> Real {
+        let half = if i < 8 { &self.ahead } else { &self.back };
+        Real::new(half[i & 7])
+    }
+
+    fn set(&mut self, i: usize, value: Real) {
+        let half = if i < 8 {
+            &mut self.ahead
+        } else {
+            &mut self.back
+        };
+        half[i & 7] = f64::from_bits(value.to_bits());
+    }
+
+    /// The same ring, read from the opposite heading.
+    fn turned(self) -> Self {
+        Self {
+            ahead: self.back,
+            back: self.ahead,
+        }
+    }
+
+    fn less(self, other: Self) -> Self {
+        Self {
+            ahead: less(self.ahead, other.ahead),
+            back: less(self.back, other.back),
+        }
+    }
+
+    fn more(self, other: Self) -> Self {
+        Self {
+            ahead: more(self.ahead, other.ahead),
+            back: more(self.back, other.back),
+        }
+    }
+
+    /// This plus `k` times another, and a bit.
+    fn plus(self, k: Real, other: Self, bit: Real) -> Self {
+        let (k, bit) = (all(k), all(bit));
+        Self {
+            ahead: self.ahead + k * other.ahead + bit,
+            back: self.back + k * other.back + bit,
+        }
+    }
+
+    fn times(self, k: Real) -> Self {
+        Ring::all(0.0).plus(k, self, 0.0)
+    }
+
+    fn product(self, other: Self) -> Self {
+        Self {
+            ahead: self.ahead * other.ahead,
+            back: self.back * other.back,
+        }
+    }
+
+    /// Whether any number is above this one.
+    fn over(self, value: Real) -> bool {
+        let value = all(value);
+        self.ahead.simd_gt(value).any() || self.back.simd_gt(value).any()
+    }
+
+    /// Whether the two shapes leave a gap of more than `width` somewhere.
+    fn apart(self, other: Self, width: Real) -> bool {
+        let edge = all(-width);
+        (self.ahead + other.back).simd_lt(edge).any()
+            || (self.back + other.ahead).simd_lt(edge).any()
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct Span {
+    /// Furthest `place + s * speed`.
+    sums: [Ring; LEVELS],
+    speed: Ring,
+}
+
+/// Headings and the values of `s`, worked out once.
+#[derive(Drop, Clone)]
+pub(crate) struct Fan {
+    /// The part of each heading along +x, +z, -x and -z.
+    parts: [Ring; 4],
+    ahead: [Real; LEVELS],
+    /// For headings `j` before and `k` after another: how much of each adds up
+    /// to it.
+    corners: Vec<(usize, usize, Real, Real)>,
+}
+
+// The heading along an axis.
+#[total]
+fn along(axis: Axis, sign: Real) -> usize
+    ensures { result < 16 }
+{
+    match axis {
+        Axis::X => if sign > 0.0 { 0 } else { 8 },
+        Axis::Z => if sign > 0.0 { 4 } else { 12 },
+    }
+}
+
+impl Fan {
+    pub(crate) fn new() -> Self {
+        let angle = |i: usize| real(2.0) * PI * real(i) / real(TURNS);
+        let turns: Vec<[Real; 2]> = (0..TURNS)
+            .map(|i| {
+                // Exact along the axes.
+                [angle(i).cos(), angle(i).sin()].map(|c| if c.abs() < 1e-9 { real(0.0) } else { c })
+            })
+            .collect();
+        let part = |a: usize, sign: Real| {
+            let mut ring = Ring::all(0.0);
+            for (i, t) in turns.iter().enumerate() {
+                ring.set(i, (sign * t[at(a)]).max(0.0));
+            }
+            ring
+        };
+        let mut ahead = [real(0.0); LEVELS];
+        for (a, ticks) in ahead.iter_mut().zip(LOOKS) {
+            for _ in 0..ticks {
+                *a = real(1.0) + AIR_DRAG * *a;
+            }
+            for _ in ticks..0 {
+                *a = (*a - 1.0) / AIR_DRAG;
+            }
+        }
+        let mut corners = Vec::new();
+        for j in 1..TURNS / 2 {
+            for k in 1..TURNS / 2 - j {
+                let whole = angle(j + k).sin();
+                corners.push((j, k, angle(k).sin() / whole, angle(j).sin() / whole));
+            }
+        }
+        Self {
+            parts: [part(0, 1.0), part(1, 1.0), part(0, -1.0), part(1, -1.0)],
+            ahead,
+            corners,
+        }
+    }
+
+    // How far a box reaches along each heading, from how far it reaches along
+    // +x, +z, -x and -z.
+    fn around(&self, ends: [Real; 4]) -> Ring {
+        let mut sum = Ring::all(0.0);
+        for (part, end) in self.parts.iter().zip(ends) {
+            sum = sum.plus(end, *part, 0.0);
+        }
+        sum
+    }
+
+    /// One player.
+    pub(crate) fn point(&self, place: [Real; 2], speed: [Real; 2]) -> Span {
+        let at = |p: [Real; 2]| self.around([p[0], p[1], -p[0], -p[1]]);
+        let (p, v) = (at(place), at(speed));
+        let mut span = Span {
+            sums: [p; LEVELS],
+            speed: v,
+        };
+        for (ring, &s) in span.sums.iter_mut().zip(&self.ahead) {
+            *ring = p.plus(s, v, 0.0);
+        }
+        span
+    }
+
+    // A sum is at most its parts.
+    pub(crate) fn couple(&self, span: &mut Span) {
+        let (place, speed) = (span.sums[HERE], span.speed);
+        let back = speed.turned();
+        for (ring, &s) in span.sums.iter_mut().zip(&self.ahead) {
+            *ring = ring.less(place.plus(s.abs(), if s < 0.0 { back } else { speed }, HAIR));
+        }
+    }
+
+    /// The game stops anyone slower than 0.003, so they may be still as well.
+    pub(crate) fn rest(&self, span: &mut Span) {
+        if span.speed.times(-1.0).over(0.003) {
+            return;
+        }
+        span.speed = span.speed.more(Ring::all(0.0));
+        for (ring, &s) in span.sums.iter_mut().zip(&self.ahead) {
+            *ring = ring.plus(0.0, *ring, s.abs() * 0.003);
+        }
+        self.couple(span);
+    }
+
+    /// Everyone after one tick with a push up to `push` in any direction.
+    pub(crate) fn step(&self, span: &Span, push: Real, drag: Real) -> Span {
+        let mut next = *span;
+        for (ring, &s) in next.sums.iter_mut().zip(&self.ahead) {
+            let far = real(1.0) + drag * s;
+            let shove = far.abs() * push + HAIR;
+            // Between two known sums, or past the last. Never before the first.
+            let k = self.ahead.iter().position(|&a| a > far).unwrap_or(LEVELS);
+            let below = k.saturating_sub(1);
+            let (a, low) = (self.ahead[at(below)], span.sums[at(below)]);
+            *ring = if k == LEVELS {
+                low.plus(far - a, span.speed, shove)
+            } else {
+                let part = (far - a) / (self.ahead[at(k)] - a);
+                low.times(real(1.0) - part)
+                    .plus(part, span.sums[at(k)], shove)
+            };
+        }
+        next.speed = Ring::all(drag * push).plus(drag, span.speed, HAIR);
+        next
+    }
+
+    /// Let every wall touch the shape again after some moved in. False if
+    /// nobody is left.
+    pub(crate) fn settle(&self, span: &mut Span) -> bool {
+        // What the sums say about speed and place on their own.
+        let back = span.sums[HERE].turned();
+        let (mut speed, mut other) = (span.speed, span.speed.turned());
+        for (ring, &s) in span.sums.iter().zip(&self.ahead) {
+            if s == 0.0 {
+                continue;
+            }
+            let most = ring
+                .plus(1.0, back, 0.0)
+                .times(real(1.0) / s.abs())
+                .plus(0.0, back, HAIR);
+            if s < 0.0 {
+                other = other.less(most);
+            } else {
+                speed = speed.less(most);
+            }
+        }
+        speed = speed.less(other.turned());
+        let moved = |old: Ring, new: Ring| old.plus(-1.0, new, 0.0).over(1e-7);
+        if moved(span.speed, speed) && !self.tighten(&mut speed) {
+            return false;
+        }
+        span.speed = speed;
+        let back = speed.turned();
+        let mut place = span.sums[HERE];
+        for (ring, &s) in span.sums.iter().zip(&self.ahead) {
+            place = place.less(ring.plus(s.abs(), if s < 0.0 { speed } else { back }, HAIR));
+        }
+        if moved(span.sums[HERE], place) && !self.tighten(&mut place) {
+            return false;
+        }
+        span.sums[HERE] = place;
+        self.couple(span);
+        !span.sums.iter().any(|ring| ring.apart(*ring, 1e-7))
+    }
+
+    /// Let the sides of the places, the speeds or both touch again.
+    pub(crate) fn trim(&self, span: &mut Span, place: bool, speed: bool) -> bool {
+        (!place || self.tighten(&mut span.sums[HERE])) && (!speed || self.tighten(&mut span.speed))
+    }
+
+    // Move each side of a polygon in until it touches. False if it is empty.
+    // What two sides allow at their corner bounds every heading in between.
+    fn tighten(&self, ring: &mut Ring) -> bool {
+        // Twice around, from eight headings early.
+        let mut wide = [0.0; 32];
+        for (to, from) in wide
+            .chunks_exact_mut(8)
+            .zip([ring.back, ring.ahead, ring.back, ring.ahead])
+        {
+            to.copy_from_slice(from.as_array());
+        }
+        let load = |from: usize| wide
+            .get(from..from.saturating_add(8))
+            .map_or(all(FAR), f64x8::from_slice);
+        let hair = all(HAIR);
+        let (mut ahead, mut back) = (ring.ahead, ring.back);
+        for &(j, k, a, b) in &self.corners {
+            let (a, b) = (all(a), all(b));
+            let (before, after) = (8usize.saturating_sub(j), 8usize.saturating_add(k));
+            ahead = less(ahead, load(before) * a + load(after) * b + hair);
+            let (before, after) = (before.saturating_add(8), after.saturating_add(8));
+            back = less(back, load(before) * a + load(after) * b + hair);
+        }
+        *ring = Ring { ahead, back };
+        !ring.apart(*ring, 1e-8)
+    }
+
+    /// One axis stopped at a wall.
+    pub(crate) fn hold(&self, span: &mut Span, axis: Axis, here: Real) {
+        // Along the other axis nothing changes. Elsewhere only what each axis
+        // says alone is left.
+        let mut place = span.ends(&span.sums[HERE]);
+        let mut speed = span.ends(&span.speed);
+        let (to, fro) = (axis.number(), axis.number() + 2);
+        (place[to], place[fro]) = (here, -here);
+        (speed[to], speed[fro]) = (real(0.0), real(0.0));
+        let other = [along(axis.other(), 1.0), along(axis.other(), -1.0)];
+        for ring in span.sums.iter_mut() {
+            let kept = other.map(|i| ring.get(i));
+            *ring = Ring::all(FAR);
+            for (i, v) in other.into_iter().zip(kept) {
+                ring.set(i, v);
+            }
+        }
+        span.sums[HERE] = self.around(place);
+        span.speed = self.around(speed);
+        self.couple(span);
+    }
+
+    /// Bring in those who went past a side by less than the game notices, so
+    /// that they kept their speed.
+    pub(crate) fn press(&self, span: &mut Span, axis: Axis, sign: Real, edge: Real) {
+        let (to, fro) = (along(axis, sign), along(axis, -sign));
+        if span.sums[HERE].get(to) > edge {
+            span.pad(OVERLOOKED);
+            let ring = &mut span.sums[HERE];
+            ring.set(to, edge);
+            ring.set(fro, ring.get(fro).max(-edge));
+        }
+    }
+
+    /// Everyone who set out from `old` to `next` and was held back on the way on
+    /// these axes, without losing speed. `near` says how far along they are at
+    /// least, going one way on an axis.
+    pub(crate) fn linger(
+        &self,
+        old: &Span,
+        next: &Span,
+        push: Real,
+        drag: Real,
+        held: [bool; 2],
+        near: &[(Axis, Real, Real)],
+    ) -> Span {
+        let (was, is) = (old.sums[HERE], next.sums[HERE]);
+        // Held back before any wall could take their speed.
+        let quick = old.ends(&old.speed).map(|v| v + push);
+        let (mut place, mut speed) = (next.ends(&is), next.ends(&next.speed));
+        let between = old.ends(&was.more(is));
+        for (i, axis) in [Axis::X, Axis::Z, Axis::X, Axis::Z].into_iter().enumerate() {
+            if held[axis] {
+                (place[at(i)], speed[at(i)]) = (between[at(i)], drag * quick[at(i)] + HAIR);
+            }
+        }
+        for &(axis, sign, least) in near {
+            let i = axis.number() + if sign > 0.0 { 2 } else { 0 };
+            place[at(i)] = place[at(i)].min(-least);
+        }
+        // In that box, and no further from the old place than one move.
+        let far = self.around(place);
+        let move_ = self.around(quick.map(|v| v.max(0.0)));
+        let mut span = Span {
+            sums: [Ring::all(FAR); LEVELS],
+            speed: self.around(speed),
+        };
+        if held[Axis::X] && held[Axis::Z] {
+            // A wall may still take the speed on either axis.
+            let [x, z, back_x, back_z] = speed;
+            span.speed = span
+                .speed
+                .less(Ring::all(drag * push).plus(drag, old.speed, HAIR));
+            for alone in [[x, 0.0, back_x, 0.0], [0.0, z, 0.0, back_z], [0.0; 4]] {
+                span.speed = span.speed.more(self.around(alone));
+            }
+        } else {
+            // Along the other axis nothing changes.
+            let other = if held[Axis::X] { Axis::Z } else { Axis::X };
+            for (ring, from) in span.sums.iter_mut().zip(&next.sums) {
+                for i in [along(other, 1.0), along(other, -1.0)] {
+                    ring.set(i, from.get(i));
+                }
+            }
+        }
+        span.sums[HERE] = span.sums[HERE].less(far.less(was.plus(1.0, move_, HAIR)));
+        self.couple(&mut span);
+        span
+    }
+}
+
+impl Span {
+    // A ring along +x, +z, -x and -z.
+    fn ends(&self, ring: &Ring) -> [Real; 4] {
+        [ring.get(0), ring.get(4), ring.get(8), ring.get(12)]
+    }
+
+    pub(crate) fn high(&self, axis: Axis) -> Real {
+        self.sums[HERE].get(along(axis, 1.0))
+    }
+
+    pub(crate) fn low(&self, axis: Axis) -> Real {
+        -self.sums[HERE].get(along(axis, -1.0))
+    }
+
+    /// The fastest anyone goes along an axis, either way.
+    pub(crate) fn pace(&self, axis: Axis, sign: Real) -> Real {
+        self.speed.get(along(axis, sign))
+    }
+
+    /// The fastest anyone goes. Sixteen headings can miss it by a little.
+    pub(crate) fn fastest(&self) -> Real {
+        let mut most = real(0.0);
+        for i in 0..TURNS {
+            most = most.max(self.speed.get(i));
+        }
+        most * 1.0197
+    }
+
+    /// Keep those with `sign * place` at most `bound`.
+    pub(crate) fn within(&mut self, axis: Axis, sign: Real, bound: Real) {
+        let (i, ring) = (along(axis, sign), &mut self.sums[HERE]);
+        ring.set(i, ring.get(i).min(bound));
+    }
+
+    /// Keep those with `sign * speed` at most `bound`.
+    pub(crate) fn slower(&mut self, axis: Axis, sign: Real, bound: Real) {
+        let i = along(axis, sign);
+        self.speed.set(i, self.speed.get(i).min(bound));
+    }
+
+    /// Take the speeds of another shape.
+    pub(crate) fn take_speed(&mut self, other: &Span) {
+        self.speed = other.speed;
+    }
+
+    /// Keep those whose next place without a push has `sign * place` at least
+    /// `least`.
+    pub(crate) fn past(&mut self, axis: Axis, sign: Real, least: Real) {
+        let (i, ring) = (along(axis, -sign), &mut self.sums[NEXT]);
+        ring.set(i, ring.get(i).min(-least));
+    }
+
+    /// Whether this shape is inside the other, but for a hair.
+    pub(crate) fn inside(&self, other: &Span, hair: Real) -> bool {
+        let out = |a: &Ring, b: &Ring| a.plus(-1.0, *b, 0.0).over(hair);
+        !out(&self.speed, &other.speed)
+            && !self.sums.iter().zip(&other.sums).any(|(a, b)| out(a, b))
+    }
+
+    /// Grow to hold the other as well.
+    pub(crate) fn wrap(&mut self, other: &Span) {
+        self.speed = self.speed.more(other.speed);
+        for (ring, others) in self.sums.iter_mut().zip(&other.sums) {
+            *ring = ring.more(*others);
+        }
+    }
+
+    /// A little larger, but for its reach along the axes, which walls set.
+    pub(crate) fn pad(&mut self, by: Real) {
+        let ends = self.ends(&self.sums[HERE]);
+        for ring in self.sums.iter_mut() {
+            *ring = ring.plus(0.0, *ring, by);
+        }
+        self.speed = self.speed.plus(0.0, self.speed, by);
+        for (i, end) in ends.into_iter().enumerate() {
+            self.sums[HERE].set(i.times(4), end);
+        }
+    }
+
+    /// Whether a line separates the two, so that they share nobody.
+    pub(crate) fn apart(&self, other: &Span) -> bool {
+        self.speed.apart(other.speed, 1e-6)
+            || self
+                .sums
+                .iter()
+                .zip(&other.sums)
+                .any(|(a, b)| a.apart(*b, 1e-6))
+    }
+}

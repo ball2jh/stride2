@@ -1,7 +1,7 @@
 # LC Rank II 3
 # Real map section. The start block is 714 3 -1134 in "LC Rank II".
 # Cut automatically, so it may not follow the intended path.
-# best 101 war-45,war,war0,wrj-44.707344,war55.54821,war,war,war,war,war,war,war,war,war,war,wrj-29.057089,war28.262403,war,war,war,war,war,war,war,war,war,war,wrj-5.190885,war39.809113,war,war,war,war,war,war,war,war,war,war,wrj-1.03449,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj7.706463,war52.706463,war,war,war,war,war,war,war,war0,war45,war,war,war0,wrj-79.65889,war-34.658886,war,war,war,war,war,war,war,wrj-82.917564,war-37.91757,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj-90,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
+# best 98 war-45,war,war0,wrj-44.707344,war55.54821,war,war,war,war,war,war,war,war,war,war,wrj-29.057089,war28.262403,war,war,war,war,war,war,war,war,war,war,wrj-5.190885,war39.809113,war,war,war,war,war,war,war,war,war,war,wrj-1.03449,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj7.706463,war52.706463,war,war,war,war,war,war,war,war0,war45,war,war,war0,war-34.658886,war,war,war,wrj-72.66174,wr,wrj-73.77508,war-28.77508,wrj-82.35707,war-37.35707,war,war,war,war,war,war,war,war,war,war,war,war,war,war-41.14966,war,war,war,war,war,war,war,war,war
 start 0 0 0
 goal 16 0 22
 shape quartz_stairs[facing=west,half=bottom,shape=straight,waterlogged=false] 0,8,16 0,0,0,16,8,16 0,8,0,8,16,16 sides=wd
