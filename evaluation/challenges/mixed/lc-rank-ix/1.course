@@ -1,7 +1,7 @@
 # LC Rank IX 1
 # Real map section. The start block is 1699 30 -194 in "LC Rank IX".
 # Cut automatically, so it may not follow the intended path.
-# best unknown
+# best 109 war90,wrj15.914391,war60.91439,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war90,wr45,war135,wrj102.15328,war147.15329,war,war,war,wr103.06199,wr103.249535,wr103.440384,wr103.634766,wr103.8329,wr104.035034,wr,wrj90,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj81.95641,war-113.70014,war,war,war,war,war,war,war,war,war,war,war,war,war,war-45,war-135,war,war,war,war,war,war,war-148.00119,war169.727,wr175.15228,war172.43352,war-131.75763,war-132.14534,war-45.0243,war,war,war,war
 start 0 0 0
 goal -20 -22 3
 shape ice 0,16 0,0,0,16,16,16 grip=0.98 sides=d

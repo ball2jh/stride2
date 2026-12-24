@@ -1,7 +1,7 @@
 # LC Rank VI 4
 # Real map section. The start block is 372 40 -992 in "LC Rank VI".
 # Cut automatically, so it may not follow the intended path.
-# best unknown
+# best 119 wrj171.8699,war-143.1301,war,wrj139.57654,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj-180,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj-169.01558,war-139.85042,war,war,war,war,war,war,war,war,war,war,wrj166.3054,wr,wr,wr,wr,wr,wr,wr,wr,wrj146.62497,war156.43842,war,war,war,war,war,war,war,wrj-31.290667,war-161.92384,war,war,war,war,war,war,war,war,war,war,wrj-179.05481,war-73.543236,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj-134.93628,war-89.93628,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war-135,war,war-180,wrj,wr,wr,wr,wr,wr
 start 0 0 0
 goal 0 -17 -31
 shape stone_brick_slab[type=top,waterlogged=false] 0,8,16 0,8,0,16,16,16

@@ -114,10 +114,11 @@ impl<'a> Pilot<'a> {
     /// the old inputs only until a new search answers.
     /// Returns whether they were where they should be.
     pub fn see(&mut self, player: Player) -> bool {
+        // Only a simulated player tells everything it remembers.
         if self
             .path
             .front()
-            .map_or(self.wins, |step| step.before.same(player))
+            .map_or(self.wins, |step| step.before.looks(player))
         {
             return true;
         }

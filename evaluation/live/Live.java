@@ -42,7 +42,7 @@ import static java.lang.Double.doubleToRawLongBits;
  * and turns the view. Minecraft moves the player.
  */
 public final class Live implements ClientModInitializer {
-    record Input(String keys, float yaw, long[] state, boolean ground) {}
+    record Input(String keys, float yaw, float pitch, long[] state, boolean ground) {}
 
     record Course(String name, Map<BlockPos, BlockState> blocks, BlockPos goal, List<Input> route) {}
 
@@ -136,6 +136,8 @@ public final class Live implements ClientModInitializer {
         rules.set(GameRules.IMMEDIATE_RESPAWN, true, server);
         rules.set(GameRules.FALL_DAMAGE, DAMAGE, server);
         server.tickRateManager().setTickRate(RATE);
+        // Water stays put and nothing drops off. Players move all the same.
+        server.tickRateManager().setFrozen(true);
         // Keep every state as given. Fences would otherwise join up.
         int flags = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
         for (var p : last.keySet()) level.setBlock(p, Blocks.AIR.defaultBlockState(), flags);
@@ -202,7 +204,7 @@ public final class Live implements ClientModInitializer {
         } else if (phase == Phase.RUNNING) {
             var input = course.route.get(tick);
             player.setYRot(input.yaw);
-            player.setXRot(0);
+            player.setXRot(input.pitch);
             press(game, input.keys);
         } else {
             release(game);
@@ -273,8 +275,9 @@ public final class Live implements ClientModInitializer {
             pilot.outputWriter().flush();
             String[] words = keys.readLine().split(" ");
             String held = words[0].replaceAll("[^a-z].*", "");
-            player.setYRot(held.length() < words[0].length() ? Float.parseFloat(words[0].substring(held.length())) : 0);
-            player.setXRot(0);
+            String[] view = (words[0].substring(held.length()) + "/").split("/", 3);
+            player.setYRot(view[0].isEmpty() ? 0 : Float.parseFloat(view[0]));
+            player.setXRot(view[1].isEmpty() ? 0 : Float.parseFloat(view[1]));
             press(game, held);
             if (words[1].equals("-1")) blind++;
             if (words[2].equals("1")) surprises++;
@@ -314,7 +317,7 @@ public final class Live implements ClientModInitializer {
         var keys = game.options;
         KeyMapping[] all = {keys.keyUp, keys.keyDown, keys.keyLeft, keys.keyRight, keys.keySprint, keys.keyJump};
         for (int i = 0; i < 6; i++) all[i].setDown(held.indexOf("wsadrj".charAt(i)) >= 0);
-        keys.keyShift.setDown(false);
+        keys.keyShift.setDown(held.indexOf('c') >= 0);
     }
 
     private static void release(Minecraft game) {
@@ -351,14 +354,16 @@ public final class Live implements ClientModInitializer {
         if (process.waitFor() != 0) throw new IllegalStateException("Cannot replay " + file);
         String[] words = route.split(",");
         var inputs = new ArrayList<Input>();
-        float yaw = 0;
+        float yaw = 0, pitch = 0;
         for (int t = 0; t < words.length; t++) {
             String keys = words[t].replaceAll("[^a-z].*", "");
-            if (keys.length() < words[t].length()) yaw = Float.parseFloat(words[t].substring(keys.length()));
+            String[] view = (words[t].substring(keys.length()) + "/").split("/", 3);
+            if (!view[0].isEmpty()) yaw = Float.parseFloat(view[0]);
+            if (!view[1].isEmpty()) pitch = Float.parseFloat(view[1]);
             String[] parts = expected.get(t).split(" ");
             long[] state = new long[6];
             for (int i = 0; i < 6; i++) state[i] = Long.parseLong(parts[i + 1]);
-            inputs.add(new Input(keys, yaw, state, parts[7].equals("1")));
+            inputs.add(new Input(keys, yaw, pitch, state, parts[7].equals("1")));
         }
         return new Course(file.toString(), blocks, goal, inputs);
     }

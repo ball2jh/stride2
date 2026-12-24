@@ -17,7 +17,7 @@ while (($#)); do
     esac
 done
 # The held-out courses are for confirming a finished change, by name only.
-((${#paths[@]})) || paths=("$here"/{jumps,routes,maps,terrain})
+((${#paths[@]})) || paths=("$here"/{jumps,routes,maps,mixed,terrain})
 
 one() {
     local file=$1 best line start
