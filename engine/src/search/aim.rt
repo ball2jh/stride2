@@ -432,18 +432,60 @@ pub(super) fn choices(
         }
     }
     if sneaks && p.grounded {
-        // Sneaking stops a player at an edge and lets it keep its speed.
-        for k in 0..8 {
-            let mut still = hold(real(k) * 45.0, false, false);
-            still.first.keys.sneak = true;
-            aims.push(still);
-        }
+        sneak(&mut aims);
     }
+    directions(&mut aims, p.grounded);
+    aims
+}
+
+fn sneak(aims: &mut Vec<Aim>) {
+    // Sneaking stops a player at an edge and lets it keep its speed.
+    for k in 0..8 {
+        let mut still = hold(real(k) * 45.0, false, false);
+        still.first.keys.sneak = true;
+        aims.push(still);
+    }
+}
+
+fn directions(aims: &mut Vec<Aim>, grounded: bool) {
     // Preserve the event planner's run-ups and separate takeoff decisions.
     // Coarse targets here must obey the same steering rules as every other aim.
-    for code in 0..if p.grounded { 32 } else { 16 } {
+    for code in 0..if grounded { 32 } else { 16 } {
         aims.push(hold(real(code % 8) * 45.0, code & 8 != 0, code >= 16));
     }
+}
+
+// A single proposed continuation, with the ordinary run-ups and midair
+// turns in case the direct jump misses or a different landing helps.
+pub(super) fn toward(course: &Course, player: Player, target: &Stand) -> Vec<Aim> {
+    let mut aims = Vec::new();
+    let p = player.motion;
+    let world = &course.world;
+    if world.hauls(player) {
+        haul(&mut aims, course, player, player.wades());
+        if !p.grounded {
+            return aims;
+        }
+    }
+    let (half, x, z) = self::target(target);
+    let dx = x - p.x;
+    let dz = z - p.z;
+    let yaw = -dx.atan2(dz).to_degrees();
+    if p.grounded {
+        let feel = world.stood_on(player);
+        if let Some(n) = moves(feel, target.top - p.y) {
+            if n >= 3 {
+                let (beta, a, b) = flight(feel, n);
+                landing(&mut aims, dx - beta * p.vx, dz - beta * p.vz, half, a, b);
+            }
+        }
+        aims.push(hold(yaw, false, true));
+        sneak(&mut aims);
+    } else {
+        descent(&mut aims, p, x, target.top, z, half);
+    }
+    aims.push(hold(yaw, false, false));
+    directions(&mut aims, p.grounded);
     aims
 }
 

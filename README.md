@@ -119,6 +119,9 @@ counts.
    steers at launches, contacts and impacts. Both use
    [jump geometry](engine/src/search/aim.rt) and a
    [terrain map](engine/src/search/terrain.rt) of the cost to the goal.
+   If neither finds a route, the planner can [aim one stand ahead](engine/src/search/stages.rt).
+   It keeps a queue at each stand and gives different approaches a turn
+   when the way onward proves difficult.
 3. The [relay](engine/src/search/relay.rt) shortens a long route in stretches,
    each starting from where the last one left the player.
 4. The [refinement](engine/src/search/refine.rt) moves whole

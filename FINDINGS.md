@@ -1786,6 +1786,66 @@ generated set and 4.79 to 4.67 on open. Minecraft also matched all 344
 open finishes at that limit, the two recovered routes and the new 84
 and 110 tick routes on mixed/lc-bonus-9/1 and mixed/lc-rank-iv/3.
 
+### Let the hard landing use more tries
+
+On [LC Rank III](evaluation/challenges/long/lc-rank-iii/1.course) the
+[landing queues](engine/src/search/stages.rt) expanded 852 players at
+63 stands before finding a 443-tick route. One stand, (1,10,−16),
+took 420 expansions. The terrain map there suggests (0,11,−17).
+Another 28 queues expanded three players or fewer. A jump can skip
+the suggested target or end up on a different stand.
+
+Keep the successor of each stand from the terrain calculation. A player
+in the air stays with the last stand until it finds another support.
+Rank stands by estimated time left plus 12 ln(1 + expansions). Within
+one queue, look three ticks ahead at constant velocity. Group those
+points in half-block squares relative to the next target, separating
+grounded players from the rest. Every doubling of offers in a square
+adds about two ticks to the price of a new one. This lets another
+approach go first. A crowded square still gets turns. The ordinary
+search bucket can still merge players. Neither count tells us that
+two arrivals have the same continuations.
+
+Run just this pass from spawn on the 69 open chains and six long
+courses at 1,300,000 steps, including run-ups, impacts and airborne
+decisions. The prototype also tried aiming at its own stand when
+there was no path on the terrain map. The integrated pass skips such
+starts.
+
+| Order | Finishes out of 75 |
+| --- | ---: |
+| Both counts | 48 |
+| Without counting offers | 43 |
+| Without counting expansions | 47 |
+| Both counts, stop each stand at 256 expansions | 26 |
+
+Counting offers gained five finishes but lengthened 35 of the 43
+common routes. So try this only when the usual guesses find nothing
+on a static course. Spend up to 70% of the remaining budget, at most
+two million simulated ticks. Each new offer follows at least one
+simulated tick, so the queues and shared input trail grow at most
+linearly in the tick budget.
+
+Against `a3de44b` at 400,000 steps the full planner went from 14 to
+33 finishes on these 75 courses. At four million it went from 30 to
+48 on chains and two to three on long. All 32 previous finishes took
+the same number of ticks. The new 19 took 3,395 ticks against 2,716
+recorded. On the whole open set the count rose from 426 to 446 of 482,
+with no loss or change in finish time on common courses.
+
+Equal steps cost different amounts. In one paired run alternating
+which binary went first on the 75, both spent about 297 million steps
+but total child CPU time rose from 212 to 260 seconds. In another,
+with the old planner still at four million and the new one at 2.5
+million, it fell from 212 to 176 seconds. The new one then finished
+45, gaining 14 and losing one. One common finish got shorter and five
+got longer. These timings include startup on a busy machine.
+
+On heldout at four million, chains went from 12 to 18 of 25 and long
+from one to two of four. All other courses there finished both times.
+Minecraft 26.4.1 matched all 12,497 ticks of the 71 routes the new
+planner found across both sets of chains and long courses.
+
 ### The cost of losing speed
 
 On [stair reversal](evaluation/challenges/jumps/basic/stair-reversal.course)

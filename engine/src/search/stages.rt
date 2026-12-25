@@ -1,0 +1,154 @@
+//! When the search toward the goal stalls, try aiming at the next stand
+//! on the terrain map. Keep a separate queue at each stand reached.
+//! No stand has to be visited, or given up after a fixed number of tries.
+use super::{aim, bucket, Frontier, Node, Route, Terrain, AIRBORNE};
+use crate::course::Course;
+use crate::movement::{Player, Input};
+use crate::real::{real, whole, Functions, Real};
+use crate::table::{at, Checked};
+use crate::scene::Stand;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::marker::Unconditional;
+
+#[derive(Drop)]
+struct Stage {
+    target: Stand,
+    left: Real,
+    visits: u64,
+    offered: HashMap<(i32, i32, bool), u64>,
+    queue: BTreeMap<(i64, u64), Node>,
+}
+
+impl Stage {
+    fn new(target: Stand, left: Real) -> Self {
+        Self {
+            target,
+            left,
+            visits: 0,
+            offered: HashMap::new(),
+            queue: BTreeMap::new(),
+        }
+    }
+
+    // Favor progress. As attempts accumulate at one stand, earlier
+    // stands get another chance to supply a different approach or bypass it.
+    #[total]
+    fn rank(&self) -> i64 {
+        whole::<i64>((self.left + real(12.0) * (real(self.visits) + 1.0).ln()) * 1000.0)
+    }
+
+    fn offer(&mut self, node: Node, order: u64) {
+        let p = node.player.motion;
+        let (_, x, z) = aim::target(&self.target);
+        // Group approaches by where momentum carries them relative to
+        // this target. Each doubling of supply costs about two ticks.
+        // Delay similar offers, keeping each with its own input trail.
+        let dx = x - p.x - real(3.0) * p.vx;
+        let dz = z - p.z - real(3.0) * p.vz;
+        let class = (
+            whole::<i32>((dx * 2.0).round()),
+            whole::<i32>((dz * 2.0).round()),
+            p.grounded,
+        );
+        let count = self.offered.entry(class).or_insert(0);
+        let cost = real(node.ticks)
+            + super::terrain::PACE * dx.hypot(dz)
+            + if p.grounded { real(0.0) } else { AIRBORNE }
+            + real(3.0) * (real(*count) + 1.0).ln();
+        *count = count.plus(1);
+        self.queue
+            .insert((whole::<i64>(cost * 10000.0), order), node);
+    }
+}
+
+fn search(
+    course: &Course,
+    terrain: &Terrain,
+    from: Player,
+    ceiling: usize,
+    steps: &mut u64,
+    limit: u64,
+) -> Option<Vec<Input>> {
+    let (first, target, left) = terrain.stage(course, from.motion)?;
+    if target == first {
+        return None;
+    }
+    let mut frontier = Frontier::new(course, terrain, None, 1.0, from);
+    let mut stages = HashMap::new();
+    // Exactly one entry for each nonempty queue, including after a
+    // previously empty queue receives another landing.
+    let mut active = BTreeSet::new();
+    let mut start = Stage::new(course.stands[at(target)], left);
+    start.offer(frontier.queue.pop_first()?.1, *steps);
+    active.insert((start.rank(), first));
+    stages.insert(first, start);
+    while *steps < limit {
+        let (_, i) = active.pop_first()?;
+        let stage = stages.get_mut(&i)?;
+        let (_, node) = stage.queue.pop_first()?;
+        let target = stage.target;
+        let fresh = !frontier.known(node.player, node.ticks);
+        if fresh {
+            stage.visits = stage.visits.plus(1);
+        }
+        if !stage.queue.is_empty() {
+            active.insert((stage.rank(), i));
+        }
+        if !fresh {
+            continue;
+        }
+        frontier.seen.insert(bucket(node.player), node.ticks);
+        for aim in aim::toward(course, node.player, &target) {
+            if *steps >= limit {
+                return None;
+            }
+            let Some(next) = frontier.follow(&node, aim, steps, limit, ceiling) else {
+                continue
+            };
+            if course.reached(next.player) {
+                return Some(frontier.route(next.last));
+            }
+            let (j, group) = if let Some((j, t, cost)) = terrain.stage(course, next.player.motion) {
+                let group = stages
+                    .entry(j)
+                    .or_insert_with(|| Stage::new(course.stands[at(t)], cost));
+                (j, group)
+            } else {
+                (i, stages.get_mut(&i)?)
+            };
+            if group.queue.is_empty() {
+                active.insert((group.rank(), j));
+            }
+            group.offer(next, *steps);
+        }
+    }
+    None
+}
+
+pub(super) fn rescue<F: FnMut(u64, &[Input]) + Drop + Unconditional>(
+    course: &Course,
+    terrain: &Terrain,
+    from: Player,
+    ceiling: &mut usize,
+    limit: u64,
+    plan: &mut Route,
+    publish: &mut F,
+) {
+    if plan.best.is_some()
+        || !course.later.is_empty()
+        || plan.steps >= limit
+        || !super::legs::applies(course, from, *ceiling)
+    {
+        return;
+    }
+    // Leave room to shorten a find or try the sets. Bound the size of
+    // the shared input trail even when the overall budget is very large.
+    let stop = plan
+        .after(limit, 0.7)
+        .min(plan.steps.saturating_add(2_000_000));
+    if let Some(word) = search(course, terrain, from, *ceiling, &mut plan.steps, stop) {
+        *ceiling = word.len();
+        publish(plan.steps, &word);
+        plan.best = Some(word);
+    }
+}

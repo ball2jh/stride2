@@ -12,7 +12,7 @@ use std::collections::{BTreeSet, HashMap};
 
 const REACH: i32 = 8;
 // Ticks charged per block, about twice what a sprint takes.
-const PACE: Real = 7.0;
+pub(super) const PACE: Real = 7.0;
 // Walls to cross outrank any detour when choosing a way to the goal. A maze
 // has a way around. A neo does not, so its crossing must then cost little.
 const WALL: Real = 100000.0;
@@ -30,6 +30,10 @@ const SWIM: Real = 11.0;
 
 #[derive(Clone, Copy)]
 struct Node {
+    // Indices in course.stands. A stand with no way on points to itself.
+    // Keeping its own queue stops a fall from flooding the takeoff queue.
+    stand: usize,
+    next: usize,
     top: Real,
     hold: Hold,
     /// How much higher a bounce here can reach than a jump.
@@ -221,7 +225,7 @@ impl Terrain {
     pub(crate) fn new(course: &Course) -> Self {
         let mut columns: HashMap<(i32, i32), Vec<Node>> = HashMap::new();
         let mut start = None;
-        for stand in course.stands.iter() {
+        for (i, stand) in course.stands.iter().enumerate() {
             let (x, _, z) = stand.cell;
             let column = columns.entry((x, z)).or_insert_with(Vec::new);
             if stand.cell == course.goal
@@ -231,6 +235,8 @@ impl Terrain {
                 start = Some((x, z, column.len()));
             }
             column.push(Node {
+                stand: i,
+                next: i,
                 top: stand.top,
                 hold: stand.hold,
                 lift: real(5.0) * course.world.feels[at(stand.feel as usize)].bounce,
@@ -261,6 +267,7 @@ impl Terrain {
                         if let Some(step) = course.world.hop((x, z, *node), b) {
                             if cost + step < node.cost {
                                 node.cost = cost + step;
+                                node.next = b.2.stand;
                                 queue.insert((whole::<u64>(real(1000.0) * node.cost), (x, z, n)));
                             }
                         }
@@ -368,5 +375,40 @@ impl Terrain {
         let dx = real(bx) + 0.5 - x;
         let dz = real(bz) + 0.5 - z;
         base + PACE * (dx * dx + dz * dz).sqrt() + vertical(p.y, top)
+    }
+
+    // Pick a support under the player, even if momentum points elsewhere.
+    // A player between supports keeps working on the same jump.
+    pub(super) fn stage(&self, course: &Course, p: State) -> Option<(usize, usize, Real)> {
+        let mut best = None;
+        let mut least = INFINITY;
+        for x in whole::<i32>((p.x - 0.31).floor())..=whole::<i32>((p.x + 0.31).floor()) {
+            for z in whole::<i32>((p.z - 0.31).floor())..=whole::<i32>((p.z + 0.31).floor()) {
+                let Some(nodes) = self.columns.get(&(x, z)) else {
+                    continue
+                };
+                for node in nodes {
+                    let stand = &course.stands[at(node.stand)];
+                    let ([hx, hz], bx, bz) = super::aim::target(stand);
+                    let (dx, dz) = ((bx - p.x).abs(), (bz - p.z).abs());
+                    if dx > hx || dz > hz {
+                        continue;
+                    }
+                    if node.hold == Hold::Floor {
+                        if !p.grounded || p.y != node.top {
+                            continue;
+                        }
+                    } else if (p.y - node.top).abs() > 1.0 {
+                        continue;
+                    }
+                    let near = dx * dx + dz * dz + (p.y - node.top).abs();
+                    if near < least {
+                        best = Some((node.stand, node.next, charge(node.cost)));
+                        least = near;
+                    }
+                }
+            }
+        }
+        best
     }
 }
