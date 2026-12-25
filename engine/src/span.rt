@@ -19,7 +19,7 @@ use crate::ways::Held;
 use std::simd::prelude::*;
 
 /// Headings, evenly spread from +x towards +z.
-const TURNS: usize = 16;
+const TURNS: usize = 32;
 // How many ticks of flight each sum looks ahead. Others lie in between.
 const LEVELS: usize = 13;
 const LOOKS: [i32; 11] = [-12, -7, -4, -2, -1, 0, 1, 2, 4, 7, 12];
@@ -31,11 +31,11 @@ const FAR: Real = 1e18;
 /// Being stopped by a wall this little costs no speed.
 pub(crate) const OVERLOOKED: Real = 1e-5;
 
-/// A number for each heading, kept as eight and the eight opposite them.
+/// A number for each heading, kept as sixteen and the sixteen opposite them.
 #[derive(Clone, Copy)]
 struct Ring {
-    ahead: f64x8,
-    back: f64x8,
+    ahead: [f64x8; 2],
+    back: [f64x8; 2],
 }
 
 fn all(value: Real) -> f64x8 {
@@ -53,32 +53,29 @@ fn more(a: f64x8, b: f64x8) -> f64x8 {
 
 impl Ring {
     fn all(value: Real) -> Self {
+        let v = all(value);
         Self {
-            ahead: all(value),
-            back: all(value),
+            ahead: [v, v],
+            back: [v, v],
         }
-    }
-
-    fn of(values: [Real; 16]) -> Self {
-        let mut ring = Ring::all(0.0);
-        for (i, v) in values.into_iter().enumerate() {
-            ring.set(i, v);
-        }
-        ring
     }
 
     fn get(&self, i: usize) -> Real {
-        let half = if i < 8 { &self.ahead } else { &self.back };
-        Real::new(half[i & 7])
+        let lane = if i < 16 {
+            &self.ahead[at(i >> 3)]
+        } else {
+            &self.back[at((i.minus(16)) >> 3)]
+        };
+        Real::new(lane[i & 7])
     }
 
     fn set(&mut self, i: usize, value: Real) {
-        let half = if i < 8 {
-            &mut self.ahead
+        let lane = if i < 16 {
+            &mut self.ahead[at(i >> 3)]
         } else {
-            &mut self.back
+            &mut self.back[at((i.minus(16)) >> 3)]
         };
-        half[i & 7] = f64::from_bits(value.to_bits());
+        lane[i & 7] = f64::from_bits(value.to_bits());
     }
 
     /// The same ring, read from the opposite heading.
@@ -91,15 +88,27 @@ impl Ring {
 
     fn less(self, other: Self) -> Self {
         Self {
-            ahead: less(self.ahead, other.ahead),
-            back: less(self.back, other.back),
+            ahead: [
+                less(self.ahead[0], other.ahead[0]),
+                less(self.ahead[1], other.ahead[1]),
+            ],
+            back: [
+                less(self.back[0], other.back[0]),
+                less(self.back[1], other.back[1]),
+            ],
         }
     }
 
     fn more(self, other: Self) -> Self {
         Self {
-            ahead: more(self.ahead, other.ahead),
-            back: more(self.back, other.back),
+            ahead: [
+                more(self.ahead[0], other.ahead[0]),
+                more(self.ahead[1], other.ahead[1]),
+            ],
+            back: [
+                more(self.back[0], other.back[0]),
+                more(self.back[1], other.back[1]),
+            ],
         }
     }
 
@@ -107,8 +116,14 @@ impl Ring {
     fn plus(self, k: Real, other: Self, bit: Real) -> Self {
         let (k, bit) = (all(k), all(bit));
         Self {
-            ahead: self.ahead + k * other.ahead + bit,
-            back: self.back + k * other.back + bit,
+            ahead: [
+                self.ahead[0] + k * other.ahead[0] + bit,
+                self.ahead[1] + k * other.ahead[1] + bit,
+            ],
+            back: [
+                self.back[0] + k * other.back[0] + bit,
+                self.back[1] + k * other.back[1] + bit,
+            ],
         }
     }
 
@@ -116,29 +131,31 @@ impl Ring {
         Ring::all(0.0).plus(k, self, 0.0)
     }
 
-    fn product(self, other: Self) -> Self {
-        Self {
-            ahead: self.ahead * other.ahead,
-            back: self.back * other.back,
-        }
-    }
-
     fn most(self) -> Real {
-        let half = more(self.ahead, self.back).to_array();
-        half.into_iter().fold(-FAR, |m, v| m.max(Real::new(v)))
+        let a = more(self.ahead[0], self.ahead[1]);
+        let b = more(self.back[0], self.back[1]);
+        more(a, b)
+            .to_array()
+            .into_iter()
+            .fold(-FAR, |m, v| m.max(Real::new(v)))
     }
 
     /// Whether any number is above this one.
     fn over(self, value: Real) -> bool {
         let value = all(value);
-        self.ahead.simd_gt(value).any() || self.back.simd_gt(value).any()
+        self.ahead[0].simd_gt(value).any()
+            || self.ahead[1].simd_gt(value).any()
+            || self.back[0].simd_gt(value).any()
+            || self.back[1].simd_gt(value).any()
     }
 
     /// Whether the two shapes leave a gap of more than `width` somewhere.
     fn apart(self, other: Self, width: Real) -> bool {
         let edge = all(-width);
-        (self.ahead + other.back).simd_lt(edge).any()
-            || (self.back + other.ahead).simd_lt(edge).any()
+        (self.ahead[0] + other.back[0]).simd_lt(edge).any()
+            || (self.ahead[1] + other.back[1]).simd_lt(edge).any()
+            || (self.back[0] + other.ahead[0]).simd_lt(edge).any()
+            || (self.back[1] + other.ahead[1]).simd_lt(edge).any()
     }
 }
 
@@ -155,9 +172,9 @@ pub(crate) struct Fan {
     /// The part of each heading along +x, +z, -x and -z.
     parts: [Ring; 4],
     ahead: [Real; LEVELS],
-    /// For headings `j` before and `k` after another: how much of each adds up
-    /// to it.
-    corners: Vec<(usize, usize, Real, Real)>,
+    /// `sin(d * 2π / TURNS)` and its reciprocal for `d ∈ 0..=TURNS/2`.
+    sines: [Real; 17],
+    inv_sines: [Real; 17],
     /// Triples `(i, j, k, a, b)` with `ahead[j] = a * ahead[i] + b * ahead[k]`,
     /// to tighten intermediate sums by convexity in `s`.
     chords: Vec<(usize, usize, usize, Real, Real)>,
@@ -166,11 +183,11 @@ pub(crate) struct Fan {
 // The heading along an axis.
 #[total]
 fn along(axis: Axis, sign: Real) -> usize
-    ensures { result < 16 }
+    ensures { result < 32 }
 {
     match axis {
-        Axis::X => if sign > 0.0 { 0 } else { 8 },
-        Axis::Z => if sign > 0.0 { 4 } else { 12 },
+        Axis::X => if sign > 0.0 { 0 } else { 16 },
+        Axis::Z => if sign > 0.0 { 8 } else { 24 },
     }
 }
 
@@ -210,12 +227,12 @@ impl Fan {
         for (a, s) in ahead.iter_mut().zip(all) {
             *a = s;
         }
-        let mut corners = Vec::new();
-        for j in 1..TURNS / 2 {
-            for k in 1..TURNS / 2 - j {
-                let whole = angle(j + k).sin();
-                corners.push((j, k, angle(k).sin() / whole, angle(j).sin() / whole));
-            }
+        let mut sines = [real(0.0); 17];
+        let mut inv_sines = [real(0.0); 17];
+        for d in 1..16usize {
+            let s = angle(d).sin();
+            sines[at(d)] = s;
+            inv_sines[at(d)] = real(1.0) / s;
         }
         let mut chords = Vec::new();
         for j in 1..LEVELS - 1 {
@@ -249,7 +266,8 @@ impl Fan {
         Self {
             parts: [part(0, 1.0), part(1, 1.0), part(0, -1.0), part(1, -1.0)],
             ahead,
-            corners,
+            sines,
+            inv_sines,
             chords,
         }
     }
@@ -292,7 +310,7 @@ impl Fan {
     /// A shape around a set measured in eight headings, and maybe eight of speed.
     /// The first four are +x, -x, +z and -z, then come the diagonals.
     pub(crate) fn hull(&self, far: &[Real]) -> Span {
-        const PLACES: [usize; 8] = [0, 8, 4, 12, 2, 6, 10, 14];
+        const PLACES: [usize; 8] = [0, 16, 8, 24, 4, 12, 20, 28];
         let mut place = Ring::all(1e6);
         let mut speed = Ring::all(4.0);
         for (f, i) in far.iter().zip(PLACES) {
@@ -300,7 +318,7 @@ impl Fan {
         }
         // Speeds were measured four times as large.
         for (f, i) in far.iter().skip(8).zip(0..8usize) {
-            speed.set(i.times(2), *f / 4.0 + 1e-6);
+            speed.set(i.times(4), *f / 4.0 + 1e-6);
         }
         self.tighten(&mut place);
         self.tighten(&mut speed);
@@ -336,20 +354,29 @@ impl Fan {
 
     /// Everyone after one tick with a push up to `push` in any direction.
     pub(crate) fn step(&self, span: &Span, push: Real, drag: Real) -> Span {
+        self.step_at(span, 1.0, push, drag)
+    }
+
+    // `place + shift * (speed + push) + s * drag * (speed + push)` for `shift ∈ {0, 1}`.
+    fn step_at(&self, span: &Span, shift: Real, push: Real, drag: Real) -> Span {
         let mut next = *span;
+        let behind = span.speed.turned();
         for (ring, &s) in next.sums.iter_mut().zip(&self.ahead) {
-            let far = real(1.0) + drag * s;
+            let far = shift + drag * s;
             let shove = far.abs() * push + HAIR;
-            // Between two known sums, or past the last. Never before the first.
             let k = self.ahead.iter().position(|&a| a > far).unwrap_or(LEVELS);
-            let below = k.saturating_sub(1);
-            let (a, low) = (self.ahead[at(below)], span.sums[at(below)]);
-            *ring = if k == LEVELS {
-                low.plus(far - a, span.speed, shove)
+            *ring = if k == 0 {
+                span.sums[at(0)].plus(self.ahead[at(0)] - far, behind, shove)
             } else {
-                let part = (far - a) / (self.ahead[at(k)] - a);
-                low.times(real(1.0) - part)
-                    .plus(part, span.sums[at(k)], shove)
+                let below = k.saturating_sub(1);
+                let (a, low) = (self.ahead[at(below)], span.sums[at(below)]);
+                if k == LEVELS {
+                    low.plus(far - a, span.speed, shove)
+                } else {
+                    let part = (far - a) / (self.ahead[at(k)] - a);
+                    low.times(real(1.0) - part)
+                        .plus(part, span.sums[at(k)], shove)
+                }
             };
         }
         next.speed = Ring::all(drag * push).plus(drag, span.speed, HAIR);
@@ -363,10 +390,15 @@ impl Fan {
     ///
     /// less `s` pushes.
     pub(crate) fn back(&self, span: &Span, push: Real, drag: Real, cap: Real) -> Span {
+        self.back_at(span, 1.0, push, drag, cap)
+    }
+
+    // `place + (s - shift) / drag * speed - s * push` for `shift ∈ {0, 1}`.
+    fn back_at(&self, span: &Span, shift: Real, push: Real, drag: Real, cap: Real) -> Span {
         let mut old = *span;
         let behind = span.speed.turned();
         for (ring, &s) in old.sums.iter_mut().zip(&self.ahead) {
-            let far = (s - 1.0) / drag;
+            let far = (s - shift) / drag;
             let shove = s.abs() * push + HAIR;
             let k = self.ahead.iter().position(|&a| a > far).unwrap_or(LEVELS);
             *ring = if k == 0 {
@@ -387,6 +419,25 @@ impl Fan {
             .plus(real(1.0) / drag, span.speed, HAIR)
             .less(Ring::all(cap));
         old
+    }
+
+    // Single-level `back` for `s = 0` (`place - (1 / drag) * speed`).
+    fn back_here(&self, span: &Span, drag: Real) -> Ring {
+        let far = real(-1.0) / drag;
+        let k = self.ahead.iter().position(|&a| a > far).unwrap_or(LEVELS);
+        if k == 0 {
+            span.sums[0].plus(self.ahead[0] - far, span.speed.turned(), HAIR)
+        } else {
+            let below = k.saturating_sub(1);
+            let (a, low) = (self.ahead[at(below)], span.sums[at(below)]);
+            if k == LEVELS {
+                low.plus(far - a, span.speed, HAIR)
+            } else {
+                let part = (far - a) / (self.ahead[at(k)] - a);
+                low.times(real(1.0) - part)
+                    .plus(part, span.sums[at(k)], HAIR)
+            }
+        }
     }
 
     /// Everyone who a wall may have stopped at `here`, going `sign` along the
@@ -479,29 +530,100 @@ impl Fan {
     }
 
     // Move each side of a polygon in until it touches. False if it is empty.
-    // What two sides allow at their corner bounds every heading in between.
+    // Cyclic monotone stack over the 32 half-planes in angular order: every
+    // tightened bound and every emptiness verdict is a positive linear
+    // combination of two or three active sides.
     fn tighten(&self, ring: &mut Ring) -> bool {
-        // Twice around, from eight headings early.
-        let mut wide = [0.0; 32];
-        for (to, from) in wide
+        if ring.apart(*ring, 1e-8) {
+            return false;
+        }
+        let mut h = [0.0f64; 32];
+        for (to, from) in h
             .chunks_exact_mut(8)
-            .zip([ring.back, ring.ahead, ring.back, ring.ahead])
+            .zip([ring.ahead[0], ring.ahead[1], ring.back[0], ring.back[1]])
         {
             to.copy_from_slice(from.as_array());
         }
-        let load = |from: usize| wide
-            .get(from..from.saturating_add(8))
-            .map_or(all(FAR), f64x8::from_slice);
-        let hair = all(HAIR);
-        let (mut ahead, mut back) = (ring.ahead, ring.back);
-        for &(j, k, a, b) in &self.corners {
-            let (a, b) = (all(a), all(b));
-            let (before, after) = (8usize.saturating_sub(j), 8usize.saturating_add(k));
-            ahead = less(ahead, load(before) * a + load(after) * b + hair);
-            let (before, after) = (before.saturating_add(8), after.saturating_add(8));
-            back = less(back, load(before) * a + load(after) * b + hair);
+        let mut st = [0usize; 64];
+        let mut len = 0usize;
+        for i in 0..64usize {
+            let hi = Real::new(h[i & 31]);
+            if hi >= 1e17 {
+                continue;
+            }
+            while len >= 2 {
+                let prev = st[at(len.minus(2))];
+                let mid = st[at(len.minus(1))];
+                let d = i.minus(prev);
+                if d < 16 {
+                    let j = mid.minus(prev);
+                    let k = i.minus(mid);
+                    let lhs = self.sines[at(d)] * Real::new(h[mid & 31]);
+                    let rhs = self.sines[at(k)] * Real::new(h[prev & 31]) + self.sines[at(j)] * hi;
+                    if lhs >= rhs - 1e-12 {
+                        len = len.minus(1);
+                        continue;
+                    }
+                    break;
+                } else if d == 16 {
+                    if Real::new(h[prev & 31]) + hi < -1e-8 {
+                        return false;
+                    }
+                    break;
+                } else {
+                    let j = mid.minus(prev);
+                    let k = i.minus(mid);
+                    if j < 16 && k < 16 && d < 32 {
+                        let sum = self.sines[at(k)] * Real::new(h[prev & 31])
+                            + self.sines[at(32usize.minus(d))] * Real::new(h[mid & 31])
+                            + self.sines[at(j)] * hi;
+                        if sum < -1e-8 {
+                            return false;
+                        }
+                    }
+                    break;
+                }
+            }
+            if len > 0 {
+                let top = st[at(len.minus(1))];
+                if i.minus(top) == 16 && Real::new(h[top & 31]) + hi < -1e-8 {
+                    return false;
+                }
+            }
+            st[at(len)] = i;
+            len = len.plus(1);
         }
-        *ring = Ring { ahead, back };
+        let mut out = h;
+        for idx in 0..len.saturating_sub(1) {
+            let a = st[at(idx)];
+            let b = st[at(idx.plus(1))];
+            let d = b.minus(a);
+            if d > 1 && d < 16 {
+                let ha = Real::new(h[a & 31]);
+                let hb = Real::new(h[b & 31]);
+                let inv = self.inv_sines[at(d)];
+                for m in a.plus(1)..b {
+                    let v = (self.sines[at(b.minus(m))] * ha + self.sines[at(m.minus(a))] * hb)
+                        * inv
+                        + HAIR;
+                    let mi = m & 31;
+                    let vb = f64::from_bits(v.to_bits());
+                    if vb < out[mi] {
+                        out[mi] = vb;
+                    }
+                }
+            }
+        }
+        *ring = Ring {
+            ahead: [
+                f64x8::from_slice(&out[0..8]),
+                f64x8::from_slice(&out[8..16]),
+            ],
+            back: [
+                f64x8::from_slice(&out[16..24]),
+                f64x8::from_slice(&out[24..32]),
+            ],
+        };
         !ring.apart(*ring, 1e-8)
     }
 
@@ -543,8 +665,71 @@ impl Fan {
     /// the way, on each axis by itself.
     pub(crate) fn held(&self, old: &Span, push: Real, drag: Real, held: Held) -> Span {
         let next = self.step(old, push, drag);
-        let mut span = self.between(&next, &old.sums[HERE].more(next.sums[HERE]), held.axes);
-        self.lose(&mut span, held.lost, 0.0);
+        // On a held axis, `p' = p_1 - λ * w = p_0 + (1 - λ) * w` with `λ ∈ [0, 1]`.
+        let mut back = [real(0.0); 4];
+        if held.axes[0] {
+            if held.dir[0] <= 0 {
+                back[0] = (old.pace(Axis::X, -1.0) + push).max(0.0);
+            }
+            if held.dir[0] >= 0 {
+                back[2] = (old.pace(Axis::X, 1.0) + push).max(0.0);
+            }
+        }
+        if held.axes[1] {
+            if held.dir[1] <= 0 {
+                back[1] = (old.pace(Axis::Z, -1.0) + push).max(0.0);
+            }
+            if held.dir[1] >= 0 {
+                back[3] = (old.pace(Axis::Z, 1.0) + push).max(0.0);
+            }
+        }
+        let back_slack = self.around(back);
+        let mut fwd = [real(0.0); 4];
+        if held.dir[0] >= 0 {
+            fwd[0] = (old.pace(Axis::X, 1.0) + push).max(0.0);
+        }
+        if held.dir[0] <= 0 {
+            fwd[2] = (old.pace(Axis::X, -1.0) + push).max(0.0);
+        }
+        if held.dir[1] >= 0 {
+            fwd[1] = (old.pace(Axis::Z, 1.0) + push).max(0.0);
+        }
+        if held.dir[1] <= 0 {
+            fwd[3] = (old.pace(Axis::Z, -1.0) + push).max(0.0);
+        }
+        let fwd_slack = self.around(fwd);
+        let wide = old.sums[HERE].more(next.sums[HERE]);
+        let mut span = if held.loses() {
+            let mut s = self.between(&next, &wide, held.axes);
+            s.sums[HERE] = s.sums[HERE]
+                .less(next.sums[HERE].plus(1.0, back_slack, HAIR))
+                .less(old.sums[HERE].plus(1.0, fwd_slack, HAIR));
+            self.lose(&mut s, held.lost, 0.0);
+            s
+        } else {
+            let stay = self.step_at(old, 0.0, push, drag);
+            let mut s = next;
+            for (ring, &st) in s.sums.iter_mut().zip(&stay.sums) {
+                *ring = ring
+                    .plus(1.0, back_slack, HAIR)
+                    .less(st.plus(1.0, fwd_slack, HAIR));
+            }
+            for a in AXES {
+                if held.axes[a] {
+                    for i in [along(a, 1.0), along(a, -1.0)] {
+                        s.sums[HERE].set(i, s.sums[HERE].get(i).min(wide.get(i)));
+                    }
+                }
+            }
+            s
+        };
+        for a in AXES {
+            if held.dir[a] > 0 {
+                span.slower(a, -1.0, 1e-6);
+            } else if held.dir[a] < 0 {
+                span.slower(a, 1.0, 1e-6);
+            }
+        }
         self.couple(&mut span);
         span
     }
@@ -562,8 +747,86 @@ impl Fan {
         // Whoever lost speed along an axis had any before.
         self.lose(&mut all, held.lost, FAR);
         all.speed = all.speed.less(Ring::all(drag * (cap + push)));
-        let old = self.back(&all, push, drag, cap);
-        let mut old = self.between(&old, &old.sums[HERE].more(span.sums[HERE]), held.axes);
+        for a in AXES {
+            if held.dir[a] > 0 {
+                all.slower(a, -1.0, 1e-6);
+            } else if held.dir[a] < 0 {
+                all.slower(a, 1.0, 1e-6);
+            }
+        }
+        let limit = cap + push;
+        let bound = |a: Axis, sign: Real| (all.pace(a, sign) / drag).min(limit).max(0.0);
+        // `p_1 = p' + λ * w` and `p_0 = p' - (1 - λ) * w` with `λ ∈ [0, 1]`.
+        let mut fwd = [real(0.0); 4];
+        if held.axes[0] {
+            if held.dir[0] >= 0 {
+                fwd[0] = bound(Axis::X, 1.0);
+            }
+            if held.dir[0] <= 0 {
+                fwd[2] = bound(Axis::X, -1.0);
+            }
+        }
+        if held.axes[1] {
+            if held.dir[1] >= 0 {
+                fwd[1] = bound(Axis::Z, 1.0);
+            }
+            if held.dir[1] <= 0 {
+                fwd[3] = bound(Axis::Z, -1.0);
+            }
+        }
+        let fwd_slack = self.around(fwd);
+        let mut back = [real(0.0); 4];
+        if held.dir[0] <= 0 {
+            back[0] = bound(Axis::X, -1.0);
+        }
+        if held.dir[0] >= 0 {
+            back[2] = bound(Axis::X, 1.0);
+        }
+        if held.dir[1] <= 0 {
+            back[1] = bound(Axis::Z, -1.0);
+        }
+        if held.dir[1] >= 0 {
+            back[3] = bound(Axis::Z, 1.0);
+        }
+        let back_slack = self.around(back);
+        let bare_here = self.back_here(&all, drag);
+        let wide = bare_here.more(span.sums[HERE]);
+        let mut old = if held.loses() {
+            let mut fresh = Span {
+                sums: [Ring::all(FAR); LEVELS],
+                speed: all.speed,
+            };
+            fresh.sums[HERE] = all.sums[HERE].plus(1.0, fwd_slack, HAIR);
+            for a in AXES {
+                if !held.lost[a] && !held.axes[a] {
+                    for (ring, from) in fresh.sums.iter_mut().zip(&span.sums) {
+                        for i in [along(a, 1.0), along(a, -1.0)] {
+                            ring.set(i, from.get(i));
+                        }
+                    }
+                }
+            }
+            self.couple(&mut fresh);
+            let mut res = self.back(&fresh, push, drag, cap);
+            res.sums[HERE] = res.sums[HERE].less(span.sums[HERE].plus(1.0, back_slack, HAIR));
+            res
+        } else {
+            let stay = self.back_at(&all, 0.0, push, drag, cap);
+            for ring in all.sums.iter_mut() {
+                *ring = ring.plus(1.0, fwd_slack, HAIR);
+            }
+            let mut res = self.back(&all, push, drag, cap);
+            for (ring, &st) in res.sums.iter_mut().zip(&stay.sums) {
+                *ring = ring.less(st.plus(1.0, back_slack, HAIR));
+            }
+            res
+        };
+        for a in AXES {
+            let axis_bound = if held.axes[a] { &wide } else { &bare_here };
+            for i in [along(a, 1.0), along(a, -1.0)] {
+                old.sums[HERE].set(i, old.sums[HERE].get(i).min(axis_bound.get(i)));
+            }
+        }
         self.couple(&mut old);
         old
     }
@@ -615,7 +878,7 @@ impl Fan {
 impl Span {
     // A ring along +x, +z, -x and -z.
     fn ends(&self, ring: &Ring) -> [Real; 4] {
-        [ring.get(0), ring.get(4), ring.get(8), ring.get(12)]
+        [ring.get(0), ring.get(8), ring.get(16), ring.get(24)]
     }
 
     pub(crate) fn high(&self, axis: Axis) -> Real {
@@ -721,7 +984,7 @@ impl Span {
         }
         self.speed = self.speed.plus(0.0, self.speed, by);
         for (i, end) in ends.into_iter().enumerate() {
-            self.sums[HERE].set(i.times(4), end);
+            self.sums[HERE].set(i.times(8), end);
         }
     }
 

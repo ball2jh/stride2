@@ -57,7 +57,7 @@ impl Way {
         }
         if let Some(r) = self.after {
             if keep(&mut span, r, OVERLOOKED)
-                && !(fan.trim(&mut span, true, true) && fan.settle(&mut span))
+                && !(fan.trim(&mut span, true, false) && fan.settle(&mut span))
             {
                 return None;
             }

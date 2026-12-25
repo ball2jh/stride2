@@ -558,7 +558,7 @@ impl Pace {
                 }
             }
         }
-        if !world.odd.is_empty() {
+        if !world.odd.is_empty() || world.feels.iter().any(|f| f.bounce > 0.0) {
             flights.extend(2..=11);
         }
         let mut mixes = vec![vec![(real(0.0), real(0.0))]];

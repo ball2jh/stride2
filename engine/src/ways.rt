@@ -60,6 +60,8 @@ pub(crate) struct Held {
     pub axes: [bool; 2],
     /// Those along which a wall took the speed all the same.
     pub lost: [bool; 2],
+    /// Required sign of the attempted step on each axis (`1`, `-1`, or `0` if either).
+    pub dir: [i8; 2],
 }
 
 impl Held {
@@ -416,6 +418,158 @@ pub(crate) fn ways(world: &World, stage: Stage, from: Rect, cap: Real, rims: boo
     all
 }
 
+/// Coarse sound superset of [`ways`] for scalar reachability: merges wall stops,
+/// edge holds and same-stage landings into one bounding [`Way`] per target stage.
+pub(crate) fn coarse_ways(world: &World, stage: Stage, from: Rect, cap: Real) -> Vec<Way> {
+    let near = Near::new(
+        world,
+        from,
+        stage.y + stage.vy.min(-0.1),
+        stage.y + HEIGHT + JUMP.max(stage.vy) + STEP,
+        cap + 0.33,
+    );
+    let crouch = near.minds(stage);
+    let mut all: Vec<Way> = Vec::new();
+    for (jump, sneak) in [(true, false), (false, false), (true, true), (false, true)] {
+        let rim = sneak && !crouch;
+        if (jump && !stage.grounded) || (rim && (jump || stage.vy > 0.0)) {
+            continue;
+        }
+        let under = near.feel(stage.feel);
+        let run = if stage.grounded { under.run } else { FLY_RUN };
+        let set = Setting {
+            from,
+            far: 0.0,
+            push: strength(run, jump, stage.low),
+            drag: if stage.grounded { under.drag } else { AIR_DRAG },
+            low: stage.low || sneak,
+            jump,
+            sneak,
+        };
+        let set = Setting {
+            far: cap + set.push,
+            ..set
+        };
+        let vy = if jump && under.jump != Feel::STONE.jump {
+            vertical_speed(stage.vy, false).max(under.jump)
+        } else {
+            vertical_speed(stage.vy, jump)
+        };
+        let mut mine = Vec::new();
+        for level in levels(&near, stage, &set, vy) {
+            if vy >= 0.0 || level.y > world.lowest || level.grounded {
+                mine.push(level.way(&near, &set));
+            }
+            if stage.grounded || (level.grounded && vy < 0.0) {
+                coarse_again(&near, &set, stage, level, &mut mine);
+            }
+        }
+        if rim {
+            let floor = near.seen(|s| !s.murky
+                && s.hi[1] <= stage.y + HAIR
+                && s.hi[1] >= stage.y - STEP - 1e-6);
+            let whole = wider(set.from, set.far);
+            let has_edge = !empty(&floor, wider(whole, 1e-4)).is_empty()
+                && (stage.grounded || floor.iter().any(|b| some(meet(*b, set.from))));
+            if has_edge {
+                for w in &mut mine {
+                    w.held = Some(Held {
+                        axes: [true, true],
+                        lost: [false, false],
+                        dir: [0, 0],
+                    });
+                }
+            } else {
+                mine.clear();
+            }
+        }
+        for w in mine {
+            merge_way(&mut all, w);
+        }
+    }
+    all
+}
+
+fn coarse_again(near: &Near, set: &Setting, stage: Stage, first: Level, all: &mut Vec<Way>) {
+    let landed = first.grounded && first.vy <= 0.0 && first.y <= stage.y;
+    let base = if landed { first.y } else { stage.y };
+    let (feet, head) = (first.y + 1e-6, first.y + height(set.low) - 1e-6);
+    let mut heights = near.faces(base, base + STEP, true);
+    for y in near.faces(base, base + STEP, false) {
+        if !heights.contains(&y) {
+            heights.push(y);
+        }
+    }
+    let far = wider(set.from, set.far);
+    for y in heights {
+        if y == first.y {
+            continue;
+        }
+        let (foot, crown) = (y + 1e-6, y + height(set.low) - 1e-6);
+        let walls = near.walls(y, set.low);
+        for feel in if set.jump {
+            0..1
+        } else {
+            near.world.feelings()
+        } {
+            let blocks = near.seen(|s| !s.murky
+                && !s.hollow
+                && s.lo[1] < head
+                && s.hi[1] > feet
+                && !(s.lo[1] < crown && s.hi[1] > foot)
+                && (set.jump || s.hi[1] != y || s.feel == feel));
+            let any_part = blocks.iter().any(|b| {
+                empty(&walls, meet(*b, far))
+                    .iter()
+                    .any(|part| some(wider(*part, -HAIR)))
+            });
+            if any_part {
+                let level = Level {
+                    y,
+                    vy: 0.0,
+                    grounded: !set.jump,
+                    feel: if set.jump { 0 } else { feel },
+                    before: first.before,
+                };
+                all.push(level.way(near, set));
+            }
+        }
+    }
+}
+
+fn merge_way(all: &mut Vec<Way>, w: Way) {
+    let same = |a: &Stage, b: &Stage| {
+        a.y.to_bits() == b.y.to_bits()
+            && a.vy.to_bits() == b.vy.to_bits()
+            && a.grounded == b.grounded
+            && a.feel == b.feel
+            && a.low == b.low
+    };
+    let span = |a: Rect, b: Rect| [
+        a[0].min(b[0]),
+        a[1].max(b[1]),
+        a[2].min(b[2]),
+        a[3].max(b[3]),
+    ];
+    if let Some(cur) = all.iter_mut().find(|cur| same(&cur.to, &w.to)) {
+        cur.effort.push = cur.effort.push.max(w.effort.push);
+        cur.effort.drag = cur.effort.drag.max(w.effort.drag);
+        cur.before = match (cur.before, w.before) {
+            (Some(a), Some(b)) => Some(span(a, b)),
+            _ => None,
+        };
+        cur.after = match (cur.after, w.after) {
+            (Some(a), Some(b)) => Some(span(a, b)),
+            _ => None,
+        };
+        if w.held.is_some() {
+            cur.held = w.held;
+        }
+    } else {
+        all.push(w);
+    }
+}
+
 // The strongest push. Two keys at once reach the full speed, or more while crouched,
 // and a sprint jump is strongest straight ahead.
 fn strength(run: Real, jump: bool, slow: bool) -> Real {
@@ -686,7 +840,7 @@ fn edges(near: &Near, set: &Setting, stage: Stage, all: &mut Vec<Way>) {
     // Where a held move can end: the game shortens it by a twentieth of a block at a
     // time until there is floor, so that is no further from a rim. Or it does not
     // move someone who is over no floor already.
-    let mut rims: Vec<([bool; 2], Rect, Option<Rect>)> = Vec::new();
+    let mut rims: Vec<([bool; 2], Rect, Option<Rect>, [i8; 2])> = Vec::new();
     for b in &floor {
         for (k, a, inner) in [
             (0usize, Axis::X, [b[0], b[0] + TWENTIETH]),
@@ -711,17 +865,24 @@ fn edges(near: &Near, set: &Setting, stage: Stage, all: &mut Vec<Way>) {
             if empty(&floor, outside).is_empty() {
                 continue;
             }
-            rims.push(([a == Axis::X, a == Axis::Z], strip, None));
-            rims.push(([true, true], strip, None));
+            let sign: i8 = if k % 2 == 0 { -1 } else { 1 };
+            let dir = if a == Axis::X { [sign, 0] } else { [0, sign] };
+            rims.push(([a == Axis::X, a == Axis::Z], strip, None, dir));
+            rims.push(([true, true], strip, None, dir));
         }
     }
     for r in empty(&floor, set.from) {
-        rims.push(([true, true], whole, (!holds(r, set.from)).then_some(r)));
+        rims.push((
+            [true, true],
+            whole,
+            (!holds(r, set.from)).then_some(r),
+            [0, 0],
+        ));
     }
     let mut held = Vec::new();
     for way in all.iter().filter(|w| w.stops.is_empty()) {
         let walls = near.walls(way.to.y, set.low);
-        for &(axes, strip, off) in &rims {
+        for &(axes, strip, off, dir) in &rims {
             let after = way.after.map_or(strip, |r| meet(r, strip));
             let before = match (way.before, off) {
                 (Some(a), Some(b)) => Some(meet(a, b)),
@@ -734,7 +895,7 @@ fn edges(near: &Near, set: &Setting, stage: Stage, all: &mut Vec<Way>) {
             for lost in [[false, false], [true, false], [false, true], [true, true]] {
                 if lost == [false, false] || near_wall {
                     let mut way = way.clone();
-                    way.held = Some(Held { axes, lost });
+                    way.held = Some(Held { axes, lost, dir });
                     way.after = Some(after);
                     way.before = before;
                     held.push(way);

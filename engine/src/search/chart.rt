@@ -10,7 +10,7 @@ use crate::movement::{Player, State};
 use crate::real::{real, whole, Functions, Real};
 use crate::rules::{HEIGHT, LAUNCH_DRAG};
 use crate::sets::{Explorer, Set};
-use crate::ways::{empty, holds, meet, some, ways, Effort, Near, Rect, Stage, Way};
+use crate::ways::{coarse_ways, empty, holds, meet, some, ways, Effort, Near, Rect, Stage, Way};
 use crate::table::{at, Checked};
 use crate::world::Block;
 use std::collections::{HashMap, HashSet};
@@ -97,6 +97,8 @@ pub(super) struct Chart {
     pub moving: Arc<Vec<Block>>,
     /// Whether to list that sneaking holds a player at the edge of a floor.
     rims: bool,
+    /// Whether to emit one bounding coarse way per target stage (for scalar flow).
+    coarse: bool,
 }
 
 fn bin(stage: Stage) -> [i32; 2] {
@@ -234,6 +236,7 @@ fn moves(
     cap: Real,
     wet: &HashSet<Spot>,
     rims: bool,
+    coarse: bool,
 ) -> Vec<Move> {
     let mut all = Vec::new();
     if node.stage.feel == SOAK {
@@ -263,7 +266,12 @@ fn moves(
         }
         return all;
     }
-    for way in ways(explorer.world, node.stage, node.rect, cap, rims) {
+    let found = if coarse {
+        coarse_ways(explorer.world, node.stage, node.rect, cap)
+    } else {
+        ways(explorer.world, node.stage, node.rect, cap, rims)
+    };
+    for way in found {
         let Some((reach, _)) = way.carry(node.rect, cap) else {
             continue;
         };
@@ -303,12 +311,19 @@ impl Chart {
             wet: HashSet::new(),
             moving: Arc::new(Vec::new()),
             rims,
+            coarse: false,
             rooms: Vec::new(),
             ways: Vec::new(),
             index: HashMap::new(),
             stages: HashSet::new(),
         };
         chart.near(course);
+        chart
+    }
+
+    pub(super) fn coarse(course: &Course) -> Self {
+        let mut chart = Self::new(course, true);
+        chart.coarse = true;
         chart
     }
 
@@ -493,6 +508,7 @@ impl Chart {
                         cap,
                         &self.wet,
                         self.rims,
+                        self.coarse,
                     ))
                     .collect()
             },

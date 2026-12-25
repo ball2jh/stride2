@@ -558,7 +558,7 @@ impl Ebb {
                             }
                             let r = self.chart.rooms[at(to as usize)].rect;
                             if keep(&mut next_span, r, OVERLOOKED)
-                                && !(self.fan.trim(&mut next_span, true, true)
+                                && !(self.fan.trim(&mut next_span, true, false)
                                     && self.fan.settle(&mut next_span))
                             {
                                 continue;
@@ -803,6 +803,130 @@ impl Ebb {
         )
     }
 
+    /// Sound 3D-geometry lower bound via coarse-way octagon reachability, for
+    /// large worlds where full `Ebb::whole` runs out of budget.
+    pub(super) fn coarse_lower(
+        course: &Course,
+        trips: &Trips,
+        last: usize,
+        stop: u64,
+        threads: usize,
+    ) -> usize {
+        if course.reached(trips.from) {
+            return 0;
+        }
+        let target = last.saturating_sub(1);
+        if target == 0 {
+            return 1;
+        }
+        let mut chart = Chart::coarse(course);
+        let way = Pace::new(course, trips.from.motion.y);
+        let p = trips.from.motion;
+        let start = Stage::of(&Explorer::new(&course.world, trips.from, 4).start());
+        let place = [p.x, p.x, p.z, p.z];
+        let begin: Vec<(Stage, Spot)> = spots(place)
+            .into_iter()
+            .map(|spot| (start, spot))
+            .collect();
+        chart.find(course, trips.from, begin.clone(), threads);
+        let mut octs: Vec<Option<(Oct, Real)>> = vec![None; chart.rooms.len()];
+        let mut fresh: Vec<u32> = Vec::new();
+        let init = oct_point(p.x, p.z);
+        let init_speed = p.vx.hypot(p.vz);
+        for (stage, spot) in begin {
+            for &n in chart.index.get(&(stage.key(), spot)).into_iter().flatten() {
+                let r = chart.rooms[at(n as usize)].rect;
+                let here = (p.x - r[1]).max(r[0] - p.x).max(p.z - r[3]).max(r[2] - p.z) < 1e-6;
+                if here && oct_enter(&mut octs[at(n as usize)], init, init_speed) {
+                    fresh.push(n);
+                }
+            }
+        }
+        let mut waits: Vec<bool> = Vec::new();
+        let mut steps = 0u64;
+        for t in 1..=target {
+            if fresh.is_empty() {
+                return last;
+            }
+            let new: Vec<u32> = fresh
+                .iter()
+                .copied()
+                .filter(|&n| chart.rooms[at(n as usize)].to.is_none())
+                .collect();
+            let found = chart.list(course, t.minus(1), trips.from, &new, threads) as u64;
+            steps = steps.plus(found.times(FIND));
+            if steps > stop {
+                return t;
+            }
+            if octs.len() < chart.rooms.len() {
+                octs.resize(chart.rooms.len(), None);
+            }
+            waits.resize(octs.len(), false);
+            let all = spread(
+                fresh.len(),
+                threads,
+                &|first, count| {
+                    let mut all = Vec::new();
+                    for &n in fresh.iter().skip(first).take(count) {
+                        let Some((base_oct, base_speed)) = octs[at(n as usize)] else {
+                            continue;
+                        };
+                        let from_oct = oct_expand(base_oct, SLACK);
+                        let from_speed = base_speed + SLACK;
+                        let mut last_w = NONE;
+                        let mut went = None;
+                        for &(to, w) in chart.rooms[at(n as usize)].to.iter().flatten() {
+                            if w != last_w {
+                                last_w = w;
+                                went = oct_carry(&chart.ways[at(w as usize)], from_oct, from_speed);
+                            }
+                            let Some((oct, speed)) = went else {
+                                continue;
+                            };
+                            let r = chart.rooms[at(to as usize)].rect;
+                            let Some(oct) = oct_meet_rect(oct, r) else {
+                                continue;
+                            };
+                            all.push((to, oct, speed));
+                        }
+                    }
+                    all
+                },
+            );
+            let mut next = Vec::new();
+            for (to, oct, speed) in all {
+                if !oct_adds(&octs[at(to as usize)], oct, speed) {
+                    continue;
+                }
+                let area = oct_rect(oct);
+                if real(t) + way.boxed(area, speed) > real(target) {
+                    continue;
+                }
+                oct_enter(&mut octs[at(to as usize)], oct, speed);
+                let room = &chart.rooms[at(to as usize)];
+                if room.stage.grounded && room.stage.y == course.summit {
+                    let wide = oct_expand(oct, OVERLOOKED + SLACK);
+                    let hit = course.pads.iter().any(|&pad| {
+                        let goal = [pad[0] - HALF, pad[1] + HALF, pad[2] - HALF, pad[3] + HALF];
+                        oct_meet_rect(wide, goal).is_some()
+                    });
+                    if hit {
+                        return t;
+                    }
+                }
+                if !waits[at(to as usize)] {
+                    waits[at(to as usize)] = true;
+                    next.push(to);
+                }
+            }
+            for &n in &next {
+                waits[at(n as usize)] = false;
+            }
+            fresh = next;
+        }
+        last
+    }
+
     /// Rooms the starting player may be in.
     pub(super) fn doors(&self, course: &Course) -> Vec<u32> {
         let p = SPAWN.motion;
@@ -957,6 +1081,107 @@ impl Ebb {
         }
         least
     }
+}
+
+// Octagonal support bounds: +x, -x, +z, -z, (+x+z)/√2, (+x-z)/√2, (-x+z)/√2, (-x-z)/√2.
+type Oct = [Real; 8];
+const INV_SQRT2: Real = 0.7071067811865476;
+
+#[total]
+fn oct_point(x: Real, z: Real) -> Oct {
+    [
+        x,
+        -x,
+        z,
+        -z,
+        (x + z) * INV_SQRT2,
+        (x - z) * INV_SQRT2,
+        (-x + z) * INV_SQRT2,
+        (-x - z) * INV_SQRT2,
+    ]
+}
+
+#[total]
+fn oct_expand(mut oct: Oct, by: Real) -> Oct {
+    for v in &mut oct {
+        *v += by;
+    }
+    oct
+}
+
+#[total]
+fn oct_rect(oct: Oct) -> Rect {
+    [-oct[1], oct[0], -oct[3], oct[2]]
+}
+
+#[total]
+fn oct_meet_rect(mut oct: Oct, r: Rect) -> Option<Oct> {
+    let hair = real(1e-9);
+    oct[0] = oct[0].min(r[1]);
+    oct[1] = oct[1].min(-r[0]);
+    oct[2] = oct[2].min(r[3]);
+    oct[3] = oct[3].min(-r[2]);
+    oct[4] = oct[4].min((oct[0] + oct[2]) * INV_SQRT2 + hair);
+    oct[5] = oct[5].min((oct[0] + oct[3]) * INV_SQRT2 + hair);
+    oct[6] = oct[6].min((oct[1] + oct[2]) * INV_SQRT2 + hair);
+    oct[7] = oct[7].min((oct[1] + oct[3]) * INV_SQRT2 + hair);
+    oct[0] = oct[0].min((oct[4] + oct[5]) * INV_SQRT2 + hair);
+    oct[1] = oct[1].min((oct[6] + oct[7]) * INV_SQRT2 + hair);
+    oct[2] = oct[2].min((oct[4] + oct[6]) * INV_SQRT2 + hair);
+    oct[3] = oct[3].min((oct[5] + oct[7]) * INV_SQRT2 + hair);
+    let ok = oct[0] + oct[1] >= -1e-7
+        && oct[2] + oct[3] >= -1e-7
+        && oct[4] + oct[7] >= -1e-7
+        && oct[5] + oct[6] >= -1e-7;
+    ok.then_some(oct)
+}
+
+#[total]
+fn oct_carry(way: &Way, mut oct: Oct, speed: Real) -> Option<(Oct, Real)> {
+    if let Some(b) = way.before {
+        let wide = [b[0] - 1e-6, b[1] + 1e-6, b[2] - 1e-6, b[3] + 1e-6];
+        oct = oct_meet_rect(oct, wide)?;
+    }
+    let speed = speed + way.effort.push;
+    oct = oct_expand(oct, speed + 1e-9);
+    if let Some(a) = way.after {
+        let wide = [a[0] - 1e-6, a[1] + 1e-6, a[2] - 1e-6, a[3] + 1e-6];
+        oct = oct_meet_rect(oct, wide)?;
+    }
+    Some((oct, speed * way.effort.drag))
+}
+
+#[total]
+fn oct_adds(slot: &Option<(Oct, Real)>, oct: Oct, speed: Real) -> bool {
+    let Some((cur, cur_speed)) = *slot else {
+        return true;
+    };
+    if speed > cur_speed + SLACK {
+        return true;
+    }
+    for i in 0..8usize {
+        if oct[i] > cur[i] + SLACK {
+            return true;
+        }
+    }
+    false
+}
+
+#[total]
+fn oct_enter(slot: &mut Option<(Oct, Real)>, oct: Oct, speed: Real) -> bool {
+    if !oct_adds(slot, oct, speed) {
+        return false;
+    }
+    match slot {
+        Some((cur, cur_speed)) => {
+            for i in 0..8usize {
+                cur[i] = cur[i].max(oct[i]);
+            }
+            *cur_speed = (*cur_speed).max(speed);
+        }
+        None => *slot = Some((oct, speed)),
+    }
+    true
 }
 
 impl Node {

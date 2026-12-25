@@ -1873,6 +1873,29 @@ recorded route.
   with 0 lost across 23,750 random players (2.56M ticks). Splitting grounded
   velocity magnitude at fine levels (0.25 / 0.125) gave no further gain (+7%
   CPU, same 140/92%) and was removed.
+- **Keep diagonal and `s`-level correlation across sneaking edge-holds, use 32
+  headings with an $O(N)$ cyclic stack, and fall back to coarse-way octagon
+  reachability on giant worlds.** Previously `Fan::between` in
+  [span.rt](engine/src/span.rt) collapsed `held`/`unheld` onto an axis-aligned
+  bounding box (`around(ends)`) and wiped `sums[k]` to `FAR`, giving up to a
+  +41% diagonal teleport whenever a platform edge was present; replacing it with
+  the exact dual step `p' = p₁ - λ w = p₀ + (1 - λ) w` plus the outward rim
+  direction `Held.dir` in [ways.rt](engine/src/ways.rt) lifted `jumps/diagonal`
+  from 2 to 9 proven immediately. Raising `TURNS` from 16 to 32 (4× lower
+  polygon corner overshoot, +1.96% to +0.48%) with an $O(N)$ positive-combination
+  cyclic-stack `tighten()` (exact on bounded 32-gons, 27% faster than 105-pair
+  SIMD corners) lifted `jumps` + `routes` to 166 proven (98%; `jumps/diagonal`
+  11/16 at 99% with 10 proved in 0 moves, `jumps/neo` 21/28, `routes/steps` and
+  `routes/trap` 6/6 at 100%). On giant worlds where `Ebb::whole` exhausts budget
+  in `flow`, a coarse-way octagon `flow` fallback (`coarse_ways` +
+  `Ebb::coarse_lower` in [ebb.rt](engine/src/search/ebb.rt), merging wall-stops
+  and edge rims into one bounding `Way` per target stage) lifted `terrain` from
+  73% to 79% (`natural-64` up 30–52 ticks/course), `maps` from 85% to 87%, and
+  `mixed` from 80% to 82%. Overall `bound --moves 600000` reached 173 of 445
+  proven (94%) and held-out bounds reached 39 of 101 proven (96%, 6.5× the
+  initial 6), with 0 lost across 23,850 players (2.57M ticks). Fixed multi-pass
+  subsets of `(j, k)` corner pairs in `tighten()` left up to 1.0+ block errors
+  on wide gaps and were discarded in favor of the exact cyclic stack.
 
 ### One price per block
 
