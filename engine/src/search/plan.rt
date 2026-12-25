@@ -1,16 +1,17 @@
 //! Turn a set that ends at the goal into inputs for one real player.
 //!
-//! Aim at the plan again from the true state after every tick, so rounding
-//! never builds up. The plan sometimes wants a weaker push than any key
-//! gives. Then try real pushes, turned either way so that the useful part
-//! stays the same, and take the first that leaves the rest possible.
+//! On climbs, follow a few jumps at a time with feedback. For finer
+//! steering, solve again from the true state after every tick.
+//! When the plan asks for a weaker push than any key gives, try turning
+//! either way to keep its useful part. Take the first real push that
+//! leaves the rest possible.
 use crate::table::{at, Checked};
 use crate::real::{real, single, Functions, Real};
 use crate::course::Course;
 use crate::kind::Feel;
-use crate::movement::{Input, Keys, Player};
+use crate::movement::{Input, Keys, Player, State};
 use crate::reach::{Drive, Limit, Precision, Solver};
-use crate::rules::{DIAGONAL, FORWARD};
+use crate::rules::{resets, DIAGONAL, FORWARD};
 use crate::sets::{Explorer, Push, Set};
 use super::refine::VISITS;
 
@@ -77,6 +78,108 @@ pub(super) fn within(
     (None, steps.plus(solver.work / VISITS))
 }
 
+#[total]
+fn carried(p: State) -> [Real; 2] {
+    if resets(p.vx, p.vz) {
+        [0.0; 2]
+    } else {
+        [p.vx, p.vz]
+    }
+}
+
+// Keep two more jumps in view when choosing an arrival. This is a guess.
+// Even six ledges can constrain the same jump (see stair-slalom).
+pub(super) fn track(
+    course: &Course,
+    from: Player,
+    explorer: &Explorer,
+    set: &Set,
+    (advance, overlap): (usize, usize),
+    steps: &mut u64,
+    limit: u64,
+) -> Option<Vec<Input>> {
+    let (x, _, z) = course.goal;
+    let dx = real(x) + 0.5 - from.motion.x;
+    let dz = real(z) + 0.5 - from.motion.z;
+    let len = dx.hypot(dz).max(1e-6);
+    let (a, b) = (dx / len, dz / len);
+    let mut player = from;
+    let mut word = Vec::new();
+    'window: while word.len() < set.pushes.len() {
+        let start = word.len();
+        let end = start
+            .saturating_add(advance)
+            .saturating_add(overlap)
+            .min(set.pushes.len());
+        let cut = if end == set.pushes.len() {
+            end
+        } else {
+            start.plus(advance)
+        };
+        let mut drive = explorer.drive(&set.pushes[start..end]);
+        let p = player.motion;
+        drive.place = [p.x, p.z];
+        drive.speed = carried(p);
+        let limits = rest(&set.limits, start, end);
+        // A small sideways reward breaks ties when the final place is
+        // pinned. Otherwise a whole stretch can ask for weak pushes.
+        for (along, margin) in [
+            ([-b, a], real(5e-4)),
+            ([b, -a], real(5e-4)),
+            ([a, b], real(0.01)),
+        ] {
+            if *steps >= limit {
+                return None;
+            }
+            let mut solver = Solver::new();
+            solver.load(&limits, margin);
+            let path = solver.path(
+                &drive,
+                [a, b],
+                [along[0] * 0.01, along[1] * 0.01],
+                precision(margin),
+                limit.saturating_sub(*steps).saturating_mul(VISITS),
+            );
+            *steps = steps.plus(solver.work / VISITS);
+            let path = path?;
+            let mut trial = player;
+            word.truncate(start);
+            for t in start..cut {
+                let push = set.pushes[at(t)];
+                let p = trial.motion;
+                if *steps >= limit || p.grounded != push.ground {
+                    break;
+                }
+                // Hitting the next two positions restores speed too in
+                // free flight. Quantized keys make this only a guess.
+                let [x, z] = path[at(t.minus(start).plus(1))];
+                let [vx, vz] = carried(p);
+                let wanted = [x - p.x - vx, z - p.z - vz];
+                let sneak = set.pushes.get(t.plus(1)).is_some_and(|p| p.slow);
+                let input = realistic(push, sneak, &course.world.feels, wanted)[at(0)].0;
+                *steps = steps.plus(1);
+                let Some(next) = course.at(t).tick(trial, input) else {
+                    break
+                };
+                trial = next;
+                word.push(input);
+                if course.reached(trial) {
+                    return Some(word);
+                }
+            }
+            if word.len() == cut
+                && cut < set.pushes.len()
+                && trial.motion.grounded == set.pushes[at(cut)].ground
+            {
+                player = trial;
+                continue 'window;
+            }
+        }
+        return None;
+    }
+    None
+}
+
 /// Inputs for the member of this set that gets furthest along `aim`, and where
 /// they leave a real player.
 pub(super) fn toward(
@@ -102,8 +205,8 @@ pub(super) fn toward(
     found
 }
 
-// The part of the plan that starts after this many ticks.
-fn rest(limits: &[Limit], after: usize) -> Vec<Limit> {
+// Limits in (after, through], numbered from the start of this stretch.
+fn rest(limits: &[Limit], after: usize, through: usize) -> Vec<Limit> {
     limits
         .iter()
         .filter_map(|&limit| match limit {
@@ -112,7 +215,7 @@ fn rest(limits: &[Limit], after: usize) -> Vec<Limit> {
                 tick,
                 sign,
                 bound,
-            } if tick > after => Some(Limit::Side {
+            } if tick > after && tick <= through => Some(Limit::Side {
                 axis,
                 tick: tick - after,
                 sign,
@@ -123,7 +226,7 @@ fn rest(limits: &[Limit], after: usize) -> Vec<Limit> {
                 tick,
                 big,
                 small,
-            } if tick > after => Some(Limit::Lead {
+            } if tick > after && tick <= through => Some(Limit::Lead {
                 axis,
                 tick: tick - after,
                 big,
@@ -160,7 +263,7 @@ fn follow(
             speed,
             hull: Vec::new(),
         };
-        let limits = rest(&set.limits, t);
+        let limits = rest(&set.limits, t, set.pushes.len());
         let mut wanted = None;
         for (margin, slack) in TRIES {
             if steps.plus(solver.work / VISITS) >= limit {
@@ -180,7 +283,7 @@ fn follow(
         let strength = push.strength(feels);
         let mut chosen = None;
         if wanted[0].hypot(wanted[1]) < real(0.998) * strength && t.plus(1) < set.pushes.len() {
-            let after = rest(&set.limits, t.plus(1));
+            let after = rest(&set.limits, t.plus(1), set.pushes.len());
             solver.load(&after, 2e-5);
             for &(input, real) in &choices {
                 if steps.plus(solver.work / VISITS) >= limit {

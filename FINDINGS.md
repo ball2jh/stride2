@@ -350,6 +350,143 @@ over {2, 3, 4} × {0, 1, 2, 3}. Of these 384 layouts, the planner solved
 the fastest schedules leaves less for other approaches. Minecraft matched
 all 369 routes, tick for tick.
 
+### How far can a landing matter?
+
+On the [six-step slalom](evaluation/challenges/jumps/chain/stair-slalom.course)
+every five of the six checkpoints fit. All six together require
+
+    11 z₈ − 7 z₁₇ + 7 z₂₆ − 10 z₃₅ + 6 z₄₄ + 4 x₅₃ ≥ 85.99955.
+
+The same [integer check and rational witnesses](evaluation/bound/test_separate.py)
+give at most 85.969 even with resets, and verify every deletion with no
+resets. Launch every nine ticks from tick 1 throughout. The recorded routes take
+[54 ticks](evaluation/challenges/jumps/chain/stair-slalom-short.course)
+with the goal one block nearer and 55 with a running start on the longer
+one. These are replay times. The inequality only rules out the specified
+horizontal schedule.
+
+Short conflicts do explain many misses. On the 384 layouts above, with
+these same launch times, a single checkpoint excluded 20 schedules,
+a pair excluded 50 more and a triple another 24. For 18 of the triples
+we also found rational pushes meeting each pair. Constant fractions of
+the available push in each stretch sufficed for all three on 264 layouts.
+The remaining 26 were undecided.
+
+**There is no fixed window for arbitrary rectangles.** Here is a construction
+in the disc model from rest, with positive drags and push radii. Pick any
+number of checkpoints at increasing ticks. Score x at the first, z at the
+second, x at the third and so on. Maximize the sum. Each push points along
+the sum of its contributions to the scores. Resets can only shrink these
+nonnegative coefficients, so the maximum needs none.
+
+Require each score to beat its value there by a common small ε. The sum
+forbids it. Yet omit any one requirement and the rest fit. Vary the heading
+at each checkpoint tick. The matrix of score derivatives is lower triangular.
+Each diagonal entry except the last is nonzero, since that push also serves
+the next axis. Its rank is exactly one less than the number of scores, as
+each column sums to zero at the maximum. Thus some change of headings
+increases every retained score to first order, losing the sum of those gains
+at the omitted one. A small step works, and we can take the smallest margin
+over the finitely many omissions. Make each required face part of a box with
+the other faces slack. This uses freely placed faces. The six-step example
+shows how far the effect can go on integer blocks.
+
+### What a free stretch can forget
+
+Fix the tick schedule. In each horizontal axis, move by speed plus push,
+then multiply that move by the drag. Ignore rounding, clipping and resets.
+
+- **Two pushes can repair a particular continuation.** For incoming errors
+  x in place and v in speed, change the next two pushes by −x−v and kx,
+  with k the first drag. Place agrees after one tick, speed after two.
+  This is enough when both new pushes fit and the first move stays clear.
+  It gives no uniform tolerance at full thrust. Even with identical motion,
+  [the last wall hit](engine/src/tests/findings.rt) can change the next jump.
+- **At most two pushes need be weak.** Write the final place and speed as
+  constants plus sums of pushes with respective coefficients aᵢ and bᵢ.
+  With positive drags bᵢ is positive and aᵢ/bᵢ strictly decreases, since
+  aᵢ = 1 + kᵢ aᵢ₊₁ and bᵢ = kᵢ bᵢ₊₁. For any three interior pushes, take
+  the cross product of the two rows of three coefficients. Move each push
+  along a common direction by its signed share until one reaches its rim.
+  Repeat. The [checked identities](engine/proofs/Shapes.antt) cover the
+  repair and the unchanged sums. The count is sharp. From rest,
+  returning to rest at the start in two ticks requires two zero pushes. Split
+  at each checkpoint to preserve any intermediate landings.
+
+There is a way to get the same structure while solving. Among trajectories
+with the desired endpoint, maximize the sum of positions along a fixed unit
+direction e. The set of (final place, final speed, sum) is compact and convex.
+The maximizing point lies on its boundary, so it has a nonzero supporting
+normal (P, V, c). Each push independently maximizes its dot product with
+its own weight qᵢ. Displacement j earns P plus the reward for the remaining
+positions including j. Push i contributes bᵢ/bⱼ to that displacement for
+j ≥ i. For n ticks,
+
+    qᵢ / bᵢ = V + Σⱼ₌ᵢ…ₙ (P + c (n − j + 1) e) / bⱼ.
+
+Only zero weights allow weak pushes. Three zeros would give two disjoint
+intervals where the weighted average of P + c (n − j + 1) e vanishes.
+The two averages of j differ, forcing c, P and then V to vanish. With a
+plain endpoint objective (c = 0) there is at most one zero, and headings
+follow the line V + (aᵢ/bᵢ) P in order. At such a maximum every infinitesimal
+turn has zero first-order effect along the supporting normal. Even many
+angles need not give four independent ways to correct the endpoint.
+
+**How much carries over to keys?** Take the 146 routes of 27 ticks found
+on the three-rise grid with 20,000 steps at `6c85bae`. Turn the first view
+by ±0.01°, keeping the 199 runs with the same ground, sprint, wall and memory
+flags on tick 9. The unchanged suffix still worked 96 times. Keeping the keys
+and pointing the next two pushes at the original next positions worked 145
+times, gaining 61 and losing 12. None restored the exact state by tick 11.
+At ±1° the same correction reduced successes from 80 to 64 of 182. Fitting
+four angles twice by least squares, dropping singular values below 0.001
+of the largest, gave 145 and 49 successes respectively.
+Use a repair as a candidate and replay it. Never discard one arrival just
+because another is nearby.
+
+### Solving a long climb in short stretches
+
+The [planner](engine/src/search/plan.rt) now rewards slight sideways progress
+at intermediate ticks as well as forward progress at the end. That gives
+early pushes a direction even when the last landing fixes the endpoint.
+Fit four jumps, play two and start again from the real player. Also try
+fitting three and playing one on the fastest schedule. This bounds the
+size of each solve. For a given choice of ledges and timings, the number
+of solves in this pass grows at most linearly with the number of jumps.
+Each window still scans the limits and there can be many choices of
+ledges. Short climbs can still fall back to fitting the whole remaining
+climb at every tick.
+
+- **Why keep the feedback and the weak keys?** With the same two passes
+  through the three-rise grid at 20,000 steps, fitting toward positive x
+  then following the proposed pushes gave 249 finishes within 28 ticks.
+  Correcting toward each next position gave 277. Forcing the strongest
+  keys throughout gave 245. In the disc model, moving three weak pushes
+  to put one on the rim can still leave the other two between key strengths.
+- **Why overlap?** Generate 24 climbs at each of 8, 12, 16, 24, 32, 48 and
+  64 rises. Use Python Random(9158) in that order, drawing x then z with
+  randint. First jump 1 to 2 on each axis. Thereafter go 2 to 3 along x,
+  alternating −2 to 0 and 0 to 2 along z. At 100,000 steps on the 64-rise
+  group, fitting two jumps and playing both gave no 576-tick finishes.
+  Neither did one solve over the entire climb. Four at a time, playing
+  two, gave 14. Three at a time, playing one, gave 20. Trying both cuts
+  gave 22. The earlier planner reached all 24 goals, taking 626 to 691
+  ticks. The two remaining times were unchanged. A missed cut need not
+  mean an impossible climb.
+- **At equal budgets** on the 384 three-rise layouts, 343 finished within
+  28 ticks at 20,000 steps, up from 219. Of the 369 previously solved,
+  157 got shorter, six longer and none were lost. Two more finished.
+  The advantage shrinks with more time. At 100,000 steps on the same
+  grid six got shorter and nine longer.
+- **Changing direction.** On 384 further climbs with 4, 8, 12 or 16 rises,
+  random side steps of up to two blocks and all four main directions,
+  358 finished in nine ticks per rise at 100,000 steps, up from 55. Both
+  planners reached every goal.
+
+Minecraft 26.4.1 matched 1,307 generated routes on all 108,453 ticks.
+Those are the 755 finishes at 20,000 steps on three to seven rises and
+all 552 finishes at 100,000 on the two other samples.
+
 ## What cuts the search
 
 Measured with the set search on 337 open courses of every kind, without

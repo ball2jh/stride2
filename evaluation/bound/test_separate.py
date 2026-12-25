@@ -70,26 +70,56 @@ class Separation(unittest.TestCase):
 
         # Drop any one checkpoint. These rational pushes reach both others
         # without a reset. Each pair is a fraction of the push, in percent.
-        for skip, pushes in enumerate(
+        self.check_deletions(
+            steps,
+            contacts,
+            100,
             [
                 [(99, -13), (86, 50), (78, 62)],
                 [(71, 70), (99, 2), (99, 2)],
                 [(70, 70), (72, -69), (0, 0)],
-            ]
-        ):
+            ],
+        )
+
+    def test_six_landings_need_all_six_prices(self):
+        steps = [JUMP if i % 9 == 1 else AIR for i in range(1, 54)]
+        contacts = [(8, 1, 2), (17, 4, 0), (26, 7, 2), (35, 10, 0), (44, 13, 3), (53, 17, 2)]
+        prices = [(0, 11), (0, -7), (0, 7), (0, -10), (0, 6), (4, 0)]
+        need, cap = check(steps, contacts, prices)
+        self.assertGreater(need, cap)
+
+        # One push direction and fraction per leg, in thousandths.
+        self.check_deletions(
+            steps,
+            contacts,
+            1000,
+            [
+                [(984, -156), (786, 615), (995, -87), (967, -240), (566, 819), (994, -105)],
+                [(761, 647), (995, -89), (961, -270), (995, -98), (586, 806), (990, -125)],
+                [(754, 654), (819, -566), (995, -20), (957, 290), (794, 602), (995, -98)],
+                [(730, 678), (781, -623), (851, 518), (995, 98), (995, 87), (995, -98)],
+                [(753, 654), (818, -567), (891, 448), (904, -418), (993, 108), (957, 290)],
+                [(768, 640), (841, -532), (909, 405), (923, -373), (505, 859), (-773, -634)],
+            ],
+        )
+
+    def check_deletions(self, steps, contacts, scale, witnesses):
+        self.assertEqual(len(witnesses), len(contacts))
+        for skip, pushes in enumerate(witnesses):
             for axis in (0, 1):
                 p = v = 0
                 j = 0
                 for tick, (drag, power) in enumerate(steps, 1):
                     x, z = pushes[j]
-                    self.assertLessEqual(x * x + z * z, 100**2)
-                    v += Fraction(pushes[j][axis] * power, 100 * UNIT)
+                    self.assertLessEqual(x * x + z * z, scale**2)
+                    v += Fraction(pushes[j][axis] * power, scale * UNIT)
                     p += v
                     v *= Fraction(drag, 1000)
                     if tick == contacts[j][0]:
                         if j != skip:
                             self.assertLess(abs(p - contacts[j][axis + 1]), Fraction(RADIUS, UNIT))
                         j += 1
+                self.assertEqual(j, len(contacts))
 
 
 if __name__ == "__main__":

@@ -231,11 +231,19 @@ impl Solver {
 
     // The dual value at these prices. Leaves the price each push meets in
     // `wants` and its smoothed length in `size`.
-    fn dual(&mut self, drive: &Drive, toward: [Real; 4], prices: &[Real], smooth: Real) -> Real {
+    fn dual(
+        &mut self,
+        drive: &Drive,
+        toward: [Real; 4],
+        along: [Real; 2],
+        prices: &[Real],
+        smooth: Real,
+    ) -> Real {
         let n = drive.push.len();
         self.work = self.work.saturating_add(n as u64);
         self.price.clear();
-        self.price.resize(n + 1, [0.0; 2]);
+        self.price.resize(n, along);
+        self.price.push([0.0; 2]);
         self.wants.resize(n, [0.0; 2]);
         self.size.resize(n, 0.0);
         let mut total: Real = 0.0;
@@ -533,6 +541,32 @@ impl Solver {
         toward: [Real; 4],
         how: Precision,
     ) -> Option<Reach> {
+        self.solve(drive, toward, [0.0; 2], how, u64::MAX)
+    }
+
+    /// A steering reference, including the start. Give every position before
+    /// the last a weight too, so earlier pushes still have something to earn
+    /// when the final position is pinned. Only replay can validate this path.
+    pub(crate) fn path(
+        &mut self,
+        drive: &Drive,
+        end: [Real; 2],
+        along: [Real; 2],
+        how: Precision,
+        budget: u64,
+    ) -> Option<Vec<[Real; 2]>> {
+        self.solve(drive, [end[0], end[1], 0.0, 0.0], along, how, budget)?;
+        Some(std::mem::take(&mut self.place))
+    }
+
+    fn solve(
+        &mut self,
+        drive: &Drive,
+        toward: [Real; 4],
+        along: [Real; 2],
+        how: Precision,
+        budget: u64,
+    ) -> Option<Reach> {
         let m = self.limits.len();
         let mut prices = vec![real(0.0); m];
         let mut trial = vec![real(0.0); m];
@@ -540,15 +574,15 @@ impl Solver {
         let mut active = Vec::new();
         // No member can do worse than pushing the wrong way throughout. Prices
         // that promise less than that show there is no member.
-        let mut worst = self.dual(drive, toward, &prices, 0.0) - self.hull_span;
+        let mut worst = self.dual(drive, toward, along, &prices, 0.0) - self.hull_span;
         for t in 0..drive.push.len() {
             worst -= real(2.0) * drive.push[at(t)] * self.size[at(t)];
         }
         let mut smooth = how.smooth.max(0.1);
-        let mut value = self.dual(drive, toward, &prices, smooth);
+        let mut value = self.dual(drive, toward, along, &prices, smooth);
         let mut end = [real(0.0); 4];
         for _ in 0..200 {
-            if value < worst - 1e-9 {
+            if self.work >= budget || value < worst - 1e-9 {
                 return None;
             }
             end = self.follow(drive);
@@ -598,7 +632,7 @@ impl Solver {
                     break;
                 }
                 smooth = how.smooth.max(real(0.03) * smooth);
-                value = self.dual(drive, toward, &prices, smooth);
+                value = self.dual(drive, toward, along, &prices, smooth);
                 continue;
             }
             self.bend(drive, &active);
@@ -619,7 +653,7 @@ impl Solver {
                 if promise >= 0.0 {
                     break;
                 }
-                let next = self.dual(drive, toward, &trial, smooth);
+                let next = self.dual(drive, toward, along, &trial, smooth);
                 if next <= value + real(1e-4) * promise + real(1e-14) * value.abs() {
                     core::mem::swap(&mut prices, &mut trial);
                     value = next;
@@ -633,14 +667,14 @@ impl Solver {
                     break;
                 }
                 smooth = how.smooth.max(real(0.03) * smooth);
-                value = self.dual(drive, toward, &prices, smooth);
+                value = self.dual(drive, toward, along, &prices, smooth);
             }
         }
-        value = self.dual(drive, toward, &prices, 0.0);
-        if value < worst - 1e-9 {
+        value = self.dual(drive, toward, along, &prices, 0.0);
+        if self.work >= budget || value < worst - 1e-9 {
             return None;
         }
-        self.dual(drive, toward, &prices, how.smooth);
+        self.dual(drive, toward, along, &prices, how.smooth);
         let first = match (drive.push.first(), self.size.first(), self.wants.first()) {
             (Some(&push), Some(&size), Some(want)) => {
                 let k = push / size;

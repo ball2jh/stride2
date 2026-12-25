@@ -103,3 +103,21 @@ abbrev pub Hold : Type 0
 Hold = (d : Pair) (s here z vz bound : ℚ)
     → d.1 * (z + s * vz) ≤ bound
     → reach d s (here, z) (𝟘, vz) ≤ d.0 * here + bound
+
+-- Errors along either axis in free flight, with the same drag schedule.
+-- Change the first push by -x-v and the second by k*x. This says nothing
+-- about whether the player has enough steering left to do so.
+abbrev pub Repair : Type 0
+Repair = (x v k l : ℚ) →
+    let first = v + (neg x - v) in
+    let second = k * first + k * x in
+    (x + first ≡ 𝟘) × ((x + first) + second ≡ 𝟘) × (l * second ≡ 𝟘)
+
+-- Three pushes with position coefficients a,b,c and speed coefficients
+-- d,e,f can move along the same heading without changing either sum.
+abbrev pub Redistribute : Type 0
+Redistribute = (a b c d e f : ℚ) →
+    let x = b * f - c * e in
+    let y = c * d - a * f in
+    let z = a * e - b * d in
+    (a * x + b * y + c * z ≡ 𝟘) × (d * x + e * y + f * z ≡ 𝟘)

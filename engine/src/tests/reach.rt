@@ -190,3 +190,30 @@ fn a_convex_hull_start_bounds_every_member() {
         assert!((reach.value - score(reach.end)).abs() < 0.02);
     }
 }
+
+// The second move earns only x. The first earns x twice and z once.
+// Reusing the solver for ordinary reach must forget the extra weight.
+#[test]
+fn steering_can_price_the_intermediate_positions() {
+    let drive = Drive {
+        push: vec![1.0, 1.0],
+        drag: vec![1.0, 1.0],
+        place: [0.0; 2],
+        speed: [0.0; 2],
+        hull: Vec::new(),
+    };
+    let mut solver = Solver::new();
+    let path = solver
+        .path(&drive, [1.0, 0.0], [0.0, 1.0], PLANNING, 1000)
+        .unwrap();
+    assert!(path.len() == 3);
+    let unit = real(1.0) / real(5.0).sqrt();
+    assert!((path[at(1)][0] - unit * 2.0).abs() < 1e-5);
+    assert!((path[at(1)][1] - unit).abs() < 1e-5);
+    assert!((path[at(2)][0] - unit * 4.0 - 1.0).abs() < 1e-5);
+    assert!((path[at(2)][1] - unit * 2.0).abs() < 1e-5);
+    let reach = solver
+        .furthest(&drive, [1.0, 0.0, 0.0, 0.0], PLANNING)
+        .unwrap();
+    assert!(reach.value == 3.0);
+}

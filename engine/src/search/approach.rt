@@ -289,12 +289,12 @@ fn climb(
     let count = whole::<usize>(height);
     let flight = aim::moves(Feel::STONE, real(1.0))?;
     let fastest = count.checked_mul(flight)?;
-    if real(count) != height || fastest >= ceiling || fastest > 64 {
+    if real(count) != height || fastest >= ceiling {
         return None;
     }
-    // Fitting a whole route again at every tick takes roughly quadratic
-    // work. For very short budgets leave enough time for the first guess.
-    if limit.saturating_sub(*steps) < fastest.times(fastest) as u64 {
+    // A short window costs roughly the same per jump. Leave the budget
+    // to the ordinary search when even one pass is unlikely to fit.
+    if limit.saturating_sub(*steps) < fastest.times(8) as u64 {
         return None;
     }
     let mut ledges = Vec::new();
@@ -309,44 +309,69 @@ fn climb(
     }
     ledges.push(vec![goal]);
     let explorer = Explorer::new(&course.world, from, 4);
+    // Try cheap replays across schedules before spending the budget
+    // fitting the entire remaining climb again on every tick.
     // Zero means no run. Otherwise run just before jump number `run`.
-    for run in 0..=count {
-        if run > 0 && fastest.plus(1) >= ceiling {
+    for quick in [true, false] {
+        if !quick && fastest > 64 {
             break;
         }
-        for path in 0..paths {
-            if *steps >= limit {
-                return None;
+        for run in 0..=count {
+            if run > 0 && fastest.plus(1) >= ceiling {
+                break;
             }
-            let mut set = explorer.start();
-            // Read one digit per level, with as many choices as patches.
-            let mut choice = path;
-            for (i, patches) in ledges.iter().enumerate() {
-                let patch = *patches.get(choice.checked_rem(patches.len())?)?;
-                choice = choice.checked_div(patches.len())?;
-                if run == i.plus(1) {
-                    set.pushes.push(sprint(true, false));
+            for path in 0..paths {
+                if *steps >= limit {
+                    return None;
                 }
-                for tick in 0..flight {
-                    set.pushes.push(sprint(tick == 0, tick == 0));
+                let mut set = explorer.start();
+                // Read one digit per level, with as many choices as patches.
+                let mut choice = path;
+                for (i, patches) in ledges.iter().enumerate() {
+                    let patch = *patches.get(choice.checked_rem(patches.len())?)?;
+                    choice = choice.checked_div(patches.len())?;
+                    if run == i.plus(1) {
+                        set.pushes.push(sprint(true, false));
+                    }
+                    for tick in 0..flight {
+                        set.pushes.push(sprint(tick == 0, tick == 0));
+                    }
+                    let end = set.pushes.len();
+                    set.onto(patch, end.minus(1), None);
+                    if run == i.plus(2) || i.plus(1) == count {
+                        set.onto(patch, end, None);
+                    }
                 }
-                let end = set.pushes.len();
-                set.onto(patch, end.minus(1), None);
-                if run == i.plus(2) || i.plus(1) == count {
-                    set.onto(patch, end, None);
+                *steps = steps.plus(set.pushes.len() as u64 / 4);
+                if quick {
+                    // Advancing two jumps at once is cheaper. Try a different
+                    // cut on the fastest schedule before adding a running tick.
+                    let most = if run == 0 && count > 3 {
+                        2usize
+                    } else {
+                        1usize
+                    };
+                    for jumps in (1..=most).rev() {
+                        let window = (flight.times(jumps), flight.times(2));
+                        if let Some(word) = plan::track(
+                            course, from, &explorer, &set, window, steps, limit,
+                        ) {
+                            return Some(word);
+                        }
+                    }
+                    continue;
                 }
-            }
-            *steps = steps.plus(set.pushes.len() as u64 / 4);
-            let (word, cost) = plan::within(
-                course,
-                from,
-                &explorer,
-                &set,
-                limit.saturating_sub(*steps),
-            );
-            *steps = steps.plus(cost);
-            if word.is_some() {
-                return word;
+                let (word, cost) = plan::within(
+                    course,
+                    from,
+                    &explorer,
+                    &set,
+                    limit.saturating_sub(*steps),
+                );
+                *steps = steps.plus(cost);
+                if word.is_some() {
+                    return word;
+                }
             }
         }
     }

@@ -462,7 +462,7 @@ impl Course {
         if limit >= 2000 && from.motion.grounded {
             // Try whole approaches once, outside the relay's shorter searches.
             approach::straight(self, from, &mut ceiling, &mut plan, limit / 8, &mut publish);
-            // Long climbs solve again at each tick through several jumps.
+            // Climbs can try several ways to divide the route.
             let cap = if self.summit >= from.motion.y + 2.0 {
                 QUICK
             } else {

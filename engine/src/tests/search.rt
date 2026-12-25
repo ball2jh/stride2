@@ -155,8 +155,23 @@ fn long_routes_are_shortened_in_stretches() {
 fn steer_the_approach_and_the_jump_together() {
     for (layout, ticks, budget) in [
         (
+            "start 0 0 0\nstone 1 1 2\nstone 4 2 0\nstone 7 3 2\nstone 10 4 0\nstone 13 5 3\ngoal 17 6 2",
+            55usize,
+            10000,
+        ),
+        (
+            "start 0 0 0\nstone 1 1 2\nstone 4 2 0\nstone 7 3 2\nstone 10 4 0\nstone 13 5 3\ngoal 16 6 2",
+            54,
+            4000,
+        ),
+        (
+            "start 0 0 0\nstone 1 1 1\nstone 4 2 1\nstone 7 3 3\nstone 9 4 2\nstone 11 5 3\nstone 13 6 2\nstone 15 7 4\nstone 17 8 2\nstone 20 9 3\nstone 23 10 2\nstone 25 11 3\ngoal 27 12 2",
+            108,
+            20000,
+        ),
+        (
             "start 0 0 0\nstone 2 1 2\nstone 4 2 0\ngoal 8 3 3",
-            28usize,
+            28,
             20000,
         ),
         (
