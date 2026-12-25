@@ -11,6 +11,7 @@
 //! rough ones only go first because they are quick.
 use super::chart::spread;
 use super::ebb::{Ebb, Lack, Trips};
+use super::way::envelope;
 use crate::course::Course;
 use crate::kind::Nature;
 use crate::movement::{Input, SPAWN};
@@ -59,7 +60,6 @@ const NO_CELL: usize = usize::MAX;
 const NO_ROOM: u32 = u32::MAX;
 // Speeds are only told apart by direction.
 const PACE: Real = 8.0;
-const CREEP: Real = 1e-5;
 // Steps the map may take for each move in the budget. It is worth more than the rest.
 const MAP: u64 = 100;
 
@@ -70,10 +70,9 @@ type Spot = (u32, [i32; 4]);
 struct Cell {
     room: u32,
     span: Span,
-    waiting: bool,
-    /// The cell that first created this one (strictly earlier tick, so acyclic).
+    /// The cell from tick t-1 that created this one (strictly earlier tick, so acyclic).
     parent: usize,
-    /// Another room whose cell later grew this one.
+    /// Another room whose tick t-1 cell merged into this one at the same tick.
     alt: u32,
 }
 
@@ -84,6 +83,7 @@ struct Gain {
     span: Span,
     touches: bool,
     from: usize,
+    alt: u32,
 }
 
 /// What a search says about a course.
@@ -140,16 +140,19 @@ impl Course {
                     bound.done = true;
                     return bound;
                 }
-                // If already close to `last`, spend the full budget directly; otherwise
-                // keep half for narrower-horizon F∩B squeezing if refinement stalls.
-                let direct = if bound.soonest.plus(4) >= last {
-                    budget
+                // When already at `last - 1`, switch straight to the tighter `last - 1`
+                // tube (excluding any real `last`-tick route); otherwise split budget
+                // between direct refinement and horizon squeezing.
+                let direct = if bound.soonest.plus(1) >= last {
+                    0
                 } else {
-                    budget / 2
+                    budget / 3
                 };
-                self.refine_map(&map, last, last, direct, threads, &mut bound);
-                if bound.soonest >= last {
-                    return bound;
+                if direct > 0 {
+                    self.refine_map(&map, last, last, direct, threads, &mut bound);
+                    if bound.soonest >= last {
+                        return bound;
+                    }
                 }
             }
             Err(Lack::Way) => {
@@ -230,9 +233,14 @@ impl Course {
                 break;
             }
             let probe = lo.plus(hi) / 2;
+            let probe_room = if lo == hi {
+                (room / 2).max(1)
+            } else {
+                each_room
+            };
             let mut p_trips = trips.clone();
             p_trips.most = probe;
-            match Ebb::whole(self, &p_trips, probe, each_room, threads) {
+            match Ebb::whole(self, &p_trips, probe, probe_room, threads) {
                 Err(Lack::Way) => {
                     bound.soonest = bound.soonest.max(probe.plus(1)).min(last.plus(1));
                     lacks = 0;
@@ -290,7 +298,7 @@ impl Course {
                 if bound.soonest > probe || bound.moves >= budget {
                     break;
                 }
-                let share = if step == 2 {
+                let share = if step == 2 || probe.plus(1) >= last {
                     budget
                 } else {
                     bound
@@ -447,21 +455,7 @@ impl Course {
                     all.push((a + carry * pa, b + speed * pa + pb));
                 }
             }
-            all.sort_by(|x, y| x.0.order(y.0).then(x.1.order(y.1)));
-            let mut hull: Vec<(Real, Real)> = Vec::new();
-            for m in all {
-                while hull.last().is_some_and(|h| h.1 <= m.1) {
-                    hull.pop();
-                }
-                while hull.len() > 1 {
-                    let (a, b) = (hull[at(hull.len().minus(2))], hull[at(hull.len().minus(1))]);
-                    if (b.1 - a.1) * (m.0 - a.0) > (m.1 - a.1) * (b.0 - a.0) {
-                        break;
-                    }
-                    hull.pop();
-                }
-                hull.push(m);
-            }
+            let hull = envelope(all);
             // Starting from rest (`v0 = 0`), max reach in `n` ticks is `hull.first().1`.
             if hull.first().is_some_and(|&(_, reach)| reach >= dist - 1e-4) {
                 return n.max(vert).min(last);
@@ -471,9 +465,9 @@ impl Course {
         last.max(vert).min(last)
     }
 
-    // Let all players there could be spread through the course. Each cell of a room
-    // holds one shape around everyone who may ever be there, and sends them on again
-    // whenever it grows. Only those go on who may still be in time, by the map.
+    // Let all players there could be spread through the course, one tick at a time.
+    // Arrivals at the same tick and cell merge; arrivals already covered by an
+    // earlier tick are dropped without wrapping across different ticks.
     fn fill(
         &self,
         map: &Ebb,
@@ -485,7 +479,7 @@ impl Course {
         let fan = Fan::new();
         let p = SPAWN.motion;
         let begin = fan.point([p.x, p.z], [p.vx, p.vz]);
-        let mut index: HashMap<Spot, usize> = HashMap::new();
+        let mut seen: HashMap<Spot, Vec<Span>> = HashMap::new();
         let mut cells: Vec<Cell> = Vec::new();
         let mut layer: Vec<usize> = Vec::new();
         for room in map.doors(self) {
@@ -494,7 +488,6 @@ impl Course {
                 cells.push(Cell {
                     room,
                     span: begin,
-                    waiting: true,
                     parent: NO_CELL,
                     alt: NO_ROOM,
                 });
@@ -510,8 +503,7 @@ impl Course {
                 return (soonest.min(t), false, moves, Vec::new());
             }
             for &n in &layer {
-                let cell = &mut cells[at(n)];
-                cell.waiting = false;
+                let cell = &cells[at(n)];
                 moves = moves.plus(map.room(cell.room).to.as_ref().map_or(0, |to| to.len()));
             }
             let found = spread(
@@ -521,10 +513,11 @@ impl Course {
                     let mut out: Vec<Gain> = Vec::new();
                     let mut place: HashMap<Spot, usize> = HashMap::new();
                     for &n in layer.iter().skip(first).take(count) {
+                        let from_room = cells[at(n)].room;
                         let mut add = |spot: Spot, room: u32, span: Span, touches: bool| {
-                            let known = index
+                            let known = seen
                                 .get(&spot)
-                                .is_some_and(|&n| span.inside(&cells[at(n)].span, 0.0));
+                                .is_some_and(|olds| olds.iter().any(|old| span.inside(old, 0.0)));
                             if known && !touches {
                                 return;
                             }
@@ -532,6 +525,9 @@ impl Course {
                                 Some(&i) => {
                                     let gain = &mut out[at(i)];
                                     gain.span.wrap(&span);
+                                    if from_room != cells[at(gain.from)].room {
+                                        gain.alt = from_room;
+                                    }
                                     if touches && !gain.touches {
                                         gain.touches = true;
                                         gain.from = n;
@@ -545,6 +541,7 @@ impl Course {
                                         span,
                                         touches,
                                         from: n,
+                                        alt: NO_ROOM,
                                     });
                                 }
                             }
@@ -555,43 +552,48 @@ impl Course {
                 },
             );
             layer.clear();
+            // Combine same-tick arrivals across threads before advancing.
+            let mut merged: Vec<Gain> = Vec::new();
+            let mut at_tick: HashMap<Spot, usize> = HashMap::new();
             for gain in found {
                 if gain.touches && t < soonest {
                     soonest = t;
                     hit = Some((gain.from, gain.room));
                 }
-                let n = match index.get(&gain.spot) {
-                    Some(&n) => {
-                        let from_room = cells[at(gain.from)].room;
-                        let cell = &mut cells[at(n)];
-                        if gain.span.inside(&cell.span, 0.0) {
-                            continue;
+                match at_tick.get(&gain.spot) {
+                    Some(&i) => {
+                        let cur = &mut merged[at(i)];
+                        cur.span.wrap(&gain.span);
+                        if cur.alt == NO_ROOM {
+                            let r = cells[at(gain.from)].room;
+                            if r != cells[at(cur.from)].room {
+                                cur.alt = r;
+                            } else if gain.alt != NO_ROOM {
+                                cur.alt = gain.alt;
+                            }
                         }
-                        // Room to grow, so that a shape does not creep.
-                        let mut span = gain.span;
-                        span.pad(CREEP);
-                        cell.span.wrap(&span);
-                        if from_room != cell.room {
-                            cell.alt = from_room;
-                        }
-                        n
                     }
                     None => {
-                        index.insert(gain.spot, cells.len());
-                        cells.push(Cell {
-                            room: gain.room,
-                            span: gain.span,
-                            waiting: false,
-                            parent: gain.from,
-                            alt: NO_ROOM,
-                        });
-                        cells.len().minus(1)
+                        at_tick.insert(gain.spot, merged.len());
+                        merged.push(gain);
                     }
-                };
-                if !cells[at(n)].waiting {
-                    cells[at(n)].waiting = true;
-                    layer.push(n);
                 }
+            }
+            for gain in merged {
+                let olds = seen.entry(gain.spot).or_insert_with(Vec::new);
+                if olds.iter().any(|old| gain.span.inside(old, 0.0)) {
+                    continue;
+                }
+                olds.retain(|old| !old.inside(&gain.span, 0.0));
+                olds.push(gain.span);
+                let n = cells.len();
+                cells.push(Cell {
+                    room: gain.room,
+                    span: gain.span,
+                    parent: gain.from,
+                    alt: gain.alt,
+                });
+                layer.push(n);
             }
             // Earliest arrival for this abstraction is already known.
             if soonest <= t {

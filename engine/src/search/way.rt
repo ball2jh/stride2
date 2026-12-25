@@ -495,6 +495,26 @@ impl Field {
     }
 }
 
+// Upper envelope of linear functions `a * v + b` for `v >= 0`, sorted by slope `a`.
+pub(super) fn envelope(mut all: Vec<(Real, Real)>) -> Vec<(Real, Real)> {
+    all.sort_by(|a, b| a.0.order(b.0).then(a.1.order(b.1)));
+    let mut hull: Vec<(Real, Real)> = Vec::new();
+    for m in all {
+        while hull.last().is_some_and(|h| h.1 <= m.1) {
+            hull.pop();
+        }
+        while hull.len() > 1 {
+            let (a, b) = (hull[at(hull.len().minus(2))], hull[at(hull.len().minus(1))]);
+            if (b.1 - a.1) * (m.0 - a.0) > (m.1 - a.1) * (b.0 - a.0) {
+                break;
+            }
+            hull.pop();
+        }
+        hull.push(m);
+    }
+    hull
+}
+
 // Furthest travel in n ticks along a line, over every mix of running and
 // jumping. Each mix gives a line in the starting speed, and only the upper
 // envelope matters.
@@ -576,22 +596,7 @@ impl Pace {
                     all.push((a + carry * p, b + speed * p + q));
                 }
             }
-            all.sort_by(|a, b| a.0.order(b.0).then(a.1.order(b.1)));
-            let mut hull: Vec<(Real, Real)> = Vec::new();
-            for m in all {
-                while hull.last().is_some_and(|h| h.1 <= m.1) {
-                    hull.pop();
-                }
-                while hull.len() > 1 {
-                    let (a, b) = (hull[at(hull.len().minus(2))], hull[at(hull.len().minus(1))]);
-                    if (b.1 - a.1) * (m.0 - a.0) > (m.1 - a.1) * (b.0 - a.0) {
-                        break;
-                    }
-                    hull.pop();
-                }
-                hull.push(m);
-            }
-            mixes.push(hull);
+            mixes.push(envelope(all));
         }
         Self { mixes }
     }

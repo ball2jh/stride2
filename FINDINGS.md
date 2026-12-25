@@ -872,15 +872,21 @@ recorded route.
   floor in [limit.rt](engine/src/search/limit.rt) when `Ebb::whole` runs out of
   room lifted `bound --moves 600000` from 81% to 89% (terrain 11% to 70%, maps
   65% to 76%, mixed 58% to 71%) while cutting CPU 17%.
-- **Squeeze the forward–backward horizon `L`.** Because `Ebb::whole(L)` intersects
-  each backward tick `t` with forward states up to `L - t`, a loose horizon `L`
-  bloats `F(L - t) ∩ B(t)` and lets backward wrapping drop below what the forward
-  pass already ruled out. Keeping the partial lower bound from `flow`,
-  `forward_spans`, and partial `undo` (`Ebb::lower` and `Lack::Room(partial)`),
-  then binary-searching tighter horizons `L < last` when `Ebb::whole(last)` runs
-  out of room or stalls, took `bound --moves 600000` to 92% across 437 courses
-  (maps 85%, mixed 80%, terrain 73%, scatter 84%, hairpin 88%) and 94% on 101
-  held-out courses, with 0 lost across 23,450 random players (2.54M ticks).
+- **Squeeze the forward–backward horizon `L`, and do not wrap across ticks.**
+  Because `Ebb::whole(L)` intersects each backward tick `t` with forward states
+  up to `L - t`, a loose horizon `L` bloats `F(L - t) ∩ B(t)` and lets backward
+  wrapping drop below what the forward pass already ruled out. Keeping the
+  partial lower bound from `flow`, `forward_spans`, and partial `undo`
+  (`Ebb::lower` and `Lack::Room(partial)`), binary-searching tighter horizons
+  `L < last` (and switching directly to the `last - 1` tube when `soonest ==
+  last - 1`, which excludes any real `last`-tick route), and keeping `fill`
+  strictly tick-layered without cross-tick wrapping or `CREEP` padding took
+  `bound --moves 600000` to 142 of 443 proven (92%; maps 85%, mixed 80%, terrain
+  73%, jumps/diagonal 98% with 2 proven, jumps/chain and jumps/momentum 100%)
+  and 24 of 101 proven (94%) on held-out courses, while cutting bound CPU 19%,
+  with 0 lost across 23,750 random players (2.56M ticks). Splitting grounded
+  velocity magnitude at fine levels (0.25 / 0.125) gave no further gain (+7%
+  CPU, same 140/92%) and was removed.
 
 ## One loop instead of many parts
 
@@ -1042,6 +1048,18 @@ What a tick does among cubes is proved from the code up, in
   4M from 424 to 426/451 (`maps` 10.1% to 7.6%, `heldout` 4.4% to 3.4%), and
   moved 10M from 431 to 433/451 (`terrain/natural-64` 3.1% to 1.6%, 19 courses
   beating recorded bests) at unchanged CPU.
+
+- **Do not let the terrain heuristic phase through floors or jump under low
+  ceilings.** On full-block worlds (`odd.is_empty()`),
+  [terrain.rt](engine/src/search/terrain.rt) previously checked horizontal
+  passage only at `a.top.max(b.top)`, letting multi-story drops fall straight
+  through solid floors and letting hops jump up or across wide gaps under a
+  2-high ceiling. Blocking same-column drops, checking parabolic drop passage
+  (clear if either direct fall or a +1 jump arch fits), and capping hops under
+  2-high ceilings solved all solvable `maps/*` at 10M (68/74, cutting `maps`
+  excess from 5.2% to 3.6% and solving `maps/linkcraft-mcpro-io/4` 40 ticks
+  faster than recorded, 156 to 116), reaching 440/457 solved at 10M (2.0%
+  excess) and 3.2% at 4M.
 
 Tried on the challenges and left out:
 

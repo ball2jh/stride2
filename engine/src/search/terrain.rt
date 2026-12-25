@@ -51,18 +51,37 @@ fn vertical(from: Real, to: Real) -> Real {
 }
 
 impl World {
-    // Sample the line between two columns for a body with its feet here. None
-    // if something is in the way, otherwise ticks lost in webs and the like.
-    fn passage(&self, x0: Real, z0: Real, x1: Real, z1: Real, feet: Real) -> Option<Real> {
-        let (dx, dz) = (x1 - x0, z1 - z0);
-        let n = whole::<i32>((real(2.0) * dx.abs().max(dz.abs())).ceil());
-        let y = whole::<i32>(feet.floor());
+    // Sample the path between two columns. For drops, follow a parabolic arc so
+    // solid floors between stories block passage while overhangs above do not.
+    // None if something is in the way, otherwise ticks lost in webs and the like.
+    fn passage(
+        &self,
+        x0: Real,
+        z0: Real,
+        y0: Real,
+        x1: Real,
+        z1: Real,
+        y1: Real,
+        arch: Real,
+    ) -> Option<Real> {
+        let (dx, dz, dy) = (x1 - x0, z1 - z0, y1 - y0);
+        let span = dx
+            .abs()
+            .max(dz.abs())
+            .max(if dy < 0.0 { -dy } else { real(0.0) });
+        let n = whole::<i32>((real(2.0) * span).ceil());
         let mut slabs = Vec::new();
         let mut lost = real(0.0);
         for i in 1..n {
             let t = real(i) / real(n);
             let (px, pz) = (x0 + t * dx, z0 + t * dz);
+            let feet = if dy < 0.0 {
+                y0 + dy * t * t + real(4.0) * arch * t * (real(1.0) - t)
+            } else {
+                y0.max(y1)
+            };
             let x = whole::<i32>(px.floor());
+            let y = whole::<i32>(feet.floor());
             let z = whole::<i32>(pz.floor());
             if self.odd.is_empty() {
                 if self.contains(x, y, z) || self.contains(x, y.plus(1), z) {
@@ -114,8 +133,30 @@ impl World {
             let along = if water { SWIM } else { CLIMB };
             return Some(along * (length + rise.abs()).max(0.5));
         }
+        let full = self.odd.is_empty();
+        // Cannot drop straight through the solid full block underfoot.
+        if full && a.0 == b.0 && a.1 == b.1 && a.3 == Hold::Floor {
+            return None;
+        }
+        let ay = whole::<i32>(a.2.floor());
+        let ceil_here = full && a.3 == Hold::Floor && self.contains(a.0, ay.plus(2), a.1);
+        let ceil_next = ceil_here
+            && self.contains(
+                a.0.plus((b.0.minus(a.0)).signum()),
+                ay.plus(2),
+                a.1.plus((b.1.minus(a.1)).signum()),
+            );
+        if ceil_here && rise > 0.5 && (gap == 0.0 || ceil_next) {
+            return None;
+        }
         let limit: Real = if a.3 == Hold::Water {
             0.5
+        } else if ceil_next {
+            if rise >= 0.0 {
+                real(1.5)
+            } else {
+                real(1.5) + real(0.35) * -rise
+            }
         } else if rise > 0.0 {
             3.4
         } else {
@@ -130,13 +171,44 @@ impl World {
             cost += real(2.0) + real(14.0) * stretch * stretch;
         }
         let center = |v: i32| real(v) + 0.5;
-        match self.passage(
-            center(a.0),
-            center(a.1),
-            center(b.0),
-            center(b.1),
-            a.2.max(b.2),
-        ) {
+        let way = if full && rise < 0.0 {
+            self.passage(
+                center(a.0),
+                center(a.1),
+                a.2,
+                center(b.0),
+                center(b.1),
+                b.2,
+                0.0,
+            )
+            .or_else(|| {
+                if gap > 0.0 && !ceil_here {
+                    self.passage(
+                        center(a.0),
+                        center(a.1),
+                        a.2,
+                        center(b.0),
+                        center(b.1),
+                        b.2,
+                        1.0,
+                    )
+                } else {
+                    None
+                }
+            })
+        } else {
+            let top = a.2.max(b.2);
+            self.passage(
+                center(a.0),
+                center(a.1),
+                top,
+                center(b.0),
+                center(b.1),
+                top,
+                0.0,
+            )
+        };
+        match way {
             None => cost += WALL,
             // PACE counts every tick about twice.
             Some(lost) => cost += real(2.0) * lost,
@@ -243,7 +315,15 @@ impl Terrain {
                     if (dx != 0 || dz != 0)
                         && course
                             .world
-                            .passage(cx, cz, bx, bz, node.top.max(real(y)))
+                            .passage(
+                                cx,
+                                cz,
+                                node.top.max(real(y)),
+                                bx,
+                                bz,
+                                node.top.max(real(y)),
+                                0.0,
+                            )
                             .is_none()
                     {
                         wall = WALL;
