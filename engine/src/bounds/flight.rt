@@ -1,6 +1,7 @@
 //! A computer-assisted bound for two rising jumps. See BOUNDS.md for the
 //! argument connecting the two finite calculations to World::tick.
 use crate::movement::START;
+use crate::world::Block;
 use crate::real::{real, single, Real};
 use crate::rules::{
     clip_face, drag, floor_hit, gravity, overlaps_face, snap, vertical_speed, CROUCH, EPS, HALF,
@@ -9,6 +10,7 @@ use crate::rules::{
 use crate::table::{at, Checked};
 
 ghost { from Rattle.motion.specs.Ways use Covers };
+ghost { from RattleIntegers.Integer use negsuc };
 
 // Every possible result of the axis loop, with the last base that actually
 // changed the displacement. A snap without a face gives no support evidence.
@@ -73,6 +75,7 @@ impl Move {
             && (t <= 11 || !overlaps_face(low, high, 2.0));
         let timely = self.start.timely && self.start.ground == launch && self.jump == launch
             && ground == landing && (!rising || self.v > 0.0) && d * d > EPS && clear
+            && ((t != 7 && t != 8) || self.start.feet + d >= 2.0)
             && (t != 9 || (self.base == 1 && self.start.feet + d == 2.0))
             && (t != 18 || self.base == 2);
         for suppress in [false, true] {
@@ -163,7 +166,7 @@ fn power(jump: bool, crouch: bool) -> i64
     if jump {
         if crouch { 294000 } else { 327500 }
     } else {
-        26100
+        if crouch { 16000 } else { 26100 }
     }
 }
 
@@ -174,14 +177,14 @@ fn k(t: usize) -> i64 {
 
 // A first side collision requires the attempted move to reach the stone.
 // A crouch after the first landing must fit clear of every upper ledge
-// because even the sweep of that move cannot reach its X coordinate.
+// because the sweep cannot reach at least one of its coordinates.
 fn clear() -> bool {
     if !(HALF < 0.300001 && EPS > 0.0 && EPS < 0.000001 && EPS < TOL) {
         return false;
     }
     let mut reach = 0i64;
     let mut speed = 0i64;
-    for t in 1..=17 {
+    for t in 1..=18 {
         if (drag(launch(t)) - real(k(t)) / 1000.0).abs() > 0.0000001 {
             return false;
         }
@@ -189,6 +192,8 @@ fn clear() -> bool {
         reach = reach.plus(step).plus(1);
         if step >= UNIT || (t <= 2 && reach.plus(FOOT) >= 2 * UNIT)
             || (t <= 11 && reach.plus(FOOT) >= 4 * UNIT)
+            || (t == 8 && reach.plus(FOOT) >= 3 * UNIT)
+            || (t == 18 && step.plus(1).plus(2 * FOOT) >= 2 * UNIT)
         {
             return false;
         }
@@ -197,37 +202,59 @@ fn clear() -> bool {
     true
 }
 
-// For each possible last move before a reset, run its segment backwards.
-// best[i] is the greatest score allowed from rest at the start of move i.
-// A held component pays no displacement but keeps its share of future speed.
-fn score(out: i64, back: i64, hold: &[bool; 18], slow: bool) -> i64 {
-    let mut best = [0i64; 19];
-    for end in (1usize..=17).rev() {
+// A row [p,q,r,s,l,m,n] says that, on block centers relative to spawn,
+// p X17 + q Z17 + r X18 + s Z18 - l X8 - m Z8 <= n.
+// These are proposals. Check each against the tick rules before using it.
+type Cut = [i8; 7];
+const CUTS: [Cut; 12] = [
+    [0, 0, 1, 4, 0, 0, 25],
+    [1, 0, 0, 4, 0, 0, 25],
+    [0, 0, 2, 3, 0, 0, 22],
+    [0, 0, 3, 1, 0, 2, 20],
+    [1, 0, 0, 0, 0, 0, 5],
+    [0, 1, 3, 0, 0, 2, 20],
+    [0, 0, 1, 1, 0, 3, 11],
+    [2, 0, 0, 1, 0, 4, 17],
+    [2, 0, 0, 1, 2, 2, 12],
+    [1, 0, 0, 2, 0, 3, 12],
+    [3, 4, 0, 0, 0, 9, 33],
+    [0, 0, 0, 3, 0, 4, 14],
+];
+
+// Backwards from each possible reset. A held component pays no displacement
+// but keeps its share of future speed. Full X displacement is always generous
+// since every X price is nonnegative.
+fn score(cut: Cut, hold: &[bool; 19], charge: bool) -> i64 {
+    let [p, q, r, s, l, m, _] = cut.map(i64::from);
+    let mut best = [0i64; 20];
+    for end in (1usize..=18).rev() {
         let mut sum = best[at(end.plus(1))];
         let (mut x, mut z) = (0i64, 0i64);
         for t in (1..=end).rev() {
-            let d = if hold[at(t)] { 0 } else if t <= 8 { out } else { back };
-            x = 3_000_000i64.plus(k(t).times(x) / 1000);
-            z = d.times(UNIT).plus(k(t).times(z) / 1000);
-            // Truncating the price recurrence loses at most 17 units per
-            // component. Add both errors and round the square root up.
+            let dx = if t == 18 { r } else { p.plus(r).minus(if t <= 8 { l } else { 0 }) };
+            let dz = if hold[at(t)] { 0 } else if t == 18 { s } else {
+                q.plus(s).minus(if t <= 8 { m } else { 0 })
+            };
+            x = dx.times(UNIT).plus(k(t).times(x) / 1000);
+            z = dz.times(UNIT).plus(k(t).times(z) / 1000);
+            // At most 18 units lost per component plus root rounding.
             let square = x.times(x).plus(z.times(z));
-            let length = i64::try_from(u64::try_from(square).unwrap().isqrt()).unwrap().plus(35);
-            sum = sum.plus(length.times(power(launch(t), slow && t == 10)));
+            let length = i64::try_from(u64::try_from(square).unwrap().isqrt()).unwrap().plus(37);
+            let slow = charge && t >= 8 && t <= 10 && hold[at(t.minus(1))];
+            sum = sum.plus(length.times(power(launch(t), slow)));
             best[at(t)] = best[at(t)].max(sum);
         }
     }
-    // 17 moves, at most 8 units of weight per move, hence less than
-    // 17 * (8 + 17 * 8) millionths from all position and drag errors.
-    best[1].plus(2500 * UNIT)
+    // Movement errors cost at most 18 * (8 + 18 * 8) millionths.
+    best[1].plus(2800 * UNIT)
 }
 
-pub(super) fn checked() -> bool {
+fn checked() -> bool {
     if !schedule() || !clear() {
         return false;
     }
-    let mut masks = vec![[false; 18]];
-    for t in 1..=17 {
+    let mut masks = vec![[false; 19]];
+    for t in 1..=18 {
         if !rising(t) {
             for i in 0..masks.len() {
                 let mut cut = masks[at(i)];
@@ -236,25 +263,148 @@ pub(super) fn checked() -> bool {
             }
         }
     }
-    // The coefficients are proposals. Check both possible families, including
-    // both arms of a fork by taking positive Z towards the arm used.
-    for hold in &masks {
-        let turn = score(5, -4, hold, hold[9]);
-        let fork = score(3, -1, hold, false);
-        if turn >= (34 * UNIT - 16 * FOOT) * UNIT || fork >= (23 * UNIT - 8 * FOOT) * UNIT {
+    for cut in CUTS {
+        let [p, q, r, s, l, m, n] = cut.map(i64::from);
+        let x = p.plus(r);
+        let z = q.plus(s);
+        if cut.iter().any(|&w| w < 0) || l > x || x.plus(z.max(z.minus(m).abs())) > 8 {
+            return false;
+        }
+        let slack = x.plus(z).plus(l).plus(m).times(FOOT);
+        let need = n.plus(1).times(UNIT).minus(slack).times(UNIT);
+        for hold in &masks {
+            if score(cut, hold, true) >= need {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+#[total]
+fn term(weight: i8, coordinate: i32) -> i64
+    ensures { negsuc 274877906943 ≤ℤ result × result ≤ℤ pos 274877906944 }
+{
+    i64::from(weight) * i64::from(coordinate)
+}
+
+#[total]
+fn axis_score(a: i32, u: i32, x: i32, p: i8, r: i8, l: i8) -> i64
+    ensures { pos 0 ≤ℤ result × result ≤ℤ pos 1000000000000 }
+{
+    let sum = term(p, u) + term(r, x) - term(l, a);
+    if sum < 0 { -sum } else { sum }
+}
+
+// Take each sign independently and try both orders of the axes.
+#[total]
+fn fits((a, _, b): Block, (u, _, v): Block, (x, _, z): Block) -> bool {
+    for [p, q, r, s, l, m, n] in CUTS {
+        if axis_score(a, u, x, p, r, l) + axis_score(b, v, z, q, s, m) > i64::from(n)
+            || axis_score(b, v, z, p, r, l) + axis_score(a, u, x, q, s, m) > i64::from(n)
+        {
             return false;
         }
     }
     true
 }
 
+// Only 16 possible first supports and 9 last ones, independent of map size.
+pub(super) fn excludes(blocks: &[Block], goal: Block) -> bool {
+    let (mut first, mut last) = (Vec::new(), Vec::new());
+    for &block in blocks {
+        let (x, y, z) = block;
+        let far = x.abs_diff(0).max(z.abs_diff(0));
+        if (y == 1 && far < 2) || (y == 2 && far < 4) {
+            return false;
+        }
+        if y == 1 && far == 2 && !first.contains(&block) {
+            first.push(block);
+        }
+        if y == 2 && x.abs_diff(goal.0) <= 1 && z.abs_diff(goal.2) <= 1 && !last.contains(&block) {
+            last.push(block);
+        }
+    }
+    for &a in &first {
+        for &b in &last {
+            if fits(a, b, goal) {
+                return false;
+            }
+        }
+    }
+    checked()
+}
+
 #[test]
 fn a_free_hold_on_the_landing_would_defeat_the_turn_score() {
-    let mut hold = [false; 18];
+    let mut hold = [false; 19];
     hold[9] = true;
+    let turn = [3, 4, 0, 0, 0, 9, 33];
     let needed = (34 * UNIT - 16 * FOOT) * UNIT;
-    assert!(score(5, -4, &hold, false) > needed);
-    assert!(score(5, -4, &hold, true) < needed);
-    // On the fork the same freedom is harmless.
-    assert!(score(3, -1, &hold, false) < (23 * UNIT - 8 * FOOT) * UNIT);
+    assert!(score(turn, &hold, false) > needed);
+    assert!(score(turn, &hold, true) < needed);
+}
+
+// The one-axis cut puts the last support within five rows of spawn.
+// Try every survivor, even orientations that should be symmetric.
+// Once the goal itself works, no extra support is needed as a witness.
+#[test]
+fn every_surviving_stair_pair_has_a_replay() {
+    use crate::{Course, SPAWN};
+    assert!(checked());
+    let (mut direct, mut across) = (0usize, 0usize);
+    let mut middle = Vec::new();
+    let mut top = Vec::new();
+    for x in -5i32..=5 {
+        for z in -5i32..=5 {
+            let far = x.abs_diff(0).max(z.abs_diff(0));
+            if far == 2 {
+                middle.push((x, 1, z));
+            }
+            if far >= 4 {
+                top.push((x, 2, z));
+            }
+        }
+    }
+    for &first in &middle {
+        for &last in &top {
+            let (u, _, v) = last;
+            for x in u.minus(1)..=u.plus(1) {
+                for z in v.minus(1)..=v.plus(1) {
+                    let goal = (x, 2, z);
+                    if x.abs_diff(0).max(z.abs_diff(0)) < 4 || !fits(first, last, goal)
+                        || (last != goal && fits(first, goal, goal))
+                    {
+                        continue;
+                    }
+                    let (a, _, b) = first;
+                    let extra = if last == goal {
+                        direct = direct.plus(1);
+                        String::new()
+                    } else {
+                        across = across.plus(1);
+                        format!("stone {u} 2 {v}\n")
+                    };
+                    let layout = format!("start 0 0 0\nstone {a} 1 {b}\n{extra}goal {x} 2 {z}");
+                    let c = Course::parse(&layout).unwrap();
+                    assert!(c.checked_stair_lower() == 0);
+                    let plan = c.plan(SPAWN, 18, 100000, |_, _| ()).unwrap();
+                    let route = plan.best.unwrap();
+                    assert!(route.len() == 18);
+                    let mut player = SPAWN;
+                    for input in route {
+                        assert!(!input.keys.sneak);
+                        player = c.world.tick(player, input).unwrap();
+                        // Adding a distant cube can introduce a snap to zero.
+                        // Each nonzero component here is too large to snap.
+                        for v in [player.motion.vx, player.motion.vz] {
+                            assert!(v == 0.0 || v.abs() > EPS);
+                        }
+                    }
+                    assert!(c.reached(player));
+                }
+            }
+        }
+    }
+    assert!(direct == 316 && across == 108);
 }

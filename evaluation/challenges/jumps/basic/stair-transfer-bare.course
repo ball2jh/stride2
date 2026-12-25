@@ -1,0 +1,6 @@
+# Basic: stair transfer bare
+# Without the neighboring stone, the goal itself must catch the landing.
+# best 19 war-35.537678,wrj-80.53768,war-35.537678,war,war,war,war,war,war,war,wrj-80.53768,war-35.537678,war,war,war,war,war,war,war
+start 0 0 0
+stone 2 1 1
+goal 6 2 1

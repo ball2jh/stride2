@@ -348,7 +348,7 @@ the (9, 3, −4) score above 21.35, more than the required 21.19984.
 But a hold implies sneak and the player has room to crouch on tick 10.
 Even allowing sprint, that launch adds at most 0.294. Including this one
 consequence brings the [upper bound](engine/BOUNDS.md#what-an-edge-hold-costs)
-below 21.186. On the fork even a costless hold cannot save the tick.
+below 21.187. On the fork even a costless hold cannot save the tick.
 
 The matching upper bound was checked on 256 distinct layouts. Take the
 turn or fork, adding (0, 0, 2) to the fork to break its symmetry. Include
@@ -366,6 +366,48 @@ keys on reflection. Replay with and without sneak on the last tick.
 9,728 ticks. The [lower bound](engine/BOUNDS.md#when-the-turn-costs-a-tick)
 covers any number of stones satisfying its layout test. Such a course
 need not admit a 19-tick route.
+
+### All two-rise turns with clear takeoffs
+
+For static stone courses with the [specified clearances](engine/BOUNDS.md#when-the-turn-costs-a-tick),
+**twelve inequalities decide whether the fastest vertical schedule is
+possible**. After scanning the course there are at most 16 choices
+for the first support and nine for the last, whatever the map size.
+The score bounds cover every key. Every successful case has a replay
+with no sneak. This decides 18 ticks only. Failing the test does not
+say how long a detour would take, or whether one exists.
+
+The extra position that matters is the one just before the last move.
+On [stair-transfer](evaluation/challenges/jumps/basic/stair-transfer.course)
+the landing uses (5, 2, 0) and ends on (6, 2, 1). Remove [just the
+neighbor](evaluation/challenges/jumps/basic/stair-transfer-bare.course)
+and the optimum goes from 18 to 19. The last support has to be within
+five rows of spawn. The goal can be six away.
+
+On [stair-late-turn](evaluation/challenges/jumps/basic/stair-late-turn.course)
+the neighbor still leaves too much turning. The middle Z coordinate is
+−1, the last support has X = 4 and the goal has Z = 3. That gives
+4 + 2 × 3 − 3 × (−1) = 13 on the block centers. Granting full air
+pushes after an edge hold gives an upper bound of 13.077, too generous.
+Remembering that a hold on move 7 or 8 weakens the following air push
+brings it below 12.980. A 19-tick replay closes the gap.
+
+To find the list, enumerate small integer weights on these three
+positions. Discard any with negative X displacement weights or more
+than eight units of total weight on a move. Use a set cover to pick
+rows that jointly reject every case the candidate rows can reject.
+The optimizer has no role in verification. Each row is checked again
+against the tick rules, and each remaining case needs a winning replay.
+There may be a shorter list.
+
+The [exhaustive test](engine/src/bounds/flight.rt) covers 316 direct
+landings and 108 transfers in their actual orientations. With horizon
+18 and a 100,000-step budget, the planner missed 104 transfers when it
+aimed at the goal on both moves 17 and 18. Allowing neighboring floor
+on 17 solved all 424. Minecraft matched all 7,632 ticks, then all
+7,632 again with every allowed cell filled through radius six on all
+three layers. The smallest nonzero carried horizontal component in
+these routes was over 0.00016, well above the snap threshold.
 
 ### What a free hold would buy
 

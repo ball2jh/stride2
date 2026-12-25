@@ -137,24 +137,27 @@ Each long version prints `turn lower 19 upper 19 gap 0`. Moving the goal one
 row towards a middle ledge gives `vertical lower 18 upper 18 gap 0`. The
 19-tick result covers **all keys, including sneak**, and every view. This
 is a computer-assisted proof about [World::tick](src/movement.rt). AnTT
-checks the tick contract, the push bounds and the layout test. The
+checks the tick contract, the push bounds and the height restriction. The
 [finite calculations](src/bounds/flight.rt) run at verification time.
 The argument connecting them is given here in prose. There is no single
 AnTT theorem for the whole result.
 
-The [layout test](src/bounds.rt) accepts rotations and reflections.
-Measure from the start block, with X along the crossing. All blocks must
-be stone at base heights 0, 1 or 2, the goal at 2.
+The [layout test](src/bounds/flight.rt) now covers a whole class of
+static stone courses. Set the start block at the origin. Write the radius
+of a block as max(|X|, |Z|). Allow any number of cubes on each layer.
 
-| Course | Every block at 1 | Every block at 2 |
-|---|---|---|
-| [Turn](../evaluation/challenges/jumps/basic/stair-turn.course) | Z ≥ 2 | X ≥ 4 and Z ≤ −1 |
-| [Fork](../evaluation/challenges/jumps/basic/stair-fork.course) | Z ≥ 2 or Z ≤ −2 | X ≥ 5 and Z = 0 |
+* Base 0 can be anywhere.
+* Base 1 must have radius at least 2.
+* Base 2 must have radius at least 4. The goal is one of these cubes.
+* No other heights or materials are allowed.
 
-Check every top block. A player can land next to the goal and move onto
-it in the same tick. In a static parsed course the grid is built from
-exactly these cubes. With an empty grid the world looks them up in the
-same list.
+On these courses the question **can anyone win in 18 ticks?** reduces to
+a finite test on integer coordinates. Try every pair of first and last
+supports. A pair that passes all twelve inequalities permits an 18-tick
+win. If none passes, the time is at least 19, possibly much more.
+The negative test in `--verify` runs from scratch. An upper bound still
+requires replay. In a parsed course the grid holds exactly these cubes.
+With an empty grid the world looks them up in the same list.
 
 ### Which trajectories need a horizontal test?
 
@@ -189,7 +192,8 @@ passes the following checks.
 
 * Launch on 1 and 10, land on 9 and 18, otherwise stay airborne. Both
   landings need an initial slide clipped by a cube at the required base,
-  respectively 1 and 2. The first ends at height 2.
+  respectively 1 and 2. Feet are at least 2 after moves 7 and 8, and
+  exactly 2 after move 9.
 * Every vertical square exceeds EPS. Moves 1–6 and 10–15 go up.
 * During horizontal resolution, no base-0 face can interfere. Base 1
   cannot interfere after tick 2, nor base 2 after tick 11. This uses
@@ -220,14 +224,14 @@ per component for **each** of position and velocity. For speed below
 one, the drag constant differs by less than 0.0000001, and ordinary
 binary64 rounding here costs less than 0.000000000001. Snapping loses
 at most EPS and cannot trigger the larger wall tolerance. All attempted
-speeds through tick 17 check below one.
+speeds through tick 18 check below one.
 
 The first two moves reach at most 0.532418, and the first eleven at
 most 3.025298. Even adding 0.80001 leaves them short of rows 2 and 4.
 That allowance covers half a cube, the player's 0.30000001192092896
 half-width, EPS and the rounding of the box ends. Each intermediate
 axis position stays in that same sweep in either order. Together with
-the height checks this excludes a first side impact through tick 17.
+the height checks this excludes a first side impact through tick 18.
 In particular no axis can separately lose its speed. The game's reset
 of both components together is allowed after any move, at any speed.
 
@@ -237,50 +241,88 @@ The [edge contract](specs/Tick.antt) gives a sequence of actual rounded
 nudges for each component, and none while rising. Thus on descent grant
 any fraction between zero and one of each displacement, preserving the
 full speed. The remaining error is covered by the allowance above.
-A shortened move on tick 9 requires sneak. On tick 10 the previous key
-is still remembered. At height 2 the inset crouching box
-starts at 2 + EPS, so the [cube scan](src/collide.rt) starts at row 2.
-Even the tick-9 sweep misses every upper block. Thus `fits` succeeds
-and `slow` is true. The [crouching
-lemma](proofs/Pushes.antt) bounds the launch by 0.294 even with a sprint
-boost. The fork proof can grant full strength here.
+A shortened move on ticks 7–9 requires sneak. The next tick remembers
+that key. The inset crouching box starts at or above 2 + EPS, so the
+[cube scan](src/collide.rt) starts at row 2. Even the tick-9 sweep misses
+every upper block. Thus `fits` succeeds and `slow` is true. The [crouching
+lemma](proofs/Pushes.antt) bounds the next air push by 0.016 and the
+launch by 0.294 even with a sprint boost. We can grant full strength
+after later holds.
 
-On the turn, the support witnesses imply
+### Twelve inequalities on three positions
 
-    9 z₈ + 3 x₁₇ − 4 z₁₇ ≥ 21.19984.
+Use the centers of the blocks in the horizontal plane relative to spawn.
+Call the first supporting cube A, the last supporting cube B and the goal
+G. The corresponding player positions after moves 8, 17 and 18 are within
+0.80001 on each axis. B can differ from G because height resolves first.
+The sweep in `clear` puts A strictly within row 3 on both axes, leaving
+16 possible cubes. The final displacement plus twice the footprint is
+less than two, leaving at most nine choices for B around G.
 
-On the fork, orient Z towards whichever arm supplies the first witness.
-Then
+Each row [p,q,r,s,l,m,n] in [CUTS](src/bounds/flight.rt) requires
 
-    4 z₈ + 3 x₁₇ − z₁₇ ≥ 16.59992.
+    |p Bx + r Gx − l Ax| + |q Bz + s Gz − m Az| ≤ n
 
-For fixed reset times and pushes the score is affine in the displacement
-fractions, so it suffices to check their endpoints. If tick 9 was
-shortened, the endpoint with full displacement can also be granted full
-launch strength. In X the position weight is always positive. Restoring
-all X displacements can only increase the X coefficient of each push,
-which was nonnegative already. This can only increase the norm used
-below. Thus only five binary Z choices remain.
+and the same with X and Z exchanged. This just takes both signs of
+each axis. It does not assume that rotating a replay preserves the
+game's rounding. To verify the row, bound the signed score on actual
+positions and add 0.80001 times the sum of the six coefficients for the
+footprints. A strict upper bound below n + 1 suffices by integrality.
+
+For fixed resets and pushes, the score is affine in the displacement
+fractions, so it suffices to check their endpoints. At a full-displacement
+endpoint grant full strength on the following tick. At a zero endpoint
+of an actual shortening use the weaker bound above. If velocity was
+zero, choose the full-displacement endpoint. The X displacement weights
+are p + r − l through tick 8, p + r through 17, then r. All are
+nonnegative. Restoring all X motion can only increase the nonnegative
+X coefficient of each push and hence its price norm. Thus only the six
+binary Z choices on moves 7–9 and 16–18 remain.
 
 Split the flight at resets. Working backwards inside a segment from
-q = 0, replace q by d + k q, where k is drag and d is the displacement
+Q = 0, replace Q by d + k Q, where k is drag and d is the displacement
 weight, with its Z component zeroed on a hold. The contribution of
-each push is at most its radius times the norm of this new q by
+each push is at most its radius times the norm of this new Q by
 Cauchy–Schwarz. Try every segment ending and add the best suffix after
-the reset. This covers every reset pattern and all 32 hold masks.
+the reset. This covers every reset pattern and all 64 hold masks.
 
 Prices use millionths. Truncating after the drag multiplication loses
-less than one unit per component each time, at most 17 in all since
-drag contracts. Add 35 to the integer square root to cover both
-components and the root rounding. The sum of absolute displacement
-weights on a move is at most 8, so the same sum for a speed price is at
-most 17 × 8. All the movement errors together cost at most
-17 × (8 + 17 × 8) millionths. Including 2500 millionths for them gives
-at most **21.185801** and **16.522455** respectively. Both fall short.
-Grant a costless Z hold on tick 9 and the first upper bound rises above
-21.35. No choice of weights can fix that relaxation. A
+less than one unit per component each time, at most 18 in all since
+drag contracts. Add 37 to the integer square root to cover both
+components and root rounding. The sum of absolute displacement weights
+on a move is at most 8, so the same sum for a speed price is at most
+18 × 8. Movement errors together cost at most 18 × (8 + 18 × 8)
+millionths. We allow 2800.
+
+For example, the [turn](../evaluation/challenges/jumps/basic/stair-turn.course)
+needs 9 z₈ + 3 x₁₇ − 4 z₁₇ ≥ 21.19984. The upper bound is 21.186104.
+Grant a costless Z hold on tick 9 and the upper bound rises above 21.35.
+No choice of weights can fix that relaxation. A
 [counterexample](src/tests/bounds.rt) reaches the goal in 18 ticks with
-just that one artificial hold. See the [replay pair](../FINDINGS.md#what-a-free-hold-would-buy).
+just that artificial hold. See the [replay pair](../FINDINGS.md#what-a-free-hold-would-buy).
+
+### Why the list also suffices
+
+The row bounding each coordinate of B by 5 makes the converse finite.
+Enumerate A, B and G within those ranges in both axis orders and all
+signs. When B = G passes, its replay also serves every layout containing
+that A and G. Otherwise a neighbor has to supply B. The
+[exhaustive test](src/bounds/flight.rt) runs the planner
+and replays a winning word for every remaining case, including 316
+direct landings and 108 that require a neighbor. None of these replays
+uses sneak.
+
+The same words still work when other allowed cubes are added. During
+the first two moves of each rise the next higher layer lies outside
+the sweep. Through the rest of the rise the player clears it until the
+landing, when any extra support gives the same clipping height. Lower
+layers are below the feet. Thus no additional side contact is possible.
+A newly visited cube could snap a tiny component to zero. The test
+checks that every nonzero carried horizontal component is larger than
+EPS, so it was also larger before drag. Zero remains zero. The vertical
+moves all exceed the snap threshold. A different supporting cube has
+the same grip, and without sneak there is no edge test. This lets us
+use one replay per minimal layout regardless of the number of cubes.
 
 The older [AnTT turn theorem](proofs/Turn.antt) still checks a separate
 rational free-flight projection. Its assumptions and the following

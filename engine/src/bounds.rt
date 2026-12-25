@@ -18,8 +18,26 @@ impl Course {
         ensures bound { result ≢ 0 → (result ≡ 19) × turn.Lower self.now.world.blocks }
     {
         let bound = self.turn_lower();
-        if bound > 0 && self.summit == 3.0 && flight::checked() {
+        if bound > 0 && self.checked_stair_lower() == 19 {
             bound
+        } else {
+            0
+        }
+    }
+
+    /// Check every possible pair of supporting cubes, including a final
+    /// landing beside the goal. Zero means the check declined to rule out 18.
+    pub fn checked_stair_lower(&self) -> usize
+        ensures course {
+            result ≢ 0 → self.now.goal.1 ≡ pos 2 × ascent.Layers self.now.world.blocks
+        }
+        ensures time { result ≢ 0 → result ≡ 19 }
+    {
+        if self.goal.1 == 2 && self.summit == 3.0 && self.later.is_empty()
+            && self.world.odd.is_empty() && layered(&self.world.blocks)
+            && flight::excludes(&self.world.blocks, self.goal)
+        {
+            19
         } else {
             0
         }

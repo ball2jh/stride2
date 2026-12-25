@@ -1,0 +1,7 @@
+# Basic: stair late turn
+# Even with a neighboring stone, a turn this tight costs a tick.
+# best 19 war-73.19316,wrj-102.53067,war-41.68818,war-29.752798,war-17.120815,war-4.9482036,war5.772094,war14.665847,war21.82191,war27.509998,wrj-17.639778,war27.161009,war27.080332,war26.960754,war26.852932,war26.749557,war26.63561,war26.541561,war26.44086
+start 0 0 0
+stone 2 1 -1
+stone 4 2 2
+goal 4 2 3

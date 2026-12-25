@@ -1,0 +1,7 @@
+# Basic: stair transfer
+# Land on the diagonal neighbor and reach the goal on the same tick.
+# best 18 wrj-83.22318,war-38.52843,war-38.647614,war-38.838245,war-39.019756,war-39.189552,war-39.362835,war-39.536648,war-39.73105,wrj-84.924255,war-40.149437,war-40.296597,war-40.436043,war-40.57979,war-40.71457,war-40.840073,war-40.968285,war-41.09634
+start 0 0 0
+stone 2 1 1
+stone 5 2 0
+goal 6 2 1

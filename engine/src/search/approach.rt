@@ -385,7 +385,20 @@ fn climb(
         }
         ledges.push(joined(row));
     }
-    ledges.push(vec![goal]);
+    // The floor catches the player before the final horizontal move.
+    // Let a neighboring cube supply that contact, even diagonally.
+    let mut last = vec![goal];
+    if !large {
+        for stand in course.stands.iter() {
+            if stand.top == course.summit && stand.cell != course.goal
+                && stand.cell.0.abs_diff(course.goal.0) <= 1
+                && stand.cell.2.abs_diff(course.goal.2) <= 1
+            {
+                last.push(stand.rect);
+            }
+        }
+    }
+    ledges.push(joined(last));
     // On long climbs try composing the two turns through each pair of
     // centers before choosing a line and fitting through wider patches.
     if fastest > 64 {
@@ -423,7 +436,9 @@ fn climb(
                     }
                     let end = set.pushes.len();
                     set.onto(patch, end.minus(1), None);
-                    if run == i.plus(2) || i.plus(1) == count {
+                    if i.plus(1) == count {
+                        set.onto(goal, end, None);
+                    } else if run == i.plus(2) {
                         set.onto(patch, end, None);
                     }
                 }

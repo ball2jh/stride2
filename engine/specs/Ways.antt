@@ -54,7 +54,7 @@ Pushes = (v r : List Float) (ground jump : Bool) (p : Push) → (jump ≡ true �
 
 -- Even if sprint lasts through the crouch, the launch is weaker.
 abbrev pub slow_strength : Bool → Bool → ℚ
-slow_strength ground jump = cond jump (294 // 1000) (strength ground jump)
+slow_strength ground jump = cond jump (294 // 1000) (cond ground (strength ground jump) (16 // 1000))
 
 -- Millionths used by the executable certificate.
 abbrev pub Covers : Bool → Bool → ℤ → Type 0

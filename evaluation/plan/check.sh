@@ -41,9 +41,21 @@ for name in stair-turn stair-fork; do
     if "$plan" "$turn" --verify "${word#*,}"; then exit 1; fi
     "$plan" "$short" --verify "$(awk '/^# best / {print $4}' "$short")" | grep -qx 'vertical lower 18 upper 18 gap 0'
 done
+# A diagonal neighbor can supply the landing one tick before the goal check.
+"$plan" "$courses/stair-transfer.course" --limit 20000 | grep -qx 'vertical lower 18 upper 18 gap 0'
+for name in stair-transfer-bare stair-late-turn; do
+    file=$courses/$name.course
+    "$plan" "$file" --verify "$(awk '/^# best / {print $4}' "$file")" | grep -qx 'turn lower 19 upper 19 gap 0'
+done
 # The layout has to stay fixed.
 moving=$(mktemp)
 trap 'rm -f "$moving"' EXIT
+# Closer faces on either rise can stop one axis of motion.
+for block in "stone 1 1 0" "stone 3 2 -1"; do
+    cat "$courses/stair-turn.course" >"$moving"
+    echo "$block" >>"$moving"
+    "$plan" "$moving" --limit 0 | grep -qx 'vertical lower 18 upper unknown'
+done
 cat "$turn" >"$moving"
 echo 'later air 2 1 2' >>"$moving"
 if "$plan" "$moving" --verify "$word"; then exit 1; fi

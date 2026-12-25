@@ -84,7 +84,7 @@ fn bound(course: &Course) -> (usize, &'static str) {
     if flat != 0 {
         return (flat, "conditional flat");
     }
-    let turn = course.checked_turn_lower();
+    let turn = course.checked_stair_lower();
     if turn != 0 {
         return (turn, "turn");
     }

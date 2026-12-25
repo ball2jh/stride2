@@ -54,11 +54,6 @@ bounds-impl-Course-turn_lower-returns-then-bend-clause-bound k ok =
           (way.bend-else-bend.ensures.value way.if-bend-else-bend.is))
     ])
 
-air : (c : Bool) → Covers false c (pos 26100)
-unfolding computes
-air true = tt
-air false = tt
-
 pub bounds-flight-power-returns {𝓁} : bounds-flight-power-returns-goal {𝓁}
 unfolding computes
 bounds-flight-power-returns k = elim k.if-jump.branch [
@@ -66,5 +61,8 @@ bounds-flight-power-returns k = elim k.if-jump.branch [
       | inl c ↦ rw (j.if-jump.is, c.if-crouch.is, j.value-is, c.value-is) tt
       | inr c ↦ rw (j.if-jump.is, c.if-crouch.is, j.value-is, c.value-is) tt
     ]
-  | inr j ↦ rw (j.if-jump.is, j.value-is) (air k.args.crouch)
+  | inr j ↦ elim j.if-crouch-else-jump.branch [
+      | inl c ↦ rw (j.if-jump.is, c.if-crouch-else-jump.is, j.value-is, c.value-is) tt
+      | inr c ↦ rw (j.if-jump.is, c.if-crouch-else-jump.is, j.value-is, c.value-is) tt
+    ]
 ]
