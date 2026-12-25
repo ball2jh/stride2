@@ -520,12 +520,65 @@ impl Course {
                 plan.best = Some(word);
             }
         }
+        self.contacts(from, &mut ceiling, limit, true, &mut plan, &mut publish);
         if limit < AMPLE {
             self.brief(from, ceiling, limit, &mut plan, &mut publish);
         } else {
             self.attempt(from, ceiling, limit, true, &mut plan, &mut publish);
         }
         Ok(plan)
+    }
+
+    // Under a ceiling the choice of contacts often fixes the whole timing.
+    // Elsewhere give the usual guess its first chance to skip supports.
+    fn contacts<F: FnMut(u64, &[Input]) + Drop + Unconditional>(
+        &self,
+        from: Player,
+        ceiling: &mut usize,
+        limit: u64,
+        early: bool,
+        plan: &mut Route,
+        publish: &mut F,
+    ) {
+        if !from.motion.grounded
+            || !self.world.odd.is_empty()
+            || !self.later.is_empty()
+            || limit.saturating_sub(plan.steps) < 8000
+            || *ceiling <= 24
+        {
+            return;
+        }
+        let p = from.motion;
+        let (x, y, z) = (
+            whole::<i32>(p.x.floor()),
+            whole::<i32>(p.y.floor()),
+            whole::<i32>(p.z.floor()),
+        );
+        let covered = self.world.contains(x, y.saturating_add(2), z)
+            || (self.summit > p.y && self.world.contains(x, y.saturating_add(3), z));
+        if early != covered {
+            return;
+        }
+        let stop = plan
+            .after(limit, if early { real(0.4) } else { real(0.2) })
+            .min(plan.steps.saturating_add(150_000));
+        if !early && self.stands.len() > 1024 {
+            return;
+        }
+        let row = if early {
+            approach::row(self, from, *ceiling, &mut plan.steps, stop)
+        } else {
+            None
+        };
+        let found = match row {
+            Some(word) => Some(word),
+            None => approach::sequence(self, from, *ceiling, &mut plan.steps, stop),
+        };
+        if let Some(word) = found {
+            *ceiling = word.len();
+            publish(plan.steps, &word);
+            plan.best = Some(word);
+        }
     }
 
     /// Work out the time left all over the course, for anyone from here who is
@@ -710,6 +763,7 @@ impl Course {
         }
         let half = QUICK.max(half).min(limit);
         let terrain = self.guess(from, &mut ceiling, half, &PASSES, None, plan, publish);
+        self.contacts(from, &mut ceiling, limit, false, plan, publish);
         stages::rescue(self, &terrain, from, &mut ceiling, limit, plan, publish);
         drop(terrain);
         self.shorten(from, limit, plan, publish);
@@ -740,6 +794,7 @@ impl Course {
     ) {
         let terrain = self.guess(from, &mut ceiling, limit / 10, &PASSES, None, plan, publish);
         if whole {
+            self.contacts(from, &mut ceiling, limit, false, plan, publish);
             // Search from landing to landing, in two ways, before trying harder.
             stages::rescue(self, &terrain, from, &mut ceiling, limit, plan, publish);
             let stop = plan.after(limit, 0.4);

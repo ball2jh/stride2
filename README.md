@@ -102,7 +102,7 @@ On the stairs and in a 60-block tunnel this found
 leaves the time open. Ruling out every continuation from a shape lets the
 search skip other arrivals inside it.
 
-Three offline experiments explore how much of a route can be solved
+Offline experiments explore how much of a route can be solved
 at once. One [fits jumps under low ceilings](FINDINGS.md#jumping-three-times-from-one-stone)
 and replays the inputs. Another [represents arrivals as arcs](evaluation/bound/ARCS.md)
 in a simplified steering model. On clear stone climbs a
@@ -132,6 +132,10 @@ counts.
    together to climb a staircase, round a wall or fall through an opening.
    On a flat floor it can [choose which corners to pass](FINDINGS.md#steering-between-wall-corners)
    and fit all the turns together, running or sprint-jumping.
+   On static stone it can [choose a sequence of supports](FINDINGS.md#choosing-where-to-land)
+   by fitting a sideways shift to each whole flight. Under a low ceiling
+   it can mix runs with short jumps. On a [row of stones](engine/BOUNDS.md#a-row-under-a-low-ceiling)
+   it only has to compare position and speed along the row.
    On sparse chains it can [fit a whole line of jumps](FINDINGS.md#fitting-the-headings-of-a-whole-chain)
    and correct two headings per jump during replay.
    On long climbs it can [carry up to four turns](FINDINGS.md#how-many-arrivals-need-to-survive)

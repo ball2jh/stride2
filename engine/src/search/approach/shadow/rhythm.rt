@@ -1,0 +1,285 @@
+//! Project a row of stones onto the line to the goal. In this relaxation
+//! a player can give up distance without losing speed. That makes both
+//! transitions monotone, so discard every slower arrival behind a faster
+//! one. Then try to realize the surviving timing by turning real pushes.
+use super::{aim, sprint};
+use crate::course::Course;
+use crate::movement::{Input, Player};
+use crate::real::{real, Functions, Real, INFINITY};
+use crate::rules::{LAUNCH_DRAG, AIR_DRAG};
+use crate::table::{at, Checked};
+
+// Leave a little room for rounding when the angles are replayed.
+const RIM: Real = 0.795;
+
+#[derive(Clone, Copy)]
+struct Arrival {
+    x: Real,
+    v: Real,
+    parent: usize,
+    jump: bool,
+    // Required center of a support and the tick which needs it.
+    pad: Real,
+    when: usize,
+}
+
+// Furthest supported position at or before x.
+fn cap(pads: &[Real], x: Real) -> (Real, Real) {
+    let i = pads.partition_point(|&p| p <= x + RIM);
+    let p = pads[at(i.saturating_sub(1))];
+    (x.min(p + RIM), p)
+}
+
+#[derive(Clone, Copy)]
+struct Tick {
+    jump: bool,
+    drag: Real,
+    strength: Real,
+    push: Real,
+    lo: Real,
+    hi: Real,
+    x: Real,
+}
+
+// If we overshoot, ease off as early as possible in the last two
+// jumps. A lost block costs less exit speed the earlier we lose it.
+// Every previous lower edge limits how much this push can give up.
+fn ease(line: &mut Vec<Tick>, i: usize) -> Option<Real> {
+    let mut v = real(0.0);
+    for j in i.saturating_sub(5)..=i {
+        let excess = line[at(i)].x - line[at(i)].hi;
+        if excess <= 1e-9 {
+            break;
+        }
+        let mut cut = line[at(j)].push * 0.3;
+        let mut dx = real(0.0);
+        let mut dv = real(1.0);
+        for tick in line.get(j..=i)? {
+            dx += dv;
+            dv *= tick.drag;
+            cut = cut.min((tick.x - tick.lo) / dx);
+        }
+        cut = cut.min(excess / dx).max(0.0);
+        line[at(j)].push -= cut;
+        v += cut * dv;
+        let mut x = real(0.0);
+        for tick in line.get_mut(j..=i)? {
+            x += cut;
+            tick.x -= x;
+            cut *= tick.drag;
+        }
+    }
+    Some(v)
+}
+
+fn steer(
+    course: &Course,
+    mut player: Player,
+    mut line: Vec<Tick>,
+    yaw: Real,
+) -> Option<Vec<Input>> {
+    let mut x = real(0.0);
+    let mut v = real(0.0);
+    for i in 0..line.len() {
+        let tick = &mut line[at(i)];
+        v += tick.push;
+        tick.x = x + v;
+        v *= tick.drag;
+        if tick.x > tick.hi {
+            v -= ease(&mut line, i)?;
+        }
+        x = line[at(i)].x;
+    }
+    // Each forward component leaves two possible sides. Turn back
+    // towards the line, including a short allowance for momentum.
+    let mut z = real(0.0);
+    let mut w = real(0.0);
+    let mut word = Vec::new();
+    for tick in line {
+        let sign = if z + real(2.0) * w > 0.0 {
+            real(-1.0)
+        } else {
+            real(1.0)
+        };
+        let turn = sign * (tick.push / tick.strength).min(1.0).acos();
+        w += tick.strength * turn.sin();
+        z += w;
+        w *= tick.drag;
+        let view = yaw + turn.to_degrees() + if tick.jump { real(0.0) } else { real(45.0) };
+        let step = real(360.0) / 65536.0;
+        let input = aim::sprint((view / step).round() * step, !tick.jump, tick.jump);
+        player = course.world.tick(player, input)?;
+        word.push(input);
+        if course.reached(player) {
+            return Some(word);
+        }
+    }
+    None
+}
+
+// Recover the tick of each contact, leaving a little more room
+// for the fit than we gave the timing search.
+fn timing(
+    arena: &[Arrival],
+    mut link: Arrival,
+    t: usize,
+    run: Real,
+    launch: Real,
+    air: Real,
+) -> Option<Vec<Tick>> {
+    let walk = Tick {
+        jump: false,
+        drag: LAUNCH_DRAG,
+        strength: run,
+        push: run,
+        lo: -INFINITY,
+        hi: INFINITY,
+        x: 0.0,
+    };
+    let mut line = vec![walk; t];
+    let mut end = t;
+    while end > 0 {
+        if link.when > 0 {
+            let tick = &mut line[at(link.when.minus(1))];
+            tick.lo = tick.lo.max(link.pad - 0.797);
+            tick.hi = tick.hi.min(link.pad + 0.797);
+        }
+        if link.jump {
+            end = end.minus(3);
+            for k in 0..3 {
+                let tick = &mut line[at(end.plus(k))];
+                tick.jump = k == 0;
+                tick.strength = if k == 0 { launch } else { air };
+                tick.push = tick.strength;
+                tick.drag = if k == 0 { LAUNCH_DRAG } else { AIR_DRAG };
+            }
+        } else {
+            end = end.minus(1);
+        }
+        link = *arena.get(link.parent)?;
+    }
+    Some(line)
+}
+
+pub(in crate::search) fn row(
+    course: &Course,
+    from: Player,
+    ceiling: usize,
+    steps: &mut u64,
+    limit: u64,
+) -> Option<Vec<Input>> {
+    let p = from.motion;
+    let dx = real(course.goal.0) + 0.5 - p.x;
+    let dz = real(course.goal.2) + 0.5 - p.z;
+    let goal = dx.hypot(dz);
+    if p.y != course.summit
+        || goal < 2.0
+        || (dx != 0.0 && dz != 0.0)
+        || p.vx != 0.0
+        || p.vz != 0.0
+    {
+        return None;
+    }
+    let work = course.stands.len() as u64;
+    if work >= limit.saturating_sub(*steps) {
+        return None;
+    }
+    *steps = steps.plus(work);
+    let (x, z) = (dx / goal, dz / goal);
+    let mut pads = Vec::new();
+    for &a in course.stands.iter() {
+        if a.top != p.y {
+            continue;
+        }
+        let u = real(a.cell.0) + 0.5 - p.x;
+        let v = real(a.cell.2) + 0.5 - p.z;
+        let far = x * u + z * v;
+        if far >= 0.0 && far <= goal && u * z == v * x {
+            pads.push(far);
+        }
+    }
+    pads.sort_by(|a, b| a.order(*b));
+    if pads.first().copied() != Some(real(0.0)) || pads.last().copied() != Some(goal) {
+        return None;
+    }
+    // Even at steady speed a short jump cannot bridge four blocks
+    // between centers. Leave detours to the full support graph.
+    if pads.windows(2).any(|pair| pair[at(1)] - pair[at(0)] > 3.0) {
+        return None;
+    }
+    let feels = &course.world.feels;
+    let run = sprint(true, false).strength(feels);
+    let launch = sprint(true, true).strength(feels);
+    let air = sprint(false, false).strength(feels);
+    let mut arena = Vec::new();
+    let mut rows: Vec<Vec<Arrival>> = vec![Vec::new(); ceiling];
+    rows.get_mut(0)?.push(Arrival {
+        x: 0.0,
+        v: 0.0,
+        parent: 0,
+        jump: false,
+        pad: 0.0,
+        when: 0,
+    });
+    for t in 0..ceiling {
+        let mut current = std::mem::take(&mut rows[at(t)]);
+        current.sort_by(|a, b| b.x.order(a.x));
+        let mut speed = real(-1.0);
+        for a in current {
+            if a.v <= speed {
+                continue;
+            }
+            speed = a.v;
+            *steps = steps.plus(2);
+            if *steps >= limit {
+                return None;
+            }
+            if a.x >= goal - RIM {
+                let work = (t as u64).times(3);
+                if work > limit.saturating_sub(*steps) {
+                    return None;
+                }
+                *steps = steps.plus(work);
+                let line = timing(&arena, a, t, run, launch, air)?;
+                return steer(course, from, line, (-dx).atan2(dz).to_degrees());
+            }
+            let parent = arena.len();
+            arena.push(a);
+            // Running can use either end of the move for support.
+            if let Some(next) = rows.get_mut(t.plus(1)) {
+                let u = a.v + run;
+                let (before, b) = cap(&pads, a.x);
+                let (after, c) = cap(&pads, a.x + u);
+                let (x, pad, when) = if before + u > after {
+                    (before + u, b, t)
+                } else {
+                    (after, c, t.plus(1))
+                };
+                next.push(Arrival {
+                    x,
+                    v: u * LAUNCH_DRAG,
+                    parent,
+                    jump: false,
+                    pad,
+                    when,
+                });
+            }
+            // Jumping under a low roof needs support after move two.
+            if let Some(next) = rows.get_mut(t.plus(3)) {
+                let u = a.v + launch;
+                let v = u * LAUNCH_DRAG + air;
+                let w = v * AIR_DRAG + air;
+                let (here, pad) = cap(&pads, a.x + u + v);
+                next.push(Arrival {
+                    x: here + w,
+                    v: w * AIR_DRAG,
+                    parent,
+                    jump: true,
+                    pad,
+                    when: t.plus(2),
+                });
+            }
+        }
+    }
+    None
+}

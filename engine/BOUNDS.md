@@ -824,3 +824,51 @@ merge. This proves the goal bound. The largest valid prices follow in
 one forward pass by taking the minimum right side at each block, starting
 at two. The number of triples to check is at most the sum of products of
 three consecutive layer sizes. The certificate only stores the prices.
+
+## A row under a low ceiling
+
+On the [row](../evaluation/challenges/jumps/ceiling/row.course), the
+planner takes 555 ticks. The [integer calculation](../evaluation/bound/rhythm.py)
+reaches the same time under the following projection. Run it with
+`python evaluation/bound/rhythm.py`.
+
+Measure progress along the row from the spawn center. Ignore the other
+axis and put a stone at every even integer, extending the row in both
+directions. Assume each ground contact is a run of one tick or a jump
+of three or six ticks, the timings for a standing or crouched bump under
+a continuous two-block ceiling. Give each move the speed and distance
+allowances of the [stone projection](#one-potential-for-every-ground-contact).
+Use 0.800001 per side for overlap, rounding half a block plus the player
+radius up to the next millionth. Require support at either endpoint of
+a run and just before the last move of a jump. Require final overlap too.
+
+Let C(x) be the furthest supported coordinate no greater than x. Keep
+pairs of upper bounds (x, v) on progress and speed, starting with (0, 0).
+For one contact let D, L and V be the full distance, last move and exit
+speed computed from v. Then the next speed is at most V and progress
+is at most
+
+- max(C(x) + D, C(x + D)) for a run,
+- C(x + D − L) + L for a jump.
+
+Each term follows by applying the support requirement at its own tick.
+In particular D − L is the sum of the preceding distance allowances.
+This relaxation lets the player give up distance while keeping speed.
+Both coordinates of the update are nondecreasing in both arguments.
+At any one tick a pair therefore covers every pair behind it with no
+more speed. In decreasing order of position, keep only speed records.
+Induction over ticks gives coverage of every projected arrival.
+
+For 128 gaps, three-tick jumps alone need at least 579 ticks. The
+difference between two and three consecutive advances is small.
+A carried speed of 0.353131 bounds the next carried speed after a short
+jump. At that steady allowance, three cycles cover at most 4.399320
+blocks between pre-landing footprints. Moving three stones ahead needs
+4.399998. Widening the footprint to 0.801 erases the distinction and
+lowers the mixed bound from 555 to 540 ticks.
+
+This is a conditional lower bound. In particular the calculation assumes
+the contact timings, footprint tolerance and speed allowances above.
+It does not cover leaving the roof, a different collision sequence or
+arbitrary terrain. The planner uses smaller landing margins to seek a
+route and checks its actual keys separately.

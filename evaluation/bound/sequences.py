@@ -8,9 +8,10 @@ This is an experiment. Only Stride's replay decides whether a guess works.
 
 from argparse import ArgumentParser
 from collections import defaultdict
+from functools import cache
 from heapq import heappop, heappush
 from itertools import groupby, pairwise
-from math import atan2, ceil, degrees, hypot
+from math import atan2, ceil, degrees, floor, hypot
 from pathlib import Path
 from subprocess import check_output
 
@@ -61,6 +62,64 @@ def roof(blocks, a):
     return 0
 
 
+@cache
+def flight(ticks, stop):
+    """For each move, the fraction of launch carry and occupied layers.
+    Interpolate to the footprint one move before landing. The landing
+    move itself can carry the player beyond that footprint.
+    """
+    y, v = 1, 0.42
+    last = coefficients(ticks - 1)[0]
+    rows = []
+    for t in range(1, ticks):
+        y += v
+        if t == stop:
+            y, v = (1.2 if stop == 1 else 2.2), 0
+        v = (v - 0.08) * 0.98
+        rows.append(
+            (coefficients(t)[0] / last, range(floor(y + 1e-6), floor(y + 1.79999) + 1))
+        )
+    return rows
+
+
+def outside(boxes, x, z):
+    """Subtract a forbidden square from a union of offset rectangles."""
+    w = RIM + MARGIN
+    left, right, near, far = x - w, x + w, z - w, z + w
+    for a, b, c, d in boxes:
+        if a >= right or b <= left or c >= far or d <= near:
+            yield a, b, c, d
+            continue
+        if a < left:
+            yield a, left, c, d
+        if b > right:
+            yield right, b, c, d
+        if c < near:
+            yield max(a, left), min(b, right), c, near
+        if d > far:
+            yield max(a, left), min(b, right), far, d
+
+
+def clearance(blocks, a, b, ticks, stop):
+    """Find the smallest common translation clearing every sampled wall.
+    A curved jump can work even if every translation is obstructed.
+    """
+    ax, ay, az = a
+    bx, _, bz = b
+    rim = RIM - MARGIN
+    boxes = [(-rim, rim, -rim, rim)]
+    for q, layers in flight(ticks, stop):
+        x, z = ax + q * (bx - ax), az + q * (bz - az)
+        for y in layers:
+            for i in range(floor(x - 2 * RIM) + 1, floor(x + 2 * RIM) + 1):
+                for j in range(floor(z - 2 * RIM) + 1, floor(z + 2 * RIM) + 1):
+                    if (i, ay + y, j) in blocks:
+                        boxes = list(outside(boxes, i - x, j - z))
+                        if not boxes:
+                            return None
+    return min(hypot(max(l, -r, 0), max(u, -v, 0)) for l, r, u, v in boxes)
+
+
 def schedule(blocks, goal):
     """Find a line of supports. Price a stretch beyond nominal reach
     between centers, even when the near edges are close enough.
@@ -105,6 +164,10 @@ def schedule(blocks, goal):
                 # Charge a second flight when even starting at the
                 # front edge would only just reach the next center.
                 score = cost + ticks * (1 + gap / RIM)
+                if score >= best.get(b, float("inf")):
+                    continue
+                shift = clearance(blocks, a, b, ticks, stop)
+                score += 100 if shift is None else 16 * shift
                 if score < best.get(b, float("inf")):
                     best[b] = score
                     parent[b] = a, 1 + (ceil(gap / LENGTH) if stop == 1 else 0)
@@ -112,18 +175,20 @@ def schedule(blocks, goal):
 
 
 def walls(levels, a, b, ticks, stop):
-    """Only a wall needs an intermediate row of the horizontal map."""
-    y, v = a[1] + 1, 0.42
-    for t in range(1, ticks + 1):
-        y += v
-        if t == stop:
-            y, v = a[1] + (1.2 if stop == 1 else 2.2), 0
-        if t == ticks:
-            y = b[1] + 1
-        v = (v - 0.08) * 0.98
-        for h, row in levels.items():
-            if y + 1.799999 > h and h + 1 > y + 1e-6:
-                yield t, row
+    """Fit nearby obstacles. A large deviation still has to pass replay."""
+    rows = list(flight(ticks, stop))
+    rows.append((1, (b[1] + 1 - a[1], b[1] + 2 - a[1])))
+    for t, (q, layers) in enumerate(rows, 1):
+        x = a[0] + q * (b[0] - a[0])
+        z = a[2] + q * (b[2] - a[2])
+        for y in layers:
+            near = [
+                (i, j)
+                for i, j in levels.get(a[1] + y, ())
+                if abs(i - x) < 2.5 and abs(j - z) < 2.5
+            ]
+            if near:
+                yield t, near
 
 
 class Line:
@@ -263,7 +328,7 @@ def neighbors(path):
 def solve(course, binary=PLAN, limit=64):
     blocks, goal = read(course)
     first = schedule(blocks, goal)
-    if not first or len(first) < 2:
+    if not first or len(first) < 2 or limit <= 0:
         return
     levels = Levels(blocks)
     todo = []
@@ -282,6 +347,11 @@ def solve(course, binary=PLAN, limit=64):
         heappush(todo, (loss + 0.003 * len(path), path, loss, keys))
 
     offer(first)
+    # On an open runway a longer run can repair the first gap
+    # without changing the rest of the line.
+    if not roof(blocks, START) and not todo[0][-1]:
+        for n in (2, 4, 1, 3, 5):
+            offer((START,) * n + first)
     while todo:
         _, path, loss, keys = heappop(todo)
         retries = iter(((True, -1.2), (True, 0.7), (False, -0.25)))

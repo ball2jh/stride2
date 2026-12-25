@@ -1069,8 +1069,72 @@ choice of distinct supports is final and a changing roof can spoil the
 timing. Minecraft 26.4.1 matched all 25,454 ticks of the 54 finishes
 above, counting the original LC section twice, and the two missed
 landings. A fit can take up to 180 L-BFGS iterations, so these counts
-cannot be compared to planner steps. This experiment leaves the
-planner unchanged.
+cannot be compared to planner steps. The planner now uses a related fit.
+
+### Choosing where to land
+
+On the 51 open maps the [offline fit](evaluation/bound/sequences.py)
+went from 10 to 33 finishes at 16 fits per map. It now prices a jump
+by how far the player must shift the line between supports to miss
+the walls. Each move forbids rectangles of shifts. Subtract all of
+them from the same square of possible offsets. On a jump from (0, 0)
+to (4, 1), high blocks at (1, 0) and (3, 1) each leave room, but
+require incompatible shifts. This is a penalty only. A curved path
+could still work. The experiment also tries run-ups earlier and only
+fits nearby walls.
+
+The [planner](engine/src/search/approach/shadow/contacts.rt) uses
+the same idea to pick supports and the existing backward steering
+pass to fit each tick. It ignores roofs as landing sites when a
+missing level prevents climbing onto them. A search from scratch on
+all eight orientations of LC Rank VIII 4 took 40 ticks in 5,577 to
+5,977 steps. Letting the fit go first everywhere lost three maps
+at 20,000 steps. Trying it early under a low ceiling or on a climb
+under a higher one, and after the guess elsewhere, gave these counts.
+
+| Steps | Previous planner | With contact selection |
+|---:|---:|---:|
+| 20,000 | 34 | 35 |
+| 100,000 | 45 | 46 |
+| 400,000 | 50 | 51 |
+| 4,000,000 | 50 | 51 |
+
+**A spare fraction of a jump carries over.** On a level chain under
+a two-block ceiling, the first footprint before landing is at most
+about 0.532 blocks from rest. The next strides approach 1.465. Each
+shortfall is about 0.452 times the preceding one. Carry the distance left on
+each stone to the next gap. Check the distance from spawn as well.
+After three diagonal gaps to (6, 3), five jumps can cover 5.654
+blocks before landing. With the fit's 0.04 inset, the nearest point
+is (5.24, 2.24), over 5.69 blocks away. Checking each axis separately
+misses this.
+
+Use [chain](evaluation/bound/test_sequences.py) with 128 gaps,
+spacing 2, roof 3 and seeds 4 through 67. At 100,000 steps the
+previous planner averaged 618.59 ticks. All 64 new first routes
+took 579, the [projected minimum](engine/BOUNDS.md#a-row-under-a-low-ceiling)
+for short jumps alone. On eight the planner then saved one tick by
+running across the last gap. A run can use the floor at either end.
+
+**Choose runs and jumps together.** On a straight row, letting a
+player give up position without losing speed makes the fastest
+timing cheap to find. To recover real inputs, [turn earlier pushes](engine/src/search/approach/shadow/rhythm.rt)
+wherever the player would overshoot a stone. The earlier a push
+turns, the less exit speed it costs per block of correction. Choose
+the sign to bring the player back towards the center line.
+
+| Gaps | Previous at 100,000 steps | New | Projected lower bound |
+|---:|---:|---:|---:|
+| 16 | 73 | 70 | 70 |
+| 64 | 289 | 278 | 278 |
+| 128 | 577 | 555 | 555 |
+
+The [128-gap row](evaluation/challenges/jumps/ceiling/row.course)
+took 16,307 steps. At four million the previous planner took 575
+ticks. Minecraft 26.4.1 matched all 68,967 ticks of 153 replays,
+including the three rows, the 64 fresh chains, the original 36
+chains, all eight orientations, nine improved endings and the 33
+offline finishes. The bound is conditional on the projection.
 
 ### Steering between wall corners
 

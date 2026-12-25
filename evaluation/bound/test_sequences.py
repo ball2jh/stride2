@@ -39,6 +39,14 @@ class Sequences(unittest.TestCase):
             self.assertAlmostEqual(x, a * (0.24 + 0.3274) - b * 0.026)
             self.assertAlmostEqual(v, c * (0.24 + 0.3274) - d * 0.026)
 
+    def test_one_shift_for_the_whole_flight(self):
+        a, b = (0, 0, 0), (4, 0, 1)
+        left, right = (1, 2, 0), (3, 2, 1)
+        self.assertEqual(seq.clearance(set(), a, b, 12, 0), 0)
+        for wall in (left, right):
+            self.assertGreater(seq.clearance({wall}, a, b, 12, 0), 0)
+        self.assertIsNone(seq.clearance({left, right}, a, b, 12, 0))
+
     def test_gradient(self):
         # Include a wall active on the rising arc.
         path = ((0, 0, 0), (0, 1, 2), (2, 1, 2))

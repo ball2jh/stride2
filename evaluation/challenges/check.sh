@@ -18,3 +18,14 @@ read -r _ ticks _ steps _ word < <(awk '/^route / {print; exit}' <<<"$result")
 ((steps <= 400000))
 "$plan" "$chain" --replay "$word" |
     awk -v n="$ticks" '$11 != (NR == n) { exit 1 } END { if (NR != n) exit 1 }'
+
+# Choose the supports without the record, then replay the first finish.
+for case in maps/lc-rank-viii/4:40 jumps/ceiling/row:555; do
+    course=$TEST_TMPDIR/blank.course
+    grep -v '^#' "${case%:*}.course" >"$course"
+    result=$("$plan" "$course" --limit 100000)
+    read -r _ ticks _ steps _ word < <(awk '/^route / {print; exit}' <<<"$result")
+    ((steps <= 100000 && ticks <= ${case#*:}))
+    "$plan" "$course" --replay "$word" |
+        awk -v n="$ticks" '$11 != (NR == n) { exit 1 } END { if (NR != n) exit 1 }'
+done

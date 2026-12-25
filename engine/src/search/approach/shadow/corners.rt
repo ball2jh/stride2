@@ -318,6 +318,7 @@ pub(in crate::search) fn weave(
                     speed *= drag;
                     line.push(Move {
                         launch,
+                        sprint: true,
                         radius,
                         drag,
                         push: [0.0; 2],

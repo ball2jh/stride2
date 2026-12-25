@@ -1,0 +1,503 @@
+//! A jump can steer around an obstacle even if the line between block
+//! centers hits it. Look for a translation of the entire flight that
+//! clears the obstacles. The shift is a guide, never an exclusion.
+use super::{aim, fly, solve, sprint, Move, Pair, Target, INSET};
+use crate::course::Course;
+use crate::kind::Feel;
+use crate::movement::{Input, Player};
+use crate::real::{real, whole, Functions, Real, INFINITY};
+use crate::rules::{gravity, AIR_DRAG, HALF, HEIGHT, LAUNCH_DRAG};
+use crate::scene::Stand;
+use crate::sets::Patch;
+use crate::table::{at, Checked};
+use crate::ways::{empty, wider};
+use crate::world::World;
+
+// Steady distance between footprints just before successive landings
+// on three-tick jumps (rounded). See short_jumps for the transient.
+const STRIDE: Real = 1.465;
+const RIM: Real = HALF + 0.5;
+
+#[total]
+fn center(a: Stand) -> Pair {
+    [real(a.cell.0) + 0.5, real(a.cell.2) + 0.5]
+}
+
+// Predict how much room is overhead at the first head contact.
+#[total]
+fn roof(world: &World, a: Stand) -> Real {
+    let (x, y, z) = a.cell;
+    for k in [3, 4] {
+        if world.contains(x, y.saturating_add(k), z) {
+            return real(y) + real(k) - HEIGHT;
+        }
+    }
+    INFINITY
+}
+
+// Height after each move, up to and including the landing.
+fn arc(a: Stand, b: Stand, cap: Real) -> Option<Vec<Real>> {
+    let mut heights = Vec::new();
+    let (mut y, mut v) = (a.top, Feel::STONE.jump);
+    for _ in 0..40 {
+        let before = y;
+        y += v;
+        if v < 0.0 && y < b.top {
+            if before < b.top {
+                return None;
+            }
+            heights.push(b.top);
+            return Some(heights);
+        }
+        if y > cap {
+            y = cap;
+            v = 0.0;
+        }
+        heights.push(y);
+        v = gravity(v);
+    }
+    None
+}
+
+// Centers forbidden at this height within two blocks of the guide.
+fn walls(world: &World, [x, z]: Pair, y: Real, wide: Real, out: &mut Vec<Patch>) {
+    let lo = whole::<i32>((y + 1e-6).floor());
+    let hi = whole::<i32>((y + HEIGHT - 1e-6).floor());
+    for u in whole::<i32>((x - wide).floor())..=whole::<i32>((x + wide).floor()) {
+        for v in whole::<i32>((z - wide).floor())..=whole::<i32>((z + wide).floor()) {
+            if (lo..=hi).any(|h| world.contains(u, h, v)) {
+                out.push(wider(
+                    [real(u), real(u) + 1.0, real(v), real(v) + 1.0],
+                    HALF + 0.002,
+                ));
+            }
+        }
+    }
+}
+
+// Place the pre-landing footprint at the far end of the chord.
+// The share covered at each move is its coefficient of launch
+// velocity divided by the final coefficient.
+fn chord(a: Stand, b: Stand, ticks: usize) -> Vec<Pair> {
+    let [x, z] = center(a);
+    let [u, v] = center(b);
+    let mut gain = real(1.0);
+    let mut speed = LAUNCH_DRAG;
+    let mut points = Vec::new();
+    for _ in 1..ticks {
+        points.push([gain, 0.0]);
+        gain += speed;
+        speed *= AIR_DRAG;
+    }
+    let last = points.last().map_or(real(1.0), |p| p[0]);
+    for p in &mut points {
+        let q = p[0] / last;
+        *p = [x + (u - x) * q, z + (v - z) * q];
+    }
+    points.push([u, v]);
+    points
+}
+
+// In translation space each obstacle forbids a rectangle. Subtract
+// them all from the offsets which still overlap both supports.
+fn shift(world: &World, a: Stand, b: Stand, heights: &[Real]) -> Option<Pair> {
+    let mut blocks = Vec::new();
+    for ([x, z], &y) in chord(a, b, heights.len())
+        .into_iter()
+        .zip(heights)
+        .take(heights.len().saturating_sub(1))
+    {
+        let n = blocks.len();
+        walls(world, [x, z], y, 1.11, &mut blocks);
+        for r in blocks.get_mut(n..)? {
+            *r = [r[0] - x, r[1] - x, r[2] - z, r[3] - z];
+        }
+    }
+    let rim = RIM - 0.002;
+    let regions = empty(&blocks, [-rim, rim, -rim, rim]);
+    let mut best = None;
+    let mut least = INFINITY;
+    for [l, h, u, v] in regions {
+        let x = l.max(0.0).min(h);
+        let z = u.max(0.0).min(v);
+        let cost = x * x + z * z;
+        if cost < least {
+            least = cost;
+            best = Some([x, z]);
+        }
+    }
+    best
+}
+
+// One price per support. A missed level separates the tops of
+// unreachable roofs from the stones below, since a jump rises < 2.
+fn schedule(course: &Course, from: Player, steps: &mut u64, limit: u64) -> Option<Vec<Stand>> {
+    let p = from.motion;
+    let mut top = p.y;
+    loop {
+        let scan = course.stands.len() as u64;
+        if scan >= limit.saturating_sub(*steps) {
+            return None;
+        }
+        *steps = steps.plus(scan);
+        if !course.stands.iter().any(|b| b.top == top + 1.0) {
+            break;
+        }
+        top += 1.0;
+    }
+    if course.summit > top {
+        return None;
+    }
+    let floors: Vec<Stand> = course
+        .stands
+        .iter()
+        .copied()
+        .filter(|a| a.top <= top)
+        .collect();
+    let count = floors.len() as u64;
+    // The dense graph scans every support at each expansion.
+    if count.saturating_mul(count) / 2 > limit.saturating_sub(*steps) {
+        return None;
+    }
+    let first = floors.iter().position(|&a| {
+        let [x, z] = center(a);
+        a.top == p.y && (x - p.x).abs() < 0.5 && (z - p.z).abs() < 0.5
+    })?;
+    let [gx, gz] = center(*floors.iter().find(|a| a.cell == course.goal)?);
+    let guide: Vec<Real> = floors
+        .iter()
+        .map(|&a| {
+            let [x, z] = center(a);
+            (gx - x).hypot(gz - z) * 2.35
+        })
+        .collect();
+    let mut best = vec![INFINITY; floors.len()];
+    let mut prev = vec![(0usize, 0usize); floors.len()];
+    let mut done = vec![false; floors.len()];
+    best[at(first)] = 0.0;
+    loop {
+        if count >= limit.saturating_sub(*steps) {
+            return None;
+        }
+        *steps = steps.plus(count);
+        let (mut i, &cost) = best
+            .iter()
+            .enumerate()
+            .filter(|&(n, &c)| !done[at(n)] && c < INFINITY)
+            .min_by(|a, b| (*a.1 + guide[at(a.0)]).order(*b.1 + guide[at(b.0)]))?;
+        let a = floors[at(i)];
+        if a.cell == course.goal {
+            let mut path = vec![floors[at(i)]];
+            while i != first {
+                let (j, n) = prev[at(i)];
+                for _ in 0..n {
+                    path.push(floors[at(j)]);
+                }
+                i = j;
+            }
+            path.reverse();
+            return Some(path);
+        }
+        done[at(i)] = true;
+        let cap = roof(&course.world, a);
+        let low = cap < a.top + 0.5;
+        // Include the last move of the preceding flight. Use steady
+        // running speed at the start unless head bumps can build speed.
+        let (speed, drag) = if i == first && !low {
+            (real(0.1564), LAUNCH_DRAG)
+        } else {
+            (real(0.3527), AIR_DRAG)
+        };
+        let [x, z] = center(a);
+        for (j, &b) in floors.iter().enumerate() {
+            if done[at(j)] || b.top > a.top + 1.0 || cost + 3.0 >= best[at(j)] {
+                continue;
+            }
+            let [u, v] = center(b);
+            let (dx, dz) = ((u - x).abs(), (v - z).abs());
+            if dx.max(dz) > 12.0 {
+                continue;
+            }
+            let Some(heights) = arc(a, b, cap) else {
+                continue;
+            };
+            let n = heights.len();
+            let (carry, take, air) = aim::flight(Feel::STONE, n);
+            let reach = speed / drag + carry * speed + take + air;
+            if (dx - 1.6).max(0.0).hypot((dz - 1.6).max(0.0)) > reach {
+                continue;
+            }
+            let gap = (dx.hypot(dz) - reach).max(0.0);
+            let price = cost + real(n) * (real(1.0) + gap / RIM);
+            if price >= best[at(j)] {
+                continue;
+            }
+            *steps = steps.plus((n as u64).times(3));
+            if *steps >= limit {
+                return None;
+            }
+            let delta = shift(&course.world, a, b, &heights);
+            let fee = delta.map_or(real(100.0), |[s, t]| real(16.0) * s.hypot(t));
+            if price + fee < best[at(j)] {
+                best[at(j)] = price + fee;
+                let extra = if low {
+                    whole::<usize>((gap / STRIDE).ceil())
+                } else {
+                    0
+                };
+                prev[at(j)] = (i, extra.plus(1));
+            }
+        }
+    }
+}
+
+// Prefer a wall face that clears both ends of the horizontal move.
+fn corridor(blocks: &[Patch], [p, q]: Pair, [x, z]: Pair, target: Target) -> Target {
+    let mut region = match target {
+        Target::Land(r) => r,
+        _ => [-INFINITY, INFINITY, -INFINITY, INFINITY]
+    };
+    for &[l, h, u, v] in blocks {
+        let d = (l - x.max(p))
+            .max(x.min(p) - h)
+            .max(u - z.max(q))
+            .max(z.min(q) - v);
+        if d == l - x.max(p) {
+            region[1] = region[1].min(l - INSET);
+        } else if d == x.min(p) - h {
+            region[0] = region[0].max(h + INSET);
+        } else if d == u - z.max(q) {
+            region[3] = region[3].min(u - INSET);
+        } else {
+            region[2] = region[2].max(v + INSET);
+        }
+    }
+    if let Target::Land(_) = target {
+        Target::Land(region)
+    } else {
+        Target::Pass(region)
+    }
+}
+
+fn fit(
+    course: &Course,
+    from: Player,
+    path: &[Stand],
+    ceiling: usize,
+    soft: bool,
+    turn: Real,
+    steps: &mut u64,
+    limit: u64,
+) -> Option<Vec<Input>> {
+    let p = from.motion;
+    let start = [p.x, p.z, p.vx, p.vz];
+    let mut state = start;
+    let mut line: Vec<Move> = Vec::new();
+    let mut rows = Vec::new();
+    // For repeated bumps the unsteered line has little resemblance
+    // to the intended turn. Pick wall sides from the translated chord.
+    let fixed = path.windows(2).any(|pair| {
+        let a = pair[at(0)];
+        a.cell == pair[at(1)].cell && roof(&course.world, a) < a.top + 0.5
+    });
+    let mut sign = real(1.0);
+    for (i, pair) in path.windows(2).enumerate() {
+        let a = *pair.first()?;
+        let b = *pair.last()?;
+        let cap = roof(&course.world, a);
+        let run = a.cell == b.cell && cap >= a.top + 0.5;
+        let heights = if run { vec![a.top] } else { arc(a, b, cap)? };
+        let n = heights.len();
+        if line.len().plus(n) >= ceiling {
+            return None;
+        }
+        *steps = steps.plus((n as u64).times(4));
+        if *steps >= limit {
+            return None;
+        }
+        let [sx, sz] = if fixed {
+            shift(&course.world, a, b, &heights).unwrap_or([0.0; 2])
+        } else {
+            [real(0.0); 2]
+        };
+        let [x, z] = center(a);
+        let next = path.get(i.plus(1)..)?.iter().find(|j| j.cell != a.cell)?;
+        let [u, v] = center(*next);
+        let angle = (v - z).atan2(u - x);
+        let pad = wider(b.rect, HALF - INSET);
+        // The old footprint has to overlap the floor. Running after
+        // landing adds a constraint on the landing move itself.
+        if run {
+            if let Some(m) = line.last_mut() {
+                m.target = Target::Land(pad);
+            }
+        }
+        let guide = chord(a, b, n);
+        for (k, (&height, &[gx, gz])) in heights.iter().zip(&guide).enumerate() {
+            let ground = k == 0;
+            let launch = ground && !run;
+            let mut push = sprint(ground, launch);
+            if i == 0 && launch && soft {
+                push.sprint = false;
+            }
+            let radius = push.strength(&course.world.feels);
+            let drag = push.drag(&course.world.feels);
+            let yaw = angle + if ground { sign * turn } else { -sign * turn };
+            let sprint = push.sprint;
+            let push = [radius * yaw.cos(), radius * yaw.sin()];
+            state = fly(state, push, drag);
+            let mut blocks = Vec::new();
+            walls(&course.world, [gx + sx, gz + sz], height, 1.8, &mut blocks);
+            rows.push((blocks, [gx + sx, gz + sz]));
+            let target = if k.plus(2) == n || (k.plus(1) == n && b.cell == course.goal) {
+                Target::Land(pad)
+            } else {
+                Target::Free
+            };
+            line.push(Move {
+                launch,
+                sprint,
+                drag,
+                radius,
+                push,
+                target,
+                after: state,
+                offset: 0.0,
+                gain: [0.0; 4],
+                weight: 0.0,
+            });
+        }
+        sign = -sign;
+    }
+    // Otherwise first fit the landings alone, then reconsider which
+    // sides to pass every few iterations as the line moves.
+    if !fixed {
+        super::fit(&mut line, start, steps, limit, 5);
+    }
+    let initial: Vec<Target> = line.iter().map(|m| m.target).collect();
+    for _ in 0..8 {
+        let mut prev = start;
+        for (i, (tick, &target)) in line.iter_mut().zip(&initial).enumerate() {
+            let (blocks, guide) = &rows[at(i)];
+            let [x, z, _, _] = tick.after;
+            let (a, b) = if fixed {
+                (*guide, *guide)
+            } else {
+                ([prev[0], prev[1]], [x, z])
+            };
+            tick.target = corridor(blocks, a, b, target);
+            prev = tick.after;
+        }
+        if fixed || super::fit(&mut line, start, steps, limit, 4) {
+            break;
+        }
+        if *steps >= limit {
+            return None;
+        }
+    }
+    solve(course, from, &mut line, start, steps, limit)
+}
+
+// For a level sequence of three-tick jumps, the first two moves
+// from rest cover 0.532 blocks. Each later pre-landing stride falls
+// short of steady travel by 0.546 * 0.91² times the preceding loss.
+// Carry the spare distance on a support instead of rounding each
+// gap to a whole number of jumps. Project onto the longer axis, and
+// also check radial travel from the start for diagonal approaches.
+// Changing direction costs momentum, so this only proposes timings.
+fn short_jumps(course: &Course, from: Player, path: &[Stand]) -> Option<Vec<Stand>> {
+    let p = from.motion;
+    let mut compact = vec![*path.first()?];
+    let mut pos = real(0.0);
+    let mut loss = STRIDE - 0.532;
+    let decay = LAUNCH_DRAG * AIR_DRAG * AIR_DRAG;
+    let mut total = real(0.0);
+    let rim = RIM - INSET;
+    for pair in path.windows(2) {
+        let a = *pair.first()?;
+        let b = *pair.last()?;
+        if a.cell == b.cell {
+            continue;
+        }
+        if roof(&course.world, a) >= a.top + 0.5 || a.top != b.top {
+            return None;
+        }
+        let [x, z] = center(a);
+        let [u, v] = center(b);
+        let gap = (u - x).abs().max((v - z).abs());
+        let radial = ((u - p.x).abs() - rim)
+            .max(0.0)
+            .hypot(((v - p.z).abs() - rim).max(0.0));
+        if pos + STRIDE - loss < gap - rim || total + STRIDE - loss < radial {
+            compact.push(a);
+            pos = (pos + STRIDE - loss).min(rim);
+            total += STRIDE - loss;
+            loss *= decay;
+        }
+        compact.push(b);
+        pos = (pos + STRIDE - loss - gap).min(rim);
+        total += STRIDE - loss;
+        loss *= decay;
+    }
+    Some(compact)
+}
+
+pub(in crate::search) fn sequence(
+    course: &Course,
+    from: Player,
+    ceiling: usize,
+    steps: &mut u64,
+    limit: u64,
+) -> Option<Vec<Input>> {
+    let base = schedule(course, from, steps, limit)?;
+    let base = short_jumps(course, from, &base).unwrap_or(base);
+    if base.len() < 2 {
+        return None;
+    }
+    // Try the schedule first, then give one takeoff a run-up.
+    for i in 0..base.len().minus(1) {
+        let a = base[at(i)];
+        if i > 0 && base[at(i.minus(1))].cell == a.cell {
+            continue;
+        }
+        for n in [0, 2, 4, 1, 3, 5] {
+            if n == 0 && i != 0 {
+                continue;
+            }
+            if n > 0 && i == 0 && roof(&course.world, a) != INFINITY {
+                continue;
+            }
+            if n > 0 && i > 0 && roof(&course.world, a) < a.top + 0.5 {
+                continue;
+            }
+            let mut path = base.clone();
+            for _ in 0..n {
+                path.insert(i, a);
+            }
+            for (soft, angle) in [(false, 0.7), (true, -1.2), (true, 0.7)] {
+                if *steps >= limit {
+                    return None;
+                }
+                if soft
+                    && path[at(0)].cell == path[at(1)].cell
+                    && roof(&course.world, path[at(0)]) >= from.motion.y + 0.5
+                {
+                    continue;
+                }
+                if let Some(word) = fit(
+                    course,
+                    from,
+                    &path,
+                    ceiling,
+                    soft,
+                    real(angle),
+                    steps,
+                    limit,
+                ) {
+                    return Some(word);
+                }
+            }
+        }
+    }
+    None
+}
