@@ -1,0 +1,168 @@
+//! Shapes of players going a [`Way`], forward and backward.
+use super::{Rect, Way};
+use crate::real::{real, Real};
+use crate::span::{Fan, Span, OVERLOOKED};
+use crate::table::{at, Axis, Checked, AXES};
+
+// The sides of a rectangle, each with the way out.
+pub(crate) fn sides(r: Rect) -> [(Axis, Real, Real); 4] {
+    [
+        (Axis::X, 1.0, r[1]),
+        (Axis::X, -1.0, -r[0]),
+        (Axis::Z, 1.0, r[3]),
+        (Axis::Z, -1.0, -r[2]),
+    ]
+}
+
+/// Keep those in a rectangle. True if that took anybody away.
+pub(crate) fn keep(span: &mut Span, r: Rect, hair: Real) -> bool {
+    let mut cut = false;
+    for (a, sign, bound) in sides(r) {
+        let far = if sign > 0.0 {
+            span.high(a)
+        } else {
+            -span.low(a)
+        };
+        if far > bound + hair {
+            span.within(a, sign, bound + hair);
+            cut = true;
+        }
+    }
+    cut
+}
+
+impl Way {
+    /// Everyone from this shape one tick later. None if nobody can go this way.
+    pub(crate) fn go(&self, fan: &Fan, from: &Span) -> Option<Span> {
+        let (push, drag) = (self.effort.push, self.effort.drag);
+        let mut span = *from;
+        let mut cut = self.before.is_some_and(|r| keep(&mut span, r, 0.0));
+        for &(a, sign, edge) in &self.stops {
+            // They were not past it, and would have been.
+            span.within(a, sign, sign * edge + OVERLOOKED);
+            span.past(a, sign, sign * edge - push - OVERLOOKED);
+            cut = true;
+        }
+        if cut && !(fan.trim(&mut span, true, false) && fan.settle(&mut span)) {
+            return None;
+        }
+        fan.rest(&mut span);
+        if let Some(held) = self.held {
+            span = fan.held(&span, push, drag, held);
+        } else {
+            span = fan.step(&span, push, drag);
+        }
+        for &(a, _, edge) in &self.stops {
+            fan.hold(&mut span, a, edge);
+        }
+        if let Some(r) = self.after {
+            if keep(&mut span, r, OVERLOOKED)
+                && !(fan.trim(&mut span, true, true) && fan.settle(&mut span))
+            {
+                return None;
+            }
+        }
+        Some(span)
+    }
+
+    /// Whether the places to end up at leave any of this rectangle.
+    pub(crate) fn fits(&self, rect: Rect) -> bool {
+        let inside = self.after.is_none_or(|r| super::some(super::meet(r, rect)));
+        inside
+            && self.stops.iter().all(|&(a, _, edge)| {
+                let k = a.number().times(2);
+                rect[at(k)] <= edge + 1e-6 && rect[at(k.plus(1))] >= edge - 1e-6
+            })
+    }
+
+    /// A quick check that someone from this rectangle might.
+    pub(crate) fn may(&self, span: &Span, rect: Rect, cap: Real) -> bool {
+        const SLACK: Real = 1e-5;
+        let far = cap + self.effort.push + SLACK;
+        let [x, z] = AXES;
+        let clear = |r: Rect| span.low(x) <= r[1] + SLACK
+            && span.high(x) >= r[0] - SLACK
+            && span.low(z) <= r[3] + SLACK
+            && span.high(z) >= r[2] - SLACK;
+        self.after.is_none_or(clear)
+            && self.stops.iter().all(|&(a, _, edge)| {
+                span.low(a) <= edge + SLACK
+                    && span.high(a) >= edge - SLACK
+                    && span.pace(a, 1.0) >= -SLACK
+                    && span.pace(a, -1.0) >= -SLACK
+            })
+            && clear(super::wider(rect, far))
+    }
+
+    /// Where players from this rectangle may be a tick later, and how fast.
+    pub(crate) fn carry(&self, from: Rect, speed: Real) -> Option<(Rect, Real)> {
+        let start = self.before.map_or(from, |r| super::meet(from, r));
+        if !super::some(start) {
+            return None;
+        }
+        let speed = speed + self.effort.push;
+        let mut end = super::wider(start, speed);
+        for &(a, _, edge) in &self.stops {
+            let k = a.number().times(2);
+            if end[at(k)] > edge || end[at(k.plus(1))] < edge {
+                return None;
+            }
+            (end[at(k)], end[at(k.plus(1))]) = (edge, edge);
+        }
+        if let Some(r) = self.after {
+            end = super::meet(end, super::wider(r, 1e-6));
+        }
+        super::some(end).then_some((end, speed * self.effort.drag))
+    }
+
+    /// Whether a player stopped in this corner was in the span already.
+    pub(crate) fn done(&self, fan: &Fan, span: &Span) -> bool {
+        let mut place = [real(0.0); 2];
+        for &(axis, _, edge) in &self.stops {
+            place[axis] = edge;
+        }
+        fan.point(place, [0.0; 2]).inside(span, 0.0)
+    }
+
+    /// Everyone from this rectangle who ends up in `span` this way. None if they
+    /// are all in `known` already.
+    pub(crate) fn undo(
+        &self,
+        fan: &Fan,
+        span: &Span,
+        rect: Rect,
+        cap: Real,
+        known: Option<&Span>,
+    ) -> Option<Span> {
+        let (push, drag) = (self.effort.push, self.effort.drag);
+        let mut span = *span;
+        let mut cut = self.after.is_some_and(|r| keep(&mut span, r, 0.0));
+        for &(a, _, edge) in &self.stops {
+            for sign in [real(1.0), real(-1.0)] {
+                span.within(a, sign, sign * edge);
+                span.slower(a, sign, 1e-9);
+            }
+            cut = true;
+        }
+        if cut && !(fan.trim(&mut span, true, true) && fan.settle(&mut span)) {
+            return None;
+        }
+        let mut old = match self.held {
+            Some(held) => fan.unheld(&span, push, drag, cap, held),
+            None => fan.back(&span, push, drag, cap),
+        };
+        for &(a, sign, edge) in &self.stops {
+            fan.unhold(&mut old, a, sign, edge, push, cap);
+        }
+        if let Some(r) = self.before {
+            keep(&mut old, r, 0.0);
+        }
+        keep(&mut old, rect, 0.0);
+        // Most add nobody. Often a rough look is enough to see that.
+        fan.couple(&mut old);
+        if known.is_some_and(|k| old.inside(k, 0.0)) {
+            return None;
+        }
+        (fan.trim(&mut old, true, true) && fan.settle(&mut old)).then_some(old)
+    }
+}

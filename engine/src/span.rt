@@ -15,6 +15,7 @@
 use crate::real::{real, Functions, Real, PI};
 use crate::rules::AIR_DRAG;
 use crate::table::{at, Axis, Checked, AXES};
+use crate::ways::Held;
 use std::simd::prelude::*;
 
 /// Headings, evenly spread from +x towards +z.
@@ -493,60 +494,76 @@ impl Fan {
         }
     }
 
-    /// Everyone who set out from `old` to `next` and was held back on the way on
-    /// these axes, without losing speed. `near` says how far along they are at
-    /// least, going one way on an axis.
-    pub(crate) fn linger(
+    /// Everyone from `old` after a tick in which sneaking held them back somewhere on
+    /// the way, on each axis by itself.
+    pub(crate) fn held(&self, old: &Span, push: Real, drag: Real, held: Held) -> Span {
+        let next = self.step(old, push, drag);
+        let mut span = self.between(&next, &old.sums[HERE].more(next.sums[HERE]), held.axes);
+        self.lose(&mut span, held.lost, 0.0);
+        self.couple(&mut span);
+        span
+    }
+
+    /// Everyone going no faster than `cap` who could be in this shape after that.
+    pub(crate) fn unheld(
         &self,
-        old: &Span,
-        next: &Span,
+        span: &Span,
         push: Real,
         drag: Real,
-        held: [bool; 2],
-        near: &[(Axis, Real, Real)],
+        cap: Real,
+        held: Held,
     ) -> Span {
-        let (was, is) = (old.sums[HERE], next.sums[HERE]);
-        // Held back before any wall could take their speed.
-        let quick = old.ends(&old.speed).map(|v| v + push);
-        let (mut place, mut speed) = (next.ends(&is), next.ends(&next.speed));
-        let between = old.ends(&was.more(is));
-        for (i, axis) in [Axis::X, Axis::Z, Axis::X, Axis::Z].into_iter().enumerate() {
-            if held[axis] {
-                (place[at(i)], speed[at(i)]) = (between[at(i)], drag * quick[at(i)] + HAIR);
-            }
-        }
-        for &(axis, sign, least) in near {
-            let i = axis.number() + if sign > 0.0 { 2 } else { 0 };
-            place[at(i)] = place[at(i)].min(-least);
-        }
-        // In that box, and no further from the old place than one move.
-        let far = self.around(place);
-        let move_ = self.around(quick.map(|v| v.max(0.0)));
-        let mut span = Span {
-            sums: [Ring::all(FAR); LEVELS],
-            speed: self.around(speed),
-        };
-        if held[Axis::X] && held[Axis::Z] {
-            // A wall may still take the speed on either axis.
-            let [x, z, back_x, back_z] = speed;
-            span.speed = span
-                .speed
-                .less(Ring::all(drag * push).plus(drag, old.speed, HAIR));
-            for alone in [[x, 0.0, back_x, 0.0], [0.0, z, 0.0, back_z], [0.0; 4]] {
-                span.speed = span.speed.more(self.around(alone));
-            }
-        } else {
-            // Along the other axis nothing changes.
-            let other = if held[Axis::X] { Axis::Z } else { Axis::X };
-            for (ring, from) in span.sums.iter_mut().zip(&next.sums) {
-                for i in [along(other, 1.0), along(other, -1.0)] {
-                    ring.set(i, from.get(i));
+        let mut all = *span;
+        // Whoever lost speed along an axis had any before.
+        self.lose(&mut all, held.lost, FAR);
+        all.speed = all.speed.less(Ring::all(drag * (cap + push)));
+        let old = self.back(&all, push, drag, cap);
+        let mut old = self.between(&old, &old.sums[HERE].more(span.sums[HERE]), held.axes);
+        self.couple(&mut old);
+        old
+    }
+
+    // This shape with its places along these axes as wide as another's. Along the rest
+    // nothing changes, but only what each axis says alone is kept.
+    fn between(&self, span: &Span, places: &Ring, axes: [bool; 2]) -> Span {
+        let mut ends = span.ends(&span.sums[HERE]);
+        let wide = span.ends(places);
+        for a in AXES {
+            if axes[a] {
+                for k in [a.number(), a.number().plus(2)] {
+                    ends[at(k)] = wide[at(k)];
                 }
             }
         }
-        span.sums[HERE] = span.sums[HERE].less(far.less(was.plus(1.0, move_, HAIR)));
-        self.couple(&mut span);
-        span
+        let mut all = Span {
+            sums: [Ring::all(FAR); LEVELS],
+            speed: span.speed,
+        };
+        for a in AXES {
+            if !axes[a] {
+                for (ring, from) in all.sums.iter_mut().zip(&span.sums) {
+                    for i in [along(a, 1.0), along(a, -1.0)] {
+                        ring.set(i, from.get(i));
+                    }
+                }
+            }
+        }
+        all.sums[HERE] = self.around(ends);
+        all
+    }
+
+    // Set how fast anyone goes along these axes, either way.
+    fn lose(&self, span: &mut Span, lost: [bool; 2], speed: Real) {
+        if lost[0] || lost[1] {
+            let mut ends = span.ends(&span.speed);
+            for a in AXES {
+                if lost[a] {
+                    ends[at(a.number())] = speed;
+                    ends[at(a.number().plus(2))] = speed;
+                }
+            }
+            span.speed = self.around(ends);
+        }
     }
 }
 
@@ -569,15 +586,6 @@ impl Span {
         self.speed.get(along(axis, sign))
     }
 
-    /// The fastest anyone goes. Sixteen headings can miss it by a little.
-    pub(crate) fn fastest(&self) -> Real {
-        let mut most = real(0.0);
-        for i in 0..TURNS {
-            most = most.max(self.speed.get(i));
-        }
-        most * 1.0197
-    }
-
     /// Keep those with `sign * place` at most `bound`.
     pub(crate) fn within(&mut self, axis: Axis, sign: Real, bound: Real) {
         let (i, ring) = (along(axis, sign), &mut self.sums[HERE]);
@@ -588,11 +596,6 @@ impl Span {
     pub(crate) fn slower(&mut self, axis: Axis, sign: Real, bound: Real) {
         let i = along(axis, sign);
         self.speed.set(i, self.speed.get(i).min(bound));
-    }
-
-    /// Take the speeds of another shape.
-    pub(crate) fn take_speed(&mut self, other: &Span) {
-        self.speed = other.speed;
     }
 
     /// Keep those whose next place without a push has `sign * place` at least

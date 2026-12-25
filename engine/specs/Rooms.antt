@@ -1,0 +1,27 @@
+-- Places on the level: rectangles from x to x, then from z to z.
+from RattleGenerated.Prelude use ⊤
+from Rattle.motion.specs.Walls use along
+from RattleIeee.Compare use le
+from RattleIeee.Float use Float
+from std.Bool use true
+from std.List use List, [], ◌∷◌
+from std.Logic use ◌⊎◌
+from std.Path use ◌≡◌
+
+abbrev pub Within : List Float → Float → Float → Type 0
+Within r x z = (le (along r 0) x ≡ true) × (le x (along r 1) ≡ true)
+    × (le (along r 2) z ≡ true) × (le z (along r 3) ≡ true)
+
+-- Not in a block, though maybe touching it.
+abbrev pub Outside : List Float → Float → Float → Type 0
+Outside b x z = (le x (along b 0) ≡ true) ⊎ (le (along b 1) x ≡ true)
+    ⊎ (le z (along b 2) ≡ true) ⊎ (le (along b 3) z ≡ true)
+
+abbrev pub Clear : List (List Float) → Float → Float → Type 0
+Clear [] x z = ⊤
+Clear (b ∷ bs) x z = Outside b x z × Clear bs x z
+
+-- Some rectangle has the place in it.
+abbrev pub Covered : List (List Float) → Float → Float → Type 0
+Covered [] x z = ⊥
+Covered (r ∷ rs) x z = Within r x z ⊎ Covered rs x z

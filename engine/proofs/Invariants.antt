@@ -6,6 +6,10 @@ from Rattle.motion.crate.given use
     collide-heights-given, collide-impl-World-step_up-given,
     table-Table-is_parametric-goal, bounds-bank_rows-given, bounds-layered-given, world-impl-Grid-new-given, world-impl-Grid-patched-given, world-listed-given
 from RattleIeee.Float use Float
+from Rattle.motion.crate.given use ways-empty-given, ways-largest-given, ways-with-given
+from Rattle.motion.specs.Rooms use Clear, Covered, Outside, Within
+from std.Bool use true
+from std.Logic use ◌⊎◌
 from std.List use []
 from native.List use length-map
 from Rattle.motion.specs.Ascent use Layers
@@ -71,6 +75,28 @@ abbrev pub world-listed {𝓁} : world-listed-given {𝓁, _}
 world-listed = record {
     search = λ now. now.hi ≤ length now.blocks.now;
     search-measure = λ now. now.hi - now.lo;
+}
+
+-- Whoever was somewhere still is, or is among those still to come.
+abbrev pub ways-with {𝓁} : ways-with-given {𝓁, _}
+ways-with = record {
+    loop-k = λ now. (x z : Float) →
+        (Covered now.args.kept.now x z → Covered now.out x z ⊎ Covered now.k-iterator x z ⊎ Within now.args.r x z)
+        × (now.held ≡ true → Within now.args.r x z → Covered now.out x z);
+}
+
+abbrev pub ways-largest {𝓁} : ways-largest-given {𝓁, _}
+ways-largest = record {
+    loop-r = λ now. (x z : Float) →
+        Covered now.args.all.now x z → Covered now.kept x z ⊎ Covered now.r-iterator x z;
+}
+
+abbrev pub ways-empty {𝓁} : ways-empty-given {𝓁, _}
+ways-empty = record {
+    loop-b = λ now. (x z : Float) → Within now.args.area x z → Clear now.args.blocks.now x z
+        → Covered now.left x z × Clear now.b-iterator x z;
+    loop-r = λ now. (x z : Float) → Covered now.left x z → Outside now.b x z
+        → Covered now.next x z ⊎ Covered now.r-iterator x z;
 }
 
 -- The shape of a table says nothing about what its cells hold.

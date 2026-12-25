@@ -6,6 +6,7 @@ pub mod Collide
 pub mod Gap
 pub mod Moves
 pub mod Pushes
+pub mod Rooms
 pub mod Shapes
 pub mod Stones
 pub mod Ways

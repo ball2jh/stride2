@@ -5,7 +5,7 @@
 //! Sideways every one of them comes down to a push and a drag. That is not exact,
 //! and heights that are nearly the same count as one. Good
 //! enough to tell the way, not to prove anything.
-use super::flood::Stage;
+use crate::ways::Stage;
 use crate::movement::{Input, Keys, Player, State};
 use crate::real::{real, whole, Functions, Real};
 use crate::sets::Explorer;

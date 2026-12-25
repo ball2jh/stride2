@@ -1,0 +1,178 @@
+-- Cutting a place into empty rectangles leaves nobody out.
+from RattleGenerated.Prelude use ThisTarget
+mod Rooms ⦃this_target : ThisTarget⦄ where
+
+from RattleFloats.Proofs.Bounds use T_of_true, true_of_T
+from RattleFloats.Proofs.FloatOps use le_iff
+from Rattle.motion.crate.needs use
+    ways-offer-returns-goal, ways-cut-returns-then-b-r-goal,
+    ways-with-loop-k-preserved-goal, ways-with-returns-goal
+from Rattle.motion.specs.Rooms use Covered, Outside, Within
+from Rattle.motion.specs.Walls use along
+from RattleGenerated.Prelude use inl, inr
+from RattleIeee.Compare use le
+from RattleIeee.Float use Float, fin, inf, nan
+from reals.Rational.RatLaws use ≤_trans
+from std.Bool use Bool, false, false≢true, true, ◌&&◌
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Logic use ◌⊎◌
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+pub chain : (x y z : Float) → le x y ≡ true → le y z ≡ true → le x z ≡ true
+chain (nan _ _ _) y z p q = absurd (false≢true p)
+chain (inf s) (nan _ _ _) z p q = absurd (false≢true p)
+chain (inf s) (inf t) (nan _ _ _) p q = absurd (false≢true q)
+chain (inf true) (inf t) (inf u) p q = grind_qf
+chain (inf false) (inf t) (inf u) p q = grind_qf
+chain (inf true) (inf t) (fin _ _ _) p q = grind_qf
+chain (inf false) (inf t) (fin _ _ _) p q = grind_qf
+chain (inf s) (fin _ _ _) (nan _ _ _) p q = absurd (false≢true q)
+chain (inf s) (fin _ _ _) (inf u) p q = grind_qf
+chain (inf s) (fin _ _ _) (fin _ _ _) p q = grind_qf
+chain (fin _ _ _) (nan _ _ _) z p q = absurd (false≢true p)
+chain (fin _ _ _) (inf t) (nan _ _ _) p q = absurd (false≢true q)
+chain (fin _ _ _) (inf t) (inf u) p q = grind_qf
+chain (fin _ _ _) (inf t) (fin _ _ _) p q = grind_qf
+chain (fin _ _ _) (fin _ _ _) (nan _ _ _) p q = absurd (false≢true q)
+chain (fin _ _ _) (fin _ _ _) (inf u) p q = grind_qf
+chain (fin a b c) (fin d e f) (fin g h i) p q =
+    let x = fin a b c in
+    let y = fin d e f in
+    let z = fin g h i in
+    true_of_T _ ((le_iff x z tt tt).1 (≤_trans _ _ _ ((le_iff x y tt tt).0 (T_of_true _ p)) ((le_iff y z tt tt).0 (T_of_true _ q))))
+
+pub earlier : (xs ys : List (List Float)) (x z : Float) → Covered xs x z → Covered (xs ++ ys) x z
+earlier [] ys x z c = absurd c
+earlier (r ∷ xs) ys x z (inl h) = inl h
+earlier (r ∷ xs) ys x z (inr c) = inr (earlier xs ys x z c)
+
+pub last : (xs : List (List Float)) (r : List Float) (x z : Float) → Within r x z → Covered (xs ++ [ r ]) x z
+last [] r x z h = inl h
+last (_ ∷ xs) r x z h = inr (last xs r x z h)
+
+split : (p q : Bool) → (p && q) ≡ true → (p ≡ true) × (q ≡ true)
+split true q h = (refl, h)
+split false q h = absurd (false≢true h)
+
+join : (p q : Bool) → p ≡ true → q ≡ true → (p && q) ≡ true
+join p q h k = grind_qf
+
+abbrev Inner : List Float → List Float → Bool
+Inner a b = le (along a 0) (along b 0) && le (along b 1) (along a 1)
+    && le (along a 2) (along b 2) && le (along b 3) (along a 3)
+
+inner : (a b : List Float) → Inner a b ≡ true → (x z : Float) → Within b x z → Within a x z
+inner a b h x z w =
+    let p = le (along a 0) (along b 0) in
+    let q = le (along b 1) (along a 1) in
+    let r = le (along a 2) (along b 2) in
+    let last = split (p && q && r) (le (along b 3) (along a 3)) h in
+    let third = split (p && q) r last.0 in
+    let two = split p q third.0 in
+    (chain (along a 0) (along b 0) x two.0 w.0, chain x (along b 1) (along a 1) w.1 two.1,
+        chain (along a 2) (along b 2) z third.1 w.2, chain z (along b 3) (along a 3) w.3 last.1)
+
+pub ways-offer-returns {𝓁} : ways-offer-returns-goal {𝓁}
+ways-offer-returns known x z (inl w) =
+    let r = known.args.r in
+    let fits : known.some.result ≡ true =
+        known.some.ensures.value ∙ join _ _
+            (chain (along r 0) x (along r 1) w.0 w.1) (chain (along r 2) z (along r 3) w.2 w.3) in
+    elim known.if-some.branch [
+      | inl way ↦ subst (λ out. Covered out x z) (sym way.push.ensures.value) (last known.args.out.old r x z w)
+      | inr way ↦ absurd (false≢true (sym way.if-some.is ∙ fits))
+    ]
+ways-offer-returns known x z (inr c) = elim known.if-some.branch [
+      | inl way ↦ subst (λ out. Covered out x z) (sym way.push.ensures.value)
+            (earlier known.args.out.old [ known.args.r ] x z c)
+      | inr way ↦ subst (λ out. Covered out x z) (sym way.end-out) c
+    ]
+
+pub ways-cut-returns-then-b-r {𝓁} : ways-cut-returns-then-b-r-goal {𝓁}
+ways-cut-returns-then-b-r known x z (inl w) =
+    subst (λ out. Covered out x z) (sym known.push.ensures.value) (last known.args.out.old known.args.r x z w.0)
+ways-cut-returns-then-b-r known x z (inr c) =
+    subst (λ out. Covered out x z) (sym known.push.ensures.value)
+        (earlier known.args.out.old [ known.args.r ] x z c)
+
+-- What the loop of `with` knows.
+abbrev Held : List (List Float) → List Float → List (List Float) → Bool → List (List Float) → Type 0
+Held kept r out held rest = (x z : Float) →
+    (Covered kept x z → Covered out x z ⊎ Covered rest x z ⊎ Within r x z)
+    × (held ≡ true → Within r x z → Covered out x z)
+
+pushed : (kept : List (List Float)) (r k : List Float) (out rest : List (List Float)) (old new : Bool)
+    → Held kept r out old (k ∷ rest)
+    → (new ≡ true → (old ≡ true) ⊎ ((x z : Float) → Within r x z → Within k x z))
+    → Held kept r (out ++ [ k ]) new rest
+pushed kept r k out rest old new h why x z =
+    ((λ c. elim ((h x z).0 c) [
+          | inl a ↦ inl (earlier out [ k ] x z a)
+          | inr (inl (inl a)) ↦ inl (last out k x z a)
+          | inr (inl (inr a)) ↦ inr (inl a)
+          | inr (inr a) ↦ inr (inr a)
+        ]),
+     (λ now w. elim (why now) [
+          | inl was ↦ earlier out [ k ] x z ((h x z).1 was w)
+          | inr fits ↦ last out k x z (fits x z w)
+        ]))
+
+skipped : (kept : List (List Float)) (r k : List Float) (out rest : List (List Float)) (held : Bool)
+    → Held kept r out held (k ∷ rest) → ((x z : Float) → Within k x z → Within r x z)
+    → Held kept r out held rest
+skipped kept r k out rest held h fits x z =
+    ((λ c. elim ((h x z).0 c) [
+          | inl a ↦ inl a
+          | inr (inl (inl a)) ↦ inr (inr (fits x z a))
+          | inr (inl (inr a)) ↦ inr (inl a)
+          | inr (inr a) ↦ inr (inr a)
+        ]), (h x z).1)
+
+pub ways-with-returns {𝓁} : ways-with-returns-goal {𝓁}
+ways-with-returns known x z c =
+    let r = known.args.r in
+    let h = known.loop-k.invariant x z in
+    let none : known.loop-k.k-iterator ≡ [] = grind_qf in
+    let old : Covered known.args.kept.now x z → Covered known.loop-k.out x z ⊎ Within r x z =
+        λ a. elim (subst (λ it. Covered known.loop-k.out x z ⊎ Covered it x z ⊎ Within r x z) none (h.0 a)) [
+          | inl b ↦ inl b
+          | inr (inl b) ↦ absurd b
+          | inr (inr b) ↦ inr b
+        ] in
+    let all : Covered known.loop-k.out x z ⊎ Within r x z = elim c [ inl w ↦ inr w | inr a ↦ old a ] in
+    elim known.if-not-held.branch [
+      | inl way ↦ subst (λ out. Covered out x z) (sym (way.out-is ∙ way.push-then-not-held.ensures.value))
+            (elim all [
+              | inl a ↦ earlier known.loop-k.out [ r ] x z a
+              | inr w ↦ last known.loop-k.out r x z w
+            ])
+      | inr way ↦ subst (λ out. Covered out x z) (sym way.out-is)
+            (elim all [ inl a ↦ a | inr w ↦ h.1 way.if-not-held.is w ])
+    ]
+
+pub ways-with-loop-k-preserved {𝓁} : ways-with-loop-k-preserved-goal {𝓁}
+ways-with-loop-k-preserved known =
+    let kept = known.args.kept.now in
+    let r = known.args.r in
+    let k = known.in-Some.field-0.now in
+    let out = known.loop-k.out in
+    let rest = known.borrow-next.new in
+    let held = known.loop-k.held in
+    let more : known.loop-k.k-iterator ≡ k ∷ rest = grind_qf in
+    let h : Held kept r out held (k ∷ rest) = subst (λ it. Held kept r out held it) more known.loop-k.invariant in
+    elim known.if-holds.branch [
+      | inl way ↦ subst (λ now. Held kept r now known.if-holds.held rest)
+            (sym (way.out-is ∙ way.push.ensures.value))
+            (pushed kept r k out rest held _ h
+                (λ _. inr (inner k r (sym known.holds.ensures.value ∙ way.if-holds.is))))
+      | inr way ↦ subst (λ now. Held kept r known.if-holds.out now rest) (sym way.held-is)
+            (subst (λ now. Held kept r now held rest) (sym way.out-is)
+                (elim way.if-not-holds.branch [
+                  | inl on ↦ subst (λ now. Held kept r now held rest)
+                        (sym (on.out-is ∙ on.push-then-not-holds.ensures.value))
+                        (pushed kept r k out rest held held h (λ was. inl was))
+                  | inr on ↦ subst (λ now. Held kept r now held rest) (sym on.out-is)
+                        (skipped kept r k out rest held h
+                            (inner r k (sym way.holds-else-holds.ensures.value ∙ on.if-not-holds.is)))
+                ]))
+    ]

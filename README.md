@@ -196,16 +196,17 @@ those above it.
 | [course](engine/src/course.rt) | A world with a goal, and the course file format |
 | [table](engine/src/table.rt) | Look-ups and sums that are checked while running |
 | [reach](engine/src/reach.rt) | How far a fixed timing can carry a player |
+| [ways](engine/src/ways.rt) | Every way to move for one tick, for the map and the bounds |
 | [span](engine/src/span.rt) | A shape of places and speeds that moves by a formula |
 | [sets](engine/src/sets.rt) | One tick of movement for a whole set of players |
 | [search](engine/src/search.rt) | Finding fast routes from any state. It proves nothing |
-| [bounds](engine/BOUNDS.md) | Proved times for special cases. The rest are in [flood](engine/src/search/flood.rt) |
+| [bounds](engine/BOUNDS.md) | Proved times for special cases. The rest are in [limit](engine/src/search/limit.rt) |
 | [pilot](engine/src/pilot.rt) | Steering a moving player while still planning |
 | [route](engine/src/route.rt) | Routes as text |
 
-A new movement rule changes `rules`, `world`, `movement` and `sets`, which
-restates movement for sets. A test follows random players to keep the two in
-step. The sets behind the [bounds](engine/BOUNDS.md) must miss nobody, and
+A new movement rule changes `rules`, `world`, `movement`, and `ways` and `sets`,
+which restate movement for many players at once. A test follows random players to keep the two in
+step. The ways behind the [bounds](engine/BOUNDS.md) must miss nobody, and
 `./stride bound --players 200` tests that. A new planning idea changes only
 search. Sets of players keep out of ladders, water and webs, and sneak only to
 duck under things. There only the guess and the crowd find the way.

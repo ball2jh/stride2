@@ -19,6 +19,7 @@ mod table;
 mod reach;
 mod span;
 mod sets;
+mod ways;
 mod search;
 mod bounds;
 mod route;
@@ -32,7 +33,7 @@ pub use route::{read_route, read_state, write_memory, write_route, write_state};
 pub use search::{Map, Refuge, Route, MAX_ROUTE};
 pub use kind::Kind;
 pub use search::ebb::Reading;
-pub use search::flood::Bound;
+pub use search::limit::Bound;
 pub use stream::{Fit, Stream};
 pub use world::{Block, World};
 

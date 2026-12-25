@@ -10,9 +10,6 @@
 //! Left out: rounding, speed resets, any tick that ends with the player held
 //! back by a wall, and sneaking. Water, ladders and the like are kept out of,
 //! since they follow other rules.
-//!
-//! A set usually knows its whole past, which makes it exact and costs a solver.
-//! `loose` has sets that only remember the last tick. Those leave nothing out.
 use crate::real::{real, whole, Functions, PI, Real};
 use crate::movement::{Player, State};
 use crate::scene::Slab;
@@ -20,18 +17,12 @@ use crate::reach::{Drive, Limit, Solver, PLANNING};
 use crate::kind::Feel;
 use crate::rules::{
     gravity, resets, vertical_speed, AIR_DRAG, AIR_FALL, CROUCH, DIAGONAL, FLY_RUN, FLY_WALK,
-    FORWARD, HALF, HEIGHT, SNEAK, STEP,
+    FORWARD, HALF, HEIGHT, JUMP, SNEAK, STEP,
 };
-use crate::span::Fan;
 use crate::table::{at, AXES, Axis, Checked, Table};
 use crate::course::Course;
 use crate::world::{Cell, World};
 use std::marker::Unconditional;
-
-mod loose;
-
-use loose::Loose;
-pub(crate) use loose::Recipe;
 
 /// How one tick is pushed. Only the direction is left open.
 #[derive(Clone, Copy, PartialEq)]
@@ -133,8 +124,6 @@ pub(crate) struct Set {
     pub fresh: bool,
     /// Crouched, after sneaking on the last tick.
     pub low: bool,
-    /// For a set that only remembers the last tick.
-    pub loose: Option<Loose>,
 }
 
 impl Set {
@@ -182,9 +171,7 @@ impl Set {
 
     // Some member's footprint is over the patch.
     pub(crate) fn over(&self, patch: Patch) -> bool {
-        let slack: Real = if self.loose.is_some() {
-            -PLANNING.margin
-        } else if self.pushes.is_empty() {
+        let slack: Real = if self.pushes.is_empty() {
             1e-7
         } else {
             PLANNING.margin
@@ -209,12 +196,7 @@ impl Set {
     pub(crate) fn onto(&mut self, patch: Patch, tick: usize, known: Option<&Set>) {
         let slack = real(2.0) * PLANNING.margin;
         for axis in AXES {
-            let [mut low, mut high] = edges(patch, axis);
-            if self.loose.is_some() {
-                // Touching is not standing.
-                low += TOUCH;
-                high -= TOUCH;
-            }
+            let [low, high] = edges(patch, axis);
             if known.is_none_or(|k| k.high(axis) > high - slack) {
                 self.limit(side(axis, tick, 1.0, high));
             }
@@ -224,9 +206,6 @@ impl Set {
         }
     }
 }
-
-// An overlap this small does not count.
-const TOUCH: Real = 1e-7;
 
 // Places where a footprint overlaps the patch along one axis.
 fn edges(patch: Patch, axis: Axis) -> [Real; 2] {
@@ -266,17 +245,8 @@ pub(crate) struct Explorer<'a> {
     start: Player,
     place: [Real; 2],
     speed: [Real; 2],
-    pub fan: Fan,
     /// Where the world changes on the way, a set goes by the one of its own tick.
     pub course: Option<&'a Course>,
-    /// Look at each edge of a floor on its own when a loose set may sneak.
-    pub fine: bool,
-    /// Leave open space around walls to whoever asks for a loose set's moves.
-    pub bare: bool,
-    /// Move through ladders, water and the like instead of keeping out.
-    pub wade: bool,
-    /// Rules to leave out of loose sets, to check that tests miss them.
-    pub off: u32,
 }
 
 impl<'a> Explorer<'a> {
@@ -294,12 +264,7 @@ impl<'a> Explorer<'a> {
             start,
             place: [p.x, p.z],
             speed,
-            fan: Fan::new(),
             course: None,
-            fine: false,
-            bare: false,
-            wade: false,
-            off: 0,
         }
     }
 
@@ -322,7 +287,6 @@ impl<'a> Explorer<'a> {
             members: vec![here; self.directions.len()],
             fresh: true,
             low: false,
-            loose: None,
         }
     }
 
@@ -363,9 +327,6 @@ impl<'a> Explorer<'a> {
     /// Extend the measurements to this many directions. False if nobody is
     /// left in the set.
     pub(crate) fn measure(&mut self, set: &mut Set, upto: usize) -> bool {
-        if set.loose.is_some() {
-            return self.sweep(set);
-        }
         if set.far.is_empty() && contradicts(&set.limits) {
             return false;
         }
@@ -401,6 +362,28 @@ impl<'a> Explorer<'a> {
         out
     }
 
+    // Something is near that a crouching player clears and a standing one hits.
+    // Looks one move ahead, or two after sinking by `sinks` in the first.
+    fn cramped(&self, set: &Set, sinks: Real) -> bool {
+        // It may jump next.
+        let leap = if set.grounded || sinks > 0.0 {
+            JUMP.max(set.vy)
+        } else {
+            set.vy.max(0.0)
+        };
+        let mut rise = if sinks > 0.0 {
+            leap + gravity(leap).max(0.0)
+        } else {
+            leap
+        };
+        // Or it may step up.
+        if !self.world.odd.is_empty() && (set.grounded || set.vy <= 0.0) {
+            rise = rise.max(STEP);
+        }
+        let slice = Slice::Body(set.y - sinks + CROUCH - 1e-6, set.y + HEIGHT + rise + 1e-6);
+        !self.patches(set, slice, 0.8).is_empty()
+    }
+
     // One tick, with or without the sneak key.
     fn press(&mut self, set: &Set, jump: bool, sneak: bool) -> Vec<Set> {
         let mut out = Vec::new();
@@ -429,7 +412,6 @@ impl<'a> Explorer<'a> {
                 members: Vec::new(),
                 fresh: true,
                 low: sneak,
-                loose: set.loose.clone(),
             };
             next.pushes.push(Push {
                 jump,
@@ -567,11 +549,8 @@ impl<'a> Explorer<'a> {
         out: &mut Vec<Set>,
     ) {
         let reach: Real = if jump { 0.75 } else { 0.7 };
-        let loose = set.loose.is_some();
         for feel in self.world.feelings() {
-            let patches = if jump && loose {
-                self.lintels(set, y, reach)
-            } else if jump {
+            let patches = if jump {
                 self.patches(set, body(y, set.low), reach)
             } else {
                 self.patches(set, Slice::Top(set.y, feel), reach)
@@ -617,9 +596,6 @@ impl<'a> Explorer<'a> {
 
     // Everyone over the patch after this move.
     fn above(&mut self, mut next: Set, patch: Patch, old: &Set, out: &mut Vec<Set>) {
-        if next.loose.is_some() && !old.inside(patch) {
-            self.brush(&next, patch, old, out);
-        }
         next.onto(patch, next.ticks(), None);
         self.clear(next, old, out);
     }
@@ -705,9 +681,6 @@ impl<'a> Explorer<'a> {
     fn clear(&mut self, mut next: Set, old: &Set, out: &mut Vec<Set>) {
         if !self.measure(&mut next, 4) {
             return;
-        }
-        if next.loose.is_some() {
-            return self.fit(&next, old, out);
         }
         let t = next.ticks();
         let slack = real(3.0) * PLANNING.margin;
@@ -832,22 +805,6 @@ impl<'a> Explorer<'a> {
         found
     }
 
-    // What is in the way of a jump to height `y`, but not of staying down. A
-    // wall that reaches the floor stops both, so it is not among them.
-    fn lintels(&self, set: &Set, y: Real, reach: Real) -> Vec<Patch> {
-        let (up, down) = (body(y, set.low), body(set.y, set.low));
-        let mut both = self.map(set, &[up, down], reach);
-        let (up, down) = (self.map(set, &[up], reach), self.map(set, &[down], reach));
-        for i in 0..both.solid.height() {
-            for j in 0..both.solid.width() {
-                let x = (both.xs[at(j)] + both.xs[at(j.plus(1))]) / 2.0;
-                let z = (both.zs[at(i)] + both.zs[at(i.plus(1))]) / 2.0;
-                both.solid[(i, j)] = up.at(x, z) && !down.at(x, z);
-            }
-        }
-        both.rectangles(true)
-    }
-
     /// Where ladders, water and the like take hold of a player at this height,
     /// within a rectangle.
     pub(crate) fn soaked(&self, y: Real, [a, b, c, d]: Patch) -> Vec<Patch> {
@@ -918,9 +875,7 @@ impl<'a> Explorer<'a> {
             for a in AXES {
                 let low = room[2 * a.number()] + HALF;
                 let high = room[2 * a.number() + 1] - HALF;
-                // Pressed flat against its side still counts as in it.
-                let hair: Real = if set.loose.is_some() { TOUCH } else { 0.0 };
-                possible &= set.high(a) > low - hair && set.low(a) < high + hair;
+                possible &= set.high(a) > low && set.low(a) < high;
                 if set.high(a) > high - slack {
                     limits.push(side(a, set.ticks(), 1.0, high));
                 }
@@ -984,12 +939,7 @@ impl<'a> Explorer<'a> {
             let wanted = |s: &Slab| match *slice {
                 Slice::Top(h, feel) => !s.murky && s.hi[1] == h && s.feel == feel,
                 Slice::Bottom(h) => !s.murky && s.lo[1] == h,
-                Slice::Body(low, high) => {
-                    s.lo[1] < high
-                        && s.hi[1] > low
-                        && !s.hollow
-                        && !(s.murky && (self.wade || (self.bare && s.feet && s.lo[1] > low)))
-                }
+                Slice::Body(low, high) => { s.lo[1] < high && s.hi[1] > low && !s.hollow }
             };
             let mut near = Vec::new();
             for y in whole::<i32>(low.floor()).minus(1)..=whole::<i32>(high.floor()) {
@@ -1000,11 +950,6 @@ impl<'a> Explorer<'a> {
                 }
             }
             near.retain(wanted);
-            for s in near.iter_mut().filter(|s| self.bare && s.feet) {
-                // Bodies are kept half their width away, so this leaves the cell.
-                (s.lo[0], s.hi[0]) = (s.lo[0] + HALF, s.hi[0] - HALF);
-                (s.lo[2], s.hi[2]) = (s.lo[2] + HALF, s.hi[2] - HALF);
-            }
             slabs.extend(near);
         }
         for s in &slabs {

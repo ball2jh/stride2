@@ -361,19 +361,16 @@ with a tolerance.
   2.7% to 3.2%, and leaving out the map 3.3%.
 - **The map is the better bound on long courses.** It says 88% of the record on maps
   where `flood` says 60%, with more steps. On short jumps `flood` settles 90 of
-  152 and the map 23, since only `flood` knows where the player starts.
+  152 and the map 23, since only `flood`, which `limit` has replaced since, knows where the player starts.
 
 ## A walk through the map's rooms
 
 The local branch `study/ways` has a search that moves whole shapes of players through
 the rooms of the map, with the map telling who may still be in time. It uses the map's
 own list of moves and a formula for each tick, where the set search works out both
-again with a solver. It is not in the planner yet.
+again with a solver. It is not in the planner. Its limits were wrong: it skipped paths
+that it could not judge, so nobody may read them as limits.
 
-- **It is much the better way to find a limit.** With 15 seconds on 63 courses it
-  showed for 31 that its moves allow nothing faster than the record. `flood` settled 22.
-  On sections of real maps the limit is 91% of the record on average, against 43%. It
-  still lacks one rule, players who sneak to stay on an edge, so this is a weaker claim.
 - **It is not yet a better planner.** Instead of the set search it did better at ten
   million steps on one half of a sample, 1.5% over the best known against 1.7%, and worse
   on the other, 3.7% against 3.2%, and on held-out courses, 2.9% against 2.0%. Long
@@ -396,6 +393,32 @@ again with a solver. It is not in the planner yet.
   Ruling out everything past that hid the best routes of two courses.
 - **Never give the solver the same limit twice.** It copes badly with two that say the
   same.
+
+## One list of moves for the map and the limits
+
+[ways](engine/src/ways.rt) lists every move for a tick, in the order of the game.
+[limit](engine/src/search/limit.rt) fills the rooms of the map with players by it.
+
+- **Fill the rooms, and ask the map who is late.** On 58 courses it took less than half
+  the time of the old fill without a map and was closer to the record on each kind: 99%
+  against 95% on jumps, 90% against 82% on routes, 79% against 65% on real maps. It
+  settled 26 against 21. Following single paths instead was worse where there is floor,
+  since a runner has too many.
+- **A path that nobody can judge is not a dead end.** The first version skipped them and
+  settled more courses, wrongly.
+- **Sneaking stops a player within 0.05 of a rim.** The game shortens the move in steps
+  of a twentieth. Without that, everybody could stop anywhere, and the limits
+  went slack.
+- **Whoever is held at an edge crouches on the next tick.** So the next push is weak. If
+  that is left out, players charge up speed at an edge and leave with it.
+- **A second try needs a gap.** After a blocked move the game tries again from step
+  height. Next to a tall wall that never helps, as its lower half is still in the way.
+  A list that allowed it gave free sprint jumps along every wall. A maze then went from
+  129 of its 167 ticks to 91.
+- **The map for the planner leaves out holding at edges.** With it the map is slack, and
+  routes got 0.6% longer.
+- **A room nobody reached says nothing.** The map counts whoever crouches without need as
+  standing. A look-up that did not know took their empty rooms for the goal.
 
 ## Proving the rules
 

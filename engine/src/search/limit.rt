@@ -1,0 +1,431 @@
+//! The soonest anyone could arrive.
+//!
+//! Let all players there could be spread through the rooms of the map, one tick at a
+//! time. Each cell of a room holds one shape around everyone who may ever be in it.
+//! A shape grows as more come in, and then sends everyone on again. Shapes hold
+//! players who cannot exist, but leave nobody out. So nobody is at the goal before a
+//! shape is.
+//!
+//! The map tells the least time that anyone still needs from there. Whoever cannot be
+//! in time any more is left behind. Finer cells wrap less that cannot happen, so the
+//! rough ones only go first because they are quick.
+use super::chart::spread;
+use super::ebb::{Ebb, Lack, Trips};
+use crate::course::Course;
+use crate::kind::Nature;
+use crate::movement::{Input, SPAWN};
+use crate::real::{real, whole, Functions, Real};
+use crate::rules::HALF;
+use crate::span::{Fan, Span, OVERLOOKED};
+use crate::table::{at, Checked, AXES};
+use crate::ways::{holds, keep, sides, ways, wider, Near, Rect, Stage};
+use std::collections::HashMap;
+use std::marker::Unconditional;
+
+/// How wide cells are. A runner drifts to the far side of its cell on every tick,
+/// while a flight is carried along by its shape. So finer cells help most on the
+/// ground.
+#[derive(Clone, Copy)]
+struct Size {
+    air: Real,
+    ground: Real,
+}
+
+// From rough to fine.
+const SIZES: [Size; 4] = [
+    Size {
+        air: 4.0,
+        ground: 1.0,
+    },
+    Size {
+        air: 1.0,
+        ground: 0.25,
+    },
+    Size {
+        air: 0.25,
+        ground: 0.125,
+    },
+    Size {
+        air: 0.125,
+        ground: 0.0625,
+    },
+];
+// Speeds are only told apart by direction.
+const PACE: Real = 8.0;
+const CREEP: Real = 1e-5;
+// Steps the map may take for each move in the budget. It is worth more than the rest.
+const MAP: u64 = 100;
+
+// A room, a column and row in it, and which way to go.
+type Spot = (u32, [i32; 4]);
+
+#[derive(Clone, Copy)]
+struct Cell {
+    room: u32,
+    span: Span,
+    waiting: bool,
+}
+
+#[derive(Clone, Copy)]
+struct Gain {
+    spot: Spot,
+    room: u32,
+    span: Span,
+    touches: bool,
+}
+
+/// What a search says about a course.
+#[derive(Clone, Copy)]
+pub struct Bound {
+    /// Nobody arrives sooner.
+    pub soonest: usize,
+    /// Someone might by then. Otherwise time ran out.
+    pub done: bool,
+    pub moves: usize,
+}
+
+impl Course {
+    /// Whether the list of moves is complete here. Ladders, fluids and honey have
+    /// rules that it does not know.
+    pub fn listed(&self) -> bool {
+        !self
+            .world
+            .kinds
+            .iter()
+            .any(|k| k.murky() || matches!(k.nature, Nature::Honey))
+    }
+
+    /// The soonest anyone could be at the goal, or one more than `last` if nobody
+    /// can by then. Stops after `budget` moves.
+    pub fn soonest(&self, last: usize, budget: usize, threads: usize) -> Bound {
+        let mut bound = Bound {
+            soonest: 1,
+            done: false,
+            moves: 0,
+        };
+        if !self.listed() {
+            return bound;
+        }
+        let trips = Trips {
+            from: SPAWN,
+            most: last,
+            track: Vec::new(),
+        };
+        let room = (budget as u64).saturating_mul(MAP);
+        let map = match Ebb::whole(self, &trips, last, room, threads) {
+            Ok(map) => map,
+            Err(lack) => {
+                if lack == Lack::Way {
+                    bound.soonest = last.plus(1);
+                    bound.done = true;
+                }
+                return bound;
+            }
+        };
+        let begin = map.player(SPAWN.motion).unwrap_or(1.0);
+        bound.soonest = whole::<usize>((begin - 1e-6).ceil())
+            .max(1)
+            .min(last.plus(1));
+        for size in SIZES {
+            let left = budget.saturating_sub(bound.moves);
+            let (soonest, done, moves) = self.fill(&map, last, size, left, threads);
+            bound.moves = bound.moves.plus(moves);
+            // Even one that ran out covers everyone up to where it stopped.
+            bound.soonest = bound.soonest.max(soonest);
+            bound.done = done;
+            if !done || bound.soonest >= last {
+                break;
+            }
+        }
+        bound
+    }
+
+    // Let all players there could be spread through the course. Each cell of a room
+    // holds one shape around everyone who may ever be there, and sends them on again
+    // whenever it grows. Only those go on who may still be in time, by the map.
+    fn fill(
+        &self,
+        map: &Ebb,
+        last: usize,
+        size: Size,
+        budget: usize,
+        threads: usize,
+    ) -> (usize, bool, usize) {
+        let fan = Fan::new();
+        let p = SPAWN.motion;
+        let begin = fan.point([p.x, p.z], [p.vx, p.vz]);
+        let mut index: HashMap<Spot, usize> = HashMap::new();
+        let mut cells: Vec<Cell> = Vec::new();
+        let mut layer: Vec<usize> = Vec::new();
+        for room in map.doors(self) {
+            if map.least(room, &begin).is_some() {
+                layer.push(cells.len());
+                cells.push(Cell {
+                    room,
+                    span: begin,
+                    waiting: true,
+                });
+            }
+        }
+        let (mut soonest, mut moves) = (last.plus(1), 0usize);
+        for t in 1..=last {
+            if layer.is_empty() {
+                break;
+            }
+            if moves >= budget {
+                return (soonest.min(t), false, moves);
+            }
+            for &n in &layer {
+                let cell = &mut cells[at(n)];
+                cell.waiting = false;
+                moves = moves.plus(map.room(cell.room).to.as_ref().map_or(0, |to| to.len()));
+            }
+            let found = spread(
+                layer.len(),
+                threads,
+                &|first, count| {
+                    let mut out: Vec<Gain> = Vec::new();
+                    let mut place: HashMap<Spot, usize> = HashMap::new();
+                    for &n in layer.iter().skip(first).take(count) {
+                        let mut add = |spot: Spot, room: u32, span: Span, touches: bool| {
+                            let known = index
+                                .get(&spot)
+                                .is_some_and(|&n| span.inside(&cells[at(n)].span, 0.0));
+                            if known && !touches {
+                                return;
+                            }
+                            match place.get(&spot) {
+                                Some(&i) => {
+                                    let gain = &mut out[at(i)];
+                                    gain.span.wrap(&span);
+                                    gain.touches |= touches;
+                                }
+                                None => {
+                                    place.insert(spot, out.len());
+                                    out.push(Gain {
+                                        spot,
+                                        room,
+                                        span,
+                                        touches,
+                                    });
+                                }
+                            }
+                        };
+                        self.send(map, &fan, &cells[at(n)], last.minus(t), size, &mut add);
+                    }
+                    out
+                },
+            );
+            layer.clear();
+            for gain in found {
+                if gain.touches {
+                    soonest = soonest.min(t);
+                }
+                let n = match index.get(&gain.spot) {
+                    Some(&n) => {
+                        let cell = &mut cells[at(n)];
+                        if gain.span.inside(&cell.span, 0.0) {
+                            continue;
+                        }
+                        // Room to grow, so that a shape does not creep.
+                        let mut span = gain.span;
+                        span.pad(CREEP);
+                        cell.span.wrap(&span);
+                        n
+                    }
+                    None => {
+                        index.insert(gain.spot, cells.len());
+                        cells.push(Cell {
+                            room: gain.room,
+                            span: gain.span,
+                            waiting: false,
+                        });
+                        cells.len().minus(1)
+                    }
+                };
+                if !cells[at(n)].waiting {
+                    cells[at(n)].waiting = true;
+                    layer.push(n);
+                }
+            }
+        }
+        (soonest, true, moves)
+    }
+
+    // Everywhere the players of a cell may be a tick later, if they can still be in
+    // time with `spare` ticks left.
+    fn send<F: FnMut(Spot, u32, Span, bool) + Drop + Unconditional>(
+        &self,
+        map: &Ebb,
+        fan: &Fan,
+        cell: &Cell,
+        spare: usize,
+        size: Size,
+        add: &mut F,
+    ) {
+        let (mut last, mut gone) = (u32::MAX, None);
+        for &(to, w) in map.room(cell.room).to.iter().flatten() {
+            if w != last {
+                last = w;
+                gone = map.way(w).go(fan, &cell.span);
+            }
+            let Some(mut all) = gone else {
+                continue;
+            };
+            let there = map.room(to);
+            if keep(&mut all, there.rect, OVERLOOKED)
+                && !(fan.trim(&mut all, true, true) && fan.settle(&mut all))
+            {
+                continue;
+            }
+            if map.least(to, &all).is_none_or(|left| left > spare) {
+                continue;
+            }
+            let goes = there.stage.grounded && there.stage.y == self.summit;
+            let by = if there.stage.grounded {
+                size.ground
+            } else {
+                size.air
+            };
+            let [x, z] = AXES;
+            let across = |low: Real, high: Real, by: Real| {
+                let first = whole::<i32>((low / by).floor());
+                (first, whole::<i32>((high / by).ceil()).minus(1).max(first))
+            };
+            let xs = across(all.low(x), all.high(x), by);
+            let zs = across(all.low(z), all.high(z), by);
+            // Four ways to be going.
+            let us = across(-all.pace(x, -1.0), all.pace(x, 1.0), PACE);
+            let vs = across(-all.pace(z, -1.0), all.pace(z, 1.0), PACE);
+            for i in xs.0..=xs.1 {
+                for j in zs.0..=zs.1 {
+                    for u in us.0..=us.1 {
+                        for v in vs.0..=vs.1 {
+                            let mut span = all;
+                            let square = [real(i), real(i) + 1.0, real(j), real(j) + 1.0].map(|v| v
+                                * by);
+                            let mut cut = (xs.0 < xs.1 || zs.0 < zs.1)
+                                && keep(&mut span, square, 0.0);
+                            for (axis, c, many) in [(x, u, us.0 < us.1), (z, v, vs.0 < vs.1)] {
+                                if many {
+                                    span.slower(axis, 1.0, (real(c) + 1.0) * PACE);
+                                    span.slower(axis, -1.0, -real(c) * PACE);
+                                    cut = true;
+                                }
+                            }
+                            if cut && !(fan.trim(&mut span, true, true) && fan.settle(&mut span)) {
+                                continue;
+                            }
+                            if cut && map.least(to, &span).is_none_or(|left| left > spare) {
+                                continue;
+                            }
+                            let touches = goes
+                                && self.pads.iter().any(|&pad| {
+                                    let mut there = span;
+                                    !keep(&mut there, wider(pad, HALF - 1e-7), 0.0)
+                                        || (fan.trim(&mut there, true, true)
+                                            && fan.settle(&mut there))
+                                });
+                            add((to, [i, j, u, v]), to, span, touches);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// Test the list of moves on a player, wrapped at every tick in a box reaching
+    /// `room` around its place and speed. The first tick for which no move leads where
+    /// it went. `without` leaves out some moves, which a good test has to notice: 1
+    /// for walls, 2 for edges, 4 for ducking, 8 for trying again from the floor.
+    pub fn slips(&self, route: &[Input], room: [Real; 2], without: u32) -> Option<usize> {
+        let fan = Fan::new();
+        let mut player = SPAWN;
+        // On a seam between floors there are several ways to feel.
+        let mut feels: Vec<(bool, u16)> = vec![(false, 0)];
+        for (t, &input) in route.iter().enumerate() {
+            let m = player.motion;
+            let mut span = fan.point([m.x, m.z], [m.vx, m.vz]);
+            for a in [real(-1.0), real(1.0)] {
+                for b in [real(-1.0), real(1.0)] {
+                    for c in [real(-1.0), real(1.0)] {
+                        for d in [real(-1.0), real(1.0)] {
+                            span.wrap(&fan.point(
+                                [m.x + a * room[0], m.z + b * room[0]],
+                                [m.vx + c * room[1], m.vz + d * room[1]],
+                            ));
+                        }
+                    }
+                }
+            }
+            player = self.world.tick(player, input)?;
+            let p = player.motion;
+            if p.y < self.world.lowest {
+                return None;
+            }
+            let here = fan.point([p.x, p.z], [p.vx, p.vz]);
+            let from = [m.x - room[0], m.x + room[0], m.z - room[0], m.z + room[0]];
+            let cap = m.vx.hypot(m.vz) + room[1] * 1.5 + 1e-6;
+            let mut next: Vec<(bool, u16)> = Vec::new();
+            for &(low, feel) in &feels {
+                let stage = Stage {
+                    y: m.y,
+                    vy: m.vy,
+                    grounded: m.grounded,
+                    feel,
+                    low,
+                    rough: false,
+                };
+                for way in ways(&self.world, stage, from, cap, true) {
+                    let s = way.to;
+                    let skipped = (without & 1 != 0 && !way.stops.is_empty())
+                        || (without & 2 != 0 && way.held.is_some())
+                        || (without & 4 != 0 && s.low)
+                        || (without & 8 != 0
+                            && m.grounded
+                            && s.y == m.y
+                            && way.after.is_some()
+                            && way.stops.is_empty());
+                    if skipped
+                        || next.contains(&(s.low, s.feel))
+                        || (s.y - p.y).abs() > 1e-9
+                        || (s.vy - p.vy).abs() > 1e-9
+                        || s.grounded != p.grounded
+                    {
+                        continue;
+                    }
+                    if way
+                        .go(&fan, &span)
+                        .is_some_and(|end| here.inside(&end, 2e-5))
+                    {
+                        next.push((s.low, s.feel));
+                    }
+                }
+            }
+            // The map also counts on a player fitting where it is.
+            let area = wider([p.x, p.x, p.z, p.z], 1.0);
+            let near = Near::new(&self.world, area, p.y, p.y + 1.8, 0.0);
+            next.retain(|&(low, _)| near
+                .open(p.y, low, false, area)
+                .iter()
+                .any(|r| holds(wider(*r, 1e-5), [p.x, p.x, p.z, p.z])));
+            if next.is_empty() {
+                return Some(t.plus(1));
+            }
+            // Whoever could stand may count as standing.
+            if next.iter().any(|n| n.0) {
+                for (_, feel) in next.clone() {
+                    let stands = near
+                        .open(p.y, false, false, area)
+                        .iter()
+                        .any(|r| holds(*r, [p.x, p.x, p.z, p.z]));
+                    if stands && !next.contains(&(false, feel)) {
+                        next.push((false, feel));
+                    }
+                }
+            }
+            feels = next;
+        }
+        None
+    }
+}

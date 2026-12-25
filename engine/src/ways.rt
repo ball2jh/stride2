@@ -1,0 +1,765 @@
+//! Every way a player can move in one tick, by the order that the game goes in.
+//!
+//! Up or down first, over the footprint before the move: rising, falling, landing on
+//! a top or hitting a bottom. Then along both axes, free or stopped at the face of a
+//! block. Whoever has a floor within reach tries again from the floor's height, past
+//! what was only in the way lower down or higher up. And sneaking holds a player back
+//! at an edge.
+//!
+//! A [`Way`] says who can go it, where they end up, and the push and drag. It may
+//! allow what cannot happen, but it leaves nothing out.
+use crate::kind::Feel;
+use crate::real::{real, whole, Functions, Real};
+use crate::rules::{
+    gravity, vertical_speed, AIR_DRAG, AIR_FALL, CROUCH, DIAGONAL, FLY_RUN, FORWARD, HALF, HEIGHT,
+    JUMP, SNEAK, STEP,
+};
+use crate::scene::Slab;
+use crate::table::{at, Axis, Checked};
+use crate::world::World;
+use std::marker::Unconditional;
+
+ghost { from Rattle.motion.specs.Rooms use Clear, Covered, Outside, Within };
+ghost { from Rattle.motion.specs.Walls use along };
+ghost { from RattleIeee.Compare use le };
+ghost { from RattleIeee.Float use Float };
+
+mod pass;
+
+pub(crate) use pass::{keep, sides};
+
+/// From x to x, then from z to z. Blocks are seen from above as places for the middle
+/// of a player, so they are wider by half a player all around.
+pub(crate) type Rect = [Real; 4];
+
+/// All about a player but its place and speed on the level.
+#[derive(Clone, Copy)]
+pub(crate) struct Stage {
+    pub y: Real,
+    pub vy: Real,
+    pub grounded: bool,
+    /// How the floor underfoot feels, 0 in the air.
+    pub feel: u16,
+    /// Crouched, after sneaking on the last tick.
+    pub low: bool,
+    /// The height and fall speed are not exact, as after climbing.
+    pub rough: bool,
+}
+
+/// What a tick does to the speed. Only its direction is open.
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) struct Effort {
+    pub push: Real,
+    pub drag: Real,
+}
+
+/// Held back at an edge somewhere on the way, which takes no speed.
+#[derive(Clone, Copy)]
+pub(crate) struct Held {
+    /// The axes along which the move got shorter.
+    pub axes: [bool; 2],
+    /// Those along which a wall took the speed all the same.
+    pub lost: [bool; 2],
+}
+
+impl Held {
+    pub(crate) fn loses(self) -> bool {
+        self.lost[0] || self.lost[1]
+    }
+}
+
+#[derive(Drop, Clone)]
+pub(crate) struct Way {
+    pub to: Stage,
+    pub effort: Effort,
+    /// Where to be before and after, if that matters.
+    pub before: Option<Rect>,
+    pub after: Option<Rect>,
+    /// Faces that stop the move: the axis, the way it went, and where it ends.
+    pub stops: Vec<(Axis, Real, Real)>,
+    pub held: Option<Held>,
+}
+
+// An overlap this small does not count, and rounding is well below it.
+const TOUCH: Real = 1e-7;
+const HAIR: Real = 1e-9;
+const TWENTIETH: Real = 0.050001;
+
+pub(crate) fn height(low: bool) -> Real {
+    if low { CROUCH } else { HEIGHT }
+}
+
+#[total]
+pub(crate) fn meet(a: Rect, b: Rect) -> Rect {
+    [
+        a[0].max(b[0]),
+        a[1].min(b[1]),
+        a[2].max(b[2]),
+        a[3].min(b[3]),
+    ]
+}
+
+/// Whether anything is left of a rectangle. A line is something.
+#[total]
+pub(crate) fn some(r: Rect) -> bool
+    ensures { result ≡ (le (along r 0) (along r 1) && le (along r 2) (along r 3)) }
+{
+    r[0] <= r[1] && r[2] <= r[3]
+}
+
+#[total]
+pub(crate) fn holds(a: Rect, b: Rect) -> bool
+    ensures {
+        result ≡ (le (along a 0) (along b 0) && le (along b 1) (along a 1)
+            && le (along a 2) (along b 2) && le (along b 3) (along a 3))
+    }
+{
+    a[0] <= b[0] && b[1] <= a[1] && a[2] <= b[2] && b[3] <= a[3]
+}
+
+/// This much wider on every side.
+#[total]
+pub(crate) fn wider(r: Rect, by: Real) -> Rect {
+    [r[0] - by, r[1] + by, r[2] - by, r[3] + by]
+}
+
+/// The largest rectangles in an area that stay out of all these, though they may touch.
+#[total]
+pub(crate) fn empty(blocks: &[Rect], area: Rect) -> Vec<Rect>
+    // Whoever is inside none of the blocks is in one of them.
+    ensures { (x z : Float) → Within area x z → Clear blocks.now x z → Covered result x z }
+{
+    let mut left = Vec::new();
+    left.push(area);
+    for &b in blocks {
+        let mut next: Vec<Rect> = Vec::new();
+        for &r in &left {
+            cut(r, b, &mut next);
+        }
+        left = largest(&next);
+    }
+    left
+}
+
+#[total]
+fn offer(out: &mut Vec<Rect>, r: Rect)
+    ensures { (x z : Float) → Within r x z ⊎ Covered out.old x z → Covered out.new x z }
+{
+    if some(r) {
+        out.push(r);
+    }
+}
+
+// What is left of a rectangle on each side of a block.
+#[total]
+fn cut(r: Rect, b: Rect, out: &mut Vec<Rect>)
+    ensures {
+        (x z : Float) → (Within r x z × Outside b x z) ⊎ Covered out.old x z → Covered out.new x z
+    }
+{
+    if b[0] >= r[1] || b[1] <= r[0] || b[2] >= r[3] || b[3] <= r[2] {
+        out.push(r);
+        return;
+    }
+    offer(out, [r[0], b[0], r[2], r[3]]);
+    offer(out, [b[1], r[1], r[2], r[3]]);
+    offer(out, [r[0], r[1], r[2], b[2]]);
+    offer(out, [r[0], r[1], b[3], r[3]]);
+}
+
+// Without those inside another.
+#[total]
+fn largest(all: &[Rect]) -> Vec<Rect>
+    ensures { (x z : Float) → Covered all.now x z → Covered result x z }
+{
+    let mut kept: Vec<Rect> = Vec::new();
+    for &r in all {
+        kept = with(&kept, r);
+    }
+    kept
+}
+
+#[total]
+fn with(kept: &[Rect], r: Rect) -> Vec<Rect>
+    ensures { (x z : Float) → Within r x z ⊎ Covered kept.now x z → Covered result x z }
+{
+    let mut out: Vec<Rect> = Vec::new();
+    let mut held = false;
+    for &k in kept {
+        if holds(k, r) {
+            held = true;
+            out.push(k);
+        } else if !holds(r, k) {
+            out.push(k);
+        }
+    }
+    if !held {
+        out.push(r);
+    }
+    out
+}
+
+// The same blocks as fewer rectangles, joined along whole sides.
+fn joined(mut all: Vec<Rect>) -> Vec<Rect> {
+    for across in [0usize, 2] {
+        let along = 2usize.minus(across);
+        all.sort_by(|a, b| a[at(across)]
+            .order(b[at(across)])
+            .then(a[at(across.plus(1))].order(b[at(across.plus(1))]))
+            .then(a[at(along)].order(b[at(along)])));
+        let mut some: Vec<Rect> = Vec::new();
+        for r in all {
+            match some.last_mut() {
+                Some(l)
+                    if l[at(across)] == r[at(across)]
+                        && l[at(across.plus(1))] == r[at(across.plus(1))]
+                        && r[at(along)] <= l[at(along.plus(1))] => {
+                    l[at(along.plus(1))] = l[at(along.plus(1))].max(r[at(along.plus(1))]);
+                }
+                _ => some.push(r),
+            }
+        }
+        all = some;
+    }
+    all
+}
+
+/// The blocks around some rectangle, and how floors feel.
+#[derive(Drop)]
+pub(crate) struct Near<'a> {
+    world: &'a World,
+    slabs: Vec<Slab>,
+}
+
+impl<'a> Near<'a> {
+    /// All blocks that matter to a move from this rectangle between two heights.
+    pub(crate) fn new(world: &'a World, r: Rect, low: Real, high: Real, reach: Real) -> Self {
+        let far = HALF + reach;
+        // A block may stick half a block out of its cell.
+        let from = |v: Real| whole::<i32>((v - far).floor()).minus(1);
+        let to = |v: Real| whole::<i32>((v + far).floor()).plus(1);
+        let mut slabs = Vec::new();
+        for y in whole::<i32>(low.floor()).minus(1)..=whole::<i32>(high.floor()).plus(1) {
+            for z in from(r[2])..=to(r[3]) {
+                for x in from(r[0])..=to(r[1]) {
+                    world.slabs((x, y, z), &mut slabs);
+                }
+            }
+        }
+        Self { world, slabs }
+    }
+
+    fn feel(&self, number: u16) -> Feel {
+        self.world
+            .feels
+            .get(number as usize)
+            .copied()
+            .unwrap_or(Feel::STONE)
+    }
+
+    // Those that meet this test, from above.
+    fn seen<F: Fn(&Slab) -> bool + Drop + Unconditional>(&self, wanted: F) -> Vec<Rect> {
+        let mut found = Vec::new();
+        for s in &self.slabs {
+            if wanted(s) {
+                found.push(wider([s.lo[0], s.hi[0], s.lo[2], s.hi[2]], HALF));
+            }
+        }
+        joined(found)
+    }
+
+    // What a body with its feet at `y` would hit.
+    fn walls(&self, y: Real, low: bool) -> Vec<Rect> {
+        let (feet, head) = (y + 1e-6, y + height(low) - 1e-6);
+        self.seen(|s| !s.murky && !s.hollow && s.lo[1] < head && s.hi[1] > feet)
+    }
+
+    /// Where a body fits at this height, as the largest rectangles within an area.
+    /// Water, webs and ladders count as full unless one may wade.
+    pub(crate) fn open(&self, y: Real, low: bool, wade: bool, area: Rect) -> Vec<Rect> {
+        let mut full = self.walls(y, low);
+        let (feet, head) = (y + 1e-6, y + height(low) - 1e-6);
+        if !wade {
+            for s in &self.slabs {
+                if !s.murky || s.lo[1] >= head || s.hi[1] <= feet {
+                    continue;
+                }
+                let r = [s.lo[0], s.hi[0], s.lo[2], s.hi[2]];
+                if !s.feet {
+                    full.push(wider(r, HALF));
+                } else if s.lo[1] <= feet {
+                    // Only the middle of the feet counts.
+                    full.push(r);
+                }
+            }
+        }
+        empty(&full, area)
+    }
+
+    // Tops from `high` down to `low`, or bottoms from `low` up to `high`.
+    fn faces(&self, low: Real, high: Real, tops: bool) -> Vec<Real> {
+        let mut found: Vec<Real> = Vec::new();
+        for s in &self.slabs {
+            let face = if tops { s.hi[1] } else { s.lo[1] };
+            if !s.murky && face >= low && face <= high && !found.contains(&face) {
+                found.push(face);
+            }
+        }
+        found.sort_by(|a, b| if tops { b.order(*a) } else { a.order(*b) });
+        found
+    }
+}
+
+impl<'a> Near<'a> {
+    // Whether crouching could matter in the next tick or two: something hangs where a
+    // standing player hits it and a crouched one does not, or a floor bounces.
+    fn minds(&self, stage: Stage) -> bool {
+        let sinks = (-stage.vy).max(0.0) * 2.0 + 0.3;
+        let leap = JUMP.max(stage.vy);
+        let (low, high) = (
+            stage.y - sinks + CROUCH,
+            stage.y + HEIGHT + leap + gravity(leap).max(0.0) + STEP,
+        );
+        self.slabs
+            .iter()
+            .any(|s| !s.murky && s.lo[1] < high && s.hi[1] > low)
+            || self
+                .world
+                .feels
+                .iter()
+                .any(|f| f.trudge != 1.0 || f.bounce > 0.0)
+    }
+}
+
+// How a tick on the level begins, whatever happens to the height.
+#[derive(Clone, Copy)]
+struct Setting {
+    from: Rect,
+    // The furthest anyone gets along an axis.
+    far: Real,
+    push: Real,
+    drag: Real,
+    // As tall as the player is during the move.
+    low: bool,
+    jump: bool,
+    sneak: bool,
+}
+
+// Where a player is after going up or down.
+#[derive(Clone, Copy)]
+struct Level {
+    y: Real,
+    // Vertical speed kept, before gravity.
+    vy: Real,
+    grounded: bool,
+    feel: u16,
+    before: Option<Rect>,
+}
+
+/// Every way on from a rectangle for players no faster than `cap`. Without `rims`
+/// it leaves out that sneaking holds a player at the edge of a floor.
+pub(crate) fn ways(world: &World, stage: Stage, from: Rect, cap: Real, rims: bool) -> Vec<Way> {
+    let near = Near::new(
+        world,
+        from,
+        stage.y + stage.vy.min(-0.1),
+        stage.y + HEIGHT + JUMP.max(stage.vy) + STEP,
+        cap + 0.33,
+    );
+    let crouch = near.minds(stage);
+    let mut all = Vec::new();
+    for (jump, sneak) in [(true, false), (false, false), (true, true), (false, true)] {
+        // Otherwise sneaking only matters at an edge.
+        let rim = sneak && !crouch;
+        if (jump && !stage.grounded) || (rim && (!rims || jump || stage.vy > 0.0)) {
+            continue;
+        }
+        let under = near.feel(stage.feel);
+        let run = if stage.grounded { under.run } else { FLY_RUN };
+        let set = Setting {
+            from,
+            far: 0.0,
+            push: strength(run, jump, stage.low),
+            drag: if stage.grounded { under.drag } else { AIR_DRAG },
+            low: stage.low || sneak,
+            jump,
+            sneak,
+        };
+        let set = Setting {
+            far: cap + set.push,
+            ..set
+        };
+        let vy = if jump && under.jump != Feel::STONE.jump {
+            vertical_speed(stage.vy, false).max(under.jump)
+        } else {
+            vertical_speed(stage.vy, jump)
+        };
+        let mut mine = Vec::new();
+        for level in levels(&near, stage, &set, vy) {
+            // Below the lowest top there is nothing left to land on.
+            if vy >= 0.0 || level.y > world.lowest || level.grounded {
+                slide(&near, &set, level, &mut mine);
+            }
+            if stage.grounded || (level.grounded && vy < 0.0) {
+                again(&near, &set, stage, level, &mut mine);
+            }
+        }
+        if rims && sneak && !jump && stage.vy <= 0.0 {
+            edges(&near, &set, stage, &mut mine);
+        }
+        if rim {
+            mine.retain(|w| w.held.is_some());
+        }
+        hover(&near, &mut mine);
+        all.append(&mut mine);
+    }
+    all
+}
+
+// The strongest push. Two keys at once reach the full speed, or more while crouched,
+// and a sprint jump is strongest straight ahead.
+fn strength(run: Real, jump: bool, slow: bool) -> Real {
+    let hair: Real = 1e-6;
+    if slow {
+        let each = SNEAK * run;
+        let ahead = if jump { real(0.2) + each } else { each };
+        ahead.hypot(each) + hair
+    } else if jump {
+        real(0.2) + FORWARD * run + hair
+    } else {
+        DIAGONAL * real(2.0).sqrt() * run + hair
+    }
+}
+
+// Up or down. Blocks are met one height after the other. Whoever is over one of them
+// goes no further, and the rest are in some empty rectangle.
+fn levels(near: &Near, stage: Stage, set: &Setting, vy: Real) -> Vec<Level> {
+    let tall = height(set.low);
+    let y = stage.y + vy;
+    let down = vy < 0.0;
+    let faces = if down {
+        near.faces(y + 1e-12, stage.y + HAIR, true)
+    } else if vy > 0.0 {
+        near.faces(stage.y + tall - 1e-6, y + tall - HAIR, false)
+    } else {
+        Vec::new()
+    };
+    let mut all = Vec::new();
+    let mut left = vec![set.from];
+    for face in faces {
+        let to = if down { face } else { face - tall };
+        let mut met: Vec<Rect> = Vec::new();
+        for feel in if down { near.world.feelings() } else { 0..1 } {
+            let blocks = near.seen(|s| !s.murky
+                && if down {
+                    s.hi[1] == face && s.feel == feel
+                } else {
+                    s.lo[1] == face
+                });
+            for b in blocks {
+                let bounce = near.feel(feel).bounce;
+                let share = (to - stage.y) / vy;
+                let up: Real = if down && vy < -0.08 && bounce > 0.0 && !set.sneak {
+                    (share * 0.08 - vy) * (share * (AIR_FALL - 1.0) + 1.0) * bounce
+                } else {
+                    0.0
+                };
+                // Touching is not standing.
+                let over = wider(b, -TOUCH);
+                for &r in &left {
+                    let before = meet(over, r);
+                    if some(before) {
+                        all.push(Level {
+                            y: to,
+                            vy: up,
+                            grounded: down,
+                            feel,
+                            before: (!holds(before, set.from)).then_some(before),
+                        });
+                    }
+                }
+                met.push(b);
+            }
+        }
+        left = left.into_iter().flat_map(|r| empty(&met, r)).collect();
+    }
+    for r in left {
+        all.push(Level {
+            y,
+            vy,
+            grounded: false,
+            feel: 0,
+            before: (!holds(r, set.from)).then_some(r),
+        });
+    }
+    all
+}
+
+impl Level {
+    fn way(&self, near: &Near, set: &Setting) -> Way {
+        let feel = near.feel(self.feel);
+        let bounced = self.vy > 0.0 && self.grounded;
+        let mut drag = set.drag;
+        if self.grounded {
+            drag = drag * feel.toll;
+            // Sneaking feet do not stick to slime.
+            if !bounced && !set.sneak {
+                drag = drag * feel.trudge;
+            }
+        }
+        Way {
+            to: Stage {
+                y: self.y,
+                vy: gravity(self.vy),
+                grounded: self.grounded,
+                feel: self.feel,
+                low: set.sneak,
+                rough: false,
+            },
+            effort: Effort {
+                push: set.push,
+                drag,
+            },
+            before: self.before,
+            after: None,
+            stops: Vec::new(),
+            held: None,
+        }
+    }
+}
+
+// Along both axes: free, or stopped at one face or two.
+fn slide(near: &Near, set: &Setting, level: Level, all: &mut Vec<Way>) {
+    let way = level.way(near, set);
+    let mut faces: Vec<((Axis, Real, Real), Rect)> = Vec::new();
+    for b in near.walls(level.y, set.low) {
+        for (axis, sign, edge) in [
+            (Axis::X, real(1.0), b[0]),
+            (Axis::X, real(-1.0), b[1]),
+            (Axis::Z, real(1.0), b[2]),
+            (Axis::Z, real(-1.0), b[3]),
+        ] {
+            let k = axis.number().times(2);
+            // They were not past it, and could be.
+            let (near_by, away) = if sign > 0.0 {
+                (
+                    set.from[at(k)] <= edge + HAIR,
+                    set.from[at(k.plus(1))] + set.far >= edge - HAIR,
+                )
+            } else {
+                (
+                    set.from[at(k.plus(1))] >= edge - HAIR,
+                    set.from[at(k)] - set.far <= edge + HAIR,
+                )
+            };
+            if !near_by || !away {
+                continue;
+            }
+            // Going along the other axis may slide off the block within the move.
+            let mut after = wider(b, set.far);
+            (after[at(k)], after[at(k.plus(1))]) = (edge, edge);
+            if some(meet(after, wider(set.from, set.far))) {
+                faces.push(((axis, sign, edge), after));
+            }
+        }
+    }
+    for (i, &(stop, after)) in faces.iter().enumerate() {
+        let mut held = way.clone();
+        held.stops.push(stop);
+        held.after = Some(after);
+        all.push(held.clone());
+        for &(other, there) in faces.iter().skip(i.plus(1)) {
+            if other.0 != stop.0 && some(meet(after, there)) {
+                let mut both = held.clone();
+                both.stops.push(other);
+                both.after = None;
+                all.push(both);
+            }
+        }
+    }
+    all.push(way);
+}
+
+// Try again from the floor's height. That gets further only past a block that was in
+// the way at first and is not any more. The game goes along one axis and then the
+// other, so this block is met by going along either axis next to it, or last.
+fn again(near: &Near, set: &Setting, stage: Stage, first: Level, all: &mut Vec<Way>) {
+    let landed = first.grounded && first.vy <= 0.0 && first.y <= stage.y;
+    let base = if landed { first.y } else { stage.y };
+    let (feet, head) = (first.y + 1e-6, first.y + height(set.low) - 1e-6);
+    let mut heights = near.faces(base, base + STEP, true);
+    for y in near.faces(base, base + STEP, false) {
+        if !heights.contains(&y) {
+            heights.push(y);
+        }
+    }
+    for y in heights {
+        if y == first.y {
+            continue;
+        }
+        let (foot, crown) = (y + 1e-6, y + height(set.low) - 1e-6);
+        let walls = near.walls(y, set.low);
+        // Any floor there tells how it feels.
+        for feel in if set.jump {
+            0..1
+        } else {
+            near.world.feelings()
+        } {
+            let blocks = near.seen(|s| !s.murky
+                && !s.hollow
+                && s.lo[1] < head
+                && s.hi[1] > feet
+                && !(s.lo[1] < crown && s.hi[1] > foot)
+                && (set.jump || s.hi[1] != y || s.feel == feel));
+            for b in blocks {
+                let level = Level {
+                    y,
+                    vy: 0.0,
+                    grounded: !set.jump,
+                    feel: if set.jump { 0 } else { feel },
+                    before: first.before,
+                };
+                // The way past leads through a part of it where nothing else is, say no
+                // wall below.
+                let far = wider(set.from, set.far);
+                for part in empty(&walls, meet(b, far)) {
+                    if !some(wider(part, -HAIR)) {
+                        continue;
+                    }
+                    // They end up in there, unless one move may get all the way through.
+                    let mut end = part;
+                    for k in [0usize, 2] {
+                        if b[at(k.plus(1))] - b[at(k)] <= set.far {
+                            end[at(k)] = far[at(k)];
+                            end[at(k.plus(1))] = far[at(k.plus(1))];
+                        }
+                    }
+                    for (before, after) in [
+                        (far, end),
+                        (
+                            [far[0], far[1], part[2], part[3]],
+                            [end[0], end[1], far[2], far[3]],
+                        ),
+                        (
+                            [part[0], part[1], far[2], far[3]],
+                            [far[0], far[1], end[2], end[3]],
+                        ),
+                    ] {
+                        let start = meet(before, first.before.unwrap_or(set.from));
+                        if !some(start) {
+                            continue;
+                        }
+                        let mut some_ways = Vec::new();
+                        let level = Level {
+                            before: (!holds(start, set.from)).then_some(start),
+                            ..level
+                        };
+                        slide(near, set, level, &mut some_ways);
+                        for mut way in some_ways {
+                            let end = way.after.map_or(after, |a| meet(a, after));
+                            if some(end) {
+                                way.after = Some(end);
+                                all.push(way);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Sneaking shortens a move that would leave the floor, a little at a time on each
+// axis, and keeps the speed. All else goes as it would for a shorter move.
+fn edges(near: &Near, set: &Setting, stage: Stage, all: &mut Vec<Way>) {
+    // Whoever stays over one floor is not held back. In the air it takes floor within a
+    // step below.
+    let floor = near.seen(|s| !s.murky
+        && s.hi[1] <= stage.y + HAIR
+        && s.hi[1] >= stage.y - STEP - 1e-6);
+    let whole = wider(set.from, set.far);
+    if floor.iter().any(|b| holds(*b, whole))
+        || !(stage.grounded || floor.iter().any(|b| some(meet(*b, set.from))))
+    {
+        return;
+    }
+    // Where a held move can end: the game shortens it by a twentieth of a block at a
+    // time until there is floor, so that is no further from a rim. Or it does not
+    // move someone who is over no floor already.
+    let mut rims: Vec<([bool; 2], Rect, Option<Rect>)> = Vec::new();
+    for b in &floor {
+        for (k, a, inner) in [
+            (0usize, Axis::X, [b[0], b[0] + TWENTIETH]),
+            (1, Axis::X, [b[1] - TWENTIETH, b[1]]),
+            (2, Axis::Z, [b[2], b[2] + TWENTIETH]),
+            (3, Axis::Z, [b[3] - TWENTIETH, b[3]]),
+        ] {
+            let first = k - k % 2;
+            let mut strip = wider(*b, set.far);
+            (strip[at(first)], strip[at(first.plus(1))]) = (inner[0] - 1e-6, inner[1] + 1e-6);
+            if some(meet(strip, whole)) {
+                rims.push(([a == Axis::X, a == Axis::Z], strip, None));
+                rims.push(([true, true], strip, None));
+            }
+        }
+    }
+    for r in empty(&floor, set.from) {
+        rims.push(([true, true], whole, (!holds(r, set.from)).then_some(r)));
+    }
+    let mut held = Vec::new();
+    for way in all.iter().filter(|w| w.stops.is_empty()) {
+        let wall = near
+            .walls(way.to.y, set.low)
+            .iter()
+            .any(|b| some(meet(*b, whole)));
+        for &(axes, strip, off) in &rims {
+            let after = way.after.map_or(strip, |r| meet(r, strip));
+            let before = match (way.before, off) {
+                (Some(a), Some(b)) => Some(meet(a, b)),
+                (a, b) => a.or(b),
+            };
+            if !some(after) || before.is_some_and(|r| !some(meet(r, set.from))) {
+                continue;
+            }
+            for lost in [[false, false], [true, false], [false, true], [true, true]] {
+                if lost == [false, false] || wall {
+                    let mut way = way.clone();
+                    way.held = Some(Held { axes, lost });
+                    way.after = Some(after);
+                    way.before = before;
+                    held.push(way);
+                }
+            }
+        }
+    }
+    all.append(&mut held);
+}
+
+// Some floors slow a player even from just above. The middle of the feet decides, and
+// the game looks half a block down.
+fn hover(near: &Near, all: &mut Vec<Way>) {
+    if near.world.feels.iter().all(|f| f.toll == 1.0) {
+        return;
+    }
+    let mut slowed = Vec::new();
+    for way in all.iter().filter(|w| !w.to.grounded) {
+        let (feet, below) = (way.to.y.floor(), (way.to.y - 0.500001).floor());
+        for s in &near.slabs {
+            let toll = near.feel(s.feel).toll;
+            let row = s.lo[1].floor();
+            if s.murky || toll == 1.0 || (row != feet && row != below) {
+                continue;
+            }
+            let (x, z) = (s.lo[0].floor(), s.lo[2].floor());
+            let cell = [x, x + 1.0, z, z + 1.0];
+            let after = way.after.map_or(cell, |r| meet(r, cell));
+            if some(after) {
+                let mut way = way.clone();
+                way.after = Some(after);
+                way.effort.drag = way.effort.drag * toll;
+                slowed.push(way);
+            }
+        }
+    }
+    all.append(&mut slowed);
+}

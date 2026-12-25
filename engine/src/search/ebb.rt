@@ -2,7 +2,7 @@
 //!
 //! [`Chart`] lists every way to move for a tick. First a rough pass runs through
 //! it from the player on, to see how soon each room can be reached. Then start
-//! with a [`Span`] of everyone at the goal and undo the recipes, one tick at a
+//! with a [`Span`] of everyone at the goal and undo the ways, one tick at a
 //! time. After `t` rounds each room holds a shape around everyone there who
 //! could arrive within `t` ticks. Outside it nobody can, so the time left is
 //! never too high.
@@ -12,26 +12,27 @@
 //! that is fast enough cost any work.
 //!
 //! With the arithmetic exact, `specs/Shapes.antt` states and `proofs/Shapes.antt`
-//! proves that this misses nobody, as long as the recipes are complete. Two kinds
-//! of recipe are not: ladders, water and the like are only [learnt](super::soak)
+//! proves that this misses nobody, as long as the list of ways is complete. Two kinds
+//! of way are not: ladders, water and the like are only [learnt](super::soak)
 //! roughly, and sneaking to stop at an edge is left out.
-use super::chart::{spot, spots, spread, Chart, Rect, Spot};
-use super::flood::{Key, Stage};
+use super::chart::{spot, spots, spread, Chart, Room, Spot};
+use super::chart::Key;
+use crate::ways::{Rect, Stage, Way};
 use super::soak::SOAK;
-use super::way::Way;
+use super::way::Way as Pace;
 use super::MAX_ROUTE;
 use crate::course::Course;
 use crate::movement::{Input, Player, State, SPAWN};
 use crate::real::{real, whole, Functions, Real};
 use crate::rules::{gravity, HALF};
-use crate::sets::{Explorer, Recipe, Set};
+use crate::sets::{Explorer, Set};
 use crate::span::{Fan, Span, OVERLOOKED};
 use crate::table::{at, Checked, AXES};
 use crate::world::Block;
 use std::collections::HashSet;
 use std::marker::Unconditional;
 
-// Steps that undoing one recipe and finding one are worth.
+// Steps that undoing one way and finding one are worth.
 const UNDO: u64 = 7;
 const FIND: u64 = 15;
 const NONE: u32 = u32::MAX;
@@ -97,6 +98,15 @@ pub(crate) struct Trips {
 const ASIDE: Real = 8.0;
 const CHEAP: u64 = 6;
 
+/// Why there is no map.
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum Lack {
+    /// Nobody can arrive in time.
+    Way,
+    /// It takes too many steps.
+    Room,
+}
+
 impl Ebb {
     /// Cover the trips that are worth looking at. None if that takes more than
     /// `room` steps or no way leads to the goal.
@@ -107,7 +117,14 @@ impl Ebb {
         threads: usize,
         steps: &mut u64,
     ) -> Option<Self> {
-        Self::on(Chart::new(course), course, trips, room, threads, steps)
+        Self::on(
+            Chart::new(course, false),
+            course,
+            trips,
+            room,
+            threads,
+            steps,
+        )
     }
 
     /// The same after some blocks came or went, keeping whatever is still true.
@@ -122,7 +139,7 @@ impl Ebb {
     ) -> Option<Self> {
         let mut chart = self.chart.clone();
         if course.world.feels.len() != usize::from(self.feels) {
-            chart = Chart::new(course);
+            chart = Chart::new(course, false);
         }
         // Water that moves is found again at other times.
         let mut changed = changed.to_vec();
@@ -151,7 +168,7 @@ impl Ebb {
             } else {
                 Some(around(&trips.track, aside))
             };
-            let ebb = Self::with(chart, course, trips, near, last, stop, threads, steps)?;
+            let ebb = Self::with(chart, course, trips, near, last, stop, threads, steps).ok()?;
             let left = ebb
                 .player(trips.from.motion)
                 .unwrap_or(real(ebb.last.plus(1)));
@@ -183,7 +200,7 @@ impl Ebb {
         stop: u64,
         threads: usize,
         steps: &mut u64,
-    ) -> Option<Self> {
+    ) -> Result<Self, Lack> {
         let mut ebb = Self {
             chart,
             nodes: Vec::new(),
@@ -196,11 +213,12 @@ impl Ebb {
             cut: false,
             links: 0,
         };
-        ebb.flow(course, trips.from, last.is_none(), stop, threads, steps)?;
+        ebb.flow(course, trips.from, last.is_none(), stop, threads, steps)
+            .ok_or(Lack::Room)?;
         ebb.join();
         let mut grew = ebb.arrive(course);
         if grew.is_empty() {
-            return None;
+            return Err(Lack::Way);
         }
         let begun = *steps;
         while !grew.is_empty() && ebb.ticks < ebb.last {
@@ -211,10 +229,10 @@ impl Ebb {
             let waves = real((*steps).saturating_sub(begun)) / real(ebb.ticks);
             let hopeless = real(begun) + waves * real(ebb.last) > real(stop) * 2.5;
             if *steps > stop || (ebb.ticks > 10 && ebb.ticks > ebb.last / 4 && hopeless) {
-                return None;
+                return Err(Lack::Room);
             }
         }
-        Some(ebb)
+        Ok(ebb)
     }
 
     // How soon a player could be in each room, and how fast. Only looks at where
@@ -228,7 +246,7 @@ impl Ebb {
         threads: usize,
         steps: &mut u64,
     ) -> Option<()> {
-        let way = Way::new(course, from.motion.y);
+        let way = Pace::new(course, from.motion.y);
         let p = from.motion;
         let start = Stage::of(&Explorer::new(&course.world, from, 4).start());
         // Or a ladder or water holds the player already.
@@ -295,11 +313,11 @@ impl Ebb {
                         let area = [r[0] - SLACK, r[1] + SLACK, r[2] - SLACK, r[3] + SLACK];
                         let mut last = NONE;
                         let mut went = None;
-                        for &(to, recipe) in self.chart.rooms[at(n as usize)].to.iter().flatten() {
-                            if recipe != last {
-                                last = recipe;
-                                let recipe = &self.chart.recipes[at(recipe as usize)];
-                                went = recipe.carry(area, node.speed + SLACK);
+                        for &(to, way) in self.chart.rooms[at(n as usize)].to.iter().flatten() {
+                            if way != last {
+                                last = way;
+                                let way = &self.chart.ways[at(way as usize)];
+                                went = way.carry(area, node.speed + SLACK);
                             }
                             let Some((area, speed)) = went else {
                                 continue;
@@ -418,7 +436,7 @@ impl Ebb {
     }
 
     // One more tick. Takes the nodes that grew last and returns those that grow
-    // now, with the number of recipes undone.
+    // now, with the number of ways undone.
     fn undo(&mut self, grew: Vec<u32>, threads: usize) -> (Vec<u32>, u64) {
         self.ticks = self.ticks.plus(1);
         // Those who grew, by node. A wall takes no speed from whoever it barely
@@ -473,24 +491,24 @@ impl Ebb {
         let room = &self.chart.rooms[at(n)];
         let mut all = node.grown.last().map(|(_, span)| *span);
         let (mut more, mut undone) = (false, 0);
-        for &(to, recipe) in room.to.iter().flatten() {
+        for &(to, way) in room.to.iter().flatten() {
             let Some(there) = shapes.get(fresh[at(to as usize)] as usize) else {
                 continue;
             };
-            let recipe = &self.chart.recipes[at(recipe as usize)];
-            if !recipe.may(there, room.rect, cap) {
+            let way = &self.chart.ways[at(way as usize)];
+            if !way.may(there, room.rect, cap) {
                 continue;
             }
             // Stopped in a corner, a player has one place and no speed. Once that
             // was good enough it adds nobody more.
-            if recipe.stops.len() == 2 {
+            if way.stops.len() == 2 {
                 let before = self.nodes[at(to as usize)].grown.iter().rev().nth(1);
-                if before.is_some_and(|(_, old)| recipe.done(&self.fan, old)) {
+                if before.is_some_and(|(_, old)| way.done(&self.fan, old)) {
                     continue;
                 }
             }
             undone = undone.plus(1);
-            let Some(mut here) = recipe.undo(&self.fan, there, room.rect, cap, all.as_ref()) else {
+            let Some(mut here) = way.undo(&self.fan, there, room.rect, cap, all.as_ref()) else {
                 continue;
             };
             match &mut all {
@@ -504,6 +522,65 @@ impl Ebb {
             more = true;
         }
         (all.filter(|_| more), undone)
+    }
+
+    /// Everything there is, for trips of up to `last` ticks, in up to `room` steps.
+    pub(super) fn whole(
+        course: &Course,
+        trips: &Trips,
+        last: usize,
+        room: u64,
+        threads: usize,
+    ) -> Result<Self, Lack> {
+        let mut steps = 0;
+        Self::with(
+            Chart::new(course, true),
+            course,
+            trips,
+            None,
+            Some(last),
+            room,
+            threads,
+            &mut steps,
+        )
+    }
+
+    /// Rooms the starting player may be in.
+    pub(super) fn doors(&self, course: &Course) -> Vec<u32> {
+        let p = SPAWN.motion;
+        let start = Stage::of(&Explorer::new(&course.world, SPAWN, 4).start());
+        let mut all = Vec::new();
+        for spot in spots([p.x, p.x, p.z, p.z]) {
+            for &n in self
+                .chart
+                .index
+                .get(&(start.key(), spot))
+                .into_iter()
+                .flatten()
+            {
+                let r = self.chart.rooms[at(n as usize)].rect;
+                if (p.x - r[1]).max(r[0] - p.x).max(p.z - r[3]).max(r[2] - p.z) < 1e-6 {
+                    all.push(n);
+                }
+            }
+        }
+        all
+    }
+
+    pub(super) fn room(&self, n: u32) -> &Room {
+        &self.chart.rooms[at(n as usize)]
+    }
+
+    pub(super) fn way(&self, n: u32) -> &Way {
+        &self.chart.ways[at(n as usize)]
+    }
+
+    /// The least time left for anyone of this shape in a room. None if that is longer
+    /// than the map covers.
+    pub(super) fn least(&self, n: u32, span: &Span) -> Option<usize> {
+        let grown = &self.nodes.get(n as usize)?.grown;
+        let k = grown.partition_point(|(_, there)| span.apart(there));
+        grown.get(k).map(|(t, _)| *t)
     }
 
     /// The least time left for a player in this state, with a guess at the part
@@ -542,19 +619,28 @@ impl Ebb {
     /// The least time left for anyone in a set. None if the map does not know
     /// such a height and fall speed.
     pub(crate) fn soonest(&self, set: &Set) -> Option<Real> {
-        let key = Stage::of(set).key();
-        if !self.chart.stages.contains(&key) {
-            return None;
-        }
+        let stage = Stage::of(set);
+        // Whoever crouches where they could stand counts as standing.
+        let upright = Stage {
+            low: false,
+            ..stage
+        };
+        let mut keys = vec![stage.key(), upright.key()];
+        keys.dedup();
+        keys.retain(|key| self.chart.stages.contains(key));
         let [x, z] = AXES;
         let hull = self.fan.hull(&set.far);
         let r = [set.low(x), set.high(x), set.low(z), set.high(z)];
-        Some(self.left(
-            key,
-            r,
-            |span| !hull.apart(span),
-            |_, last| hull.gap(last) / 0.3,
-        ))
+        keys.into_iter()
+            .map(|key| {
+                self.left(
+                    key,
+                    r,
+                    |span| !hull.apart(span),
+                    |_, last| hull.gap(last) / 0.3,
+                )
+            })
+            .reduce(|a, b| a.min(b))
     }
 
     // The soonest shape that fits, over the stretches this rectangle meets. A
@@ -567,7 +653,12 @@ impl Ebb {
         for spot in spots(r) {
             for &n in self.chart.index.get(&(key, spot)).into_iter().flatten() {
                 let node = &self.nodes[at(n as usize)];
-                let rect = self.chart.rooms[at(n as usize)].rect;
+                let room = &self.chart.rooms[at(n as usize)];
+                // The map has them standing.
+                if room.stage.low && room.tall && node.soon == usize::MAX {
+                    continue;
+                }
+                let rect = room.rect;
                 const HAIR: Real = 1e-6;
                 if r[1] < rect[0] - HAIR
                     || r[0] > rect[1] + HAIR
@@ -659,7 +750,7 @@ impl Course {
             track: Vec::new(),
         };
         let ebb = Ebb::with(
-            Chart::new(self),
+            Chart::new(self, false),
             self,
             &trips,
             None,
@@ -667,7 +758,8 @@ impl Course {
             u64::MAX / 2,
             threads,
             &mut steps,
-        )?;
+        )
+        .ok()?;
         let mut player = SPAWN;
         let mut left = Vec::new();
         for &input in route {

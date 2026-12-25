@@ -8,37 +8,34 @@ assume the player starts at rest on the origin block.
 
 ```sh
 ./stride bound jumps/neo/single-forced-left   # one course
-./stride bound jumps routes --moves 600000    # a table
-./stride bound maps --players 200             # test the method itself
+./stride bound jumps routes --moves 3000000   # a table
+./stride bound maps --players 200             # test the list of moves itself
 ```
 
 This covers every angle and key, sneaking included, on any course without
 ladders, fluids, webs or honey. It prints a time that nobody can beat. If that
 is the time of the recorded route, the route is as fast as can be.
 
-The [method](src/search/flood.rt) fills the course with players:
+The [method](src/search/limit.rt) fills the course with players:
 
-1. Cut space into cells, four blocks wide at first. Each cell holds one
-   [shape](src/span.rt) around everyone who may ever be in it, at one height and
-   fall speed.
-2. Let everyone in a cell take [one tick](src/sets/loose.rt) in every way there
-   is. They may enter other cells, whose shapes grow to hold them.
-3. Go on until nothing changes or time is up. Nobody arrives before a shape
+1. List [every way to move](src/ways.rt) for one tick from each stretch of open
+   space, in the order that the game goes in. That makes a
+   [map](src/search/chart.rt) of rooms and ways between them.
+2. Go back from the goal, one tick at a time. Now each room knows a time that
+   anyone there still needs, at the least, by [place and speed](src/span.rt).
+3. Cut the rooms into cells. Let everyone in a cell go every way there is. They
+   may enter other cells, whose shapes grow to hold them. Leave out whoever is
+   too late by the map.
+4. Go on until nothing changes or time is up. Nobody arrives before a shape
    touches the goal.
-4. Count the ticks back from the goal. Now each cell knows a time that anyone in
-   it still needs, at the least.
-5. Do it again with cells a quarter as wide, but leave out those that the last
-   map says are too late.
+5. Do it again with finer cells.
 
-It is strong evidence but no proof yet. The rules for shapes are written by
-hand after the [movement rules](src/movement.rt) and tested against them:
-`--players` sends random players off the recorded routes and checks on every
-tick that each is still in a shape. The last runs lost none of 189,740 players
-over 16.8 million ticks. Leaving out a rule on purpose, with `--without`, loses
-some. Two more things are assumed. Shapes get a little leeway that should cover
-rounding, and players are left out if they could not make it even running
-straight at the goal at the pace of the [time estimate](src/search/way.rt),
-which has never been too slow for a recorded route.
+It is strong evidence but no proof yet. The list of ways is written by hand after
+the [movement rules](src/movement.rt) and tested against them: `--players` sends
+random players off the recorded routes and checks on every tick that some way
+leads to where each went. The last run lost none of 38,000 players over 4.1 million
+ticks on 380 courses. Leaving out some ways on purpose, with `--without`, loses
+many. Shapes also get a little leeway that should cover rounding.
 
 The arithmetic at its heart is proved. [Shapes](specs/Shapes.antt) states, and the
 [proof](proofs/Shapes.antt) shows, for exact numbers:
@@ -61,9 +58,13 @@ places are complete. Half of that is proved, for a course of stone cubes:
   0.0261 in the air, in any direction, with all rounding counted. Those are the
   numbers behind the limit of 0.395.
 
-What is left is tested, not proved: that the code which lists the ways for the
-shapes has one for each of these, that a player never ends up inside a cube, and
-how far sneaking shortens a move at an edge.
+And so is one part of the list itself. Cutting an area around blocks into the
+[rectangles](specs/Rooms.antt) between them leaves out nobody who is outside every
+block, whatever the blocks. The [proof](proofs/Rooms.antt) is about the code that runs.
+
+What is left is tested, not proved: that the list has a way for each of the moves
+above, that a player never ends up inside a cube, and how far sneaking shortens a
+move at an edge.
 
 The proved bounds below are for special cases and exclude the sneak key.
 

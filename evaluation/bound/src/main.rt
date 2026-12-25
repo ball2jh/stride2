@@ -7,7 +7,7 @@ use motion::{read_route, real, single, Course, Functions, Input, Keys, SPAWN};
 use std::process::ExitCode;
 
 const USAGE: &str =
-    "Expected COURSE [--ticks LAST] [--moves N] [--threads N], or COURSE --players N [--seed N] [--without RULES].";
+    "Expected COURSE [--ticks LAST] [--moves N] [--threads N], or COURSE --players N [--seed N] [--without MOVES].";
 
 #[unconfined]
 fn main() -> ExitCode {
@@ -27,7 +27,7 @@ fn run() -> Result<(), &'static str> {
     let file = words.next().ok_or(USAGE)?;
     let text = std::fs::read_to_string(file).map_err(|_| "Cannot read course.")?;
     let course = Course::parse(&text)?;
-    let (mut ticks, mut moves, mut threads) = (None, 1000000usize, 8usize);
+    let (mut ticks, mut moves, mut threads) = (None, 20000000usize, 8usize);
     let (mut players, mut seed, mut without) = (0u64, 0u64, 0u32);
     let mut map = false;
     let whole = |x: motion::Real| motion::whole::<i64>(x);
@@ -46,7 +46,7 @@ fn run() -> Result<(), &'static str> {
         }
     }
     let best = record(&text)?;
-    if !course.floods() && !map {
+    if !course.listed() && !map {
         println!("declined");
         return Ok(());
     }
@@ -82,12 +82,10 @@ fn run() -> Result<(), &'static str> {
         None if best.is_empty() => return Err("No recorded route. Give --ticks."),
         None => best.len(),
     };
-    let mut effort = 0usize;
-    let lower = course.soonest(last, moves, threads, |bound| {
-        effort = effort.saturating_add(bound.moves);
-        let so = if bound.done { "lower" } else { "stopped at" };
-        println!("{so} {} cells {} moves {}", bound.soonest, bound.cells, bound.moves);
-    });
+    let found = course.soonest(last, moves, threads);
+    let (lower, effort) = (found.soonest, found.moves);
+    let so = if found.done { "lower" } else { "stopped at" };
+    println!("{so} {lower} moves {effort}");
     if best.is_empty() || best.len() > last {
         println!("lower {lower} moves {effort}");
         return Ok(());
@@ -196,7 +194,7 @@ fn check(
         } else {
             real(u32::from(roll(6))) / 10.0
         };
-        if let Some(t) = course.slips(&route, [room, room / 10.0], n % 4 < 2, without) {
+        if let Some(t) = course.slips(&route, [room, room / 10.0], without) {
             lost = lost.saturating_add(1);
             let route: Vec<Input> = route.into_iter().take(t).collect();
             println!("lost at {t} --replay {}", motion::write_route(&route));

@@ -3,6 +3,7 @@ pub mod Gap
 pub mod Shapes
 pub mod Stones
 pub mod Walls
+pub mod Rooms
 pub mod Tick
 pub mod Ways
 
