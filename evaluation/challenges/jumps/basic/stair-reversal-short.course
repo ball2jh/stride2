@@ -1,0 +1,7 @@
+# Basic: stair reversal short
+# One block west lets all three jumps fit with no running tick.
+# best 27 wrj-14.373755,war30.02667,war29.48374,war28.921509,war28.198896,war27.29488,war26.08619,war24.423136,war21.947517,wrj-27.139862,war9.968105,war0.7479975,war-15.847789,war-45.360893,war-79.836555,war-102.31508,war-114.44766,war-121.42727,wrj-166.15332,war-120.76757,war-120.35749,war-119.88022,war-119.12856,war-117.90319,war-115.41526,war-107.70625,war-11.300394
+start 0 0 0
+stone 1 1 2
+stone 2 2 5
+goal 3 3 2

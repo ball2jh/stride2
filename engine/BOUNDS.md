@@ -217,3 +217,33 @@ over all T ticks. The integer check combines segments in reverse order.
 This only tests the given schedule and checkpoints. The solver knows
 nothing about walls or which landings are compulsory. Only the two cases
 above have a machine-checked link to the vertical proof and course layout.
+
+## How much steering is left?
+
+The [steering check](../evaluation/bound/steering.py) takes the same
+inputs as the offline solver above. A player may discard horizontal
+velocity after any move if its length after drag is at most 0.003.
+This relaxes the game's mandatory reset below 0.003. It allows fewer
+resets than the arbitrary-speed projection in the turn proof.
+
+```sh
+python evaluation/bound/steering.py --jumps 1,10,19 8:1:2 17:2:5 26:4:2
+python evaluation/bound/steering.py --jumps 1,10,19 8:2:1 17:5:0 26:9:0
+```
+
+The first schedule is excluded. On the second, any solution must launch
+within about 10.2°, 10.6° and 12.2° of the three preferred push directions.
+All three pushes must deliver over 97% of the maximum in those directions.
+These are necessary conditions on the specified flight. Angles are
+measured from +X towards +Z. The printed decimals are approximate.
+
+SciPy proposes weights by minimizing free-flight reach at unit demand.
+If those weights rule out only the flight without resets, the solver
+also tries changing one coordinate at a time. Each proposal is checked
+afresh with rationals. For fixed weights the check takes one backward
+and one forward pass. This counts arithmetic operations, excluding the
+optimizer, retries and growth in integer size.
+
+See [the derivation and limits](../FINDINGS.md#the-cost-of-losing-speed).
+Neither clipping nor edge holds are covered. This check cannot reject
+a route in the general planner.

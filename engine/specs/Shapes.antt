@@ -163,3 +163,24 @@ RunUp = (A B L K v r k t : ℚ) →
     let D = B * k in
     (step + (A * (k * step) + L * t) ≡ C * v + (L + C * r) * t)
         × (B * (k * step) + K * t ≡ D * v + (K + D * r) * t)
+
+-- A push u and a preferred push d, both normalized by the push radius.
+-- w is that radius times an upper bound on the price's length.
+abbrev pub Steering : Type 0
+Steering = (u d : Pair) (w : ℚ) → 𝟘 ≤ w → along u u ≤ 𝟙 → along d d ≤ 𝟙 →
+    let e : Pair = (u.0 - d.0, u.1 - d.1) in
+    w * along e e ≤ (𝟙 + 𝟙) * (w - w * along d u)
+
+-- Combine the costs of a velocity error and a push error on one axis.
+abbrev pub Combine : Type 0
+Combine = (A a x y : ℚ) →
+    A * a * ((x + y) * (x + y)) ≤ (A + a) * (A * (x * x) + a * (y * y))
+
+-- Discarding velocity v changes the loss by q dot v. The new error is
+-- -s. Pay only for the part not covered by the old velocity error.
+abbrev pub Discard : Type 0
+Discard = (v s q : Pair) (A loss cost : ℚ) →
+    let e : Pair = (v.0 - s.0, v.1 - s.1) in
+    let p : Pair = (q.0 - (A + A) * s.0, q.1 - (A + A) * s.1) in
+    𝟘 ≤ A → A * along e e ≤ loss → neg cost ≤ along p v →
+    A * along s s - cost ≤ loss + along q v

@@ -1,9 +1,9 @@
 from Prim.Native.Nat use suc, zero, ℕ, ◌+◌ as ◌+ℕ◌, ◌≤◌ as ◌≤ℕ◌
 from Rattle.motion.specs.Shapes use
     AirLoss, Arrives, Backward, Band, Bend, Between, Chord, Comes, Drift, Forward, Hold, Limit, Pair, Past,
-    Redistribute, Repair, RunUp, Stone, Tube, Within,
+    Combine, Discard, Redistribute, Repair, RunUp, Steering, Stone, Tube, Within,
     along, moved, reach, slowed
-from RattleFloats.Solve.Rat use alike, atom, follows, lin, multiple, ring, ◌&◌, ◌✕◌
+from RattleFloats.Solve.Rat use alike, atom, follows, lin, multiple, ring, square, ◌&◌, ◌✕◌
 from reals.Rational.Rat use abs, computes, neg, ℚ, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌//◌, ◌≤◌
 from reals.Rational.RatLaws use ℚ_algebra
 from reals.Solver.Order use neg-≤-abs, ≤-abs
@@ -101,3 +101,13 @@ runUp : RunUp
 runUp A B L K v r k t =
     (ring (reify atom) (unfold alike in tt),
      ring (reify atom) (unfold alike in tt))
+
+steering : Steering
+steering u d w h m n = lin (h ✕ (m & n)) (reify atom) unfold follows in tt
+
+combine : Combine
+combine A a x y = lin (square (A * x - a * y)) (reify atom) unfold follows in tt
+
+discard : Discard
+discard v s q A loss cost h m n =
+    lin (h ✕ (square v.0 & square v.1) & m & n) (reify atom) unfold follows in tt

@@ -1,0 +1,7 @@
+# Basic: stair reversal
+# Discarding the full sideways speed at tick 17 would make the turn too easy.
+# best 28 war25.139559,wrj-21.164227,war22.690952,war21.755262,war20.702766,war19.381971,war17.738314,war15.573598,war12.618822,war7.982037,wrj-43.521084,war-9.86209,war-20.941631,war-36.34712,war-55.75357,war-75.62885,war-91.96948,war-103.79549,war-112.10144,wrj-156.70343,war-111.09772,war-110.56082,war-109.81114,war-108.67329,war-106.79688,war-103.02209,war-92.11471,war-18.431602
+start 0 0 0
+stone 1 1 2
+stone 2 2 5
+goal 4 3 2

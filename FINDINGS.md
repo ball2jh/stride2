@@ -847,6 +847,87 @@ generated set and 4.79 to 4.67 on open. Minecraft also matched all 344
 open finishes at that limit, the two recovered routes and the new 84
 and 110 tick routes on mixed/lc-bonus-9/1 and mixed/lc-rank-iv/3.
 
+### The cost of losing speed
+
+On [stair reversal](evaluation/challenges/jumps/basic/stair-reversal.course)
+run for one tick, then jump three times to finish in 28. Move the goal
+[one block west](evaluation/challenges/jumps/basic/stair-reversal-short.course)
+and 27 works. Minecraft 26.4.1 matched both. Why is making the earlier
+turn so hard? Try jumps on ticks 1, 10 and 19 in the free horizontal
+model of the [steering check](engine/BOUNDS.md#how-much-steering-is-left).
+Before the second and third landings we need
+
+    8 z₁₇ + x₂₆ − 4 z₂₆ ≥ 25.59987.
+
+Give the player a free speed reset after tick 17 and **all three**
+landings fit. Use (0.3,0.9) of the push through tick 8, (0.6,0.8)
+through tick 17, then (0.6,−0.8). The reset discards 0.278 blocks
+per tick. With the 0.003 speed limit on resets, the score is at most
+24.478 if any reset occurs before the last move, or 25.500 without
+one. The [test](evaluation/bound/test_steering.py) checks the witness
+and the two bounds. This excludes one schedule under the projection.
+Other contacts can brake much harder, as on the chest turn.
+
+**A common allowance for all steering.** Pull a score on checkpoint
+positions back to a price qᵢ on each push, assuming no resets. A push
+of radius r earns at most w = r |q|. The free cap is the sum of w.
+For a normalized control u and preferred heading d = q/|q|,
+
+    loss = w (1 − d · u) ≥ (w/2) |u − d|².
+
+Zero prices impose no restriction. Without resets, the sum of losses
+cannot exceed the free cap minus the demand. This limits individual
+push angles too. A reset after tick i adds qᵢ₊₁ · v to loss, where v
+is the velocity discarded. It can be negative. Even tiny resets cannot
+just be ignored.
+
+**Carry one quadratic lower bound.** Track velocity s of the preferred
+trajectory, and a number A such that loss so far is at least A |v − s|².
+Combining that with the cost a = |q|/(2r) per squared unit of push error
+and applying drag k replaces A by A a / ((A + a) k²). Use a/k² on the
+first tick from rest, and keep zero once A vanishes. Now, after drag
+and before the possible reset, if |v| ≤ δ then the loss after resetting
+is at least
+
+    C = A |s|² − δ |qᵢ₊₁ − 2 A s|.
+
+Expand the square and drop A |v|². To cover both choices next tick,
+lower A to C/|s|² when s is nonzero. If C is negative, charge −C
+against the cap and use zero in place of C. When s is zero the reset
+leaves no error. For each possible **last** reset, subtract C from
+the free cap plus allowances so far. No later push can recover more.
+This covers every reset history without enumerating any.
+
+The [checker](evaluation/bound/steering.py) rounds price lengths up,
+preferred directions towards zero and A down. For rounded length L
+and direction d it charges r |q − L d| to the allowance. The three
+[AnTT lemmas](engine/proofs/Shapes.antt) cover the steering inequality,
+combining quadratic costs and discarding velocity. The Python pass and
+its link to the game are outside those proofs.
+
+**How often does this help?** On the 384 three-rise layouts above,
+the check excluded 94 immediate schedules, the same count as the
+earlier solver. Of the rest, 56 could not use a reset and eight needed
+all three launch directions within 30° of their respective optima.
+
+On 3,000 other rising schedules, the free cap fell short on 1,172.
+The reset check retained 1,106 exclusions immediately and all 1,172
+after varying one weight. A nearly unpriced push can ruin the velocity
+bound. Paying a little more in free reach can restore it. On 480 fresh
+schedules mixing heights and turns, 146 fell short without resets,
+128 were excluded immediately and 140 after varying weights. The six
+others remain open. None of these counts measures planner solves.
+
+To reproduce the climbs, use Python Random(529), 500 trials each of
+2 through 7 rises. Draw the first x,z by randint(1,2), randint(0,2),
+then add randint(1,4), randint(−3,3) each rise. For mixed heights use
+Random(9207), 120 trials each of 3, 5, 7 and 9 jumps. Each time draw
+dy by choice([-1,0,1]), dx by randint(1,2) on the first jump then
+randint(2,4), dz by randint(−3,3). Swap dx,dz on alternate pairs
+starting with the second pair. Allow 14, 12 or 9 moves for a drop,
+level jump or rise. In both samples check overlap one move before
+each landing and jump again immediately.
+
 ## What cuts the search
 
 Measured with the set search on 337 open courses of every kind, without

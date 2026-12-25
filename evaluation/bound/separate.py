@@ -148,8 +148,8 @@ def separate(steps, contacts):
         w = [complex(a - b, c - d) for a, b, c, d in lp.x[:-1].reshape(-1, 4)]
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+def arguments(description):
+    parser = argparse.ArgumentParser(description=description)
     parser.add_argument("--jumps", required=True, help="comma-separated takeoff ticks")
     parser.add_argument("contacts", nargs="+", metavar="tick:x:z")
     args = parser.parse_args()
@@ -162,6 +162,11 @@ def main():
     if ticks != sorted(set(ticks)) or ticks[0] < 1 or min(jumps) < 1 or max(jumps) > ticks[-1]:
         parser.error("checkpoints must increase and jumps must be within the flight")
     steps = [JUMP if t in jumps else AIR for t in range(1, ticks[-1] + 1)]
+    return steps, contacts
+
+
+def main():
+    steps, contacts = arguments(__doc__)
     weights = separate(steps, contacts)
     if weights is None:
         print("inconclusive")
@@ -171,7 +176,7 @@ def main():
     unit = UNIT * SCALE
     print(f"required {Decimal(need) / unit}, flight at most {Decimal(cap) / unit}")
     if len(weights) == 2:
-        print("norms / 10000", *certificate(steps, ticks[0], weights))
+        print("norms / 10000", *certificate(steps, contacts[0][0], weights))
 
 
 if __name__ == "__main__":
