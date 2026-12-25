@@ -28,12 +28,14 @@ diff <("$plan" "$courses/turn.course" --replay "$held" | tail -4 | cut -d' ' -f2
 [[ $("$plan" "$oblique" --verify "wrj-28.65,wr,$wr10") == 'conditional flat lower 12 upper 12 gap 0' ]]
 [[ $("$plan" "$ledge" --verify wrj,wr,wr,wr,wr,wr,wr,wr,wr) == 'vertical lower 9 upper 9 gap 0' ]]
 # Moving the last block one row closer admits the two immediate jumps.
-turn=$courses/stair-turn.course
-short=$courses/stair-turn-short.course
-"$plan" "$turn" --limit 0 | grep -qx 'conditional turn lower 19 upper unknown'
-word=$(awk '/^# best / {print $4}' "$turn")
-"$plan" "$turn" --verify "$word" | grep -qx 'conditional turn lower 19 upper 19 gap 0'
-"$plan" "$short" --verify "$(awk '/^# best / {print $4}' "$short")" | grep -qx 'vertical lower 18 upper 18 gap 0'
+for name in stair-turn stair-fork; do
+    turn=$courses/$name.course
+    short=$courses/$name-short.course
+    "$plan" "$turn" --limit 0 | grep -qx 'conditional turn lower 19 upper unknown'
+    word=$(awk '/^# best / {print $4}' "$turn")
+    "$plan" "$turn" --verify "$word" | grep -qx 'conditional turn lower 19 upper 19 gap 0'
+    "$plan" "$short" --verify "$(awk '/^# best / {print $4}' "$short")" | grep -qx 'vertical lower 18 upper 18 gap 0'
+done
 # The projection excludes sneaking and changes on the way.
 sneaking="${word%,*},c${word##*,}"
 "$plan" "$turn" --replay "$sneaking" | awk 'END {exit !$11}'

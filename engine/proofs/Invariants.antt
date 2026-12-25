@@ -25,8 +25,8 @@ bounds-layered = record {
 
 abbrev pub bounds-bend {𝓁} : bounds-bend-given {𝓁, _}
 bounds-bend = record {
-    loop-b = λ now. Bend now.swap now.east now.south now.b-iterator
-        → Bend now.swap now.east now.south now.blocks.now;
+    loop-b = λ now. Bend now.swap now.east now.south now.fork now.b-iterator
+        → Bend now.swap now.east now.south now.fork now.blocks.now;
 }
 
 abbrev pub bounds-bank_rows {𝓁} : bounds-bank_rows-given {𝓁, _}

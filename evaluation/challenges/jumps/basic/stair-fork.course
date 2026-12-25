@@ -1,0 +1,7 @@
+# Basic: stair fork
+# Either middle ledge forces a detour. A tick on the ledge buys the turn.
+# best 19 wrj-133.50157,war-85.54306,war-82.9898,war-79.60174,war-74.9565,war-68.34256,war-58.579773,war-44.00355,war-23.735434,war-23.969421,wrj-69.376884,war-24.781178,war-25.146528,war-25.640627,war-26.344114,war-27.419546,war-29.253439,war-33.04233,war-45
+start 0 0 0
+stone 2 1 2
+stone 2 1 -2
+goal 5 2 0

@@ -115,3 +115,32 @@ fn a_turn_needs_an_extra_tick_in_every_orientation() {
     let more = Course::parse(&format!("{layout}\nstone 1 1 3\nstone 5 2 -2")).unwrap();
     assert!(more.turn_lower() == 19);
 }
+
+#[test]
+fn either_arm_of_a_fork_costs_a_tick() {
+    for (ledges, goal) in [
+        ("stone 2 1 2\nstone 2 1 -2", "5 2 0"),
+        ("stone -2 1 2\nstone -2 1 -2", "-5 2 0"),
+        ("stone 2 1 2\nstone -2 1 2", "0 2 5"),
+        ("stone 2 1 -2\nstone -2 1 -2", "0 2 -5"),
+        ("stone 2 1 2\nstone 6 2 0", "5 2 0"),
+        ("stone 2 1 -2", "5 2 0"),
+    ] {
+        let layout = format!("start 0 0 0\n{ledges}\ngoal {goal}");
+        let c = Course::parse(&layout).unwrap();
+        assert!(c.turn_lower() == 19);
+    }
+    let start = "start 0 0 0\nstone 2 1 2\nstone 2 1 -2";
+    for extra in [
+        "goal 5 2 -1",
+        "goal 5 2 1",
+        "goal 4 2 0",
+        "stone 2 1 1\ngoal 5 2 0",
+        "stone 2 1 -1\ngoal 5 2 0",
+        "stone 4 2 0\ngoal 5 2 0",
+        "stone 5 2 -1\ngoal 5 2 0",
+    ] {
+        let c = Course::parse(&format!("{start}\n{extra}")).unwrap();
+        assert!(c.turn_lower() == 0);
+    }
+}

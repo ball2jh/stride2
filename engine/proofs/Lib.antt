@@ -44,8 +44,8 @@ pub bounds-impl-Course-turn_lower-returns-then-bend-clause-bound {𝓁} :
     bounds-impl-Course-turn_lower-returns-then-bend-clause-bound-goal {𝓁}
 bounds-impl-Course-turn_lower-returns-then-bend-clause-bound k ok =
     (refl, elim k.after-if-bend-2.branch [
-      | inl way ↦ subst Lower grind_qf (turn_lower false _ _ k.deref-2.result.now
+      | inl way ↦ subst Lower grind_qf (turn_lower false _ _ _ k.deref-2.result.now
           (k.bend.ensures.value way.if-bend.is))
-      | inr way ↦ subst Lower grind_qf (turn_lower true _ _ way.deref-else-bend.result.now
+      | inr way ↦ subst Lower grind_qf (turn_lower true _ _ _ way.deref-else-bend.result.now
           (way.bend-else-bend.ensures.value way.if-bend-else-bend.is))
     ])

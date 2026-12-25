@@ -1,0 +1,7 @@
+# Basic: stair fork short
+# Move the goal one block north and the north ledge admits two immediate jumps.
+# best 18 wrj-132.24304,war-84.88803,war-82.92893,war-80.42545,war-77.15185,war-72.74248,war-66.610435,war-57.80991,war-45,wrj-90,war-45,war,war,war,war,war,war,war
+start 0 0 0
+stone 2 1 2
+stone 2 1 -2
+goal 5 2 -1

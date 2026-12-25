@@ -16,19 +16,22 @@ from std.Logic use ◌⊎◌
 from std.Path use ◌≡◌
 
 -- Use axes pointing along the long crossing and towards the middle ledge.
--- All possible supports on each level must lie on the indicated side.
+-- At a fork the middle ledges may lie on both sides of the crossing.
 abbrev pub axis : Bool → Bool → Block → ℤ
 axis swap forward b = cond swap (cond forward b.2 b.0) (cond forward b.0 b.2)
 
-abbrev pub Bend : Bool → Bool → Bool → List Block → Type 0
-Bend swap east south [] = ⊤
-Bend swap east south (b ∷ bs) =
+abbrev pub Bend : Bool → Bool → Bool → Bool → List Block → Type 0
+Bend swap east south fork [] = ⊤
+Bend swap east south fork (b ∷ bs) =
     let x = axis swap true b in
     let z = axis swap false b in
-    ((b.1 ≡ pos 1) → cond south (pos 2 ≤ℤ z) (z ≤ℤ negsuc 1))
-    × ((b.1 ≡ pos 2) → cond east (pos 4 ≤ℤ x) (x ≤ℤ negsuc 3)
-        × cond (not south) (pos 1 ≤ℤ z) (z ≤ℤ negsuc 0))
-    × Bend swap east south bs
+    ((b.1 ≡ pos 1) → cond fork ((pos 2 ≤ℤ z) ⊎ (z ≤ℤ negsuc 1))
+        (cond south (pos 2 ≤ℤ z) (z ≤ℤ negsuc 1)))
+    × ((b.1 ≡ pos 2) → cond fork
+        (cond east (pos 5 ≤ℤ x) (x ≤ℤ negsuc 4) × (z ≡ pos 0))
+        (cond east (pos 4 ≤ℤ x) (x ≤ℤ negsuc 3)
+            × cond (not south) (pos 1 ≤ℤ z) (z ≤ℤ negsuc 0)))
+    × Bend swap east south fork bs
 
 abbrev pub origin : Pair
 origin = (𝟘, 𝟘)
@@ -86,7 +89,7 @@ abbrev pub high : List Bool
 high = first ++ (false ∷ low)
 
 abbrev pub Hit : Type 0
-Hit = ((p v : Pair) × Flight low origin origin p v × (119999 // 100000 ≤ p.1))
+Hit = ((p v : Pair) × Flight low origin origin p v × ((119999 // 100000 ≤ p.1) ⊎ (p.1 ≤ neg (119999 // 100000))))
     ⊎ ((p v : Pair) × Flight high origin origin p v × (319999 // 100000 ≤ p.0))
 
 -- Only a win with the fastest vertical schedule needs horizontal checks.
@@ -97,5 +100,5 @@ Projected swap east south bs ms = (length ms ≡ 18) → Schedule spawn ms
         × Over swap east south bs (pos 1) p × Over swap east south bs (pos 2) end)
 
 abbrev pub Lower : List Block → Type 0
-Lower bs = (swap east south : Bool) × Bend swap east south bs
+Lower bs = (swap east south fork : Bool) × Bend swap east south fork bs
     × ((ms : List Move) → Wins three spawn ms → Projected swap east south bs ms → 19 ≤ℕ length ms)
