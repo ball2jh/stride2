@@ -102,6 +102,19 @@ On the stairs and in a 60-block tunnel this found
 leaves the time open. Ruling out every continuation from a shape lets the
 search skip other arrivals inside it.
 
+Three offline experiments explore how much of a route can be solved
+at once. One [fits jumps under low ceilings](FINDINGS.md#jumping-three-times-from-one-stone)
+and replays the inputs. Another [represents arrivals as arcs](evaluation/bound/ARCS.md)
+in a simplified steering model. On clear stone climbs a
+[certificate for the whole course](engine/BOUNDS.md#a-platform-price-checked-two-rises-at-a-time)
+can rule out faster routes by checking just three consecutive levels
+at a time. To try the ceiling fit with NumPy and SciPy installed, run
+
+```sh
+./stride bazel build //evaluation/plan
+python evaluation/bound/sequences.py evaluation/challenges/maps/lc-rank-viii/4.course
+```
+
 For some static layouts, `./stride plan COURSE --verify ROUTE` checks a
 matching lower bound and replays the route without searching. The
 [two-rise check](engine/BOUNDS.md#when-the-turn-costs-a-tick) decides

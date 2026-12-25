@@ -1008,6 +1008,59 @@ are upright end rods. Use Python Random and inclusive randint.
   magnitude two, replacing the magnitude by randint(1,2) whenever
   randrange(4) is zero.
 
+### Jumping three times from one stone
+
+On [LC Rank VIII 4](evaluation/challenges/maps/lc-rank-viii/4.course)
+the [contact experiment](evaluation/bound/sequences.py) found 40 ticks
+from the blocks alone. It chose the raised stone just ahead, then went
+left around the wall and back right to the goal. The feet hit the raised
+stone on ticks 7, 10 and 13. At the end of tick 12 the center was at
+(−0.29759, −1.29787), barely over its corner. By the end of tick 13 it
+was outside both edges, still grounded and ready to jump. Turn just the
+tick 11 launch by −0.5° and x misses the stone. At +1° z misses it.
+
+**Choose the contacts.** Guess the ceiling above each takeoff continues
+to the head hit. With two blocks of room, the feet rise 0.2 and fall
+back in two more moves. In free horizontal motion the three moves at
+full sprint with a common heading carry speed v to
+
+    0.91² × 0.546 (v + 0.3274) + (0.91 + 0.91²) × 0.026.
+
+At the fixed point that gives 1.465 blocks per jump, rounded. Price
+edges between exposed stones by flight time, charging extra where that
+speed falls short between centers. On the cheapest path, fill the
+shortfall under a low ceiling with more jumps from the same stone.
+Here the drop from the raised stone takes seven ticks. The centers are
+4.472 blocks apart and the nominal reach between pre-landing footprints
+is 2.965. That suggests two extra jumps. The search can add and remove
+repeats, using runs where the roof is higher. It added two running
+moves on the stone to the left.
+
+**Fit the whole line.** Give each jump one heading at launch and one
+for the rest of the flight. Sum the geometric series for displacement
+and exit velocity. Each footprint needed for a contact or wall now
+has a row of coefficients on unit heading vectors. Fit all angles at
+once by minimizing squared misses of the boxes, choosing the least
+costly side of each wall at every iteration. Try a weaker first jump
+too. Only replay accepts the rounded keys. The fit ignores speed resets
+and clipping, uses a dense matrix and can settle at a bad turn.
+
+All eight rotations and reflections took 40 ticks, each with 13 fits
+and one replay. The [generated chains](evaluation/bound/test_sequences.py)
+all took one fit and one replay. Use 16, 64 and 128 gaps, seeds 0 to 3
+and (spacing, roof y) of (2, 3), (3, 4) and (3, 5). On the longest low
+chains that is 256 three-tick jumps. With the same one-fit budget,
+charging four ticks per block of shortfall instead of a flight per
+0.8 blocks lost all twelve high-roof cases at y = 5 by skipping supports.
+
+At 16 fits per course only 10 of 51 open maps finished. The first
+choice of distinct supports is final and a changing roof can spoil the
+timing. Minecraft 26.4.1 matched all 25,454 ticks of the 54 finishes
+above, counting the original LC section twice, and the two missed
+landings. A fit can take up to 180 L-BFGS iterations, so these counts
+cannot be compared to planner steps. This experiment leaves the
+planner unchanged.
+
 ### Steering between wall corners
 
 On the [slalom](evaluation/challenges/jumps/wall/slalom.course), going
