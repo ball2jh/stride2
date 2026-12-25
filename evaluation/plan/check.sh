@@ -27,6 +27,23 @@ diff <("$plan" "$courses/turn.course" --replay "$held" | tail -4 | cut -d' ' -f2
 # Verification needs only the course and the route.
 [[ $("$plan" "$oblique" --verify "wrj-28.65,wr,$wr10") == 'conditional flat lower 12 upper 12 gap 0' ]]
 [[ $("$plan" "$ledge" --verify wrj,wr,wr,wr,wr,wr,wr,wr,wr) == 'vertical lower 9 upper 9 gap 0' ]]
+# Moving the last block one row closer admits the two immediate jumps.
+turn=$courses/stair-turn.course
+short=$courses/stair-turn-short.course
+"$plan" "$turn" --limit 0 | grep -qx 'conditional turn lower 19 upper unknown'
+word=$(awk '/^# best / {print $4}' "$turn")
+"$plan" "$turn" --verify "$word" | grep -qx 'conditional turn lower 19 upper 19 gap 0'
+"$plan" "$short" --verify "$(awk '/^# best / {print $4}' "$short")" | grep -qx 'vertical lower 18 upper 18 gap 0'
+# The projection excludes sneaking and changes on the way.
+sneaking="${word%,*},c${word##*,}"
+"$plan" "$turn" --replay "$sneaking" | awk 'END {exit !$11}'
+if "$plan" "$turn" --verify "$sneaking"; then exit 1; fi
+moving=$(mktemp)
+trap 'rm -f "$moving"' EXIT
+cat "$turn" >"$moving"
+echo 'later air 2 1 2' >>"$moving"
+if "$plan" "$moving" --verify "$word"; then exit 1; fi
+"$plan" "$moving" --limit 0 | grep -qx 'upper unknown'
 for route in "wrj-28.65,$wr10" "wrj-28.65,wr,wr,$wr10" "wrj-27,wr,$wr10" "wr-28.65,wrj,$wr10"; do
     if "$plan" "$oblique" --verify "$route"; then exit 1; fi
 done

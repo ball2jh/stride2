@@ -95,6 +95,12 @@ This asks the opposite: how soon could anyone possibly arrive? It
 [fills the course](engine/BOUNDS.md) with every player there could be. If the
 answer is the time of the recorded route, nobody can beat it.
 
+For some static layouts, `./stride plan COURSE --verify ROUTE` checks a
+matching lower bound and replays the route without searching. The
+[stair turn](engine/BOUNDS.md#when-the-turn-costs-a-tick) illustrates why
+a landing can cost an extra tick. These special bounds exclude sneaking
+and depend on the stated movement assumptions.
+
 Several searches share the budget. Each route they find is simulated before it
 counts.
 

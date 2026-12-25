@@ -9,17 +9,23 @@ pub mod Pushes
 pub mod Rooms
 pub mod Shapes
 pub mod Stones
+pub mod Turn
 pub mod Ways
 
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
 
 from Rattle.motion.crate.proofs.Ascent use ledge, stairs
 from Rattle.motion.crate.proofs.Gap use lower as gap_lower
+from Rattle.motion.crate.proofs.Turn use lower as turn_lower
+from std.Logic use inl, inr
+from std.Bool use false, true
 from Rattle.motion.crate.needs use
+    bounds-impl-Course-turn_lower-returns-then-bend-clause-bound-goal,
     bounds-impl-Course-gap_lower-returns-then-bank_rows-clause-bound-goal,
     bounds-impl-Course-ascent_lower-returns-clause-ledge-goal,
     bounds-impl-Course-ascent_lower-returns-clause-stairs-goal
-from std.Path use refl
+from Rattle.motion.specs.Turn use Lower
+from std.Path use refl, subst
 
 pub bounds-impl-Course-ascent_lower-returns-clause-ledge {𝓁} :
     bounds-impl-Course-ascent_lower-returns-clause-ledge-goal {𝓁}
@@ -33,3 +39,13 @@ pub bounds-impl-Course-gap_lower-returns-then-bank_rows-clause-bound {𝓁} :
     bounds-impl-Course-gap_lower-returns-then-bank_rows-clause-bound-goal {𝓁}
 bounds-impl-Course-gap_lower-returns-then-bank_rows-clause-bound k ok =
     (refl, gap_lower k.args.self.now.world.blocks k.args.self.now.goal grind_qf)
+
+pub bounds-impl-Course-turn_lower-returns-then-bend-clause-bound {𝓁} :
+    bounds-impl-Course-turn_lower-returns-then-bend-clause-bound-goal {𝓁}
+bounds-impl-Course-turn_lower-returns-then-bend-clause-bound k ok =
+    (refl, elim k.after-if-bend-2.branch [
+      | inl way ↦ subst Lower grind_qf (turn_lower false _ _ k.deref-2.result.now
+          (k.bend.ensures.value way.if-bend.is))
+      | inr way ↦ subst Lower grind_qf (turn_lower true _ _ way.deref-else-bend.result.now
+          (way.bend-else-bend.ensures.value way.if-bend-else-bend.is))
+    ])

@@ -4,7 +4,7 @@ mod invariants ⦃this_target : ThisTarget⦄ where
 from Rattle.motion.crate.given use
     collide-impl-Body-room-given, collide-impl-World-cubes-given,
     collide-heights-given, collide-impl-World-step_up-given,
-    table-Table-is_parametric-goal, bounds-bank_rows-given, bounds-layered-given, world-impl-Grid-new-given, world-impl-Grid-patched-given, world-listed-given
+    table-Table-is_parametric-goal, bounds-bank_rows-given, bounds-bend-given, bounds-layered-given, world-impl-Grid-new-given, world-impl-Grid-patched-given, world-listed-given
 from RattleIeee.Float use Float
 from Rattle.motion.crate.given use ways-empty-given, ways-largest-given, ways-with-given
 from Rattle.motion.specs.Rooms use Clear, Covered, Outside, Within
@@ -14,12 +14,19 @@ from std.List use []
 from native.List use length-map
 from Rattle.motion.specs.Ascent use Layers
 from Rattle.motion.specs.Gap use Rows
+from Rattle.motion.specs.Turn use Bend
 from Rattle.motion.specs.Walls use Cubes, Line, Real, Rises, along, left
 from RattleGenerated.Prelude use length, ⊤, ◌*◌, ◌-◌, ◌≡◌, ◌≤◌
 
 abbrev pub bounds-layered {𝓁} : bounds-layered-given {𝓁, _}
 bounds-layered = record {
     loop-block = λ now. Layers now.block-iterator → Layers now.blocks.now;
+}
+
+abbrev pub bounds-bend {𝓁} : bounds-bend-given {𝓁, _}
+bounds-bend = record {
+    loop-b = λ now. Bend now.swap now.east now.south now.b-iterator
+        → Bend now.swap now.east now.south now.blocks.now;
 }
 
 abbrev pub bounds-bank_rows {𝓁} : bounds-bank_rows-given {𝓁, _}

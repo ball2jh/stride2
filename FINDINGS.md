@@ -292,8 +292,15 @@ convexity between breaks and the triangle inequality beyond them.
 From there the next nine pushes
 at (0.51653, −0.82310) times their respective push limits reach (3.21, −0.21)
 to within 0.001 on tick 17. The missing test weighs place and speed in different
-directions. This concerns one unsplit flight in the relaxation. It neither
-settles the game time nor measures the benefit of adding such tests.
+directions. This counterexample concerns one unsplit flight.
+
+**A reset changes which weights work.** If the player can discard speed
+before tick 9, the maximum for (11, 3, −5) rises to 24.53 in the same model.
+Try to separate the landings both with and without that carry. The weights
+(15, 5, −7) work in both cases. Checking the position bound at each earlier
+tick covers a reset there too. The [checked turn bound](engine/BOUNDS.md#when-the-turn-costs-a-tick)
+now gives 19 under its projection, even with arbitrary full speed resets.
+The general bound still gives 18.
 
 ## What cuts the search
 

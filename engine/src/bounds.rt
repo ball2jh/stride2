@@ -5,6 +5,7 @@ use crate::world::Block;
 
 ghost { use Rattle.motion.specs.Ascent as ascent };
 ghost { use Rattle.motion.specs.Gap as gap };
+ghost { use Rattle.motion.specs.Turn as turn };
 
 impl Course {
     /// Lower bound in the flat swept-contact relaxation, for any steering.
@@ -21,6 +22,30 @@ impl Course {
             || ((z <= -3 || z >= 3) && bank_rows(&self.world.blocks, false))
         {
             return 12;
+        }
+        0
+    }
+
+    /// An ascent that forces a turn too sharp for two immediate jumps.
+    #[total]
+    pub fn turn_lower(&self) -> usize
+        ensures course {
+            result ≢ 0 → self.now.goal.1 ≡ pos 2 × ascent.Layers self.now.world.blocks
+        }
+        ensures bound { result ≢ 0 → (result ≡ 19) × turn.Lower self.now.world.blocks }
+    {
+        let (x, y, z) = self.goal;
+        if y != 2
+            || !self.later.is_empty()
+            || !self.world.odd.is_empty()
+            || !layered(&self.world.blocks)
+        {
+            return 0;
+        }
+        if bend(&self.world.blocks, false, x > 0, z < 0)
+            || bend(&self.world.blocks, true, z > 0, x < 0)
+        {
+            return 19;
         }
         0
     }
@@ -67,6 +92,27 @@ fn bank_rows(blocks: &[Block], x_axis: bool) -> bool
         let row = if x_axis { block.0 } else { block.2 };
         if block.1 != 0 || (row != 0 && row > -3 && row < 3) {
             return false;
+        }
+    }
+    true
+}
+
+// Name the forward axis X and the side of the first landing positive Z.
+// The last landing may be on any top block, even one beside the goal.
+#[total]
+fn bend(blocks: &[Block], swap: bool, east: bool, south: bool) -> bool
+    ensures { result ≡ true → turn.Bend swap east south blocks.now }
+{
+    for b in blocks {
+        let x = if swap { b.2 } else { b.0 };
+        let z = if swap { b.0 } else { b.2 };
+        if b.1 == 1 && (if south { z < 2 } else { z > -2 }) {
+            return false;
+        }
+        if b.1 == 2 {
+            if (if east { x < 4 } else { x > -4 }) || (if south { z > -1 } else { z < 1 }) {
+                return false;
+            }
         }
     }
     true

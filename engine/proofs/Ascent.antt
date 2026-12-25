@@ -1,7 +1,7 @@
 from Prim.Native.Nat use min, suc, zero, ℕ, ◌+◌, ◌<◌, ◌≤◌
 from Rattle.motion.specs use vertical
 from Rattle.motion.specs.Ascent use
-    Lower, Move, State, Wins, adjust, finish, goal, one, position, resolve, spawn, three, tick, two
+    Lower, Move, Schedule, State, Wins, adjust, finish, goal, one, position, resolve, spawn, three, tick, timing, two
 from RattleIeee.Bits use of_bits
 from RattleIeee.Compare use eq, lt, ne
 from RattleIeee.Float use Float, binary64, fin
@@ -154,3 +154,41 @@ rise b =
 
 pub attainable : Wins two spawn (rise 1) × Wins three spawn (rise 1 ++ rise 2)
 attainable = (refl, refl)
+
+-- If the player departs from the schedule, check that even free choice
+-- of every collision from here on cannot recover the time.
+abbrev timely : ℕ → State → Bool
+timely zero p = true
+timely (suc n) p =
+    let test : Bool → Bool = λ jump. flight (cond (timing (suc n) p jump) (timely n) (safe three n)) p jump in
+    test false && (not p.ground || test true)
+
+forced : timely 18 spawn ≡ true
+forced = refl
+
+pick : (test : Bool → Bool) (ground jump : Bool)
+    → test false && (not ground || test true) ≡ true → test (ground && jump) ≡ true
+pick test false jump h = grind_qf
+pick test true false h = grind_qf
+pick test true true h = grind_qf
+
+follow : (p : State) (word : List Move) → timely (length word) p ≡ true
+    → Wins three p word → Schedule p word
+follow p [] h win = tt
+follow p (m ∷ ms) h win =
+    let n = length ms in
+    let jump = p.ground && m.jump in
+    let ok : Bool → State → Bool = λ j. cond (timing (suc n) p j) (timely n) (safe three n) in
+    let table = pick (λ j. flight (ok j) p j) p.ground m.jump h in
+    let passed = preserve (ok jump) p (vertical p.vy jump) m.suppress m.ops table 0 omega refl in
+    let check = advance (timing (suc n) p jump) (tick p m) ms passed win in
+    (check.0, follow (tick p m) ms check.1 win)
+  where
+    advance : (on : Bool) (q : State) (tail : List Move)
+        → cond on (timely (length tail)) (safe three (length tail)) q ≡ true
+        → Wins three q tail → (on ≡ true) × (timely (length tail) q ≡ true)
+    advance true q tail pass w = (refl, pass)
+    advance false q tail pass w = absurd (omega (exclude three (length tail) q tail pass w))
+
+pub schedule : (word : List Move) → length word ≡ 18 → Wins three spawn word → Schedule spawn word
+schedule word size = follow spawn word (rw size forced)

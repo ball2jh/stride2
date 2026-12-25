@@ -1,14 +1,14 @@
 -- Horizontal steering may select any sequence of full-cube faces,
 -- including no support at all. Heights below are block bases.
 from RattleGenerated.Prelude use pos, ℤ, ⊤, ◌≤ℤ◌
-from Prim.Native.Nat use min, ℕ, ◌≤◌
+from Prim.Native.Nat use min, suc, ℕ, ◌≤◌
 from Rattle.motion.specs use clip, floor_hit, gravity, vertical
 from Rattle.core.specs.Numbers.F64 use abs
 from RattleIeee.Arithmetic use add, mul, sub
 from RattleIeee.Bits use of_bits
 from RattleIeee.Compare use eq, lt, ne
 from RattleIeee.Float use Float, binary64
-from native.Bool use eqb
+from native.Bool use eqb, ltb
 from native.List use length
 from std.Bool use Bool, cond, not, true, ◌&&◌
 from std.List use List, [], ◌∷◌
@@ -95,3 +95,17 @@ Wins target p (m ∷ rest) = Wins target (tick p m) rest
 
 abbrev pub Lower : Float → ℕ → Type 0
 Lower target n = (word : List Move) → Wins target spawn word → n ≤ length word
+
+-- With eighteen moves left, a player must launch now. With nine left,
+-- launch again from the next floor. Check the height once the player's
+-- feet must clear each ledge, including the approach to each landing.
+abbrev pub timing : ℕ → State → Bool → Bool
+timing n p jump =
+    cond (eqb n 18) (goal one p && jump)
+    (cond (eqb n 9) (goal two p && jump)
+        (not p.ground && not (lt p.y (cond (ltb n 7) three (cond (ltb n 16) two one)))))
+
+abbrev pub Schedule : State → List Move → Type 0
+Schedule p [] = ⊤
+Schedule p (m ∷ ms) = (timing (suc (length ms)) p (p.ground && m.jump) ≡ true)
+    × Schedule (tick p m) ms

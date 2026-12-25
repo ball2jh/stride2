@@ -1,0 +1,101 @@
+-- Two one-block ascents in eighteen ticks, projected on the horizontal plane.
+-- The origin is the spawn centre. A landing needs overlap before its move.
+from Prim.Native.Nat use ◌≤◌ as ◌≤ℕ◌
+from Rattle.motion.specs.Ascent use Move, Schedule, Wins, spawn, three
+from Rattle.motion.specs.Shapes use Pair, along, moved, slowed
+from Rattle.motion.specs.Stones use Block
+from Rattle.motion.specs.Ways use strength
+from RattleFloats.Proofs.Whole use int
+from RattleGenerated.Prelude use pos, ℤ, ⊤, ◌≤ℤ◌
+from RattleIntegers.Integer use negsuc
+from native.List use length
+from reals.Rational.Rat use neg, ℚ, 𝟘, ◌*◌, ◌+◌, ◌//◌, ◌≤◌
+from std.Bool use Bool, cond, false, not, true
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Logic use ◌⊎◌
+from std.Path use ◌≡◌
+
+-- Use axes pointing along the long crossing and towards the middle ledge.
+-- All possible supports on each level must lie on the indicated side.
+abbrev pub axis : Bool → Bool → Block → ℤ
+axis swap forward b = cond swap (cond forward b.2 b.0) (cond forward b.0 b.2)
+
+abbrev pub Bend : Bool → Bool → Bool → List Block → Type 0
+Bend swap east south [] = ⊤
+Bend swap east south (b ∷ bs) =
+    let x = axis swap true b in
+    let z = axis swap false b in
+    ((b.1 ≡ pos 1) → cond south (pos 2 ≤ℤ z) (z ≤ℤ negsuc 1))
+    × ((b.1 ≡ pos 2) → cond east (pos 4 ≤ℤ x) (x ≤ℤ negsuc 3)
+        × cond (not south) (pos 1 ≤ℤ z) (z ≤ℤ negsuc 0))
+    × Bend swap east south bs
+
+abbrev pub origin : Pair
+origin = (𝟘, 𝟘)
+
+-- A bit of room in each push for position and drag rounding. The carried
+-- velocity can be discarded in full after any tick, even at high speed.
+abbrev pub power : Bool → ℚ
+power jump = strength jump jump + 1 // 100000
+
+abbrev pub drag : Bool → ℚ
+drag jump = cond jump (546 // 1000) (91 // 100)
+
+abbrev pub carry : Bool → Bool → Pair → Pair → Pair
+carry reset jump v u = cond reset origin (slowed (drag jump) v u)
+
+abbrev pub Flight : List Bool → Pair → Pair → Pair → Pair → Type 0
+Flight [] p v end speed = (p ≡ end) × (v ≡ speed)
+Flight (jump ∷ tail) p v end speed = (u : Pair) × (reset : Bool)
+    × (along u u ≤ power jump * power jump)
+    × Flight tail (moved p v u) (carry reset jump v u) end speed
+
+abbrev pub first : List Bool
+first = [ true, false, false, false, false, false, false, false ]
+
+-- The landing tick of the first jump still uses air acceleration.
+abbrev pub second : List Bool
+second = false ∷ first
+
+abbrev pub Miss : Type 0
+Miss = (middle incoming end speed : Pair)
+    → Flight first origin origin middle incoming → Flight second middle incoming end speed
+    → 119999 // 100000 ≤ middle.1 → 319999 // 100000 ≤ end.0
+    → end.1 ≤ neg (19999 // 100000) → ⊥
+
+abbrev pub center : Bool → ℤ → ℚ
+center sign i = cond sign (int i) (neg (int i))
+
+abbrev near : ℚ → ℚ → Type 0
+near x y = (x ≤ y + 80001 // 100000) × (y ≤ x + 80001 // 100000)
+
+abbrev pub Over : Bool → Bool → Bool → List Block → ℤ → Pair → Type 0
+Over swap east south [] y p = ⊥
+Over swap east south (b ∷ bs) y p =
+    ((b.1 ≡ y) × near p.0 (center east (axis swap true b)) × near p.1 (center south (axis swap false b)))
+    ⊎ Over swap east south bs y p
+
+-- Allow a first side collision to win outright. By the third move of
+-- each jump the feet clear that ledge. To hit it sooner the attempted
+-- free move must reach its near face. For an earlier hit one can reset
+-- and stay there for the rest of the window.
+abbrev pub low : List Bool
+low = [ true, false ]
+
+abbrev pub high : List Bool
+high = first ++ (false ∷ low)
+
+abbrev pub Hit : Type 0
+Hit = ((p v : Pair) × Flight low origin origin p v × (119999 // 100000 ≤ p.1))
+    ⊎ ((p v : Pair) × Flight high origin origin p v × (319999 // 100000 ≤ p.0))
+
+-- Only a win with the fastest vertical schedule needs horizontal checks.
+-- The last move may go anywhere. The landing must start above some support.
+abbrev pub Projected : Bool → Bool → Bool → List Block → List Move → Type 0
+Projected swap east south bs ms = (length ms ≡ 18) → Schedule spawn ms
+    → Hit ⊎ ((p v end last : Pair) × Flight first origin origin p v × Flight second p v end last
+        × Over swap east south bs (pos 1) p × Over swap east south bs (pos 2) end)
+
+abbrev pub Lower : List Block → Type 0
+Lower bs = (swap east south : Bool) × Bend swap east south bs
+    × ((ms : List Move) → Wins three spawn ms → Projected swap east south bs ms → 19 ≤ℕ length ms)

@@ -1,0 +1,257 @@
+from Prim.Native.Nat use suc, ℕ, ◌≤◌ as ◌≤ℕ◌
+from Rattle.motion.crate.proofs.Ascent use stairs, schedule
+from Rattle.motion.specs.Ascent use Move, Wins, spawn, three
+from Rattle.motion.specs.Shapes use Pair, along, moved
+from Rattle.motion.specs.Stones use Block
+from Rattle.motion.specs.Turn use
+    Bend, Flight, Hit, Lower, Miss, Over, Projected, axis, carry, center, drag, first, high, low, origin, power, second
+from RattleFloats.Solve.Rat use atom, follows, lin, multiple, square, ◌&◌, ◌✕◌
+from RattleGenerated.Prelude use pos, ℤ, ◌≤ℤ◌
+from RattleIntegers.Integer use negsuc
+from native.List use length
+from reals.Rational.Rat use computes, max, nat, neg, ℚ, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌//◌, ◌≤◌
+from reals.Rational.RatLaws use max-eq_left, max-eq_right, mul_nonneg, nat_mono, ℚ_algebra
+from reals.Solver.Order use ≤_cases, ≤-max_left, ≤-max_right, ≤_of_squares
+from std.Bool use Bool, cond, false, not, true
+from std.List use List, [], ◌∷◌
+from std.Logic use inl, inr, ◌⊎◌
+from std.Path use sym, ◌≡◌
+
+-- Cauchy-Schwarz with rational upper bounds on the two lengths.
+dot : (d u : Pair) (a b : ℚ) → 𝟘 ≤ a → 𝟘 ≤ b → along d d ≤ a * a
+    → along u u ≤ b * b → along d u ≤ a * b
+dot d u a b ha hb h k =
+    let pos : 𝟘 ≤ along u u = lin (square u.0 & square u.1) (reify atom) unfold follows in tt in
+    ≤_of_squares ℚ_algebra _ _ (mul_nonneg _ _ ha hb)
+        (lin (pos ✕ h & square a ✕ k & square (d.0 * u.1 - d.1 * u.0)) (reify atom) unfold follows in tt)
+
+-- Five times progress along the crossing plus eight times progress out.
+-- The second leg rewards coming back, changing the eight to minus seven.
+abbrev out : Pair
+out = (nat 5, nat 8)
+
+abbrev back : Pair
+back = (nat 5, neg (nat 7))
+
+abbrev scale : ℚ → Pair → Pair
+scale a d = (a * d.0, a * d.1)
+
+abbrev pull : Pair → ℚ → Pair → Pair
+pull d k q = (d.0 + k * q.0, d.1 + k * q.1)
+
+-- How much of the incoming speed reaches the end of a flight.
+abbrev time : List Bool → ℚ
+time [] = 𝟘
+time (j ∷ js) = 𝟙 + drag j * time js
+
+abbrev weight : List Bool → Pair
+weight [] = scale (time second) back
+weight (j ∷ js) = pull out (drag j) (weight js)
+
+-- Upper bounds on the length of each weight. The proof checks their squares.
+abbrev lengths : List ℚ
+lengths = [ 344145 // 10000, 468236 // 10000, 421665 // 10000, 376449 // 10000,
+    336858 // 10000, 310202 // 10000, 306464 // 10000, 333903 // 10000 ]
+
+abbrev wide : ℚ
+wide = 94340 // 10000
+
+abbrev narrow : ℚ
+narrow = 86024 // 10000
+
+abbrev cost : List Bool → List ℚ → ℚ
+cost [] _ = 𝟘
+cost (_ ∷ _) [] = 𝟘
+cost (j ∷ js) (n ∷ ns) = n * power j + cost js ns
+
+abbrev extra : ℚ → List Bool → ℚ
+extra a [] = 𝟘
+extra a (j ∷ js) = time (j ∷ js) * (a * power j) + extra a js
+
+-- Track the ordinary position and speed supports too. Whenever speed is
+-- reset the mixed support drops back to the ordinary position bound.
+abbrev Checks : List Bool → List ℚ → ℚ → ℚ → ℚ → Type 0
+Checks [] _ p v b = p ≤ b
+Checks (_ ∷ _) [] _ _ _ = ⊥
+Checks (j ∷ js) (n ∷ ns) p v b =
+    let q = weight (j ∷ js) in
+    let step = v + wide * power j in
+    (𝟘 ≤ n) × (along q q ≤ n * n) × (p + step ≤ b + n * power j)
+    × Checks js ns (p + step) (drag j * step) (b + n * power j)
+
+verified : Checks first lengths 𝟘 𝟘 𝟘
+unfolding computes
+verified = (tt, tt, tt, (tt, tt, tt, (tt, tt, tt, (tt, tt, tt,
+    (tt, tt, tt, (tt, tt, tt, (tt, tt, tt, (tt, tt, tt, tt))))))))
+
+small : cost first lengths + extra narrow second ≤ 3533 // 100
+unfolding computes
+small = tt
+
+positive : (j : Bool) → (𝟘 ≤ power j) × (𝟘 ≤ drag j)
+unfolding computes
+positive true = (tt, tt)
+positive false = (tt, tt)
+
+outward : (𝟘 ≤ wide) × (along out out ≤ wide * wide)
+unfolding computes
+outward = (tt, tt)
+
+inward : (𝟘 ≤ narrow) × (along back back ≤ narrow * narrow)
+unfolding computes
+inward = (tt, tt)
+
+-- An upper bound on speed along one heading survives a reset if nonnegative.
+speed : (r j : Bool) (d v u : Pair) (a b : ℚ)
+    → 𝟘 ≤ a → 𝟘 ≤ b → along d v ≤ a → along d u ≤ b
+    → along d (carry r j v u) ≤ drag j * (a + b)
+speed true j d v u a b h k m n =
+    lin ((positive j).1 ✕ (h & k)) (reify atom) unfold follows in tt
+speed false j d v u a b h k m n =
+    lin ((positive j).1 ✕ (m & n)) (reify atom) unfold follows in tt
+
+-- Pull a pair of different headings back one tick. If velocity disappears
+-- entirely, the separate bound on position takes over.
+mixed : (r j : Bool) (d p v u q : Pair) (b f : ℚ)
+    → along d (moved p v u) ≤ b + f
+    → along d p + along (pull d (drag j) q) v ≤ b
+    → along (pull d (drag j) q) u ≤ f
+    → along d (moved p v u) + along q (carry r j v u) ≤ b + f
+mixed true j d p v u q b f h m n = lin h (reify atom) unfold follows in tt
+mixed false j d p v u q b f h m n = lin (m & n) (reify atom) unfold follows in tt
+
+abbrev Both : Pair → Pair → ℚ → Type 0
+Both p v b = (along out p ≤ b) × (along out p + time second * along back v ≤ b)
+
+before : (js : List Bool) (ns : List ℚ) (p v end last : Pair) (a s b : ℚ)
+    → Flight js p v end last → Checks js ns a s b
+    → along out p ≤ a → along out v ≤ s → 𝟘 ≤ s
+    → along out p + along (weight js) v ≤ b
+    → Both end last (b + cost js ns)
+before [] ns p v end last a s b h c x y z m =
+    rw (sym h.0, sym h.1) (lin (x & c) (reify atom) unfold follows in tt,
+        lin m (reify atom) unfold follows in tt)
+before (_ ∷ _) [] p v end last a s b h c x y z m = absurd c
+before (j ∷ js) (n ∷ ns) p v end last a s b h c x y z m =
+    let u = h.0 in
+    let r = h.1 in
+    let w = wide * power j in
+    let g = positive j in
+    let f = dot out u wide (power j) outward.0 g.0 outward.1 h.2 in
+    let t = dot (weight (j ∷ js)) u n (power j) c.0 g.0 c.1 h.2 in
+    let e : along out (moved p v u) ≤ a + (s + w) = lin (x & y & f) (reify atom) unfold follows in tt in
+    let k = mul_nonneg _ _ outward.0 g.0 in
+    let next = speed r j out v u s w z k y f in
+    let mid = mixed r j out p v u (weight js) b (n * power j)
+        (lin (e & c.2) (reify atom) unfold follows in tt) m t in
+    let more = before js ns (moved p v u) (carry r j v u) end last
+        (a + (s + w)) (drag j * (s + w)) (b + n * power j)
+        h.3 c.3 e next (mul_nonneg _ _ g.1 (lin (z & k) (reify atom) unfold follows in tt)) mid in
+    (lin more.0 (reify atom) unfold follows in tt, lin more.1 (reify atom) unfold follows in tt)
+
+-- The rest of the trip only needs speed along a single heading.
+after : (d : Pair) (a : ℚ) → (𝟘 ≤ a) × (along d d ≤ a * a)
+    → (js : List Bool) (p v end last : Pair) (s : ℚ)
+    → Flight js p v end last → along d v ≤ s → 𝟘 ≤ s
+    → along d end ≤ along d p + time js * s + extra a js
+after d a size [] p v end last s h y z = rw (sym h.0) (lin z (reify atom) unfold follows in tt)
+after d a size (j ∷ js) p v end last s h y z =
+    let u = h.0 in
+    let g = positive j in
+    let k = mul_nonneg _ _ size.0 g.0 in
+    let f = dot d u a (power j) size.0 g.0 size.1 h.2 in
+    let w = a * power j in
+    let next = speed h.1 j d v u s w z k y f in
+    let more = after d a size js (moved p v u) (carry h.1 j v u) end last (drag j * (s + w))
+        h.3 next (mul_nonneg _ _ g.1 (lin (z & k) (reify atom) unfold follows in tt)) in
+    lin (more & f & y) (reify atom) unfold follows in tt
+
+start : (along out origin ≤ 𝟘) × (𝟘 ≤ 𝟘) × (along out origin + along (weight first) origin ≤ 𝟘)
+unfolding computes
+start = (tt, tt, tt)
+
+-- Keep the outgoing speed only when it helps. In either case the first
+-- flight already paid for it, and all the remaining pushes cost 'extra'.
+join : (p v end : Pair) (a b t : ℚ)
+    → along out p ≤ a → along out p + t * along back v ≤ a
+    → along back end ≤ along back p + t * max 𝟘 (along back v) + b
+    → nat 15 * p.1 + along back end ≤ a + b
+join p v end a b t h k f =
+    ≤_cases ℚ_algebra 𝟘 (along back v)
+        (λ pos. lin (k & f & multiple t (max-eq_right _ _ pos)) (reify atom) unfold follows in tt)
+        (λ negv. lin (h & f & multiple t (max-eq_left _ _ negv)) (reify atom) unfold follows in tt)
+
+apart : (p end : Pair) (a b : ℚ)
+    → nat 15 * p.1 + along back end ≤ 𝟘 + a + b → a + b ≤ 3533 // 100
+    → 119999 // 100000 ≤ p.1 → 319999 // 100000 ≤ end.0
+    → end.1 ≤ neg (19999 // 100000) → ⊥
+apart p end a b h k i j l = lin (h & k & i & j & l) (reify atom) unfold follows in tt
+
+pub miss : Miss
+miss p v end last f g =
+    let m = before first lengths origin origin p v 𝟘 𝟘 𝟘 f verified start.0 start.0 start.1 start.2 in
+    let s = along back v in
+    let n = after back narrow inward second p v end last (max 𝟘 s) g
+        (≤-max_right ℚ_algebra 𝟘 s) (≤-max_left ℚ_algebra 𝟘 s) in
+    apart p end (cost first lengths) (extra narrow second)
+        (join p v end _ _ (time second) m.0 m.1 n) small
+
+far : (sign : Bool) (i : ℤ) (n : ℕ)
+    → cond sign (pos (suc n) ≤ℤ i) (i ≤ℤ negsuc n) → nat (suc n) ≤ center sign i
+far true (pos k) n h = nat_mono _ _ (grind_qf only (h))
+far true (negsuc k) n h = absurd (grind_qf only (h))
+far false (pos k) n h = absurd (grind_qf only (h))
+far false (negsuc k) n h =
+    lin (nat_mono (suc n) (suc k) (grind_qf only (h))) (reify atom) unfold follows in tt
+
+opposite : (sign : Bool) (i : ℤ) → nat 1 ≤ center (not sign) i → center sign i ≤ neg 𝟙
+opposite true i h = lin h (reify atom) unfold follows in tt
+opposite false i h = lin h (reify atom) unfold follows in tt
+
+middle : (a x z : Bool) (bs : List Block) (p : Pair)
+    → Bend a x z bs → Over a x z bs (pos 1) p → 119999 // 100000 ≤ p.1
+middle a x z [] p h o = absurd o
+middle a x z (b ∷ bs) p h (inr o) = middle a x z bs p h.2 o
+middle a x z (b ∷ bs) p h (inl o) =
+    lin (far z (axis a false b) 1 (h.0 o.0) & o.2.1) (reify atom) unfold follows in tt
+
+finish : (a x z : Bool) (bs : List Block) (p : Pair)
+    → Bend a x z bs → Over a x z bs (pos 2) p
+    → (319999 // 100000 ≤ p.0) × (p.1 ≤ neg (19999 // 100000))
+finish a x z [] p h o = absurd o
+finish a x z (b ∷ bs) p h (inr o) = finish a x z bs p h.2 o
+finish a x z (b ∷ bs) p h (inl o) =
+    let hi = h.1 o.0 in
+    let i = axis a false b in
+    (lin (far x (axis a true b) 3 hi.0 & o.1.1) (reify atom) unfold follows in tt,
+        lin (opposite z i (far (not z) i 0 hi.1) & o.2.0) (reify atom) unfold follows in tt)
+
+-- Even the attempted (unclipped) position is short of either wall.
+clear : Hit → ⊥
+clear (inl (p, v, f, hit)) =
+    let limit = after (𝟘, 𝟙) 𝟙 (unfold computes in (tt, tt)) low origin origin p v 𝟘 f
+        (unfold computes in tt) start.1 in
+    let room : extra 𝟙 low ≤ 533 // 1000 = unfold computes in tt in
+    lin (limit & room & hit) (reify atom) unfold follows in tt
+clear (inr (p, v, f, hit)) =
+    let limit = after (𝟙, 𝟘) 𝟙 (unfold computes in (tt, tt)) high origin origin p v 𝟘 f
+        (unfold computes in tt) start.1 in
+    let room : extra 𝟙 high ≤ 3026 // 1000 = unfold computes in tt in
+    lin (limit & room & hit) (reify atom) unfold follows in tt
+
+pub lower : (a x z : Bool) (bs : List Block) → Bend a x z bs → Lower bs
+lower a x z bs h = (a, x, z, h, bound)
+  where
+    bound : (ms : List Move) → Wins three spawn ms → Projected a x z bs ms → 19 ≤ℕ length ms
+    bound ms win project =
+        let cases : (length ms ≡ 18) ⊎ (19 ≤ℕ length ms) = omega (stairs ms win) in
+        elim cases [
+          | inr enough ↦ enough
+          | inl eq ↦ elim (project eq (schedule ms eq win)) [
+              | inl hit ↦ absurd (clear hit)
+              | inr f ↦
+                let g = middle a x z bs f.0 h f.6 in
+                let k = finish a x z bs f.2 h f.7 in
+                absurd (miss f.0 f.1 f.2 f.3 f.4 f.5 g k.0 k.1)
+            ]
+        ]

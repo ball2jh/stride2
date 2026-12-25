@@ -123,3 +123,51 @@ projects into this model. The run-up example leaves a one-tick gap.
 The [ceiling example](../evaluation/challenges/jumps/basic/ceiling.course) lies outside
 the height restriction and shows why it matters. A head hit permits a
 seven-tick ascent.
+
+## When the turn costs a tick
+
+```sh
+for course in evaluation/challenges/jumps/basic/stair-turn{,-short}.course; do
+    ./stride plan "$course" --verify "$(awk '/^# best / {print $4}' "$course")"
+done
+```
+
+The first prints `conditional turn lower 19 upper 19 gap 0`. Moving the
+goal one block south gives `vertical lower 18 upper 18 gap 0`. The
+[checker](src/bounds.rt) works in any rotation or reflection of this
+geometry. Measure from the start block, with X along the crossing and Z
+towards the first landing. All blocks must be stone at base heights 0, 1
+or 2, the goal at 2. Every block at 1 must have Z ≥ 2. Every block at 2
+must have X ≥ 4 and Z ≤ −1. Checking just the goal could miss a player
+landing on a neighbouring block and moving onto the goal on the same tick.
+
+The [vertical proof](proofs/Ascent.antt) checks that any 18-tick win
+launches on ticks 1 and 10 and lands on ticks 9 and 18. The feet clear
+the next ledge by the end of each third move. The [horizontal proof](proofs/Turn.antt)
+even grants a win for reaching the side of a ledge before clearing it.
+By tick 2 the player can cover at most 0.533 blocks towards the first
+ledge, which needs 1.19999. By tick 11 the player can cover at most
+3.026 towards the second, which needs 3.19999.
+
+For the two landings the footprints before their moves require
+
+    15 z₈ + 5 x₁₇ − 7 z₁₇ ≥ 35.39973.
+
+The proof bounds the left side by 35.33. At tick 8 it weighs position
+along (5, 8) and speed along (5, −7). A move with drag k takes weights
+(d, q) back to (d, d + k q). Each push contributes at most its strength
+times the length of that second vector. The proof checks rational upper
+bounds on those lengths by squaring. It checks a separate position bound
+after each move too, so that dropping the entire velocity at any time
+cannot break the inequality.
+
+This result is **conditional** on the [projection](specs/Turn.antt).
+It uses the vertical model above and assumes that an 18-tick win either
+reaches a side as described or follows free horizontal motion through
+tick 17, with support within 0.80001 per axis at ticks 8 and 17.
+It uses exact rational drag 0.546 on takeoff and 0.91 in air and allows
+pushes of 0.32751 and 0.02611 respectively. The extra 0.00001 is intended
+to cover rounding and tiny suppressed components. The link from binary64
+collision and movement code to these assumptions remains unproved.
+Sneaking can shorten a move while keeping its speed and is excluded.
+The general `./stride bound` still covers sneaking and is unchanged.

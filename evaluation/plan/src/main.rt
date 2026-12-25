@@ -26,7 +26,7 @@ fn run() -> Result<(), &'static str> {
     let mut words = args.iter().map(|word| word.as_str());
     let file = words.next().ok_or(USAGE)?;
     let text = std::fs::read_to_string(file).map_err(|_| "Cannot read course.")?;
-    let course = Course::parse(&text)?;
+    let (course, later) = Course::read(&text)?;
     let (mut from, mut limit, mut horizon) = (None, None, None);
     let (mut old, mut claimed) = (None, None);
     while let Some(name) = words.next() {
@@ -46,18 +46,27 @@ fn run() -> Result<(), &'static str> {
         (Some(route), None) if !searching => {
             return replay(&course, from.unwrap_or(SPAWN), &route);
         }
-        (None, Some(route)) if !searching && from.is_none() => return verify(&course, &route),
+        (None, Some(route)) if !searching && from.is_none() => {
+            if !later.edits.is_empty() {
+                return Err("Verification requires a static course.");
+            }
+            return verify(&course, &route);
+        }
         _ => return Err(USAGE),
     }
-    // The bounds only cover the usual start.
-    let usual = from.is_none();
+    // The bounds only cover the usual start and a static course.
+    let usual = from.is_none() && later.edits.is_empty();
     let (from, limit) = (from.unwrap_or(SPAWN), limit.unwrap_or(4000000u64));
     let horizon = horizon.unwrap_or(MAX_ROUTE);
     let plan = course.plan(from, horizon, limit, |steps, route| {
         println!("route {} at {} --replay {}", route.len(), steps, write_route(route));
     })?;
     println!("steps {}", plan.steps);
-    let (lower, kind) = if usual { bound(&course) } else { (0, "") };
+    let (lower, kind) = if usual {
+        bound(&course, plan.best.as_deref())
+    } else {
+        (0, "")
+    };
     match plan.best {
         Some(route) if lower > route.len() => return Err("Lower bound exceeded replay length."),
         Some(route) if lower > 0 => {
@@ -70,10 +79,14 @@ fn run() -> Result<(), &'static str> {
     Ok(())
 }
 
-fn bound(course: &Course) -> (usize, &'static str) {
+fn bound(course: &Course, route: Option<&[Input]>) -> (usize, &'static str) {
     let flat = course.gap_lower();
     if flat != 0 {
         return (flat, "conditional flat");
+    }
+    let turn = course.turn_lower();
+    if turn != 0 && route.is_none_or(|r| r.iter().all(|input| !input.keys.sneak)) {
+        return (turn, "conditional turn");
     }
     (course.ascent_lower(), "vertical")
 }
@@ -81,7 +94,7 @@ fn bound(course: &Course) -> (usize, &'static str) {
 // Check a claimed optimum from the course and the route alone.
 #[unconfined]
 fn verify(course: &Course, route: &[Input]) -> Result<(), &'static str> {
-    let (lower, kind) = bound(course);
+    let (lower, kind) = bound(course, Some(route));
     if lower == 0 || route.len() != lower {
         return Err("No matching bound for this course and length.");
     }
