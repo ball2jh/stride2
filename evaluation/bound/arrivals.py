@@ -50,9 +50,10 @@ class Arrival:
 
     def path(self):
         result = []
-        while self is not None:
-            result.append(self)
-            self = self.parent
+        node = self
+        while node is not None:
+            result.append(node)
+            node = node.parent
         return result[::-1]
 
 

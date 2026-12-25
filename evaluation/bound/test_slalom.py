@@ -86,11 +86,7 @@ def three_runs(row):
     # Splitting a run never hurts, so use exactly three nonempty parts.
     prefix = [best(row[:j]) for j in range(9)]
     suffix = [best(row[j:]) for j in range(9)]
-    return max(
-        prefix[i] + best(row[i:j]) + suffix[j]
-        for i in range(1, 8)
-        for j in range(i + 1, 9)
-    )
+    return max(prefix[i] + best(row[i:j]) + suffix[j] for i in range(1, 8) for j in range(i + 1, 9))
 
 
 def separation():

@@ -1,9 +1,9 @@
 """Checks of the landing-circle construction. Run with test_bends.py."""
 
+import unittest
 from cmath import rect
 from math import pi, tau
 from random import Random
-import unittest
 
 from arrivals import Arrival, Jump, arc, compose, cover, cross
 from separate import AIR, JUMP, UNIT
