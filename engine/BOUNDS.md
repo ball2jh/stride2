@@ -548,3 +548,114 @@ and retry assumptions, completeness of the arcs and rounding margins
 have no end-to-end proof against the simulator. The result is exact for
 the graph. It does not certify that a surviving edge, let alone a path,
 has compatible positions and velocities. See the [64-rise example](../FINDINGS.md#one-price-per-block).
+
+## Carry momentum between contacts
+
+```sh
+python evaluation/bound/momentum.py evaluation/challenges/jumps/{linear/gap-5,chain/skip-the-ledge}.course
+python evaluation/bound/momentum.py --turns evaluation/challenges/jumps/{chain/up-down,basic/stair-weave}.course
+python evaluation/bound/chords.py --jumps 1,10,19 8:2:2 17:4:0 26:8:3
+```
+
+These are conditional checks on static stone. They share the
+[contact projection](#one-potential-for-every-ground-contact) above,
+including the six vertical arcs and ceiling guards. They read no route.
+The first needs only Python. The others use SciPy to suggest inequalities.
+None of these checks is an AnTT theorem or a filter in the planner.
+
+### A curve for each kind of arrival
+
+The last move both crosses the edge and sets the speed for the next jump.
+Bound its attempted length by m − 1 in millionths. From the contact box
+(half-width 0.801 on each axis) to the final center, allow a **disc** of
+radius m. This assumes the point of support lies within the component
+sweep, even on a step. The remaining excursion along each axis cannot
+exceed the attempted component in magnitude, with a millionth of slack
+in length. Carry at most ceil(k (m − 1)) speed into the next move, with
+k = 0.546001 after a one-tick step or 0.910001 after a flight. Keep the
+two kinds separate. At spawn use just the origin and zero speed.
+
+For each possible arc, advance the scalar speed bound as above. Test the
+Euclidean gap between contact boxes against m plus travel before the
+landing move. Include the whole move for a one-tick step. Pass the new
+last move to the destination, even on a return to the same stone. To
+win, the gap from the last support box to the goal footprint must be at
+most the last m. The support may differ from the goal.
+
+The [solver](../evaluation/bound/momentum.py) proposes a nondecreasing
+step function of time per block and arrival kind. Before its first entry
+the arrival is excluded. From each entry onward the value bounds m until
+the next increase. Process arrivals in time order and round each proposed
+value up to a thousandth of a block. There are at most 526 positive
+increases per curve. Even a course with cycles needs no time limit.
+
+The checker starts with spawn and tests every outgoing arc at each
+breakpoint against the destination curve at the corresponding arrival
+time. That suffices by induction. A later departure at the same cap faces
+identical tests and can only get a larger destination allowance. Checking
+unrounded transitions suffices. The first possible winning breakpoint is
+a lower bound. If there is none, the goal is unreachable in this model.
+For that conclusion the final cap on each curve alone suffices, charging
+zero ticks to every reachable contact. See the [four gaps](../FINDINGS.md#how-far-can-a-run-up-go).
+
+### A turn with any number of checkpoints
+
+Fix the ticks spent launching, running (including walking off) and in air.
+In [chords.py](../evaluation/bound/chords.py) give a launch list with
+`--jumps` and any ground moves without a launch with `--runs`. All other
+moves are in air. Set a position weight at each specified tick. The
+displacement price d on a move is the sum of weights on it and later
+moves. The required score is the weighted sum on block centers minus
+0.801 times the sum of absolute weight components.
+
+Add a push in a disc of radius r to velocity, giving u. On each axis
+independently allow displacement a u and new velocity b k u for arbitrary
+a,b in [0,1]. This grants free edge holds, stops on either axis and
+arbitrary resets, even on ascent. Assume the same push and drag bounds
+as above. Allow an extra millionth per component of displacement and
+velocity for this directional test. Start from rest.
+
+**Two choices suffice.** For a fixed suffix let q price its incoming
+velocity. On one axis the new price on u is
+
+    p = a d + b k q.
+
+If the terms agree in sign, keep their sum. Otherwise try d and k q.
+Every other price has the sign of one of these endpoints and no greater
+magnitude. Increasing the magnitude increases the push contribution
+r ‖p‖ or leaves it unchanged. The preceding move can reproduce the old
+price on its own velocity by reducing its b on that axis. At spawn the
+incoming velocity costs zero. Thus the endpoint rule is exact in real
+arithmetic for this relaxation. It does not assume that the optimal
+settings on different moves agree about the sign of a velocity.
+
+Work backwards from zero. For equal price vectors retain only the largest
+score. Per axis each old price gives at most one continuation and all
+other choices give the same d. There are at most T + 1 values per axis
+after T moves. A score takes O(T³) arithmetic operations in the worst
+case, O(T²) if only one axis reverses and O(T) if neither does. These
+costs exclude finding weights. The integer check scales prices by 10⁸,
+rounds every carried magnitude and norm up, and charges the component
+errors using the absolute values of d and the old q. Increasing a carried
+magnitude preserves coverage by the same endpoint argument. Only a
+strict separation by this check excludes a schedule.
+
+**Which schedules?** `--turns` starts at the checked lower bound and
+works backwards from every possible winning support. It tries every
+predecessor allowed by the curves at its departure time. An arc of more
+than one tick requires overlap with the support box before its last
+move. For a ground step omit that checkpoint. Always include the goal
+after the last move. Equal suffixes with the same block, arrival kind,
+time, moves and checkpoints need one test. A quick distance test prices
+the suffix as A times incoming speed plus B. Prepending a tick replaces
+A by 1 + k A and adds r times the new A to B, rounding up and allowing
+both errors. This also works before the whole prefix is known.
+
+Try the last successful weights for the same number of checkpoints before
+calling the LP again. Always reprice them on the new schedule. Only
+exhaustion of every history raises the bound by one. A missing inequality
+or either work limit (10,000 suffixes and 250,000 price states across
+the course) returns the last bound established. Timings can still branch
+exponentially. Neither limit affects the all-time test.
+[Tests](../evaluation/bound/test_momentum.py) check the price calculation against all hold and reset masks on short
+flights and deliberately break contact certificates.

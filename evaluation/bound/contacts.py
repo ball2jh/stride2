@@ -15,6 +15,10 @@ from pathlib import Path
 START = (0, 0, 0)
 UNIT = 10**6
 PAD = 801000
+# Drag and push in millionths.
+AIR = 910001, 26110
+RUN = 546001, 130110
+JUMP = 546001, 327510
 # A contact can be before the landing move, or partway through a step.
 # .395 carried speed plus .1301 ground push (air push is smaller).
 OFFSET = PAD + 526000
@@ -78,20 +82,29 @@ def falls(jump, stop):
     raise ArithmeticError("Incomplete fall")
 
 
+def drag(u, ground):
+    return (u * (RUN[0] if ground else AIR[0]) + UNIT - 1) // UNIT
+
+
 @cache
-def reach(spawn, jump, ticks):
-    """Upper bound on distance to the next pre-landing point, in millionths."""
-    v = 0 if spawn else 395000
+def travel(v, jump, ticks):
+    """Total travel, last move and exit speed, rounded up to millionths."""
+    last = 0
     distance = 0
     for t in range(ticks):
-        u = v + (26110 if t else 327510 if jump else 130110)
-        distance += u + 1
-        v = (u * (910001 if t else 546001) + UNIT - 1) // UNIT
-    return distance
+        u = v + (AIR if t else JUMP if jump else RUN)[1]
+        last = u + 1
+        distance += last
+        v = drag(u, t == 0)
+    return distance, last, v
+
+
+def reach(spawn, jump, ticks):
+    return travel(0 if spawn else 395000, jump, ticks)[0]
 
 
 @cache
-def options(spawn, low, high, dy):
+def schedules(low, high, dy):
     arcs = [(False, 0), (True, 0)]
     if low:
         arcs.extend([(True, -1), (True, 1), (True, 2)])
@@ -101,9 +114,17 @@ def options(spawn, low, high, dy):
     for jump, stop in arcs:
         ticks = falls(jump, stop).get(dy)
         if ticks is not None:
-            # A one-tick ground step can meet a face during the move.
-            n = ticks if ticks == 1 else ticks - 1
-            result.append((ticks, reach(spawn, jump, n)))
+            result.append((ticks, jump))
+    return sorted(set(result))
+
+
+@cache
+def options(spawn, low, high, dy):
+    result = []
+    for ticks, jump in schedules(low, high, dy):
+        # A one-tick ground step can meet a face during the move.
+        n = ticks if ticks == 1 else ticks - 1
+        result.append((ticks, reach(spawn, jump, n)))
     return sorted(result)
 
 
@@ -112,8 +133,8 @@ def distance(a, b, margin):
     return sum(max(abs(a[k] - b[k]) * UNIT - margin, 0) ** 2 for k in (0, 2))
 
 
-def graph(blocks, goal):
-    """None is the actual spawn. START is a later visit to its block."""
+def neighborhoods(blocks):
+    """Index landing candidates by height, including returns to the source."""
     rows = defaultdict(list)
     for x, y, z in sorted(blocks):
         rows[y].append((x, y, z))
@@ -124,26 +145,41 @@ def graph(blocks, goal):
             if abs(row[i][2] - z) <= r:
                 yield row[i]
 
-    edges = {}
-    wins = set()
     for node in [None, *blocks]:
         a = node or START
         x, y, z = a
         spawn = node is None
         margin = PAD if spawn else PAD + OFFSET
-        if y == goal[1] and distance(a, goal, margin) == 0:
-            wins.add(node)
         # Contact with a low ceiling takes at most two moves, a high
         # one five. The guard uses the footprint before the hit.
         low = any(near(x, y + 3, z, 3))
         high = any(near(x, y + 4, z, 5))
-        edges[node] = []
+        groups = []
         for level in rows:
             choices = options(spawn, low, high, level - y)
             if not choices:
                 continue
             radius = (margin + max(r for _, r in choices)) // UNIT
-            for b in near(x, level, z, radius):
+            targets = list(near(x, level, z, radius))
+            if targets:
+                groups.append((level - y, targets))
+        yield node, low, high, groups
+
+
+def graph(blocks, goal):
+    """None is the actual spawn. START is a later visit to its block."""
+    edges = {}
+    wins = set()
+    for node, low, high, groups in neighborhoods(blocks):
+        a = node or START
+        spawn = node is None
+        margin = PAD if spawn else PAD + OFFSET
+        if a[1] == goal[1] and distance(a, goal, margin) == 0:
+            wins.add(node)
+        edges[node] = []
+        for dy, targets in groups:
+            choices = options(spawn, low, high, dy)
+            for b in targets:
                 if b == node:
                     continue
                 d = distance(a, b, margin)

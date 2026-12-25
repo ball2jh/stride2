@@ -139,6 +139,16 @@ def classify(steps, contacts, forbidden=()):
     Then the score must be invariant under a common translation.
     Forbid resets after the given ticks. To force a reset use zero drag.
     """
+    def maximize(ticks, w):
+        controls = steer(steps, ticks, w, forbidden)
+        return controls, places(steps, ticks, controls)
+
+    return find_weights(contacts, RADIUS / UNIT, maximize,
+                        lambda w: check(steps, contacts, w, forbidden))
+
+
+def find_weights(contacts, radius, maximize, verify):
+    """Share the LP across projections. Only verify can certify an exclusion."""
     from scipy.optimize import linprog
 
     ticks = [t for t, x, z in contacts]
@@ -155,23 +165,23 @@ def classify(steps, contacts, forbidden=()):
     cuts = []
     flights = []
     for _ in range(100):
-        flights.append(steer(steps, ticks, w, forbidden))
-        path = places(steps, ticks, flights[-1])
+        flight, path = maximize(ticks, w)
+        flights.append(flight)
         # Split each coordinate into nonnegative + and - parts with total
         # mass 1. The last variable is the least advantage over any player
-        # seen so far. The footprint costs RADIUS/UNIT per unit of mass.
+        # seen so far. The footprint costs radius per unit of mass.
         row = []
         advantage = 0
         for p, c, a in zip(path, centers, w):
             delta = p - c
-            advantage -= (delta.conjugate() * a).real + RADIUS / UNIT * (abs(a.real) + abs(a.imag))
+            advantage -= (delta.conjugate() * a).real + radius * (abs(a.real) + abs(a.imag))
             row.extend((delta.real, -delta.real, delta.imag, -delta.imag))
         if advantage > 0:
             for factor in range(1, 257):
                 weights = [(round(a.real * factor), round(a.imag * factor)) for a in w]
                 if ticks[0] == 0:
                     weights[0] = tuple(-sum(p[i] for p in weights[1:]) for i in (0, 1))
-                need, cap = check(steps, contacts, weights, forbidden)
+                need, cap = verify(weights)
                 if need > cap:
                     return weights, None
         cuts.append(row + [1])
@@ -180,7 +190,7 @@ def classify(steps, contacts, forbidden=()):
             break
         # The multipliers of the flight constraints suggest how to mix
         # those flights so that their average reaches all the boxes.
-        if -lp.fun <= RADIUS / UNIT:
+        if -lp.fun <= radius:
             return None, list(zip(-lp.ineqlin.marginals, flights, strict=True))
         w = [complex(a - b, c - d) for a, b, c, d in lp.x[:-1].reshape(-1, 4)]
     return None, None

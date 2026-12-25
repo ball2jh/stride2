@@ -2063,6 +2063,94 @@ new block lets the projected player start at its far edge at full speed.
 Forgetting the landing position costs little when the next gap forces
 a whole flight, and can cost almost every running tick otherwise.
 
+### How far can a run-up go?
+
+On a level stone bank with no ceiling, two numbers suffice for a
+run-up of **any length**. After a ground step bound the last move by
+0.421. After a jump landing bound it by 0.319. Both bounds are on
+Euclidean length. The larger overhang goes with ground
+drag, so it leaves less momentum. Taking the larger of both overhangs
+and both speeds independently loses the result.
+
+This is conditional on the [stone contact projection](engine/BOUNDS.md#carry-momentum-between-contacts).
+The [integer check](evaluation/bound/test_momentum.py) advances each
+of those caps through a ground step and a twelve-tick jump. Neither
+exceeds the corresponding cap. Spawn is slower. Repeating the calculation
+to the next support gives the following limits, with both 0.801 footprint
+allowances included along an axis.
+
+| Last arrival | Rise one | Level | Drop one |
+| --- | ---: | ---: | ---: |
+| Step | 4.827704 | 5.755116 | 6.365347 |
+| Jump | 4.963273 | 5.937365 | 6.572134 |
+
+The numbers are center separations. A walk off to the lower bank gives
+less reach. For a diagonal compare the Euclidean distance between the
+footprint boxes with the corresponding entry minus 1.602. This rules out
+[up four](evaluation/challenges/jumps/height/up-1-gap-4.course),
+[level five](evaluation/challenges/jumps/linear/gap-5.course),
+[down six](evaluation/challenges/jumps/height/down-1-gap-6.course)
+and the [4×4 diagonal](evaluation/challenges/jumps/diagonal/4x4.course)
+regardless of the approach. Each has only two banks. On mixed ground
+the caps have to follow the possible contacts. A short flight under a
+ceiling, for instance, can leave more speed.
+
+### Paying for a change of direction
+
+One [score calculation](evaluation/bound/chords.py) covers runs, jumps
+and drops in any order. Even allowing either horizontal component to
+stop against an imaginary wall or hold at an imaginary edge on every
+move, the [weave](evaluation/challenges/jumps/basic/stair-weave.course)
+requires
+
+    3 z₈ − 2 z₁₇ + 2 x₂₆ + z₂₆ ≥ 18.592.
+
+The upper bound is less than 18.421. Dropping any checkpoint still
+admits the [earlier witnesses](#three-landings-can-disagree-even-when-every-pair-works).
+Checking all earlier schedules and replaying the recorded route
+gives 28 ticks under the projection. Free holds still leave the
+[two-rise turn](evaluation/challenges/jumps/basic/stair-turn.course)
+at 18. The specialized bound charges the weaker launch after sneak.
+
+A tempting shortcut prices positive and negative speed separately and
+pays each push the larger of the two prices. It can count a velocity
+that has already been discarded. Give three moves unit pushes and unit
+drag on one axis. Pay 2, −2, 1 for their respective displacements.
+The separate prices give 3 + 2 + 1. The first push would have to survive
+until move three while the second travels the other way. The actual
+maximum with free holds and stops is 5. The
+[backward calculation](engine/BOUNDS.md#a-turn-with-any-number-of-checkpoints)
+keeps both alternatives whenever the two prices conflict.
+
+On [skip-the-ledge](evaluation/challenges/jumps/chain/skip-the-ledge.course)
+the old graph gives 57 ticks. Keeping the last move raises it to 80.
+On [up-down](evaluation/challenges/jumps/chain/up-down.course) the
+bounds are 34, 40 and 47 with the schedule check. Both final answers
+match the replay. On the weave and
+[this turn](evaluation/challenges/jumps/basic/turn.course) pricing
+individual checkpoints alone leaves a tick open. On up-down, pricing
+distances through several consecutive contacts already suffices.
+
+For each recorded static stone course in these sets, compare the old
+contact graph, the new curves and the curves with `--turns`. Each column
+gives the number matching the recorded time and the mean ratio of the
+bound to that time. These are offline bounds under the same vertical
+assumptions. The curves also use the disc bound on overhang and the last
+column assumes the component rules above. The planner is unchanged.
+
+| Set | Courses | One price | Curves | With turns |
+| --- | ---: | ---: | ---: | ---: |
+| Jumps | 157 | 21 / 53.3% | 25 / 59.7% | 49 / 79.5% |
+| Routes | 102 | 2 / 55.1% | 5 / 64.4% | 16 / 75.7% |
+| Held-out routing | 101 | 0 / 57.0% | 5 / 67.4% | 15 / 78.1% |
+
+No bound exceeded the record. In Stride replays, each of 4,294 grounded
+ticks over 22,622 moves admitted a consistent chain of supports, last
+moves and speed limits. These replays used the Stride simulator. Median CPU time to build and check the
+curves was 7, 6 and 3 ms respectively, rising to 78, 160 and 163 ms with
+turns. These are separate Python costs. A dense maze can take seconds
+just to propagate the curves.
+
 ## One loop instead of many parts
 
 A look at the whole design on the local branch `study/foundations`. Nothing here
