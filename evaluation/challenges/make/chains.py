@@ -73,9 +73,9 @@ def ask(sections):
 class Map:
     """Where a player can stand, and which platforms those places make up."""
 
-    def __init__(self, save):
+    def __init__(self, save, near=None):
         self.save = save
-        _, self.blocks, (self.west, self.north) = maps.world(save)
+        _, self.blocks, (self.west, self.north) = maps.world(save, near)
         words = {number: word for word, number in maps.STATES.items()}
         self.word = lambda number: words.get(int(number)) or str(int(number))
         numbers = [n for n in np.unique(self.blocks) if n]

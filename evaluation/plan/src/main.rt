@@ -18,7 +18,7 @@ fn main() -> ExitCode {
 }
 
 const USAGE: &str =
-    "Expected COURSE [--from STATE] [--limit STEPS] [--horizon TICKS], COURSE [--from STATE] --replay ROUTE or COURSE --verify ROUTE.";
+    "Expected COURSE [--from STATE] [--to X,Y,Z] [--limit STEPS] [--horizon TICKS], COURSE [--from STATE] [--to X,Y,Z] --replay ROUTE or COURSE --verify ROUTE.";
 
 #[unconfined]
 fn run() -> Result<(), &'static str> {
@@ -26,13 +26,18 @@ fn run() -> Result<(), &'static str> {
     let mut words = args.iter().map(|word| word.as_str());
     let file = words.next().ok_or(USAGE)?;
     let text = std::fs::read_to_string(file).map_err(|_| "Cannot read course.")?;
-    let (course, later) = Course::read(&text)?;
+    let (mut course, later) = Course::read(&text)?;
+    let mut aimed = false;
     let (mut from, mut limit, mut horizon) = (None, None, None);
     let (mut old, mut claimed) = (None, None);
     while let Some(name) = words.next() {
         let value = words.next().ok_or(USAGE)?;
         match name {
             "--from" => from = Some(read_state(value)?),
+            "--to" => {
+                course = course.toward(block(value)?);
+                aimed = true;
+            }
             "--limit" => limit = Some(value.parse().map_err(|_| "Invalid limit.")?),
             "--horizon" => horizon = Some(value.parse().map_err(|_| "Invalid horizon.")?),
             "--replay" => old = Some(read_route(value)?),
@@ -46,7 +51,7 @@ fn run() -> Result<(), &'static str> {
         (Some(route), None) if !searching => {
             return replay(&course, from.unwrap_or(SPAWN), &route);
         }
-        (None, Some(route)) if !searching && from.is_none() => {
+        (None, Some(route)) if !searching && from.is_none() && !aimed => {
             if !later.edits.is_empty() {
                 return Err("Verification requires a static course.");
             }
@@ -55,7 +60,7 @@ fn run() -> Result<(), &'static str> {
         _ => return Err(USAGE),
     }
     // The bounds only cover the usual start and a static course.
-    let usual = from.is_none() && later.edits.is_empty();
+    let usual = from.is_none() && later.edits.is_empty() && !aimed;
     let (from, limit) = (from.unwrap_or(SPAWN), limit.unwrap_or(4000000u64));
     let horizon = horizon.unwrap_or(MAX_ROUTE);
     let plan = course.plan(from, horizon, limit, |steps, route| {
@@ -128,4 +133,13 @@ fn replay(course: &Course, from: Player, route: &[Input]) -> Result<(), &'static
         );
     }
     Ok(())
+}
+
+// Another block to reach, such as a checkpoint.
+fn block(text: &str) -> Result<(i32, i32, i32), &'static str> {
+    let mut parts = text.split(',').map(|part| part.parse().ok());
+    match (parts.next(), parts.next(), parts.next(), parts.next()) {
+        (Some(Some(x)), Some(Some(y)), Some(Some(z)), None) => Ok((x, y, z)),
+        _ => Err("Expected a block as X,Y,Z."),
+    }
 }

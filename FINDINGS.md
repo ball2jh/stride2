@@ -72,6 +72,10 @@ Most of these are pinned in [findings.rt](engine/src/tests/findings.rt).
   player can be in. From the real start, 83 of 83 recorded jumps and
   routes that open with a jump still worked, but only 47 of 160 that open by
   walking.
+- **Rare neighbors hide wrong rules.** Falling water pulls down beside a solid
+  side, and leaves have none. We misread that and gave them two. Some 900,000
+  random ticks and 600 routes missed it. The first whole map that led through a
+  waterfall among trees did not.
 - **Block shapes are few and orderly.** Of 1,311 blocks, 460 are always full
   cubes, 251 are never solid and 600 have another shape. Those come to 341
   distinct shapes of at most 15 boxes, with every edge on a multiple of 1/32 of
@@ -203,6 +207,13 @@ longer or jump earlier can still find other routes.
 - **The planner lacked stepping stones, not jumps.** With forty million steps it
   solved 66 of 106 such sections. Told which platforms come next, it solved 104.
   It now [finds them itself](#from-landing-to-landing).
+- **Whole maps are another matter.** LinkCraft's bonus maps number their
+  checkpoints, so their makers give both the way and the difficulty. The
+  planner that solves 101 of the 104 sections above solves 10 of these 139
+  legs at four million steps and 19 at forty. The sections were cut where a
+  graph of jumps saw a way, which leaves out slime, most ladders and rooms on
+  several floors. These maps are full of them. LC Bonus 8, 9 and 10 have none
+  solved yet.
 - **Distance makes it worse.** Of 16 stretches with 18 or more jumps, each with a
   known route, the planner solved 3 at four million steps and the same 3 at forty.
 - **One perfect hint is too little.** At `a3de44b`, the planner solved 32

@@ -7,6 +7,7 @@ sh_test(
     srcs = ["check.sh"],
     args = ["$(rootpath //evaluation/plan)"],
     data = [
+        "legs",
         "run",
         "//evaluation/plan",
     ] + glob(["**/*.course"]),

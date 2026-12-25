@@ -219,6 +219,8 @@ Minecraft, and gives the same answer every time.
 ```sh
 ./stride challenge                    # every open set, about ten seconds
 ./stride challenge jumps/neo maps     # some folders
+./stride legs                         # whole maps, about five minutes
+./stride legs lc-bonus-4 --limit 40000000 --save
 ```
 
 [Challenges](evaluation/challenges/README.md) are named parkour jumps, routing

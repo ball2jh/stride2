@@ -3,6 +3,7 @@ set -euo pipefail
 plan=$PWD/$1
 cd "$(dirname "$0")"
 ./run --plan "$plan" --check jumps routes heldout maps mixed chains long terrain
+./legs --plan "$plan" --check
 # A cheap search on easy jumps also exercises the scoreboard.
 ./run --plan "$plan" jumps/linear | grep -q '^all  *9/10 '
 # A damaged route must fail.

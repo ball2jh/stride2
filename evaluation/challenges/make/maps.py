@@ -186,7 +186,7 @@ def state(entry):
     return entry["Name"].removeprefix("minecraft:") + (f"[{sides}]" if sides else "")
 
 
-def world(save):
+def world(save, near=None):
     found = {}
     for chunk in chunks(save):
         level = chunk.get("Level", chunk)
@@ -198,8 +198,9 @@ def world(save):
                 column[:, 16 * part["Y"]:16 * part["Y"] + 16] = cube
         if column.any():
             found[level["xPos"], level["zPos"]] = column
-    # Large maps keep only the middle, where the course usually is.
-    middle = np.median(np.array(list(found)), 0)
+    # Large maps keep only the part around one place, or else the middle, where
+    # the course usually is.
+    middle = np.median(np.array(list(found)), 0) if near is None else np.array(near) // 16
     found = {k: v for k, v in found.items() if np.abs(np.array(k) - middle).max() < 25}
     corner = np.array(list(found)).min(0)
     width, depth = (np.array(list(found)).max(0) - corner + 1) * 16

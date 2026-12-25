@@ -226,7 +226,7 @@ impl Course {
     }
 
     /// The same worlds with another goal.
-    pub(crate) fn toward(&self, goal: Block) -> Self {
+    pub fn toward(&self, goal: Block) -> Self {
         let mut course = Self::new(self.world.clone(), goal);
         (course.later, course.gone) = (self.later.clone(), self.gone);
         course.moving = self.moving.clone();

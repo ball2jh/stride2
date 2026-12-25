@@ -23,14 +23,25 @@ import static java.lang.Double.doubleToRawLongBits;
 
 // Replay routes in Minecraft and compare every tick's bits with Stride's.
 final class CheckRoutes {
-    record Layout(List<Geometry.Block> blocks, List<AABB> goal, String route) {
+    // A leg of a whole map, from one checkpoint to another.
+    record Leg(BlockPos from, BlockPos to, String route) {}
+
+    record Layout(List<Geometry.Block> blocks, List<AABB> goal, String route, List<Leg> legs) {
         static Layout read(Path file) throws Exception {
             var blocks = new ArrayList<Geometry.Block>();
             var shapes = new HashMap<String, BlockState>();
             List<AABB> goal = null;
             String route = null;
+            var checkpoints = new HashMap<String, BlockPos>();
+            var legs = new ArrayList<Leg>();
             for (String line : Files.readAllLines(file)) {
                 if (line.startsWith("# best ") && !line.equals("# best unknown")) route = line.split(" ")[3];
+                String[] note = line.split(" ");
+                if (line.startsWith("# checkpoint ")) {
+                    checkpoints.put(note[2], new BlockPos(Integer.parseInt(note[3]), Integer.parseInt(note[4]), Integer.parseInt(note[5])));
+                } else if (line.startsWith("# leg ")) {
+                    legs.add(new Leg(checkpoints.get(note[2]), checkpoints.get(note[3]), note[5]));
+                }
                 String text = line.split("#", 2)[0].trim();
                 // Blocks that change later have no recorded route to replay.
                 if (text.isEmpty() || text.startsWith("later ") || text.startsWith("sight ")) continue;
@@ -58,7 +69,7 @@ final class CheckRoutes {
                 if (goes) goal = tops(state, v[0], v[1], v[2]);
             }
             if (goal == null) throw new AssertionError(file);
-            return new Layout(blocks, goal, route);
+            return new Layout(blocks, goal, route, legs);
         }
     }
 
@@ -71,6 +82,12 @@ final class CheckRoutes {
                 var world = JumpWorld.of(layout.blocks());
                 if (layout.route() != null) {
                     ticks += compare(binary, file, world, layout.goal(), layout.route(), true);
+                    routes++;
+                }
+                for (var leg : layout.legs()) {
+                    var state = world.getBlockState(leg.to());
+                    var goal = tops(state, leg.to().getX(), leg.to().getY(), leg.to().getZ());
+                    ticks += compare(binary, file, world, goal, leg.route(), true, leg);
                     routes++;
                 }
                 // Planned routes avoid most trouble. Random keys do not.
@@ -192,6 +209,10 @@ final class CheckRoutes {
         return tops(Blocks.STONE.defaultBlockState(), goal.x(), goal.y(), goal.z());
     }
 
+    private static String bits(double value) {
+        return Long.toString(doubleToRawLongBits(value));
+    }
+
     private static boolean reached(LocalPlayer player, List<AABB> goal) {
         var box = player.getBoundingBox();
         return player.onGround() && goal.stream().anyMatch(top -> player.getY() == top.maxY
@@ -212,7 +233,23 @@ final class CheckRoutes {
     // A tick without a number keeps the last view angle, initially zero.
     static int compare(String binary, Path file, JumpWorld world, List<AABB> goal, String route, boolean winner)
             throws Exception {
-        var child = new ProcessBuilder(binary, file.toString(), "--replay", route)
+        return compare(binary, file, world, goal, route, winner, null);
+    }
+
+    private static int compare(String binary, Path file, JumpWorld world, List<AABB> goal, String route,
+            boolean winner, Leg leg) throws Exception {
+        var p = world.spawn();
+        var command = new ArrayList<>(List.of(binary, file.toString(), "--replay", route));
+        if (leg != null) {
+            var at = leg.from();
+            var floor = tops(world.getBlockState(at), at.getX(), at.getY(), at.getZ()).getFirst();
+            p.setPos((floor.minX + floor.maxX) / 2, floor.maxY, (floor.minZ + floor.maxZ) / 2);
+            var v = p.getDeltaMovement();
+            String[] state = {bits(p.getX()), bits(p.getY()), bits(p.getZ()), bits(v.x), bits(v.y), bits(v.z), "1", "0", "0"};
+            command.addAll(List.of("--from", String.join(",", state), "--to",
+                    leg.to().getX() + "," + leg.to().getY() + "," + leg.to().getZ()));
+        }
+        var child = new ProcessBuilder(command)
                 .redirectError(ProcessBuilder.Redirect.INHERIT).start();
         List<String> lines;
         try (var reader = child.inputReader()) {
@@ -222,7 +259,6 @@ final class CheckRoutes {
             child.destroy();
         }
         var actions = route.split(",");
-        var p = world.spawn();
         float yaw = 0, pitch = 0;
         for (int i = 0; i < actions.length; ++i) {
             int end = 0;

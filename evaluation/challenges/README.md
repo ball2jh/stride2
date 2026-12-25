@@ -25,6 +25,11 @@ does not make it impossible.
   course and must discover its own sequence of landings. Try a smaller step
   budget to see how quickly it can find a first route.
 - `long` holds stretches of 18 to 37 jumps, found the same way.
+- `whole` holds all eleven of LinkCraft's bonus maps, with the checkpoints their
+  makers numbered. `./stride legs` plans from each to the next. Hardly any leg
+  is solved yet. No leg starts or ends in a sealed room, but nobody has shown
+  that each one works in a world that stands still, with doors open and pistons
+  as they were saved.
 - `terrain` has patches of generated Minecraft worlds and long journeys.
 - `changing` courses gain or lose blocks once the player is within five blocks, or
   another distance that `sight` gives. In `under` the floor goes from under the
@@ -51,5 +56,6 @@ Replace `heldout` with one whenever it has influenced a design.
 [make/chains.py](make/chains.py) finds the `chains`, and `long` with
 `--long`. Look at what it cuts, since some of it is scenery. Sections cut by it should
 replace those in `maps` and `mixed`, not add to them.
+[make/whole.py](make/whole.py) takes whole maps with numbered checkpoints.
 [make/changing.py](make/changing.py) makes courses that change on the way, and
 [make/floods.py](make/floods.py) those with water.

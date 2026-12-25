@@ -19,6 +19,7 @@ usage() {
 ./stride check                Check Rattle proofs and run all tests
 ./stride plan COURSE          Find a route, --replay ROUTE or --verify ROUTE
 ./stride challenge [NAME]...   Score the planner on jumps, routes, maps and terrain
+./stride legs [MAP]...        Score the planner on whole maps, checkpoint by checkpoint
 ./stride bound [NAME]...       Find times that nobody can beat
 ./stride vanilla              Compare routes against the pinned Minecraft client
 ./stride shape BLOCK...       Print the shape Minecraft gives a block, for a course file
@@ -56,7 +57,7 @@ prepare() (
 case ${1:-help} in
     help|-h|--help) usage; exit 0 ;;
     setup|check|fmt) [[ $# == 1 ]] || fail "See ./stride help" ;;
-    plan|bazel|challenge|bound) ;;
+    plan|bazel|challenge|legs|bound) ;;
     shape) (($# > 1)) || fail "See ./stride help"; shift; exec evaluation/vanilla/check "$@" ;;
     vanilla) [[ $# == 1 ]] || fail "See ./stride help"; exec evaluation/vanilla/check ;;
     live) shift; exec evaluation/live/run "$@" ;;
@@ -91,6 +92,10 @@ case $1 in
         shift
         "$bazel" "${startup[@]}" build --ui_event_filters=-info --noshow_progress //evaluation/plan
         exec evaluation/challenges/run "$@" ;;
+    legs)
+        shift
+        "$bazel" "${startup[@]}" build --ui_event_filters=-info --noshow_progress //evaluation/plan
+        exec evaluation/challenges/legs "$@" ;;
     bound)
         shift
         "$bazel" "${startup[@]}" build --ui_event_filters=-info --noshow_progress //evaluation/bound
