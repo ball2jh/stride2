@@ -1198,7 +1198,7 @@ impl Map {
 }
 
 // The largest rectangles within the union of these.
-fn merged(all: &[Patch]) -> Vec<Patch> {
+pub(crate) fn merged(all: &[Patch]) -> Vec<Patch> {
     let lines = |k: usize| {
         let mut lines: Vec<Real> = all
             .iter()

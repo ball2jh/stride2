@@ -1,0 +1,198 @@
+//! Upright landing targets for the terrain search. All rectangles here
+//! describe the player's center. Expand both supports and obstacles
+//! before subtracting, even when they belong to different cells.
+use crate::course::Course;
+use crate::real::{whole, Real};
+use crate::rules::{HALF, HEIGHT};
+use crate::scene::{Hold, Slab, Stand};
+use crate::sets::{merged, Patch};
+use crate::world::World;
+
+#[total]
+fn expanded(s: &Slab) -> Patch {
+    [
+        s.lo[0] - HALF,
+        s.hi[0] + HALF,
+        s.lo[2] - HALF,
+        s.hi[2] + HALF,
+    ]
+}
+
+#[total]
+fn subtract(free: &mut Vec<Patch>, other: &mut Vec<Patch>, [l, r, b, t]: Patch) {
+    other.clear();
+    for &[x, xx, z, zz] in free.iter() {
+        if r <= x || xx <= l || t <= z || zz <= b {
+            other.push([x, xx, z, zz]);
+            continue;
+        }
+        if x < l {
+            other.push([x, l, z, zz]);
+        }
+        if r < xx {
+            other.push([r, xx, z, zz]);
+        }
+        if z < b {
+            other.push([x.max(l), xx.min(r), z, b]);
+        }
+        if t < zz {
+            other.push([x.max(l), xx.min(r), t, zz]);
+        }
+    }
+    std::mem::swap(free, other);
+}
+
+fn regions(world: &World, stand: &Stand) -> Vec<Patch> {
+    let [a, b, c, d] = stand.rect;
+    if stand.hold != Hold::Floor {
+        return vec![[a - HALF, b + HALF, c - HALF, d + HALF]];
+    }
+    let mut near = Vec::new();
+    world.slabs(stand.cell, &mut near);
+    let y = stand.top;
+    let mut free = Vec::new();
+    for s in &near {
+        if !s.murky && s.hi[1] == y {
+            free.push(expanded(s));
+        }
+    }
+
+    // From floor to center and center to wall each costs HALF. A shape
+    // can extend a further block beyond its own cell.
+    let rim = world.large as i32;
+    let span = |lo: Real, hi: Real| {
+        whole::<i32>(lo.floor()).saturating_sub(rim)..=whole::<i32>(hi.floor()).saturating_add(rim)
+    };
+    let width = HALF + HALF;
+    near.clear();
+    for x in span(a - width, b + width) {
+        for z in span(c - width, d + width) {
+            for j in span(y, y + HEIGHT) {
+                world.slabs((x, j, z), &mut near);
+            }
+        }
+    }
+    let mut other = Vec::new();
+    for s in &near {
+        if !s.murky && !s.hollow && s.lo[1] < y + HEIGHT && y < s.hi[1] {
+            subtract(&mut free, &mut other, expanded(s));
+            if free.is_empty() {
+                break;
+            }
+        }
+    }
+    // Recover whole runs along either face of a corner. The choice
+    // of which axis was cut first must not decide where we aim.
+    if free.len() < 2 { free } else { merged(&free) }
+}
+
+// Aim just inside the edge. A wall can stop the player on the
+// boundary itself, so use the full rectangle to recognize arrivals.
+pub(super) const INSET: Real = 0.0001;
+
+/// The part of one stand available to the center. Regions on the same
+/// stand can overlap, but none contains another.
+#[derive(Clone, Copy)]
+pub(super) struct Region {
+    pub stand: usize,
+    pub x: Real,
+    pub z: Real,
+    pub half: [Real; 2],
+}
+
+pub(super) fn landings(course: &Course) -> Vec<Region> {
+    let mut found = Vec::new();
+    for (i, stand) in course.stands.iter().enumerate() {
+        for [a, b, c, d] in regions(&course.world, stand) {
+            found.push(Region {
+                stand: i,
+                x: (a + b) * 0.5,
+                z: (c + d) * 0.5,
+                half: [(b - a) * 0.5, (d - c) * 0.5].map(|v| (v - INSET).max(0.0)),
+            });
+        }
+    }
+    found
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{regions, HALF, HEIGHT};
+    use crate::collide::{Body, Stance};
+    use crate::real::real;
+    use crate::Course;
+
+    #[test]
+    fn a_pair_of_boxes_can_block_every_landing() {
+        let c = Course::parse(
+            "start 0 0 0\ngoal 0 0 4\nshape bars 0,16 0,0,0,5,16,16 11,0,0,16,16,16\nbars 0 1 4",
+        ).unwrap();
+        let s = c.stands.iter().find(|s| s.cell == c.goal).unwrap();
+        assert!(regions(&c.world, s).is_empty());
+    }
+
+    #[test]
+    fn both_sides_of_a_pane_lead_to_the_goal() {
+        let c = Course::parse(
+            "start 0 0 0\ngoal 0 0 4\nshape pane 0,16 7,0,0,9,16,16\npane 0 1 4\nstone -1 1 4",
+        ).unwrap();
+        let s = c.stands.iter().find(|s| s.cell == c.goal).unwrap();
+        let areas = regions(&c.world, s);
+        // On the west the neighboring wall and pane leave less than
+        // the player's width. Remove the wall and both strips return.
+        let east = [
+            real(9.0) / 16.0 + HALF,
+            real(1.0) + HALF,
+            real(4.0) - HALF,
+            real(5.0) + HALF,
+        ];
+        assert!(areas == vec![east]);
+        let c = Course::parse(
+            "start 0 0 0\ngoal 0 0 4\nshape pane 0,16 7,0,0,9,16,16\npane 0 1 4",
+        ).unwrap();
+        let lands = super::landings(&c);
+        let goals: Vec<usize> = lands
+            .iter()
+            .enumerate()
+            .filter_map(|(i, r)| (c.stands[crate::table::at(r.stand)].cell == c.goal).then_some(i))
+            .collect();
+        assert!(goals.len() == 2);
+        let map = crate::search::terrain::Terrain::map(&c, lands, true);
+        for i in goals {
+            assert!(map.links[crate::table::at(i)].0 == 0.0);
+        }
+    }
+
+    #[test]
+    fn compare_regions_with_body_clearance_and_downward_contact() {
+        // Disjoint parts, an obstacle on the same cell, a neighboring
+        // wall, and a low ceiling. Sample away from contact tolerances.
+        let c = Course::parse(
+            "start 0 0 0\nshape rails 0,8,16 0,0,0,2,8,16 14,0,0,16,8,16 0,8,6,4,16,10\nrails 0 0 4\nstone 1 1 4\nstone 0 2 5\ngoal 0 0 8",
+        ).unwrap();
+        let s = c
+            .stands
+            .iter()
+            .find(|s| s.cell == (0, 0, 4) && s.top == 0.5)
+            .unwrap();
+        let areas = regions(&c.world, s);
+        let stance = Stance {
+            height: HEIGHT,
+            sneaking: false,
+            fall: 0.0,
+        };
+        for i in -6..23 {
+            for j in -6..23 {
+                let x = (real(i) + 0.5) / 16.0;
+                let z = (real(j) + 0.5) / 16.0 + 4.0;
+                let p = [x, s.top, z];
+                let free = c.world.clear(Body::of(p, HEIGHT), s.top, stance);
+                let hit = c.world.collide(p, stance, false, [0.0, -0.01, 0.0])[1] == 0.0;
+                let over = areas
+                    .iter()
+                    .any(|r| r[0] < x && x < r[1] && r[2] < z && z < r[3]);
+                assert!(over == (free && hit));
+            }
+        }
+    }
+}

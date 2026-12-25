@@ -455,9 +455,17 @@ fn directions(aims: &mut Vec<Aim>, grounded: bool) {
     }
 }
 
+#[derive(Clone, Copy)]
+pub(super) struct Target {
+    pub half: [Real; 2],
+    pub x: Real,
+    pub z: Real,
+    pub top: Real,
+}
+
 // A single proposed continuation, with the ordinary run-ups and midair
 // turns in case the direct jump misses or a different landing helps.
-pub(super) fn toward(course: &Course, player: Player, target: &Stand) -> Vec<Aim> {
+pub(super) fn toward(course: &Course, player: Player, target: &Target) -> Vec<Aim> {
     let mut aims = Vec::new();
     let p = player.motion;
     let world = &course.world;
@@ -467,7 +475,7 @@ pub(super) fn toward(course: &Course, player: Player, target: &Stand) -> Vec<Aim
             return aims;
         }
     }
-    let (half, x, z) = self::target(target);
+    let Target { half, x, z, .. } = *target;
     let dx = x - p.x;
     let dz = z - p.z;
     let yaw = -dx.atan2(dz).to_degrees();

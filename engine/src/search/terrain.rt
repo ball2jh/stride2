@@ -6,6 +6,7 @@ use crate::course::Course;
 use crate::movement::State;
 use crate::rules::HEIGHT;
 use crate::scene::Hold;
+use super::regions::{Region, INSET};
 use crate::world::{Block, World};
 use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap};
@@ -43,8 +44,10 @@ type Spot = (i32, i32, usize);
 
 #[derive(Drop)]
 pub(crate) struct Terrain {
-    // By stand number, the cost and first hop of the cheapest terrain path.
+    // By stand number on the ordinary map, by region on the retry.
+    // Only the ordinary map supplies links to the jump search.
     pub(super) links: Vec<(Real, Option<usize>)>,
+    regions: Vec<Region>,
     columns: HashMap<(i32, i32), Vec<Node>>,
     nearest: RefCell<HashMap<Block, Option<(Spot, Real)>>>,
 }
@@ -120,14 +123,31 @@ impl World {
     }
 
     // A generous move from one standing place to another.
-    fn hop(&self, a: (i32, i32, Node), b: (i32, i32, Node), direct: bool) -> Option<Real> {
-        let dx = real(a.0.minus(b.0));
-        let dz = real(a.1.minus(b.1));
+    fn hop(
+        &self,
+        a: (i32, i32, Node),
+        b: (i32, i32, Node),
+        direct: bool,
+        regions: &[Region],
+    ) -> Option<Real> {
+        let detailed = !regions.is_empty();
+        let place = |(x, z, node): (i32, i32, Node)| {
+            if detailed {
+                let r = regions[at(node.stand)];
+                (r.x, r.z, r.half)
+            } else {
+                (real(x) + 0.5, real(z) + 0.5, [real(0.5), real(0.5)])
+            }
+        };
+        let (ax, az, [hx, hz]) = place(a);
+        let (bx, bz, [kx, kz]) = place(b);
+        let dx = ax - bx;
+        let dz = az - bz;
         let lift = a.2.lift;
         let (a, b) = ((a.0, a.1, a.2.top, a.2.hold), (b.0, b.1, b.2.top, b.2.hold));
         let rise = b.2 - a.2;
-        let gx = (dx.abs() - 1.0).max(0.0);
-        let gz = (dz.abs() - 1.0).max(0.0);
+        let gx = (dx.abs() - hx - kx).max(0.0);
+        let gz = (dz.abs() - hz - kz).max(0.0);
         let gap = (gx * gx + gz * gz).sqrt();
         let length = (dx * dx + dz * dz).sqrt();
         // Up a ladder or through water goes one block at a time.
@@ -166,12 +186,26 @@ impl World {
             real(4.3) + real(0.4) * -rise
         };
         let high = (rise - 1.25 - lift).max(0.0);
-        let far = (gap - limit).max(0.0);
+        // The old limits measure edge to edge on the blocks. Here the
+        // player's width is already included in the landing regions.
+        let width = if detailed {
+            crate::rules::HALF * 2.0
+        } else {
+            real(0.0)
+        };
+        let far = (gap + width - limit).max(0.0);
         let slack = if direct { real(1.0) } else { real(0.0) };
         if high > slack || far > slack {
             return None;
         }
-        let stretch = (length - 4.2 + real(0.4) * rise).max(0.0);
+        // The direct map prefers ordinary center-to-center jumps.
+        // On the detour map let a reachable corner shorten the jump.
+        let span = if detailed && !direct {
+            gap + width + 1.0
+        } else {
+            length
+        };
+        let stretch = (span - 4.2 + real(0.4) * rise).max(0.0);
         let mut cost = PACE * length + vertical(a.2, b.2);
         if gap > 0.0 {
             cost += real(2.0) + real(14.0) * stretch * stretch;
@@ -185,43 +219,17 @@ impl World {
             }
             cost += real(30.0) * (rise - 1.25).max(0.0) + PACE * (-rise - 2.0).max(0.0);
         }
-        let center = |v: i32| real(v) + 0.5;
         let way = if full && rise < 0.0 {
-            self.passage(
-                center(a.0),
-                center(a.1),
-                a.2,
-                center(b.0),
-                center(b.1),
-                b.2,
-                0.0,
-            )
-            .or_else(|| {
+            self.passage(ax, az, a.2, bx, bz, b.2, 0.0).or_else(|| {
                 if gap > 0.0 && !ceil_here {
-                    self.passage(
-                        center(a.0),
-                        center(a.1),
-                        a.2,
-                        center(b.0),
-                        center(b.1),
-                        b.2,
-                        1.0,
-                    )
+                    self.passage(ax, az, a.2, bx, bz, b.2, 1.0)
                 } else {
                     None
                 }
             })
         } else {
             let top = a.2.max(b.2);
-            self.passage(
-                center(a.0),
-                center(a.1),
-                top,
-                center(b.0),
-                center(b.1),
-                top,
-                0.0,
-            )
+            self.passage(ax, az, top, bx, bz, top, 0.0)
         };
         match way {
             None => cost += if direct { real(40.0) } else { WALL },
@@ -234,35 +242,41 @@ impl World {
 
 impl Terrain {
     pub(crate) fn new(course: &Course) -> Self {
-        Self::map(course, false)
+        Self::map(course, Vec::new(), false)
     }
 
-    pub(super) fn map(course: &Course, direct: bool) -> Self {
+    pub(super) fn map(course: &Course, regions: Vec<Region>, direct: bool) -> Self {
         let mut columns: HashMap<(i32, i32), Vec<Node>> = HashMap::new();
-        let mut start = None;
+        let mut queue = BTreeSet::new();
         let mut links = Vec::new();
-        for (i, stand) in course.stands.iter().enumerate() {
+        let count = if regions.is_empty() {
+            course.stands.len()
+        } else {
+            regions.len()
+        };
+        for i in 0..count {
+            let index = if regions.is_empty() {
+                i
+            } else {
+                regions[at(i)].stand
+            };
+            let stand = &course.stands[at(index)];
             links.push((INFINITY, None));
             let (x, _, z) = stand.cell;
             let column = columns.entry((x, z)).or_insert_with(Vec::new);
-            if stand.cell == course.goal
+            let goal = stand.cell == course.goal
                 && stand.hold == Hold::Floor
-                && stand.top == course.summit
-            {
-                start = Some((x, z, column.len()));
+                && stand.top == course.summit;
+            if goal {
+                queue.insert((0u64, (x, z, column.len())));
             }
             column.push(Node {
                 stand: i,
                 top: stand.top,
                 hold: stand.hold,
                 lift: real(5.0) * course.world.feels[at(stand.feel as usize)].bounce,
-                cost: INFINITY,
+                cost: if goal { 0.0 } else { INFINITY },
             });
-        }
-        let mut queue = BTreeSet::new();
-        if let Some((x, z, n)) = start {
-            columns.get_mut(&(x, z)).unwrap()[at(n)].cost = 0.0;
-            queue.insert((0u64, (x, z, n)));
         }
         while let Some((key, spot)) = queue.pop_first() {
             let b = (spot.0, spot.1, columns[&(spot.0, spot.1)][at(spot.2)]);
@@ -280,7 +294,7 @@ impl Terrain {
                         if (x, z, n) == spot || cost >= node.cost {
                             continue;
                         }
-                        if let Some(step) = course.world.hop((x, z, *node), b, direct) {
+                        if let Some(step) = course.world.hop((x, z, *node), b, direct, &regions) {
                             if cost + step < node.cost {
                                 node.cost = cost + step;
                                 links[at(node.stand)].1 = Some(b.2.stand);
@@ -306,6 +320,7 @@ impl Terrain {
         }
         Self {
             links,
+            regions,
             columns,
             nearest: RefCell::new(HashMap::new()),
         }
@@ -395,21 +410,47 @@ impl Terrain {
         base + PACE * (dx * dx + dz * dz).sqrt() + vertical(p.y, top)
     }
 
+    pub(super) fn target(&self, course: &Course, i: usize) -> super::aim::Target {
+        if self.regions.is_empty() {
+            let s = &course.stands[at(i)];
+            let (half, x, z) = super::aim::target(s);
+            return super::aim::Target {
+                half,
+                x,
+                z,
+                top: s.top,
+            };
+        }
+        let r = self.regions[at(i)];
+        super::aim::Target {
+            x: r.x,
+            z: r.z,
+            top: course.stands[at(r.stand)].top,
+            half: r.half,
+        }
+    }
+
     // Pick a support under the player, even if momentum points elsewhere.
     // A player between supports keeps working on the same jump.
     pub(super) fn stage(&self, course: &Course, p: State) -> Option<(usize, usize, Real)> {
         let mut best = None;
         let mut least = INFINITY;
-        for x in whole::<i32>((p.x - 0.31).floor())..=whole::<i32>((p.x + 0.31).floor()) {
-            for z in whole::<i32>((p.z - 0.31).floor())..=whole::<i32>((p.z + 0.31).floor()) {
+        let detailed = !self.regions.is_empty();
+        let slack = if detailed { INSET + 1e-6 } else { real(0.0) };
+        let rim = if detailed && course.world.large {
+            real(1.31)
+        } else {
+            real(0.31)
+        };
+        for x in whole::<i32>((p.x - rim).floor())..=whole::<i32>((p.x + rim).floor()) {
+            for z in whole::<i32>((p.z - rim).floor())..=whole::<i32>((p.z + rim).floor()) {
                 let Some(nodes) = self.columns.get(&(x, z)) else {
                     continue
                 };
                 for node in nodes {
-                    let stand = &course.stands[at(node.stand)];
-                    let ([hx, hz], bx, bz) = super::aim::target(stand);
-                    let (dx, dz) = ((bx - p.x).abs(), (bz - p.z).abs());
-                    if dx > hx || dz > hz {
+                    let target = self.target(course, node.stand);
+                    let (dx, dz) = ((target.x - p.x).abs(), (target.z - p.z).abs());
+                    if dx > target.half[0] + slack || dz > target.half[1] + slack {
                         continue;
                     }
                     if node.hold == Hold::Floor {

@@ -2012,6 +2012,36 @@ the new routes beat the recorded times, though in total the 17 took
 3,258 ticks against 3,177 recorded. Minecraft 26.4.1 matched all
 15,358 ticks of the 88 routes.
 
+### Where does the player fit?
+
+On [LC Rank VIII](evaluation/challenges/chains/lc-rank-viii/2.course)
+the player lands on the lower tread of a stair at (−1,−3,20).
+The upper tread starts at z = 20.5. The center of the player must
+stay below about 20.2, even though the bottom slab extends to 21.
+On tick 193 the center is at 19.938.
+
+For the [retry](engine/src/search/regions.rt), expand each piece
+of a floor by half the player's width, then subtract each solid box
+at body height expanded by the same amount. Include neighboring cells.
+Take the maximal rectangles in the union of what remains. At a corner
+two such rectangles can overlap. Either can serve as a long strip to
+approach along. Give each its own terrain links and queue, and start
+the backwards search at every rectangle of the goal.
+
+This describes static upright clearance on the tops kept by the scene.
+It ignores contact tolerances and uses the scene's approximations for
+scaffolding, snow, ladders and water. It says nothing about the flight
+or where the last horizontal move will take the player. Only the
+simulator decides which arrivals to queue.
+
+At four million steps, compared with `7225329`, the planner found
+[Arcade 3](evaluation/challenges/chains/arcade-3/1.course) in 194 ticks,
+LC Rank VIII in 231 and [LC Rank XIII](evaluation/challenges/chains/lc-rank-xiii/1.course)
+in 117. On [LC Rank X](evaluation/challenges/chains/lc-rank-x/1.course)
+it went from 371 to 213 ticks. On tick 190 the player stands on stone
+beside a pane at (4,7,−10). Minecraft 26.4.1 matched all 755 ticks of
+these four routes.
+
 ### What does the following jump need?
 
 On [Blue Parkour 2](evaluation/challenges/long/blue-parkour-stride-void-26-2/2.course)
