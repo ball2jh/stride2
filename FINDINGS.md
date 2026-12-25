@@ -2005,6 +2005,21 @@ from 3.7% to 13.6%.
 Minecraft 26.4.1 matched all 25 routes from the isolated pass and all
 38 open chain and long finishes at four million steps (10,988 ticks).
 
+**How much survives the landing queues?** Compare the combined planner
+with `63d3922`, which already includes those queues. At four million
+steps, both finished the same 51 of 75 open and 20 of 29 held-out
+chains and long courses. Twelve routes got shorter and five longer.
+The total fell from 12,497 ticks to 12,176. Blue Parkour 2 saved 178
+ticks, while LC Rank VI 1 took 35 more. Across the original open and
+held-out suites the finish counts stayed at 446/482 and 121/130.
+The new rolling rods course adds one more open finish.
+
+On the [sparse sample](#fitting-the-headings-of-a-whole-chain) the
+combined planner kept all 444 on-time finishes at 100,000 steps and
+all 121 on the longest courses at 200,000. Minecraft matched those
+121 long routes, rolling rods and the 71 real-map chain and long
+finishes from the combined planner (308,015 ticks).
+
 ### The cost of losing speed
 
 On [stair reversal](evaluation/challenges/jumps/basic/stair-reversal.course)
