@@ -1,5 +1,5 @@
 use crate::table::{Checked};
-use super::advance;
+use super::{advance, run};
 use crate::{Course, Player, SPAWN};
 
 #[test]
@@ -114,6 +114,28 @@ fn a_turn_needs_an_extra_tick_in_every_orientation() {
     }
     let more = Course::parse(&format!("{layout}\nstone 1 1 3\nstone 5 2 -2")).unwrap();
     assert!(more.checked_turn_lower() == 19);
+}
+
+// A free hold admits an actual trajectory in the relaxation. No change of
+// separating weights could rule it out. Only the marked edit is artificial.
+#[test]
+fn a_free_hold_would_save_the_turn_tick() {
+    let c = Course::parse("start 0 0 0\nstone 2 1 2\ngoal 4 2 -1").unwrap();
+    let before = run(&c, SPAWN, "wrj-41.75,war-2.08,war-6.98,war-13.9,war-23.98,war-38.69,war-58.46,war-79.98");
+    let mut landing = run(&c, before, "war-98.06");
+    let mut crouched = run(&c, before, "warc-98.06");
+    let finish = "wrj-149.56,war-104.56,war,war,war,war,war,war,war";
+    assert!(landing.motion.grounded && landing.looks(crouched));
+    assert!(landing.motion.z > before.motion.z && landing.motion.vz > 0.0);
+    assert!(!c.reached(run(&c, landing, finish)) && !c.reached(run(&c, crouched, finish)));
+
+    // Grant both players zero Z displacement on tick 9, keeping speed.
+    landing.motion.z = before.motion.z;
+    crouched.motion.z = before.motion.z;
+    assert!(c.reached(run(&c, landing, finish)));
+    assert!(!c.reached(run(&c, crouched, finish)));
+    landing.memory.sneaking = true;
+    assert!(!c.reached(run(&c, landing, finish)));
 }
 
 #[test]

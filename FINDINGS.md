@@ -314,7 +314,7 @@ directions. This counterexample concerns one unsplit flight.
 before tick 9, the maximum for (11, 3, −5) rises to 24.53 in the same model.
 The [solver](engine/BOUNDS.md#find-weights-for-a-flight) finds (9, 3, −4)
 even allowing a reset after any tick. The [checked bound](engine/BOUNDS.md#when-the-turn-costs-a-tick)
-gives 19 under its projection. On the [fork](evaluation/challenges/jumps/basic/stair-fork.course)
+gives 19 including sneak. On the [fork](evaluation/challenges/jumps/basic/stair-fork.course)
 the solver finds a different inequality for each side. The straight route
 between them lands in thin air. Combining the landing options into one
 convex set would admit it.
@@ -344,6 +344,25 @@ keys on reflection. Replay with and without sneak on the last tick.
 9,728 ticks. The [lower bound](engine/BOUNDS.md#when-the-turn-costs-a-tick)
 covers any number of stones satisfying its layout test. Such a course
 need not admit a 19-tick route.
+
+### What a free hold would buy
+
+Could different weights prove 19 even with a free hold? The
+[test](engine/src/tests/bounds.rt) reaches the goal in 18 in that model.
+On the stair turn, play the same inputs twice, adding sneak on tick 9
+the second time. Both land at the same place with the same speed and
+both miss the goal. Neither actually shortens the move.
+
+Now artificially undo just the 0.064739 blocks of Z motion on tick 9,
+keeping velocity and every other state variable. Without sneak the
+player reaches (3.70220, 0.29764) in X and Z after tick 17, just inside
+the goal's footprint, and lands on tick 18. With sneak the weaker launch
+leaves the player at (3.52458, 0.59994), short on both axes. Even setting
+only the remembered sneak bit in the first player's state costs the win.
+
+Minecraft matched both unedited traces. Repeating the experiment in
+Minecraft with `setPos` restoring tick 8's Z after tick 9 also reproduced
+both edited outcomes. The edit is allowed only in the relaxation.
 
 ### When a wall saves a tick
 

@@ -278,7 +278,9 @@ most 17 × 8. All the movement errors together cost at most
 17 × (8 + 17 × 8) millionths. Including 2500 millionths for them gives
 at most **21.185801** and **16.522455** respectively. Both fall short.
 Grant a costless Z hold on tick 9 and the first upper bound rises above
-21.35. That defeats this inequality alone.
+21.35. No choice of weights can fix that relaxation. A
+[counterexample](src/tests/bounds.rt) reaches the goal in 18 ticks with
+just that one artificial hold. See the [replay pair](../FINDINGS.md#what-a-free-hold-would-buy).
 
 The older [AnTT turn theorem](proofs/Turn.antt) still checks a separate
 rational free-flight projection. Its assumptions and the following
