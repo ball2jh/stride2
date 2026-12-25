@@ -95,25 +95,57 @@ fn landing(aims: &mut Vec<Aim>, x: Real, z: Real, half: [Real; 2], a: Real, b: R
         aims.push(jump(yaw, yaw, false));
     }
     for (dx, dz) in [(x, z), (near_x, near_z)] {
-        let length = (dx * dx + dz * dz).sqrt();
-        if length < 0.001 {
-            continue;
-        }
-        let r = length.clamp(a - b, a + b);
-        let yaw = -dx.atan2(dz).to_degrees();
-        // Law of cosines, both bends. Forward-left rotates the air
-        // acceleration 45 degrees away from the camera's forward axis.
-        let launch = ((r * r + a * a - b * b) / (real(2.0) * a * r))
-            .clamp(-1.0, 1.0)
-            .acos()
-            .to_degrees();
-        let air = ((r * r + b * b - a * a) / (real(2.0) * b * r))
-            .clamp(-1.0, 1.0)
-            .acos()
-            .to_degrees();
-        aims.push(jump(yaw + launch, yaw + 45.0 - air, true));
-        if launch != 0.0 || air != 0.0 {
-            aims.push(jump(yaw - launch, yaw + 45.0 + air, true));
+        bend(aims, dx, dz, a, b);
+    }
+}
+
+fn bend(aims: &mut Vec<Aim>, dx: Real, dz: Real, a: Real, b: Real) {
+    let length = (dx * dx + dz * dz).sqrt();
+    if length < 0.001 {
+        return;
+    }
+    let r = length.clamp(a - b, a + b);
+    let yaw = -dx.atan2(dz).to_degrees();
+    // Law of cosines, both bends. Forward-left rotates the air
+    // acceleration 45 degrees away from the camera's forward axis.
+    let launch = ((r * r + a * a - b * b) / (real(2.0) * a * r))
+        .clamp(-1.0, 1.0)
+        .acos()
+        .to_degrees();
+    let air = ((r * r + b * b - a * a) / (real(2.0) * b * r))
+        .clamp(-1.0, 1.0)
+        .acos()
+        .to_degrees();
+    aims.push(jump(yaw + launch, yaw + 45.0 - air, true));
+    if launch != 0.0 || air != 0.0 {
+        aims.push(jump(yaw - launch, yaw + 45.0 + air, true));
+    }
+}
+
+// Try the corners and edge midpoints of this support. The straight
+// run-up and the two possible bends can pass different sides of a wall.
+pub(super) fn edges(aims: &mut Vec<Aim>, course: &Course, player: Player, target: &Target) {
+    let p = player.motion;
+    if !p.grounded {
+        return;
+    }
+    let feel = course.world.stood_on(player);
+    if let Some(n) = moves(feel, target.top - p.y) {
+        let (carry, take, air) = flight(feel, n);
+        for i in 0..9 {
+            if i == 4 {
+                continue;
+            }
+            let x = target.x - p.x - carry * p.vx + (real(i % 3) - 1.0) * target.half[0];
+            let z = target.z - p.z - carry * p.vz + (real(i / 3) - 1.0) * target.half[1];
+            let d = x * x + z * z;
+            if d <= (take + air) * (take + air) && d > 1e-6 {
+                let yaw = -x.atan2(z).to_degrees();
+                aims.push(jump(yaw, yaw, false));
+                bend(aims, x, z, take, air);
+            }
+            let yaw = -(x + carry * p.vx).atan2(z + carry * p.vz).to_degrees();
+            aims.push(hold(yaw, false, false));
         }
     }
 }
@@ -121,6 +153,32 @@ fn landing(aims: &mut Vec<Aim>, x: Real, z: Real, half: [Real; 2], a: Real, b: R
 // Already in the air. Hold one heading and come down on a block at any height.
 // The footprint must overlap it before the move that reaches its top.
 fn descent(aims: &mut Vec<Aim>, p: State, x: Real, top: Real, z: Real, half: [Real; 2]) {
+    if let Some((carry, pull)) = coast(p, top) {
+        let dx = x - p.x - carry * p.vx;
+        let dz = z - p.z - carry * p.vz;
+        // Head for the center or the nearest edge. Full thrust covers a
+        // fixed distance, so accept only a heading that really lands.
+        let near = |v: Real, half: Real| v - v.clamp(-half, half);
+        for (ax, az) in [(dx, dz), (near(dx, half[0]), near(dz, half[1]))] {
+            let length = (ax * ax + az * az).sqrt();
+            if length < 0.001 {
+                continue;
+            }
+            let (ux, uz) = (ax / length, az / length);
+            if (dx - pull * ux).abs() < half[0] + 0.0001
+                && (dz - pull * uz).abs() < half[1] + 0.0001
+            {
+                let yaw = -ux.atan2(uz).to_degrees();
+                aims.push(hold(yaw + 45.0, true, false));
+            }
+        }
+    }
+}
+
+// How far existing velocity and full air steering carry the
+// player before the descending tick that tests the footprint.
+#[total]
+pub(super) fn coast(p: State, top: Real) -> Option<(Real, Real)> {
     let (mut y, mut vy) = (p.y, p.vy);
     let (mut carry, mut pull, mut sum) = (real(0.0), real(0.0), real(0.0));
     // Falls beyond this many ticks have time for another decision.
@@ -128,27 +186,9 @@ fn descent(aims: &mut Vec<Aim>, p: State, x: Real, top: Real, z: Real, half: [Re
         y += vy;
         if vy < 0.0 && y < top {
             if y - vy < top {
-                return;
+                return None;
             }
-            let dx = x - p.x - carry * p.vx;
-            let dz = z - p.z - carry * p.vz;
-            // Head for the center or the nearest edge. Full thrust covers a
-            // fixed distance, so accept only a heading that really lands.
-            let near = |v: Real, half: Real| v - v.clamp(-half, half);
-            for (ax, az) in [(dx, dz), (near(dx, half[0]), near(dz, half[1]))] {
-                let length = (ax * ax + az * az).sqrt();
-                if length < 0.001 {
-                    continue;
-                }
-                let (ux, uz) = (ax / length, az / length);
-                if (dx - pull * ux).abs() < half[0] + 0.0001
-                    && (dz - pull * uz).abs() < half[1] + 0.0001
-                {
-                    let yaw = -ux.atan2(uz).to_degrees();
-                    aims.push(hold(yaw + 45.0, true, false));
-                }
-            }
-            return;
+            return Some((carry, pull));
         }
         vy = gravity(vy);
         // Distance from one unit of speed, then from thrust on every tick.
@@ -156,6 +196,7 @@ fn descent(aims: &mut Vec<Aim>, p: State, x: Real, top: Real, z: Real, half: [Re
         carry = sum;
         pull += sum * FLY_RUN * DIAGONAL * real(2.0).sqrt();
     }
+    None
 }
 
 // The move of a jump that lands this far up, from takeoff on this floor.

@@ -2221,6 +2221,77 @@ binary ran first on one CPU, total child CPU time including startup
 went from 112.8 to 115.6 seconds. The planner found seven more routes.
 This single run on a busy machine gives only a rough cost.
 
+### Can a jump go around the wall?
+
+On a level stone jump the feet peak about 1.2522 blocks above takeoff
+on tick six. The upright player is almost 1.8 blocks tall. So every
+position on the free flight contains the same horizontal band, from
+1.26 up to standing height above takeoff. Any solid in that band has
+to be passed on one side.
+
+On a retry, [project those solids onto columns](engine/src/search/terrain.rt).
+Look for a path between the two stands by stepping north, south, east
+or west inside their bounding box plus one column on each side.
+A post can block the line between centers and still leave a way around.
+Looking for an opening separately in each row can switch sides of a
+continuous wall. A connected path avoids that mistake. Filling a whole
+column for a partial shape, limiting the detour and using the same band
+on drops and climbs are guesses. The result only changes the price.
+
+On [long LC Rank II](evaluation/challenges/long/lc-rank-ii/1.course)
+the map could still suggest walking onto slime at height 1 and bouncing
+to 4.5. A bounce needs a preceding fall. Price a rise above 1.26 from
+a floor like a stranded landing. With that change alone the map aimed
+for stairs behind a wall. Together the two changes suggested a 26-hop
+detour. The queues found a 315-tick route and the planner shortened it
+to 302, down from 323 recorded.
+
+Keep each suggested landing optional. Try the corners and edge
+midpoints too. In flight, compare where momentum will carry the player
+just before the footprint test with how far steering can still reach.
+If the landing tick carries the player clear of the support, credit
+the block the game remembers on this retry. In the [Linkcraft opening](evaluation/challenges/jumps/chain/past-the-posts.course)
+this happens twice in the 46-tick record. The previous planner missed
+the shortened course at four million steps. This one takes 63 ticks.
+On tick 34 it lands on the wall and moves to z ≈ −4.298. Even the
+trailing edge of the footprint at −3.998 is nearly a quarter block
+past the wall's edge at −3.75. The next tick starts a jump.
+
+Give just the landing queues 450,000 steps on the 75 open chains and
+long courses, excluding map construction. The ordinary queues finished
+50. Following the map's suggested order, allowing skips of up to three
+stands and charging 32 per remaining stand, finished 44. This also
+changes queue priority. Crediting remembered contacts alone gave 55.
+With edge aims and the flight estimate that gave 53 on the ordinary
+map, 57 looking for openings one row at a time and 61 with connectivity
+and the bounce penalty. Those 61 gained 16 over the ordinary queues
+and lost five, including long LC Rank III. Keep the ordinary attempt
+before the retry.
+
+The full planner charges 96 steps per stand for the new map. Compare
+with `359e138` before adding the Linkcraft opening. No recorded inputs
+or landing sequence go into the search.
+
+| Steps | Courses | Before | After | Ticks on common finishes |
+|---:|---|---:|---:|---:|
+| 20,000 | Open | 333/485 | 333/485 | 21,407 → 21,407 |
+| 400,000 | Open chains and long | 41/75 | 46/75 | 7,510 → 7,480 |
+| 1,400,000 | Open chains and long | 56/75 | 67/75 | 9,890 → 9,888 |
+| 4,000,000 | Open | 471/485 | 476/485 | 52,687 → 52,632 |
+| 4,000,000 | Heldout | 125/130 | 127/130 | 12,056 → 12,037 |
+
+Every previous finish survived. At four million all 75 open chains and
+long courses finished, up from 71. Six open routes got shorter and two
+got longer, by 20 ticks on LC Bonus 3 and two on LC Bonus 7. Among open
+courses with recorded routes only [LC Rank VIII 4](evaluation/challenges/maps/lc-rank-viii/4.course)
+still eluded the planner. Minecraft 26.4.1 matched all 1,049 finishes
+in the table, counting repeated routes, and both Linkcraft opening routes.
+
+On the 30 open chains and long courses still unsolved after two million
+steps by the old planner, alternate which binary runs first at four
+million, with five pairs in parallel. Total child CPU time including
+startup went from 130.9 to 128.5 seconds in one run on a busy machine.
+
 ### What does the following jump need?
 
 On [Blue Parkour 2](evaluation/challenges/long/blue-parkour-stride-void-26-2/2.course)

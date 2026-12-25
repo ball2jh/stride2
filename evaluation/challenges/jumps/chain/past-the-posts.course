@@ -1,0 +1,16 @@
+# Linkcraft opening with the next stone as the goal.
+# In the recorded route the player lands on the wall at tick 19 and the fence
+# at tick 31. Each landing move carries the player clear of the support.
+# best 46 wr129.3679,wr132.48953,wr137.802,wr146.23221,wr158.3026,war213.04082,wrj177.929,war-128.52522,war-122.38991,war-115.69919,war-108.610115,war-101.346504,war-94.16874,war-87.32321,war-80.986404,war-75.210144,war-92.025665,war222.24007,war172.65895,wrj131.07758,war181.5098,war186.6742,war194.05199,war204.9021,war220.7394,war-118.46148,war-96.9219,war-79.61575,war-67.23247,war-58.956707,war-53.97826,wrj-106.46994,war202.81813,war202.90607,war203.00745,war203.12509,war203.2621,war203.42302,war203.61366,war203.84158,wr159.11752,wr159.47603,wr159.91628,wr160.46951,wr161.18474,wr162.14426
+shape nether_brick_fence[east=false,north=true,south=false,waterlogged=false,west=false] 0,24 6,0,0,10,24,10 fence
+shape cobblestone_wall[east=none,north=none,south=low,up=true,waterlogged=false,west=none] 0,24 4,0,4,12,24,12 5,0,12,11,24,16 wall
+shape dark_oak_slab[type=bottom,waterlogged=false] 0,8,16 0,0,0,16,8,16
+nether_brick_fence[east=false,north=true,south=false,waterlogged=false,west=false] -2 -1 -8
+cobblestone_wall[east=none,north=none,south=low,up=true,waterlogged=false,west=none] 0 -1 -4
+start 0 0 0
+goal -1 -2 -11
+fill 0 0 1 0 0 2
+fill 0 -1 -3 0 2 -3
+fill -2 -2 -9 -2 1 -9
+dark_oak_slab[type=bottom,waterlogged=false] -2 2 -9
+dark_oak_slab[type=bottom,waterlogged=false] 0 3 -3

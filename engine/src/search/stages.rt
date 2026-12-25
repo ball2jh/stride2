@@ -38,14 +38,27 @@ impl Stage {
         whole::<i64>((self.left + real(12.0) * (real(self.visits) + 1.0).ln()) * 1000.0)
     }
 
-    fn offer(&mut self, course: &Course, node: Node, order: u64) {
+    fn offer(&mut self, course: &Course, node: Node, order: u64, edges: bool) {
         let p = node.player.motion;
         let (x, z) = (self.target.x, self.target.z);
         // Group approaches by where momentum carries them relative to
         // this target. Each doubling of supply costs about two ticks.
         // Delay similar offers, keeping each with its own input trail.
-        let dx = x - p.x - real(3.0) * p.vx;
-        let dz = z - p.z - real(3.0) * p.vz;
+        // On the retry, compare airborne players at the next footprint
+        // test. Charge extra for a gap wider than all remaining steering.
+        let flight = if edges && !p.grounded && self.ladder.is_none() {
+            aim::coast(p, self.target.top)
+        } else {
+            None
+        };
+        let carry = flight.map_or(real(3.0), |(c, _)| c);
+        let dx = x - p.x - carry * p.vx;
+        let dz = z - p.z - carry * p.vz;
+        let miss = flight.map_or(real(0.0), |(_, reach)| {
+            let a = (dx.abs() - self.target.half[0]).max(0.0);
+            let b = (dz.abs() - self.target.half[1]).max(0.0);
+            (a.hypot(b) - reach).max(0.0)
+        });
         let class = (
             whole::<i32>((dx * 2.0).round()),
             whole::<i32>((dz * 2.0).round()),
@@ -61,7 +74,9 @@ impl Stage {
             }
             _ => real(0.0),
         };
-        let cost = climb + real(node.ticks)
+        let cost = climb
+            + real(node.ticks)
+            + miss * 12.0
             + super::terrain::PACE * dx.hypot(dz)
             + if p.grounded { real(0.0) } else { AIRBORNE }
             + real(3.0) * (real(*count) + 1.0).ln();
@@ -79,6 +94,7 @@ fn search(
     steps: &mut u64,
     limit: u64,
 ) -> Option<Vec<Input>> {
+    let edges = terrain.try_edges();
     let (first, target, left) = terrain.stage(course, from.motion)?;
     if target == first {
         return None;
@@ -93,7 +109,7 @@ fn search(
         left,
         terrain.ladder(course, first),
     );
-    start.offer(course, frontier.queue.pop_first()?.1, *steps);
+    start.offer(course, frontier.queue.pop_first()?.1, *steps, edges);
     active.insert((start.rank(), first));
     stages.insert(first, start);
     while *steps < limit {
@@ -113,7 +129,11 @@ fn search(
             continue;
         }
         frontier.seen.insert(bucket(node.player), node.ticks);
-        for aim in aim::toward(course, node.player, &target, ladder) {
+        let mut aims = aim::toward(course, node.player, &target, ladder);
+        if edges {
+            aim::edges(&mut aims, course, node.player, &target);
+        }
+        for aim in aims {
             if *steps >= limit {
                 return None;
             }
@@ -123,7 +143,7 @@ fn search(
             if course.reached(next.player) {
                 return Some(frontier.route(next.last));
             }
-            let (j, group) = if let Some((j, t, cost)) = terrain.stage(course, next.player.motion) {
+            let (j, group) = if let Some((j, t, cost)) = terrain.landing(course, next.player) {
                 let group = stages.entry(j).or_insert_with(|| {
                     Stage::new(terrain.target(course, t), cost, terrain.ladder(course, j))
                 });
@@ -134,7 +154,7 @@ fn search(
             if group.queue.is_empty() {
                 active.insert((group.rank(), j));
             }
-            group.offer(course, next, *steps);
+            group.offer(course, next, *steps, edges);
         }
     }
     None
@@ -159,25 +179,33 @@ pub(super) fn rescue<F: FnMut(u64, &[Input]) + Drop + Unconditional>(
     // Leave room to shorten a find or try the sets. Bound the size of
     // the shared input trail even when the overall budget is very large.
     let shaped = !course.world.odd.is_empty();
-    let cap = if shaped { 1_300_000 } else { 2_000_000 };
-    let stop = plan.after(limit, 0.7).min(plan.steps.saturating_add(cap));
-    let mut found = search(course, terrain, from, *ceiling, &mut plan.steps, stop);
-    // A sustained climb can be hidden by an expensive wall crossing.
-    // Try the cheaper crossing on the original map before subdividing it.
     let rise = course.summit - from.motion.y;
     let dx = real(course.goal.0) + 0.5 - from.motion.x;
     let dz = real(course.goal.2) + 0.5 - from.motion.z;
-    let price = (course.stands.len() as u64).saturating_mul(32);
-    if found.is_none()
-        && shaped
-        && rise >= 2.0
-        && real(3.0) * rise > dx.hypot(dz)
-        && limit.saturating_sub(plan.steps) > price.saturating_add(400_000)
-    {
+    let steep = shaped && rise >= 2.0 && real(3.0) * rise > dx.hypot(dz);
+    let cap = if steep {
+        1_300_000
+    } else if shaped {
+        150_000
+    } else {
+        2_000_000
+    };
+    let stop = plan.after(limit, 0.7).min(plan.steps.saturating_add(cap));
+    let mut found = search(course, terrain, from, *ceiling, &mut plan.steps, stop);
+    // On a retry, favor sequences with room to pass walls and
+    // aim at each support's edges. A large course may only have
+    // enough budget for this map.
+    let price = (course.stands.len() as u64).saturating_mul(96);
+    if found.is_none() && limit.saturating_sub(plan.steps) > price.saturating_add(20_000) {
         plan.steps = plan.steps.plus(price);
-        let direct = Terrain::map(course, Vec::new(), true);
-        let end = plan.after(limit, 0.4).min(plan.steps.saturating_add(2_000_000));
-        found = search(course, &direct, from, *ceiling, &mut plan.steps, end);
+        let map = Terrain::around(course);
+        let stop = if shaped && limit.saturating_sub(plan.steps) > price.saturating_add(200_000) {
+            plan.after(limit, 0.6)
+        } else {
+            limit
+        };
+        let end = stop.min(plan.steps.saturating_add(750_000));
+        found = search(course, &map, from, *ceiling, &mut plan.steps, end);
     }
     // After a miss, split supports into the places the player fits.
     // Price a blocked line like a few jumps first, then try detours

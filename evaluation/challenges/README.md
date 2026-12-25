@@ -21,9 +21,9 @@ does not make it impossible.
 - `mixed` holds sections of real maps with every kind of block they had. Goals
   that no search reached were left out, often because they sat inside a house.
 - `chains` holds long sections of real maps where few platforms can be left out.
-  Every one has a known route, found by going from platform to platform. The
-  planner is not told of the platforms and often finds none, so these show what
-  it cannot do yet. The other sets mostly show how fast it is.
+  Each was found by going from platform to platform. The planner gets only the
+  course and must discover its own sequence of landings. Try a smaller step
+  budget to see how quickly it can find a first route.
 - `long` holds stretches of 18 to 37 jumps, found the same way.
 - `terrain` has patches of generated Minecraft worlds and long journeys.
 - `changing` courses gain or lose blocks once the player is within five blocks, or

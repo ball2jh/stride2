@@ -129,9 +129,10 @@ counts.
    It keeps a queue at each stand and gives different approaches a turn
    when the way onward proves difficult. On shaped blocks it keeps
    [exposed rims](FINDINGS.md#an-occupied-center-need-not-hide-the-floor)
-   as targets. On a retry it [splits each floor](engine/src/search/regions.rt)
-   into the rectangles where the player fits, with a queue for each.
-   It can try a tight turn around a wall before taking a longer detour.
+   as targets. On a retry it [looks for room to pass a wall](FINDINGS.md#can-a-jump-go-around-the-wall)
+   and aims at the edges of the next support. It can also
+   [split each floor](engine/src/search/regions.rt) into the rectangles
+   where the player fits, with a queue for each.
 3. The [relay](engine/src/search/relay.rt) shortens a long route in stretches,
    each starting from where the last one left the player. Then it tries
    [shortcuts](FINDINGS.md#what-momentum-does-a-known-ending-need)

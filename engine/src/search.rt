@@ -644,7 +644,16 @@ impl Course {
         plan: &mut Route,
         publish: &mut F,
     ) {
-        let half = QUICK.max(limit / 2).min(limit);
+        // Give the landing queues time to cross several gaps on a
+        // shaped course, keeping at least the quick guess.
+        let mut half = limit / 2;
+        if !self.world.odd.is_empty()
+            && self.later.is_empty()
+            && legs::applies(self, from, ceiling)
+        {
+            half = (limit / 4).max(limit.saturating_sub(2_000_000)).min(half);
+        }
+        let half = QUICK.max(half).min(limit);
         let terrain = self.guess(from, &mut ceiling, half, &PASSES, None, plan, publish);
         stages::rescue(self, &terrain, from, &mut ceiling, limit, plan, publish);
         drop(terrain);

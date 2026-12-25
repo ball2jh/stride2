@@ -3,7 +3,7 @@
 use crate::table::{at, Checked};
 use crate::real::{real, whole, INFINITY, Real};
 use crate::course::Course;
-use crate::movement::State;
+use crate::movement::{Player, State};
 use crate::rules::HEIGHT;
 use crate::scene::Hold;
 use super::regions::{Region, INSET};
@@ -39,6 +39,15 @@ struct Node {
     cost: Real,
 }
 
+// How to price a jump whose center line runs into an obstacle.
+#[derive(Clone, Copy, PartialEq)]
+#[total]
+enum Crossing {
+    Avoid,
+    Direct,
+    Around,
+}
+
 // A place to stand: its column, and its number there.
 type Spot = (i32, i32, usize);
 
@@ -48,6 +57,7 @@ pub(crate) struct Terrain {
     // Only the ordinary map supplies links to the jump search.
     pub(super) links: Vec<(Real, Option<usize>)>,
     regions: Vec<Region>,
+    crossing: Crossing,
     columns: HashMap<(i32, i32), Vec<Node>>,
     nearest: RefCell<HashMap<Block, Option<(Spot, Real)>>>,
 }
@@ -122,14 +132,62 @@ impl World {
         Some(lost)
     }
 
+    // On an ordinary level jump every upright body contains the band
+    // from 1.26 to HEIGHT above takeoff. Project obstacles in that band
+    // onto the grid. Look for a connected way around them, allowing a
+    // column on either side of the jump. Treating partial blocks as full
+    // columns, the margin, and applying this to drops are all guesses.
+    fn passage_around(&self, (ax, az): (i32, i32), (bx, bz): (i32, i32), top: Real) -> bool {
+        let (left, right) = (ax.min(bx).minus(1), ax.max(bx).plus(1));
+        let (near, far) = (az.min(bz).minus(1), az.max(bz).plus(1));
+        let peak = top + 1.26;
+        let y = whole::<i32>(peak.floor());
+        let mut slabs = Vec::new();
+        // Two cells at most REACH apart, with a margin on each side.
+        const WIDTH: usize = REACH as usize + 3;
+        let mut seen = [[false; WIDTH]; WIDTH];
+        let mut front = vec![(ax, az)];
+        while let Some((x, z)) = front.pop() {
+            if x == bx && z == bz {
+                return true;
+            }
+            let cell = &mut seen[at(x.minus(left).count())][at(z.minus(near).count())];
+            if *cell {
+                continue;
+            }
+            *cell = true;
+            if x != ax || z != az {
+                slabs.clear();
+                for h in y.minus(1)..=y.plus(1) {
+                    self.slabs((x, h, z), &mut slabs);
+                }
+                if slabs.iter().any(|s| !s.murky
+                    && !s.hollow
+                    && s.hi[1] > peak
+                    && s.lo[1] < top + HEIGHT)
+                {
+                    continue;
+                }
+            }
+            for (i, j) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+                let (u, v) = (x.plus(i), z.plus(j));
+                if left <= u && u <= right && near <= v && v <= far {
+                    front.push((u, v));
+                }
+            }
+        }
+        false
+    }
+
     // A generous move from one standing place to another.
     fn hop(
         &self,
         a: (i32, i32, Node),
         b: (i32, i32, Node),
-        direct: bool,
+        crossing: Crossing,
         regions: &[Region],
     ) -> Option<Real> {
+        let direct = crossing == Crossing::Direct;
         let detailed = !regions.is_empty();
         let place = |(x, z, node): (i32, i32, Node)| {
             if detailed {
@@ -219,6 +277,21 @@ impl World {
             }
             cost += real(30.0) * (rise - 1.25).max(0.0) + PACE * (-rise - 2.0).max(0.0);
         }
+        if crossing == Crossing::Around {
+            // A bounce needs a preceding fall. Do not plan on a tall
+            // spring from a slime block reached by walking.
+            if rise > 1.26 && a.3 == Hold::Floor {
+                cost += STRANDED;
+            }
+            if !self.passage_around((a.0, a.1), (b.0, b.1), a.2) {
+                cost += real(1000.0);
+            }
+            let top = a.2.max(b.2);
+            if self.passage(ax, az, top, bx, bz, top, 0.0).is_none() {
+                cost += CROSSING;
+            }
+            return Some(cost);
+        }
         let way = if full && rise < 0.0 {
             self.passage(ax, az, a.2, bx, bz, b.2, 0.0).or_else(|| {
                 if gap > 0.0 && !ceil_here {
@@ -246,6 +319,15 @@ impl Terrain {
     }
 
     pub(super) fn map(course: &Course, regions: Vec<Region>, direct: bool) -> Self {
+        let crossing = if direct { Crossing::Direct } else { Crossing::Avoid };
+        Self::build(course, regions, crossing)
+    }
+
+    pub(super) fn around(course: &Course) -> Self {
+        Self::build(course, Vec::new(), Crossing::Around)
+    }
+
+    fn build(course: &Course, regions: Vec<Region>, crossing: Crossing) -> Self {
         let mut columns: HashMap<(i32, i32), Vec<Node>> = HashMap::new();
         let mut queue = BTreeSet::new();
         let mut links = Vec::new();
@@ -294,7 +376,10 @@ impl Terrain {
                         if (x, z, n) == spot || cost >= node.cost {
                             continue;
                         }
-                        if let Some(step) = course.world.hop((x, z, *node), b, direct, &regions) {
+                        if let Some(step) = course
+                            .world
+                            .hop((x, z, *node), b, crossing, &regions)
+                        {
                             if cost + step < node.cost {
                                 node.cost = cost + step;
                                 links[at(node.stand)].1 = Some(b.2.stand);
@@ -320,6 +405,7 @@ impl Terrain {
         }
         Self {
             links,
+            crossing,
             regions,
             columns,
             nearest: RefCell::new(HashMap::new()),
@@ -441,6 +527,28 @@ impl Terrain {
         matches!(stand.hold, Hold::Ladder).then_some(stand.top)
     }
 
+    #[total]
+    pub(super) fn try_edges(&self) -> bool {
+        self.crossing == Crossing::Around
+    }
+
+    pub(super) fn landing(&self, course: &Course, player: Player) -> Option<(usize, usize, Real)> {
+        let stage = self.stage(course, player.motion);
+        if stage.is_some() || !self.try_edges() || !player.motion.grounded {
+            return stage;
+        }
+        // The landing move can carry the player right off a narrow
+        // stand. The game keeps the supporting cell for that tick.
+        let (x, y, z) = player.memory.support?;
+        let node = self.columns.get(&(x, z))?.iter().find(|n| {
+            n.hold == Hold::Floor
+                && n.top == player.motion.y
+                && course.stands[at(n.stand)].cell.1 == y
+        })?;
+        let (cost, next) = self.links[at(node.stand)];
+        Some((node.stand, next.unwrap_or(node.stand), cost))
+    }
+
     // Pick a support under the player, even if momentum points elsewhere.
     // A player between supports keeps working on the same jump.
     pub(super) fn stage(&self, course: &Course, p: State) -> Option<(usize, usize, Real)> {
@@ -489,5 +597,44 @@ impl Terrain {
             }
         }
         best
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Terrain;
+    use crate::table::at;
+    use crate::{read_route, Course, SPAWN};
+
+    #[test]
+    fn wall_width_matters_at_jump_height() {
+        let open = |obstacle: &str| {
+            let mut text = String::from("start 0 0 0\ngoal 0 0 4\n");
+            text.push_str(obstacle);
+            let course = Course::parse(&text).unwrap();
+            course.world.passage_around((0, 0), (0, 4), 1.0)
+        };
+        let low = open("fill -2 1 2 2 1 2");
+        let post = open("stone 0 2 2");
+        let wall = open("fill -2 2 2 2 2 2");
+        assert!(low && post && !wall);
+    }
+
+    #[test]
+    fn landing_can_leave_a_narrow_support_in_one_tick() {
+        let course = Course::parse(
+            "start 0 0 0\ngoal 0 0 7\nshape pane 0,16 7,0,7,9,16,16\npane 0 0 2",
+        ).unwrap();
+        let map = Terrain::around(&course);
+        let mut player = SPAWN;
+        let route = read_route("wrj,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr").unwrap();
+        for &input in &route {
+            player = course.world.tick(player, input).unwrap();
+        }
+        assert!(player.motion.grounded);
+        assert!(map.stage(&course, player.motion).is_none());
+        let (i, j, _) = map.landing(&course, player).unwrap();
+        assert!(course.stands[at(i)].cell == (0, 0, 2));
+        assert!(i != j);
     }
 }
