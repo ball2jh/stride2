@@ -9,4 +9,5 @@ rattle_test(
     name = "motion_test",
     size = "small",
     crate = ":motion",
+    o3 = True,
 )
