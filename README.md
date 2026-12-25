@@ -98,14 +98,17 @@ answer is the time of the recorded route, nobody can beat it.
 Several searches share the budget. Each route they find is simulated before it
 counts.
 
-1. The [guess](engine/src/search.rt) tries single players. It picks takeoff
+1. For nearby goals the planner first tries whole [approaches](engine/src/search/approach.rt).
+   It varies the timing of a straight sprint or steers through several jumps
+   together to round a wall or fall through an opening.
+2. The [guess](engine/src/search.rt) tries single players. It picks takeoff
    times and steers at launches, contacts and impacts, using
    [jump geometry](engine/src/search/aim.rt) and a
    [terrain map](engine/src/search/terrain.rt) of the cost to the goal. It
    finds a first route in milliseconds.
-2. The [relay](engine/src/search/relay.rt) shortens a long route in stretches,
+3. The [relay](engine/src/search/relay.rt) shortens a long route in stretches,
    each starting from where the last one left the player.
-3. The [refinement](engine/src/search/refine.rt) moves whole
+4. The [refinement](engine/src/search/refine.rt) moves whole
    [sets of players](engine/src/sets.rt) at once. All players who jump on the
    same ticks and pass the same side of each wall form one convex set, and a
    small [solver](engine/src/reach.rt) finds how far it reaches. This finds the

@@ -259,6 +259,42 @@ Tried and left out:
 | Ignoring growth under 0.002 blocks | No fewer steps. Shapes grow for real |
 | Larger crowds, or a larger share for them | No gain on 91 maps. They fail where the map is too hopeful |
 
+### Why more headings can still miss a turn
+
+On [stair-turn](evaluation/challenges/jumps/basic/stair-turn.course) the player
+lands on tick 9, reverses the Z speed on tick 10 and arrives on tick 19.
+Move the goal [one block south](evaluation/challenges/jumps/basic/stair-turn-short.course)
+and two jumps back to back take 18. Minecraft matched both. The general bound
+gave 18 on the harder turn too.
+
+Here is a gap in what a single [span](engine/src/span.rt) can say. Take two
+nine-tick jumps from rest in exact arithmetic. Use [stone drag](engine/src/rules.rt)
+on ticks 1 and 10, air drag otherwise, free pushes of length at most 0.3275
+on takeoff and 0.0261 in air, no clipping or resets.
+Measure from the start center. To be over the two blocks before landing,
+even allowing 0.800001 along each axis, requires
+
+    11 z₈ + 3 x₁₇ − 5 z₁₇ ≥ 23.799981.
+
+Yet the most is below 23.589. Start with weights (3, −5) on place and zero on
+speed. From tick 17 down to 1, add (0, 11) to the place weight at tick 8.
+Replace the speed weight by the place weight plus drag times the old speed
+weight. Sum its length times the push limit each tick. Each push can point
+along its own weight, so this is exact for the free flights.
+
+Even knowing every extreme of `place + s * speed` for every real `s` on the
+first flight admits a fictitious player at tick 8 with place (1.37, 1.201)
+and speed (0.174, 0.055). Write place and speed as sums of the same eight
+vectors in the unit disc, with coefficients aᵢ and bᵢ including push strength.
+This player satisfies `|place + s * speed| ≤ Σ |aᵢ + s bᵢ|` at all eight
+breaks −aᵢ/bᵢ by over 0.004, and `|speed| ≤ Σ bᵢ`. That suffices by
+convexity between breaks and the triangle inequality beyond them.
+From there the next nine pushes
+at (0.51653, −0.82310) times their respective push limits reach (3.21, −0.21)
+to within 0.001 on tick 17. The missing test weighs place and speed in different
+directions. This concerns one unsplit flight in the relaxation. It neither
+settles the game time nor measures the benefit of adding such tests.
+
 ## What cuts the search
 
 Measured with the set search on 337 open courses of every kind, without
@@ -439,6 +475,27 @@ What a tick does among cubes is proved from the code up, in
 
 ## Planning
 
+- **Pick the ticks that matter and steer the whole approach together.**
+  On [a three-block runway](evaluation/challenges/jumps/neo/triple-three-run.course),
+  the first move is backwards and sideways. The player then jumps twice,
+  rounding a three-block wall in 25 ticks, one faster than the old record.
+  Change only the first yaw from 221.02876° by +0.01° and the wall
+  stops the player on tick 14. At −0.01° the footprint falls short of the
+  landing sideways on tick 24. Both ±0.005° still work. Minecraft matched
+  all five replays.
+- **[Constrain](engine/src/search/approach.rt) the footprint** at the runway,
+  both corners and the goal. On a drop, constrain it when the feet enter an
+  opening and just before the head clears it. Leave the headings in between
+  to the solver. On a straight run, try the twelve starting phases of a
+  sprint jump with the strongest keys. These are guesses. Replay still
+  has to check each tick.
+- **Measured on the 172 open jumps.** At four million steps these guesses
+  took the planner from 158 to 166 solved, saving 65 ticks on the 158 with
+  routes in both runs. At 20,000 steps it went from 128 to 146, though
+  [the chain](evaluation/challenges/jumps/neo/chain.course) and
+  [soul sand](evaluation/challenges/jumps/surface/soul-sand.course)
+  got slower. Trying the same guesses inside route shortening cost a tick
+  on a tunnel, so they run once at the start.
 - **One spare tick simplifies everything.** On one extreme course the fastest
   finishes needed 206 different endings. Allowing one more tick, a single
   ending served every arrival (`scratch:round6/limits`). How much a planner
@@ -475,7 +532,7 @@ Tried on the challenges and left out:
 
 | Idea | Result |
 |---|---|
-| Softer takeoffs, walking and coasting in the search | Lost more courses than it gained. One neo with a two-block runway does need a walking setup |
+| Softer takeoffs, walking and coasting in the search | Lost more courses than it gained. The solver now finds where to ease off on a two-block runway |
 | Shortening a route by deleting ticks and nudging angles | Slightly worse at 100,000 ticks, 0.7% shorter at 500,000 (`scratch:extract/repair.rs`) |
 | Restarting from landings on the best route | Longer routes than a fresh second pass |
 | Two or three differently biased searches in turn | Four more courses of 418 than the best single one |

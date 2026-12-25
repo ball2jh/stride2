@@ -200,7 +200,7 @@ fn with(kept: &[Rect], r: Rect) -> Vec<Rect>
 }
 
 // The same blocks as fewer rectangles, joined along whole sides.
-fn joined(mut all: Vec<Rect>) -> Vec<Rect> {
+pub(crate) fn joined(mut all: Vec<Rect>) -> Vec<Rect> {
     for across in [0usize, 2] {
         let along = 2usize.minus(across);
         all.sort_by(|a, b| a[at(across)]

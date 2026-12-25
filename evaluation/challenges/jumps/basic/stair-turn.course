@@ -1,0 +1,6 @@
+# Basic: stair turn
+# Turn back on the second jump. One tick on the middle block lets the player brake.
+# best 19 wrj-43.34285,war-2.8369188,war-6.9100165,war-12.595389,war-20.827082,war-33.040924,war-50.661263,war-72.599144,war-93.50396,war-93.15891,wrj-137.54988,war-91.944664,war-91.38098,war-90.60234,war-89.46079,war-87.64508,war-84.34242,war-76.62631,war-45
+start 0 0 0
+stone 2 1 2
+goal 4 2 -1

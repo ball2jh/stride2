@@ -1,7 +1,7 @@
 //! Find fast routes. Nothing here can rule a route out. See bounds for that.
 //!
-//! Three searches share the budget. This file guesses for single players,
-//! which finds a first route fast. `relay` shortens a long route in stretches.
+//! After `approach` tries a few whole runs, this file guesses for single
+//! players. `relay` shortens a long route in stretches.
 //! `refine` moves whole sets of players, which finds the fastest ones.
 use crate::table::{at, Checked};
 use crate::real::{real, whole, Real, INFINITY};
@@ -12,6 +12,7 @@ use crate::world::{Block, Cell};
 use std::collections::{BTreeMap, HashMap};
 
 mod aim;
+mod approach;
 mod chart;
 pub(crate) mod limit;
 pub(crate) mod crowd;
@@ -457,10 +458,21 @@ impl Course {
             plan.best = Some(Vec::new());
             return Ok(plan);
         }
+        let mut ceiling = horizon + 1;
+        if limit >= 2000 && from.motion.grounded {
+            // Try whole approaches once, outside the relay's shorter searches.
+            approach::straight(self, from, &mut ceiling, &mut plan, limit / 8, &mut publish);
+            let stop = (limit / 5).min(40_000);
+            if let Some(word) = approach::bend(self, from, ceiling, &mut plan.steps, stop) {
+                ceiling = word.len();
+                publish(plan.steps, &word);
+                plan.best = Some(word);
+            }
+        }
         if limit < AMPLE {
-            self.brief(from, horizon + 1, limit, &mut plan, &mut publish);
+            self.brief(from, ceiling, limit, &mut plan, &mut publish);
         } else {
-            self.attempt(from, horizon + 1, limit, true, &mut plan, &mut publish);
+            self.attempt(from, ceiling, limit, true, &mut plan, &mut publish);
         }
         Ok(plan)
     }

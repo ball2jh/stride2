@@ -1,7 +1,7 @@
 # LC Bonus 10 2
 # Real map section. The start block is 673 67 -511 in "LC Bonus 10".
 # Cut automatically, so it may not follow the intended path.
-# best 39 war-145.30484,war,war,war,wrj167.43916,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
+# best 38 war-145.30484,war,war,wrj169.69516,war-145.30484,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war
 start 0 0 0
 goal -2 -26 -11
 shape quartz_stairs[facing=west,half=bottom,shape=straight,waterlogged=false] 0,8,16 0,0,0,16,8,16 0,8,0,8,16,16 sides=wd

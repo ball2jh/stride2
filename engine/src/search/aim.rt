@@ -4,8 +4,8 @@
 //! With a free view angle, a push is just a length and a direction, so back
 //! and right add nothing here. Shorter pushes are legal and replayable, but
 //! proposing softer takeoffs, walking or coasting on every step spreads the
-//! budget. It lost more challenge courses than it gained. A neo with a
-//! two-block runway does need a walking setup, which this search misses.
+//! budget. It lost more challenge courses than it gained. For tight turns,
+//! `approach` lets the solver choose where to ease off.
 use crate::real::{real, single, Functions, Real};
 use crate::course::Course;
 use crate::movement::{Input, Keys, Player, State};
@@ -26,7 +26,7 @@ pub(super) struct Aim {
 }
 
 // Forward and sprint, with left and jump optional.
-fn sprint(yaw: Real, left: bool, jump: bool) -> Input {
+pub(super) fn sprint(yaw: Real, left: bool, jump: bool) -> Input {
     let keys = Keys {
         sneak: false,
         ahead: 1,
@@ -158,7 +158,7 @@ fn descent(aims: &mut Vec<Aim>, p: State, x: Real, top: Real, z: Real, half: [Re
 }
 
 // The move of a jump that lands this far up, from takeoff on this floor.
-fn moves(feel: Feel, rise: Real) -> Option<usize> {
+pub(super) fn moves(feel: Feel, rise: Real) -> Option<usize> {
     let (mut y, mut vy) = (real(0.0), feel.jump);
     for n in 1..60 {
         let before = y;

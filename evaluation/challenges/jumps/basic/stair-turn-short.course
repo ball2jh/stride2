@@ -1,0 +1,6 @@
+# Basic: stair turn short
+# Move the goal of stair-turn one block south. Now the second jump can start at once.
+# best 18 wrj-45,war0,war,war,war,war,war,war,war,wrj-135,war-97.13567,war,war,war,war,war,war,war
+start 0 0 0
+stone 2 1 2
+goal 4 2 0

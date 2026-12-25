@@ -1,0 +1,349 @@
+//! Choose when to jump and when to clear an obstacle. For a straight run
+//! we can try the strongest inputs directly. For a turn, solve for all
+//! headings together, including the approach. Only replay decides whether
+//! the player stays clear between the chosen ticks and reaches the goal.
+use super::{aim, plan, refine::VISITS, Route};
+use crate::course::Course;
+use crate::kind::Feel;
+use crate::movement::{Input, Player, State};
+use crate::reach::{Limit, PLANNING};
+use crate::real::{real, Functions, Real};
+use crate::rules::{HALF, HEIGHT};
+use crate::sets::{Explorer, Patch, Push};
+use crate::table::{Axis, Checked, AXES};
+use crate::ways::{empty, joined, meet, some, wider};
+use std::marker::Unconditional;
+
+// Ticks from takeoff through landing on level stone.
+const LEVEL: usize = 12;
+
+// Try every phase of a level jump. Forward alone puts the sprint kick
+// in line with the push. Between jumps two keys give a stronger push.
+pub(super) fn straight<F: FnMut(u64, &[Input]) + Drop + Unconditional>(
+    course: &Course,
+    from: Player,
+    ceiling: &mut usize,
+    plan: &mut Route,
+    limit: u64,
+    publish: &mut F,
+) {
+    let p = from.motion;
+    let (x, _, z) = course.goal;
+    if (real(x) + 0.5 - p.x).hypot(real(z) + 0.5 - p.z) > 32.0 {
+        return;
+    }
+    let yaw = -(real(x) + 0.5 - p.x)
+        .atan2(real(z) + 0.5 - p.z)
+        .to_degrees();
+    let launch = aim::sprint(yaw, false, true);
+    let run = aim::sprint(yaw + 45.0, true, false);
+    for wait in 0..LEVEL {
+        let mut player = from;
+        let mut word = Vec::new();
+        for t in 0..ceiling.saturating_sub(1).min(64) {
+            if plan.steps >= limit {
+                return;
+            }
+            let input = if t >= wait && player.motion.grounded {
+                launch
+            } else {
+                run
+            };
+            plan.steps = plan.steps.plus(1);
+            let world = course.at(t);
+            player = world.tick(player, input).unwrap();
+            word.push(input);
+            if course.reached(player) {
+                *ceiling = word.len();
+                publish(plan.steps, &word);
+                plan.best = Some(word);
+                break;
+            }
+            if player.motion.y < real(world.bottom) || player.hard_wall {
+                break;
+            }
+        }
+    }
+}
+
+#[total]
+fn sprint(ground: bool, jump: bool) -> Push {
+    Push {
+        ground,
+        jump,
+        sprint: true,
+        slow: false,
+        feel: 0,
+        after: 0,
+        bounced: false,
+    }
+}
+
+fn floor(course: &Course, y: Real) -> Vec<Patch> {
+    joined(
+        course
+            .stands
+            .iter()
+            .filter(|s| s.top == y)
+            .map(|s| s.rect)
+            .collect(),
+    )
+}
+
+#[derive(Clone, Copy)]
+struct Crossing {
+    runway: Patch,
+    wall: Patch,
+    forward: Axis,
+    sign: Real,
+}
+
+// The far edge in a signed direction.
+#[total]
+fn edge([x, xx, z, zz]: Patch, axis: Axis, sign: Real) -> Real {
+    if sign > 0.0 {
+        [xx, zz][axis]
+    } else {
+        -[x, z][axis]
+    }
+}
+
+// Look for a wall high enough to jump around, with the goal just beyond.
+fn crossing(course: &Course, p: State, goal: Patch) -> Option<Crossing> {
+    let walls = joined(
+        course
+            .world
+            .blocks
+            .iter()
+            .filter(|b| real(b.1) == p.y + 1.0)
+            .map(|&(x, _, z)| [real(x), real(x) + 1.0, real(z), real(z) + 1.0])
+            .collect(),
+    );
+    for w in walls {
+        for a in AXES {
+            let b = a.other();
+            let sign = if edge(goal, a, 1.0) > [p.x, p.z][a] {
+                real(1.0)
+            } else {
+                real(-1.0)
+            };
+            if edge(w, a, sign) != -edge(goal, a, -sign)
+                || edge(w, b, 1.0) < edge(goal, b, 1.0)
+                || edge(w, b, -1.0) < edge(goal, b, -1.0)
+            {
+                continue;
+            }
+            for r in floor(course, p.y) {
+                if edge(r, a, sign) == -edge(w, a, -sign)
+                    && edge(r, b, 1.0) > -edge(goal, b, -1.0)
+                    && edge(r, b, -1.0) > -edge(goal, b, 1.0)
+                {
+                    return Some(Crossing {
+                        runway: r,
+                        wall: wider(w, HALF),
+                        forward: a,
+                        sign,
+                    });
+                }
+            }
+        }
+    }
+    None
+}
+
+pub(super) fn bend(
+    course: &Course,
+    from: Player,
+    ceiling: usize,
+    steps: &mut u64,
+    limit: u64,
+) -> Option<Vec<Input>> {
+    let world = &course.world;
+    if !world.odd.is_empty() || world.blocks.len() > 256 || *steps >= limit {
+        return None;
+    }
+    let p = from.motion;
+    let goal = *course.pads.first()?;
+    let flight = aim::moves(Feel::STONE, course.summit - p.y)?;
+    if course.summit < p.y - 3.0 {
+        return fall(course, from, flight, ceiling, steps, limit);
+    }
+    let Crossing {
+        runway,
+        wall,
+        forward,
+        sign,
+    } = crossing(course, p, goal)?;
+    let across = forward.other();
+    let front = -edge(wall, forward, -sign);
+    let back = edge(wall, forward, sign);
+    let explorer = Explorer::new(world, from, 4);
+    let mut aim = [real(0.0); 4];
+    aim[forward.number()] = sign;
+    // Allow up to two level jumps to gather speed before the last takeoff.
+    for launch in 1usize..3 * LEVEL {
+        let end = launch.plus(flight);
+        if end >= ceiling || *steps >= limit {
+            break;
+        }
+        for prep in [2 * LEVEL, LEVEL, 0] {
+            let Some(run) = launch.checked_sub(prep) else {
+                continue
+            };
+            let mut set = explorer.start();
+            // How far a full sprint would carry us, ignoring the wall.
+            let mut far = sign * [p.x, p.z][forward];
+            let mut pace = sign * [p.vx, p.vz][forward];
+            let mut reach = Vec::new();
+            for t in 0..end {
+                let jump = t >= run && t <= launch && (launch - t) % LEVEL == 0;
+                let push = sprint(t < run || jump, jump);
+                set.pushes.push(push);
+                reach.push(far);
+                pace += push.strength(&world.feels);
+                far += pace;
+                pace *= push.drag(&world.feels);
+            }
+            *steps = steps.plus(end as u64 / 4);
+            // At the start of the landing tick we must already have
+            // cleared the wall. Skip entries that leave too little time
+            // even at full speed along the runway.
+            let exit = *reach.last()?;
+            if exit < back {
+                continue;
+            }
+            // A runner can leave the edge on the last tick before takeoff.
+            // A landing too needs floor one tick before it happens.
+            if run > 1 {
+                set.onto(runway, run - 1, None);
+            }
+            for jump in (run..launch).step_by(LEVEL) {
+                set.onto(runway, jump.plus(LEVEL - 1), None);
+            }
+            set.onto(goal, end.minus(1), None);
+            set.onto(goal, end, None);
+            set.limits.push(Limit::Side {
+                axis: forward,
+                tick: end.minus(1),
+                sign: -sign,
+                bound: -back,
+            });
+            for (entry, &here) in reach.iter().enumerate().skip(launch) {
+                if exit - here < back - front {
+                    break;
+                }
+                for side in [real(-1.0), real(1.0)] {
+                    if *steps >= limit {
+                        return None;
+                    }
+                    if edge(wall, across, side) > edge(runway, across, side) + 1.0 {
+                        continue;
+                    }
+                    let mut path = set.clone();
+                    path.limits.push(Limit::Side {
+                        axis: forward,
+                        tick: entry,
+                        sign,
+                        bound: front,
+                    });
+                    // Start outside. Turn in on the tick that clears the
+                    // far end, if the forward axis moves first.
+                    for tick in [entry, end.minus(2)] {
+                        path.limits.push(Limit::Side {
+                            axis: across,
+                            tick,
+                            sign: -side,
+                            bound: -edge(wall, across, side),
+                        });
+                    }
+                    if let Some((word, last)) = plan::toward(
+                        course, from, &explorer, &path, aim, steps,
+                    ) {
+                        if course.reached(last) {
+                            return Some(word);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    None
+}
+
+// Choose an opening in a floor on the way down. Fit the player through
+// when the feet go in and again just before the head comes out.
+fn fall(
+    course: &Course,
+    from: Player,
+    flight: usize,
+    ceiling: usize,
+    steps: &mut u64,
+    limit: u64,
+) -> Option<Vec<Input>> {
+    let p = from.motion;
+    let top = course
+        .stands
+        .iter()
+        .map(|s| s.top)
+        .filter(|&y| y < p.y && y > course.summit + HEIGHT + 1.0)
+        .max_by(|a, b| a.order(*b))?;
+    let enter = aim::moves(Feel::STONE, top - p.y)?.minus(1);
+    let leave = aim::moves(Feel::STONE, top - p.y - HEIGHT - 1.0)?.minus(1);
+    let landing = floor(course, course.summit);
+    let holes = empty(
+        &floor(course, top),
+        [p.x - 8.0, p.x + 8.0, p.z - 8.0, p.z + 8.0],
+    );
+    let mut explorer = Explorer::new(&course.world, from, 4);
+    let goal = *course.pads.first()?;
+    for extra in 0usize..LEVEL {
+        let end = flight.plus(extra);
+        if end >= ceiling {
+            break;
+        }
+        for run in 0..=extra.min(4) {
+            let land = flight.plus(run);
+            let mut set = explorer.start();
+            for t in 0..end {
+                set.pushes.push(sprint(t <= run || t >= land, t == run));
+            }
+            set.onto(goal, end, None);
+            let drive = explorer.drive(&set.pushes);
+            for &opening in &holes {
+                // onto widens by half a player for overlap. Here the
+                // footprint has to fit entirely inside the opening.
+                let hole = wider(opening, -real(2.0) * HALF);
+                let nearby = wider(opening, real(flight.minus(leave)) * 0.4);
+                for &patch in &landing {
+                    if *steps >= limit {
+                        return None;
+                    }
+                    *steps = steps.plus(1);
+                    if !some(meet(nearby, patch)) {
+                        continue;
+                    }
+                    let mut path = set.clone();
+                    path.onto(hole, enter.plus(run), None);
+                    path.onto(hole, leave.plus(run), None);
+                    path.onto(patch, land.minus(1), None);
+                    // Screen the full flight once before trying several
+                    // headings and steering again after every tick.
+                    let before = explorer.solver.work;
+                    explorer.solver.load(&path.limits, PLANNING.margin);
+                    let found = explorer
+                        .solver
+                        .furthest(&drive, [1.0, 0.0, 0.0, 0.0], PLANNING);
+                    *steps = steps.plus(explorer.solver.work.minus(before) / VISITS);
+                    if found.is_some() {
+                        let (word, cost) = plan::exact(course, from, &explorer, &path);
+                        *steps = steps.plus(cost);
+                        if word.is_some() {
+                            return word;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    None
+}

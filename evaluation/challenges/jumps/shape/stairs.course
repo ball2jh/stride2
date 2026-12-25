@@ -1,6 +1,6 @@
 # Shape: stairs
 # Run up a straight flight.
-# best 18 wrj,war45,war,war,war,war,war,war,war,wrj0,war45,wrj0,war45,wrj0,war45,war,wrj0,war-135
+# best 17 war45,war,war,war,war,war,war,wrj0,war45,wrj0,war45,wrj0,war45,wrj0,war45,wrj0,war45
 start 0 0 0
 goal 0 5 7
 shape oak_stairs[facing=south] 0,8,16 0,0,0,16,8,16 0,8,8,16,16,16 sides=sd
