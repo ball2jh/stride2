@@ -165,6 +165,13 @@ sets. The prototypes are on the local branch `study/sets`.
   and seemed to show nothing was faster. A missing movement rule hid shorter
   routes on several, one by five ticks. Sets are also compared in sampled
   directions and leave out rounding.
+- **Checkpoint grounded sets by their extreme members.** Summarizing a landed
+  set after 14 ticks as the convex hull of its measured 4D vertices (smoothed in
+  [reach.rt](engine/src/reach.rt) with log-sum-exp and its softmax covariance)
+  keeps solver passes short on long routes, and full history is flattened back
+  for exact extraction. At 10M steps this cut excess on the 449 open courses from
+  2.1% to 1.7% (427 solved, 2× faster wall time) and on the 101 held-out courses
+  from 2.3% to 0.4%.
 - **Touching walls has yet to matter.** Sets leave out ticks that end held back
   by a wall, and speed resets. 65 of 437 best routes have one. On the six of
   those we could search to the end, sets did as well or better without. Most of
@@ -258,6 +265,7 @@ Tried and left out:
 | Fewer rectangles for solid ground | None were spare |
 | Ignoring growth under 0.002 blocks | No fewer steps. Shapes grow for real |
 | Larger crowds, or a larger share for them | No gain on 91 maps. They fail where the map is too hopeful |
+| Cross-axis `d·p + s1(d·v) + s2(d_⊥·v)` terms in `Span` | Sound (0 lost in 1.1M ticks), but 0% gain on `ebb` and `bound` at +18% CPU. Room cuts only clip `s = 0` and ground drag decays cross-terms fast |
 
 ### Why more headings can still miss a turn
 
@@ -382,6 +390,23 @@ recorded route.
   that came too late the last time made the count back from the goal too high.
 - **Touching is not standing.** A shape sliding along a wall can meet the goal
   block with no overlap at all. Compare such limits exactly.
+- **Keep orthogonal correlation at walls, and propagate `s`-convexity.** When a
+  wall fixes one axis (`hold`/`unhold`), the other axis's `place + s * speed`
+  still gives exact diagonal bounds, and `settle` can tighten intermediate `s`
+  levels by chords. Together these lifted `ebb` on 102 routes from 89.0% to 89.8%
+  at the start (93.8% to 94.5% mean, 0 overestimates).
+- **Intersect forward and backward tubes.** Running a corridor-only forward
+  `Span` pass in `Ebb::whole` (after a backward hop count from the goal) and
+  intersecting forward and backward `Span`s in both `ebb` and `limit` (proved
+  sound in [Shapes.antt](engine/proofs/Shapes.antt)) took `ebb` on 102 routes to
+  92.9% start / 96.4% mean and `bound --moves 600000` from 97 to 128 proven (76%
+  to 79%). Running that forward pass inside the planner's `Ebb::new` starved the
+  10M search budget, so it stays off there.
+- **Refine only the rooms on the earliest spurious witness.** Starting `limit` at
+  one cell per room (no speed split), breaking each pass as soon as the goal is
+  touched, and subdividing only rooms on the traced parent chain took `bound
+  --moves 600000` to 133 of 435 proven (81%) and held-out bounds from 6 to 21 of
+  101 proven (80% to 91%), with 0 lost across 17,800 random players (1.6M ticks).
 
 ## One loop instead of many parts
 

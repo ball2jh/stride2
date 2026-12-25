@@ -108,10 +108,26 @@ enum Slice {
     Body(Real, Real),
 }
 
+const NO_BASE: usize = usize::MAX;
+
+#[derive(Drop)]
+struct Base {
+    parent: usize,
+    offset: usize,
+    pushes: Vec<Push>,
+    limits: Vec<Limit>,
+}
+
 #[derive(Drop, Clone)]
 pub(crate) struct Set {
     pub pushes: Vec<Push>,
     pub limits: Vec<Limit>,
+    /// Starting 4D vertices when checkpointed at an earlier landing; empty from spawn.
+    pub origin: Vec<[Real; 4]>,
+    /// Ticks elapsed before this checkpoint.
+    pub offset: usize,
+    /// Link to the parent segment in `Explorer::bases`, or `NO_BASE`.
+    pub base: usize,
     pub y: Real,
     pub vy: Real,
     pub grounded: bool,
@@ -128,6 +144,10 @@ pub(crate) struct Set {
 
 impl Set {
     pub(crate) fn ticks(&self) -> usize {
+        self.offset.plus(self.pushes.len())
+    }
+
+    pub(crate) fn local(&self) -> usize {
         self.pushes.len()
     }
 
@@ -171,7 +191,7 @@ impl Set {
 
     // Some member's footprint is over the patch.
     pub(crate) fn over(&self, patch: Patch) -> bool {
-        let slack: Real = if self.pushes.is_empty() {
+        let slack: Real = if self.ticks() == 0 {
             1e-7
         } else {
             PLANNING.margin
@@ -184,7 +204,7 @@ impl Set {
 
     // Every member's footprint is over the patch.
     fn inside(&self, patch: Patch) -> bool {
-        self.pushes.is_empty()
+        self.ticks() == 0
             || AXES.iter().all(|&a| {
                 let [low, high] = edges(patch, a);
                 self.high(a) < high - PLANNING.margin && self.low(a) > low + PLANNING.margin
@@ -245,6 +265,7 @@ pub(crate) struct Explorer<'a> {
     start: Player,
     place: [Real; 2],
     speed: [Real; 2],
+    bases: Vec<Base>,
     /// Where the world changes on the way, a set goes by the one of its own tick.
     pub course: Option<&'a Course>,
 }
@@ -264,6 +285,7 @@ impl<'a> Explorer<'a> {
             start,
             place: [p.x, p.z],
             speed,
+            bases: Vec::new(),
             course: None,
         }
     }
@@ -279,6 +301,9 @@ impl<'a> Explorer<'a> {
         Set {
             pushes: Vec::new(),
             limits: Vec::new(),
+            origin: Vec::new(),
+            offset: 0,
+            base: NO_BASE,
             y: p.y,
             vy: p.vy,
             grounded: p.grounded,
@@ -288,6 +313,114 @@ impl<'a> Explorer<'a> {
             fresh: true,
             low: false,
         }
+    }
+
+    /// Summarize a grounded set by its extreme 4D vertices so future solver
+    /// calls only walk ticks since this landing.
+    pub(crate) fn checkpoint(&mut self, set: &Set) -> Set {
+        let mut origin: Vec<[Real; 4]> = Vec::new();
+        for &m in &set.members {
+            let near = origin.iter().any(|o| {
+                (o[0] - m[0]).abs()
+                    + (o[1] - m[1]).abs()
+                    + (o[2] - m[2]).abs()
+                    + (o[3] - m[3]).abs()
+                    < 1e-5
+            });
+            if !near {
+                origin.push(m);
+            }
+        }
+        let id = self.bases.len();
+        self.bases.push(Base {
+            parent: set.base,
+            offset: set.offset,
+            pushes: set.pushes.clone(),
+            limits: set.limits.clone(),
+        });
+        Set {
+            pushes: Vec::new(),
+            limits: Vec::new(),
+            origin,
+            offset: set.ticks(),
+            base: id,
+            y: set.y,
+            vy: set.vy,
+            grounded: set.grounded,
+            feel: set.feel,
+            far: set.far.clone(),
+            members: set.members.clone(),
+            fresh: set.fresh,
+            low: set.low,
+        }
+    }
+
+    /// Reconstruct the full history from spawn for exact input extraction.
+    pub(crate) fn flatten(&self, set: &Set) -> Set {
+        if set.base == NO_BASE {
+            return set.clone();
+        }
+        let mut chain: Vec<usize> = Vec::new();
+        let mut cur = set.base;
+        for _ in 0..=self.bases.len() {
+            if cur == NO_BASE {
+                break;
+            }
+            chain.push(cur);
+            cur = self.bases[at(cur)].parent;
+        }
+        chain.reverse();
+        let shift = |limit: Limit, by: usize| match limit {
+            Limit::Side {
+                axis,
+                tick,
+                sign,
+                bound,
+            } => Limit::Side {
+                axis,
+                tick: tick.plus(by),
+                sign,
+                bound,
+            },
+            Limit::Lead {
+                axis,
+                tick,
+                big,
+                small,
+            } => Limit::Lead {
+                axis,
+                tick: tick.plus(by),
+                big,
+                small,
+            },
+        };
+        let mut full = Set {
+            pushes: Vec::new(),
+            limits: Vec::new(),
+            origin: Vec::new(),
+            offset: 0,
+            base: NO_BASE,
+            y: set.y,
+            vy: set.vy,
+            grounded: set.grounded,
+            feel: set.feel,
+            far: set.far.clone(),
+            members: set.members.clone(),
+            fresh: set.fresh,
+            low: set.low,
+        };
+        for id in chain {
+            let seg = &self.bases[at(id)];
+            full.pushes.extend_from_slice(&seg.pushes);
+            for &limit in &seg.limits {
+                full.limit(shift(limit, seg.offset));
+            }
+        }
+        full.pushes.extend_from_slice(&set.pushes);
+        for &limit in &set.limits {
+            full.limit(shift(limit, set.offset));
+        }
+        full
     }
 
     /// A member's place and speed as a whole state.
@@ -321,6 +454,18 @@ impl<'a> Explorer<'a> {
             drag: pushes.iter().map(|p| p.drag(feels)).collect(),
             place: self.place,
             speed: self.speed,
+            hull: Vec::new(),
+        }
+    }
+
+    fn drive_of(&self, set: &Set) -> Drive {
+        let feels = &self.world.feels;
+        Drive {
+            push: set.pushes.iter().map(|p| p.strength(feels)).collect(),
+            drag: set.pushes.iter().map(|p| p.drag(feels)).collect(),
+            place: self.place,
+            speed: self.speed,
+            hull: set.origin.clone(),
         }
     }
 
@@ -330,7 +475,7 @@ impl<'a> Explorer<'a> {
         if set.far.is_empty() && contradicts(&set.limits) {
             return false;
         }
-        let drive = self.drive(&set.pushes);
+        let drive = self.drive_of(set);
         self.solver.load(&set.limits, PLANNING.margin);
         for d in set.far.len()..upto {
             let Some(reach) = self
@@ -388,11 +533,12 @@ impl<'a> Explorer<'a> {
     fn press(&mut self, set: &Set, jump: bool, sneak: bool) -> Vec<Set> {
         let mut out = Vec::new();
         let tall = height(set.low);
-        let t = set.ticks();
+        let total = set.ticks();
+        let t = set.local();
         if let Some(course) = self.course {
-            self.world = course.at(t);
+            self.world = course.at(total);
         }
-        let sprint = t > 0 || !self.start.hard_wall;
+        let sprint = total > 0 || !self.start.hard_wall;
         let from = feeling(&self.world.feels, set.feel);
         let vy = if jump && from.jump != Feel::STONE.jump {
             vertical_speed(set.vy, false).max(from.jump)
@@ -404,6 +550,9 @@ impl<'a> Explorer<'a> {
             let mut next = Set {
                 pushes: set.pushes.clone(),
                 limits: set.limits.clone(),
+                origin: set.origin.clone(),
+                offset: set.offset,
+                base: set.base,
                 y,
                 vy: gravity(vy),
                 grounded,
@@ -451,7 +600,7 @@ impl<'a> Explorer<'a> {
                         0.0
                     };
                     let mut next = child(stop, after, vy < 0.0, feel, limits);
-                    if t > 0 {
+                    if total > 0 {
                         next.onto(patch, t, Some(set));
                     }
                     if vy < 0.0 && !self.world.odd.is_empty() {
@@ -483,7 +632,7 @@ impl<'a> Explorer<'a> {
                 self.hover(&next, set, &mut out);
                 self.clear(next, set, &mut out);
             }
-            if set.grounded && t > 0 {
+            if set.grounded && total > 0 {
                 self.step_up(set, jump, y, limits, &child, &mut out);
             }
         }
@@ -497,7 +646,7 @@ impl<'a> Explorer<'a> {
         if !self.world.feels.iter().any(slows) {
             return;
         }
-        let t = next.ticks();
+        let t = next.local();
         let rows = [
             whole::<i32>(next.y.floor()),
             whole::<i32>((next.y - 0.500001).floor()),
@@ -596,7 +745,7 @@ impl<'a> Explorer<'a> {
 
     // Everyone over the patch after this move.
     fn above(&mut self, mut next: Set, patch: Patch, old: &Set, out: &mut Vec<Set>) {
-        next.onto(patch, next.ticks(), None);
+        next.onto(patch, next.local(), None);
         self.clear(next, old, out);
     }
 
@@ -682,7 +831,8 @@ impl<'a> Explorer<'a> {
         if !self.measure(&mut next, 4) {
             return;
         }
-        let t = next.ticks();
+        let t = next.local();
+        let total = next.ticks();
         let slack = real(3.0) * PLANNING.margin;
         for patch in self.patches(&next, body(next.y, old.low), 0.0) {
             let sides = around(patch);
@@ -707,7 +857,7 @@ impl<'a> Explorer<'a> {
                 }
                 let (nearest, furthest) = ends(old);
                 let already = furthest <= edge + slack;
-                if nearest < edge && (t > 1 || already) {
+                if nearest < edge && t > 0 && (total > 1 || already) {
                     let mut kept = next.clone();
                     kept.far.clear();
                     kept.members.clear();
@@ -728,7 +878,7 @@ impl<'a> Explorer<'a> {
                     ]
                 };
                 let (was, is) = (clear_of(old), clear_of(&next));
-                if t > 1 && !already && !(was[0] && is[0]) && !(was[1] && is[1]) {
+                if t > 0 && total > 1 && !already && !(was[0] && is[0]) && !(was[1] && is[1]) {
                     let mut turned = next.clone();
                     turned.far.clear();
                     turned.members.clear();
@@ -877,10 +1027,10 @@ impl<'a> Explorer<'a> {
                 let high = room[2 * a.number() + 1] - HALF;
                 possible &= set.high(a) > low && set.low(a) < high;
                 if set.high(a) > high - slack {
-                    limits.push(side(a, set.ticks(), 1.0, high));
+                    limits.push(side(a, set.local(), 1.0, high));
                 }
                 if set.low(a) < low + slack {
-                    limits.push(side(a, set.ticks(), -1.0, low));
+                    limits.push(side(a, set.local(), -1.0, low));
                 }
             }
             if possible && limits.is_empty() {

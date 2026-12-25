@@ -1,7 +1,7 @@
 from Prim.Native.Nat use suc, zero, ℕ, ◌+◌ as ◌+ℕ◌, ◌≤◌ as ◌≤ℕ◌
 from Rattle.motion.specs.Shapes use
-    Arrives, Backward, Band, Between, Comes, Forward, Limit, Pair, Past, Stone, Within, along, moved,
-    reach, slowed
+    Arrives, Backward, Band, Between, Comes, Forward, Hold, Limit, Pair, Past, Stone, Tube, Within,
+    along, moved, reach, slowed
 from RattleFloats.Solve.Rat use atom, follows, lin, multiple, ◌&◌, ◌✕◌
 from reals.Rational.Rat use abs, computes, neg, ℚ, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌//◌, ◌≤◌
 from reals.Rational.RatLaws use ℚ_algebra
@@ -61,3 +61,12 @@ band step goal room soon start last Found early arrive undo = go
     go zero t s c g h = arrive s g (omega (early t s c, h))
     go (suc n) t s c a h =
         undo n s a.0 a.1 (go n (suc t) a.0 (s, c, a.1) a.2 (omega h)) (omega (early t s c, h))
+
+tube : {State Room : Type 0} (step : State → State → Type 0) (goal : State → Type 0)
+    (room : State → Room) (soon : Room → ℕ) (start : State) (last : ℕ)
+    → Tube step goal room soon start last
+tube _ _ _ _ _ _ Fwd Bwd fwd bwd mono_f mono_b t n k l s c a tk nl =
+    (mono_f t k s tk (fwd t s c), mono_b n l s nl (bwd n s a))
+
+hold : Hold
+hold d s here z vz bound h = lin h (reify atom) unfold follows in tt

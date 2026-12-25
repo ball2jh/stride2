@@ -138,6 +138,8 @@ pub trait Functions {
     fn acos_nearest(self) -> Self;
     fn atan2(self, x: Self) -> Self;
     fn hypot(self, other: Self) -> Self;
+    fn exp(self) -> Self;
+    fn ln(self) -> Self;
     fn to_degrees(self) -> Self;
     fn to_radians(self) -> Self;
     fn rem_euclid(self, other: Self) -> Self;
@@ -179,6 +181,18 @@ impl Functions for Real {
     #[total]
     fn hypot(self, other: Self) -> Self {
         Real::new(plain(self).hypot(plain(other)))
+    }
+
+    #[inline]
+    #[total]
+    fn exp(self) -> Self {
+        Real::new(plain(self).exp())
+    }
+
+    #[inline]
+    #[total]
+    fn ln(self) -> Self {
+        Real::new(plain(self).ln())
     }
 
     #[inline]

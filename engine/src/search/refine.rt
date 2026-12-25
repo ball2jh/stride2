@@ -218,11 +218,12 @@ pub(super) fn refine<F: FnMut(u64, &[Input]) + Drop + Unconditional>(
                             continue;
                         }
                         let mut done = next.clone();
-                        done.onto(goal, t, Some(&next));
+                        done.onto(goal, done.local(), Some(&next));
                         done.far.clear();
                         done.members.clear();
                         if t < ceiling && explorer.measure(&mut done, 1) {
-                            let (route, steps) = exact(course, from, &explorer, &done);
+                            let full = explorer.flatten(&done);
+                            let (route, steps) = exact(course, from, &explorer, &full);
                             extra = extra.plus(steps);
                             match route {
                                 Some(word) if word.len() < ceiling => {
@@ -249,7 +250,15 @@ pub(super) fn refine<F: FnMut(u64, &[Input]) + Drop + Unconditional>(
                     }
                     let next = Rc::new(next);
                     frontier.keep(&next);
-                    frontier.add(next, real(t) + frontier.greed * soonest);
+                    let queued = if next.grounded
+                        && next.pushes.len() >= 14
+                        && next.members.len() >= 4
+                    {
+                        Rc::new(explorer.checkpoint(&next))
+                    } else {
+                        next
+                    };
+                    frontier.add(queued, real(t) + frontier.greed * soonest);
                 }
             }
         }

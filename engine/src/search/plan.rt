@@ -132,6 +132,7 @@ fn follow(
             drag: whole.drag.iter().skip(after).copied().collect(),
             place,
             speed,
+            hull: Vec::new(),
         };
         let limits = rest(&set.limits, t);
         let mut wanted = None;

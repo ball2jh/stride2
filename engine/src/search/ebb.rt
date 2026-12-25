@@ -17,7 +17,7 @@
 //! roughly, and sneaking to stop at an edge is left out.
 use super::chart::{spot, spots, spread, Chart, Room, Spot};
 use super::chart::Key;
-use crate::ways::{Rect, Stage, Way};
+use crate::ways::{keep, Rect, Stage, Way};
 use super::soak::SOAK;
 use super::way::Way as Pace;
 use super::MAX_ROUTE;
@@ -62,8 +62,12 @@ struct Node {
     area: Rect,
     speed: Real,
     from: Vec<u32>,
+    /// Everyone from the start who reached here, and by which tick. Each holds the last.
+    went: Vec<(usize, Span)>,
     /// Everyone here who makes it, and in how many ticks. Each holds the last.
     grown: Vec<(usize, Span)>,
+    /// Fewest hops in the chart from here to a goal room.
+    dist: usize,
 }
 
 #[derive(Drop)]
@@ -80,6 +84,8 @@ pub(crate) struct Ebb {
     /// The only cells looked at, if not all, and whether that left any out.
     near: Option<HashSet<Spot>>,
     cut: bool,
+    /// Whether the directional forward span pass completed for every live room.
+    has_fwd: bool,
     pub(crate) links: usize,
 }
 
@@ -168,7 +174,10 @@ impl Ebb {
             } else {
                 Some(around(&trips.track, aside))
             };
-            let ebb = Self::with(chart, course, trips, near, last, stop, threads, steps).ok()?;
+            let ebb = Self::with(
+                chart, course, trips, near, last, stop, threads, false, steps,
+            )
+            .ok()?;
             let left = ebb
                 .player(trips.from.motion)
                 .unwrap_or(real(ebb.last.plus(1)));
@@ -199,6 +208,7 @@ impl Ebb {
         last: Option<usize>,
         stop: u64,
         threads: usize,
+        tight: bool,
         steps: &mut u64,
     ) -> Result<Self, Lack> {
         let mut ebb = Self {
@@ -211,11 +221,39 @@ impl Ebb {
             first: usize::MAX,
             near,
             cut: false,
+            has_fwd: false,
             links: 0,
         };
         ebb.flow(course, trips.from, last.is_none(), stop, threads, steps)
             .ok_or(Lack::Room)?;
         ebb.join();
+        if !ebb.mark_goal(course) {
+            return Err(Lack::Way);
+        }
+        if tight {
+            let fwd_cap = (*steps).plus(stop.saturating_sub(*steps) / 3);
+            ebb.has_fwd = ebb.forward_spans(trips.from, fwd_cap, threads, steps);
+            if ebb.has_fwd {
+                // Tighten `soon` and `speed` from the directional forward pass.
+                let [x, z] = AXES;
+                for node in &mut ebb.nodes {
+                    if let Some((first, _)) = node.went.first() {
+                        node.soon = node.soon.max(*first);
+                    } else {
+                        node.soon = usize::MAX;
+                    }
+                    if let Some((_, last_span)) = node.went.last() {
+                        node.area = [
+                            last_span.low(x),
+                            last_span.high(x),
+                            last_span.low(z),
+                            last_span.high(z),
+                        ];
+                        node.speed = node.speed.min(last_span.top() * 1.03);
+                    }
+                }
+            }
+        }
         let mut grew = ebb.arrive(course);
         if grew.is_empty() {
             return Err(Lack::Way);
@@ -372,6 +410,126 @@ impl Ebb {
         Some(())
     }
 
+    // Shortest graph hop count from every room to a goal room. False if no room
+    // reaches the goal within `self.last` ticks.
+    fn mark_goal(&mut self, course: &Course) -> bool {
+        let mut queue: Vec<u32> = Vec::new();
+        for n in 0..self.nodes.len() {
+            if self.nodes[at(n)].soon <= self.last && self.pad(course, n, 0.0).is_some() {
+                self.nodes[at(n)].dist = 0;
+                queue.extend(u32::try_from(n).ok());
+            }
+        }
+        let mut head = 0usize;
+        while head < queue.len() {
+            let n = queue[at(head)] as usize;
+            head = head.plus(1);
+            let next_d = self.nodes[at(n)].dist.plus(1);
+            let from = self.nodes[at(n)].from.clone();
+            for m in from {
+                let node = &mut self.nodes[at(m as usize)];
+                if node.dist == usize::MAX && node.soon.plus(next_d) <= self.last {
+                    node.dist = next_d;
+                    queue.push(m);
+                }
+            }
+        }
+        !queue.is_empty()
+    }
+
+    // Directional forward Span pass, restricted strictly to rooms that can still
+    // reach the goal within `self.last` ticks.
+    fn forward_spans(&mut self, from: Player, stop: u64, threads: usize, steps: &mut u64) -> bool {
+        let p = from.motion;
+        let start_span = self.fan.point([p.x, p.z], [p.vx, p.vz]);
+        let mut fresh: Vec<u32> = Vec::new();
+        for n in 0..self.nodes.len() {
+            let node = &mut self.nodes[at(n)];
+            if node.soon == 0 && node.dist <= self.last {
+                node.went.push((0, start_span));
+                fresh.extend(u32::try_from(n).ok());
+            }
+        }
+        if fresh.is_empty() {
+            return true;
+        }
+        let mut waits: Vec<bool> = vec![false; self.nodes.len()];
+        for t in 1..=self.last {
+            if fresh.is_empty() {
+                break;
+            }
+            let all = spread(
+                fresh.len(),
+                threads,
+                &|first, count| {
+                    let mut all = Vec::new();
+                    let mut moved = 0u64;
+                    for &n in fresh.iter().skip(first).take(count) {
+                        let Some((_, span)) = self.nodes[at(n as usize)].went.last() else {
+                            continue;
+                        };
+                        let mut from_span = *span;
+                        from_span.swell(OVERLOOKED);
+                        let mut last = NONE;
+                        let mut went = None;
+                        for &(to, way) in self.chart.rooms[at(n as usize)].to.iter().flatten() {
+                            let target = &self.nodes[at(to as usize)];
+                            if target.dist == usize::MAX || t.plus(target.dist) > self.last {
+                                continue;
+                            }
+                            if way != last {
+                                last = way;
+                                moved = moved.plus(1);
+                                let way = &self.chart.ways[at(way as usize)];
+                                went = way.go(&self.fan, &from_span);
+                            }
+                            let Some(mut next_span) = went else {
+                                continue;
+                            };
+                            if target
+                                .went
+                                .last()
+                                .is_some_and(|(_, old)| next_span.inside(old, 0.0))
+                            {
+                                continue;
+                            }
+                            let r = self.chart.rooms[at(to as usize)].rect;
+                            if keep(&mut next_span, r, OVERLOOKED)
+                                && !(self.fan.trim(&mut next_span, true, true)
+                                    && self.fan.settle(&mut next_span))
+                            {
+                                continue;
+                            }
+                            all.push((to, next_span));
+                        }
+                    }
+                    vec![(all, moved)]
+                },
+            );
+            let mut moved = 0u64;
+            let mut next = Vec::new();
+            for (batch, count) in all {
+                moved = moved.plus(count);
+                for (to, span) in batch {
+                    let node = &mut self.nodes[at(to as usize)];
+                    if node.enter_span(t, span) && !waits[at(to as usize)] {
+                        waits[at(to as usize)] = true;
+                        next.push(to);
+                    }
+                }
+            }
+            *steps = (*steps).plus(moved.times(UNDO));
+            if *steps > stop {
+                return false;
+            }
+            for &n in &next {
+                waits[at(n as usize)] = false;
+            }
+            fresh = next;
+        }
+        true
+    }
+
     // Who comes to each room, among those in reach.
     fn join(&mut self) {
         self.links = 0;
@@ -427,7 +585,24 @@ impl Ebb {
             if self.nodes[at(n)].soon == usize::MAX {
                 continue;
             }
-            if let Some(all) = self.pad(course, n, self.nodes[at(n)].cap()) {
+            let fwd = if self.has_fwd {
+                let Some(fwd) = self.nodes[at(n)].went_by(self.last).copied() else {
+                    continue;
+                };
+                Some(fwd)
+            } else {
+                None
+            };
+            if let Some(mut all) = self.pad(course, n, self.nodes[at(n)].cap()) {
+                if let Some(fwd) = fwd {
+                    if all.apart(&fwd) {
+                        continue;
+                    }
+                    all.meet(&fwd, OVERLOOKED);
+                    if !(self.fan.trim(&mut all, true, true) && self.fan.settle(&mut all)) {
+                        continue;
+                    }
+                }
                 self.nodes[at(n)].grown.push((0, all));
                 found.extend(u32::try_from(n).ok());
             }
@@ -453,7 +628,8 @@ impl Ebb {
             }
             // From rooms that nobody could have reached in time, it is too late.
             for &m in &self.nodes[at(n as usize)].from {
-                if self.nodes[at(m as usize)].soon.plus(self.ticks) <= self.last {
+                let soon = self.nodes[at(m as usize)].soon;
+                if soon < usize::MAX && soon.plus(self.ticks) <= self.last {
                     asked.push(m);
                 }
             }
@@ -487,6 +663,15 @@ impl Ebb {
     // Everyone at a node who can now make it, if there are more than before.
     fn grow(&self, n: usize, fresh: &[u32], shapes: &[Span]) -> (Option<Span>, u64) {
         let node = &self.nodes[at(n)];
+        let budget = self.last.saturating_sub(self.ticks);
+        let fwd = if self.has_fwd {
+            let Some(fwd) = node.went_by(budget) else {
+                return (None, 0);
+            };
+            Some(fwd)
+        } else {
+            None
+        };
         let cap = node.cap();
         let room = &self.chart.rooms[at(n)];
         let mut all = node.grown.last().map(|(_, span)| *span);
@@ -511,6 +696,15 @@ impl Ebb {
             let Some(mut here) = way.undo(&self.fan, there, room.rect, cap, all.as_ref()) else {
                 continue;
             };
+            if let Some(fwd) = fwd {
+                if here.apart(fwd) {
+                    continue;
+                }
+                here.meet(fwd, OVERLOOKED);
+                if !(self.fan.trim(&mut here, true, true) && self.fan.settle(&mut here)) {
+                    continue;
+                }
+            }
             match &mut all {
                 Some(all) if here.inside(all, 0.0) => continue,
                 Some(all) => {
@@ -541,6 +735,7 @@ impl Ebb {
             Some(last),
             room,
             threads,
+            true,
             &mut steps,
         )
     }
@@ -571,6 +766,10 @@ impl Ebb {
         &self.chart.rooms[at(n as usize)]
     }
 
+    pub(super) fn rooms(&self) -> usize {
+        self.nodes.len()
+    }
+
     pub(super) fn way(&self, n: u32) -> &Way {
         &self.chart.ways[at(n as usize)]
     }
@@ -581,6 +780,15 @@ impl Ebb {
         let grown = &self.nodes.get(n as usize)?.grown;
         let k = grown.partition_point(|(_, there)| span.apart(there));
         grown.get(k).map(|(t, _)| *t)
+    }
+
+    /// Everyone in a room who can still arrive within `spare` ticks.
+    pub(super) fn within(&self, n: u32, spare: usize) -> Option<&Span> {
+        let grown = &self.nodes.get(n as usize)?.grown;
+        let k = grown.partition_point(|&(t, _)| t <= spare);
+        k.checked_sub(1)
+            .and_then(|i| grown.get(i))
+            .map(|(_, span)| span)
     }
 
     /// The least time left for a player in this state, with a guess at the part
@@ -691,12 +899,21 @@ impl Node {
             area: [0.0; 4],
             speed: 0.0,
             from: Vec::new(),
+            went: Vec::new(),
             grown: Vec::new(),
+            dist: usize::MAX,
         }
     }
 
     fn cap(&self) -> Real {
         self.speed + SLACK
+    }
+
+    fn went_by(&self, ticks: usize) -> Option<&Span> {
+        let k = self.went.partition_point(|&(t, _)| t <= ticks);
+        k.checked_sub(1)
+            .and_then(|i| self.went.get(i))
+            .map(|(_, span)| span)
     }
 
     // Whether these places or speeds are new here.
@@ -725,6 +942,30 @@ impl Node {
             a[3].max(r[3]),
         ];
         self.speed = self.speed.max(speed);
+        true
+    }
+
+    fn enter_span(&mut self, tick: usize, mut span: Span) -> bool {
+        if self
+            .went
+            .last()
+            .is_some_and(|(_, old)| span.inside(old, 0.0))
+        {
+            return false;
+        }
+        if self.went.is_empty() {
+            self.went.push((tick, span));
+            return true;
+        }
+        // Room to grow, so a shape does not creep.
+        span.pad(OVERLOOKED);
+        let mut all = self.went.last().unwrap().1;
+        all.wrap(&span);
+        if self.went.last().is_some_and(|&(t, _)| t == tick) {
+            self.went.last_mut().unwrap().1 = all;
+        } else {
+            self.went.push((tick, all));
+        }
         true
     }
 }
@@ -757,6 +998,7 @@ impl Course {
             Some(last),
             u64::MAX / 2,
             threads,
+            true,
             &mut steps,
         )
         .ok()?;

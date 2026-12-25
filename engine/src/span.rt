@@ -158,6 +158,9 @@ pub(crate) struct Fan {
     /// For headings `j` before and `k` after another: how much of each adds up
     /// to it.
     corners: Vec<(usize, usize, Real, Real)>,
+    /// Triples `(i, j, k, a, b)` with `ahead[j] = a * ahead[i] + b * ahead[k]`,
+    /// to tighten intermediate sums by convexity in `s`.
+    chords: Vec<(usize, usize, usize, Real, Real)>,
 }
 
 // The heading along an axis.
@@ -214,10 +217,40 @@ impl Fan {
                 corners.push((j, k, angle(k).sin() / whole, angle(j).sin() / whole));
             }
         }
+        let mut chords = Vec::new();
+        for j in 1..LEVELS - 1 {
+            let mut lefts = vec![0usize, j - 1];
+            if HERE < j {
+                lefts.push(HERE);
+            }
+            if NEXT < j {
+                lefts.push(NEXT);
+            }
+            lefts.sort_unstable();
+            lefts.dedup();
+            let mut rights = vec![j + 1, LEVELS - 1];
+            if j < HERE {
+                rights.push(HERE);
+            }
+            if j < NEXT {
+                rights.push(NEXT);
+            }
+            rights.sort_unstable();
+            rights.dedup();
+            for &i in &lefts {
+                for &k in &rights {
+                    let span = ahead[at(k)] - ahead[at(i)];
+                    let b = (ahead[at(j)] - ahead[at(i)]) / span;
+                    let a = real(1.0) - b;
+                    chords.push((i, j, k, a, b));
+                }
+            }
+        }
         Self {
             parts: [part(0, 1.0), part(1, 1.0), part(0, -1.0), part(1, -1.0)],
             ahead,
             corners,
+            chords,
         }
     }
 
@@ -375,13 +408,20 @@ impl Fan {
         place[at(behind)] = -sign * here + cap + push;
         speed[at(ahead)] = cap;
         speed[at(behind)] = push;
-        let other = [along(axis.other(), 1.0), along(axis.other(), -1.0)];
-        for ring in old.sums.iter_mut() {
-            let kept = other.map(|i| ring.get(i));
-            *ring = Ring::all(FAR);
-            for (i, v) in other.into_iter().zip(kept) {
-                ring.set(i, v);
-            }
+        let (oto, ofro) = (axis.other().number(), axis.other().number() + 2);
+        let (opos, oneg) = (along(axis.other(), 1.0), along(axis.other(), -1.0));
+        for (ring, &s) in old.sums.iter_mut().zip(&self.ahead) {
+            let (vp, vn) = if s < 0.0 {
+                (speed[at(fro)], speed[at(to)])
+            } else {
+                (speed[at(to)], speed[at(fro)])
+            };
+            let mut ends = [real(0.0); 4];
+            ends[at(to)] = place[at(to)] + s.abs() * vp;
+            ends[at(fro)] = place[at(fro)] + s.abs() * vn;
+            ends[at(oto)] = ring.get(opos);
+            ends[at(ofro)] = ring.get(oneg);
+            *ring = self.around(ends).plus(0.0, Ring::all(0.0), HAIR);
         }
         old.sums[HERE] = self.around(place);
         old.speed = self.around(speed).less(Ring::all(cap));
@@ -425,6 +465,11 @@ impl Fan {
         }
         span.sums[HERE] = place;
         self.couple(span);
+        // Propagate cuts between lookahead levels by convexity in `s`.
+        for &(i, j, k, a, b) in &self.chords {
+            let bound = span.sums[at(i)].times(a).plus(b, span.sums[at(k)], HAIR);
+            span.sums[at(j)] = span.sums[at(j)].less(bound);
+        }
         !span.sums.iter().any(|ring| ring.apart(*ring, 1e-7))
     }
 
@@ -469,13 +514,13 @@ impl Fan {
         let (to, fro) = (axis.number(), axis.number() + 2);
         (place[to], place[fro]) = (here, -here);
         (speed[to], speed[fro]) = (real(0.0), real(0.0));
-        let other = [along(axis.other(), 1.0), along(axis.other(), -1.0)];
+        let (oto, ofro) = (axis.other().number(), axis.other().number() + 2);
+        let (opos, oneg) = (along(axis.other(), 1.0), along(axis.other(), -1.0));
         for ring in span.sums.iter_mut() {
-            let kept = other.map(|i| ring.get(i));
-            *ring = Ring::all(FAR);
-            for (i, v) in other.into_iter().zip(kept) {
-                ring.set(i, v);
-            }
+            let mut ends = [real(0.0); 4];
+            (ends[at(to)], ends[at(fro)]) = (here, -here);
+            (ends[at(oto)], ends[at(ofro)]) = (ring.get(opos), ring.get(oneg));
+            *ring = self.around(ends).plus(0.0, Ring::all(0.0), HAIR);
         }
         span.sums[HERE] = self.around(place);
         span.speed = self.around(speed);
@@ -586,6 +631,11 @@ impl Span {
         self.speed.get(along(axis, sign))
     }
 
+    /// The fastest anyone goes along any heading.
+    pub(crate) fn top(&self) -> Real {
+        self.speed.most()
+    }
+
     /// Keep those with `sign * place` at most `bound`.
     pub(crate) fn within(&mut self, axis: Axis, sign: Real, bound: Real) {
         let (i, ring) = (along(axis, sign), &mut self.sums[HERE]);
@@ -644,6 +694,14 @@ impl Span {
         self.speed = self.speed.more(other.speed);
         for (ring, others) in self.sums.iter_mut().zip(&other.sums) {
             *ring = ring.more(*others);
+        }
+    }
+
+    /// Keep only those also inside `other`, with `hair` leeway.
+    pub(crate) fn meet(&mut self, other: &Span, hair: Real) {
+        self.speed = self.speed.less(other.speed.plus(0.0, other.speed, hair));
+        for (ring, others) in self.sums.iter_mut().zip(&other.sums) {
+            *ring = ring.less(others.plus(0.0, *others, hair));
         }
     }
 

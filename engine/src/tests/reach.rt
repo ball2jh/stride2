@@ -26,6 +26,7 @@ fn nobody_gets_past_the_furthest_reach() {
             drag: Vec::new(),
             place: [dice.roll(), dice.roll()],
             speed: [real(0.2) * dice.roll(), real(0.2) * dice.roll()],
+            hull: Vec::new(),
         };
         while drive.push.len() < 10 + round % 50 {
             let jump = dice.roll() > 0.0;
@@ -96,5 +97,96 @@ fn nobody_gets_past_the_furthest_reach() {
         });
         solver.load(&limits, PLANNING.margin);
         assert!(solver.furthest(&drive, toward, PLANNING).is_none());
+    }
+}
+
+#[test]
+fn a_convex_hull_start_bounds_every_member() {
+    let mut dice = Dice(19);
+    let mut solver = Solver::new();
+    for round in 0..150 {
+        let mut hull = Vec::new();
+        for _ in 0..8 {
+            hull.push([
+                dice.roll(),
+                dice.roll(),
+                real(0.25) * dice.roll(),
+                real(0.25) * dice.roll(),
+            ]);
+        }
+        // Pick a random convex combination of the vertices as the real start.
+        let mut weights = Vec::new();
+        let mut total = real(0.0);
+        for _ in 0..hull.len() {
+            let w = dice.roll().abs() + 0.01;
+            weights.push(w);
+            total += w;
+        }
+        let mut start = [real(0.0); 4];
+        for (w, v) in weights.iter().zip(&hull) {
+            let a = *w / total;
+            for j in 0..4 {
+                start[j] += a * v[j];
+            }
+        }
+        let mut drive = Drive {
+            push: Vec::new(),
+            drag: Vec::new(),
+            place: [0.0; 2],
+            speed: [0.0; 2],
+            hull,
+        };
+        while drive.push.len() < 8 + round % 18 {
+            let jump = dice.roll() > 0.0;
+            drive.push.push(if jump { 0.3274 } else { 0.13 });
+            drive.drag.push(0.546);
+            for _ in 0..if jump { 11 } else { 0 } {
+                drive.push.push(0.026);
+                drive.drag.push(0.91);
+            }
+        }
+        let mut heading = real(3.0) * dice.roll();
+        let mut place = [start[0], start[1]];
+        let mut speed = [start[2], start[3]];
+        let mut path = vec![place];
+        for t in 0..drive.push.len() {
+            heading += real(0.3) * dice.roll();
+            for a in 0..2 {
+                speed[a] += real(0.97)
+                    * drive.push[at(t)]
+                    * if a == 0 { heading.cos() } else { heading.sin() };
+                place[a] += speed[a];
+                speed[at(a)] *= drive.drag[at(t)];
+            }
+            path.push(place);
+        }
+        let n = drive.push.len();
+        let mut limits = Vec::new();
+        for i in 0..8 {
+            let tick = whole::<usize>((dice.roll() + 1.0) * 0.5 * real(n));
+            let axis = AXES[i % 2];
+            let sign: Real = if dice.roll() > 0.0 { 1.0 } else { -1.0 };
+            let bound = sign * path[at(tick)][axis] + 0.02 + real(0.3) * dice.roll().abs();
+            limits.push(Limit::Side {
+                axis,
+                tick,
+                sign,
+                bound,
+            });
+        }
+        let toward = [
+            dice.roll(),
+            dice.roll(),
+            real(3.0) * dice.roll(),
+            real(3.0) * dice.roll(),
+        ];
+        let score = |end: [Real; 4]| (0..4).fold(
+            real(0.0),
+            |sum, i| sum + toward[at(i)] * end[at(i)],
+        );
+        solver.load(&limits, PLANNING.margin);
+        let reach = solver.furthest(&drive, toward, PLANNING).unwrap();
+        assert!(score([place[0], place[1], speed[0], speed[1]]) <= reach.value + 1e-6);
+        assert!((reach.value - score(reach.end)).abs() < 0.02);
     }
 }

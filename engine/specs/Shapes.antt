@@ -86,3 +86,20 @@ mod _ {State Room : Type 0} (step : State → State → Type 0) (goal : State �
       → ((s : State) → goal s → soon (room s) ≤ℕ last → Found zero s)
       → ((n : ℕ) (s t : State) → step s t → Found n t → soon (room s) +ℕ suc n ≤ℕ last → Found (suc n) s)
       → (n t : ℕ) (s : State) → Comes t s → Arrives n s → t +ℕ n ≤ℕ last → Found n s
+
+  -- Intersecting a forward reachability tube with a backward one keeps every
+  -- state on a trip of at most `last` ticks.
+  abbrev pub Tube : Type 1
+  Tube = (Fwd Bwd : ℕ → State → Type 0)
+      → ((t : ℕ) (s : State) → Comes t s → Fwd t s)
+      → ((n : ℕ) (s : State) → Arrives n s → Bwd n s)
+      → ((t k : ℕ) (s : State) → t ≤ℕ k → Fwd t s → Fwd k s)
+      → ((n k : ℕ) (s : State) → n ≤ℕ k → Bwd n s → Bwd k s)
+      → (t n k l : ℕ) (s : State) → Comes t s → Arrives n s
+      → t ≤ℕ k → n ≤ℕ l → Fwd k s × Bwd l s
+
+-- Stopping an axis at a wall keeps the other axis's exact `place + s * speed`.
+abbrev pub Hold : Type 0
+Hold = (d : Pair) (s here z vz bound : ℚ)
+    → d.1 * (z + s * vz) ≤ bound
+    → reach d s (here, z) (𝟘, vz) ≤ d.0 * here + bound

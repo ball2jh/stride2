@@ -12,7 +12,7 @@
 //! Curvature comes from carrying a small covariance forward through the same
 //! ticks, so a Newton step costs one pass over the route.
 
-use crate::real::{real, Real};
+use crate::real::{real, Functions, Real};
 use crate::table::{at, Axis, Table};
 
 /// Something every member of a set must do.
@@ -36,13 +36,15 @@ pub(crate) enum Limit {
     },
 }
 
-/// Strongest push and drag of each tick, from a starting place and speed.
+/// Strongest push and drag of each tick, from a starting place and speed
+/// (or the convex hull of `hull`, when non-empty).
 #[derive(Drop)]
 pub(crate) struct Drive {
     pub push: Vec<Real>,
     pub drag: Vec<Real>,
     pub place: [Real; 2],
     pub speed: [Real; 2],
+    pub hull: Vec<[Real; 4]>,
 }
 
 #[derive(Clone, Copy)]
@@ -171,6 +173,10 @@ pub(crate) struct Solver {
     curve: Table<Real>,
     factor: Table<Real>,
     step: Vec<Real>,
+    start: [Real; 4],
+    weights: Vec<Real>,
+    tau: Real,
+    hull_span: Real,
 }
 
 impl Solver {
@@ -189,6 +195,10 @@ impl Solver {
             curve: Table::empty(),
             factor: Table::empty(),
             step: Vec::new(),
+            start: [0.0; 4],
+            weights: Vec::new(),
+            tau: 0.0,
+            hull_span: 0.0,
         }
     }
 
@@ -253,17 +263,58 @@ impl Solver {
             place[0] += self.price[at(t)][0];
             place[1] += self.price[at(t)][1];
         }
-        total
-            + place[0] * drive.place[0]
-            + place[1] * drive.place[1]
-            + speed[0] * drive.speed[0]
-            + speed[1] * drive.speed[1]
+        if drive.hull.is_empty() {
+            self.start = [
+                drive.place[0],
+                drive.place[1],
+                drive.speed[0],
+                drive.speed[1],
+            ];
+            self.hull_span = 0.0;
+            return total
+                + place[0] * drive.place[0]
+                + place[1] * drive.place[1]
+                + speed[0] * drive.speed[0]
+                + speed[1] * drive.speed[1];
+        }
+        self.work = self.work.saturating_add((drive.hull.len() as u64 + 3) / 4);
+        let dot = |w: &[Real; 4]| place[0] * w[0]
+            + place[1] * w[1]
+            + speed[0] * w[2]
+            + speed[1] * w[3];
+        let mut max_s = dot(&drive.hull[at(0)]);
+        let mut min_s = max_s;
+        for w in drive.hull.iter().skip(1) {
+            let s = dot(w);
+            max_s = max_s.max(s);
+            min_s = min_s.min(s);
+        }
+        self.hull_span = max_s - min_s;
+        if smooth <= 0.0 {
+            return total + max_s;
+        }
+        self.tau = smooth;
+        self.weights.clear();
+        let mut sum_w: Real = 0.0;
+        for w in &drive.hull {
+            let e = ((dot(w) - max_s) / smooth).exp();
+            self.weights.push(e);
+            sum_w += e;
+        }
+        let mut mean = [real(0.0); 4];
+        for (alpha, w) in self.weights.iter_mut().zip(&drive.hull) {
+            *alpha /= sum_w;
+            for j in 0..4 {
+                mean[j] += *alpha * w[j];
+            }
+        }
+        self.start = mean;
+        total + max_s + smooth * sum_w.ln()
     }
 
     // Follow the pushes these prices ask for.
     fn follow(&mut self, drive: &Drive) -> [Real; 4] {
-        let [mut x, mut z] = drive.place;
-        let [mut vx, mut vz] = drive.speed;
+        let [mut x, mut z, mut vx, mut vz] = self.start;
         self.place.clear();
         self.place.push([x, z]);
         for t in 0..drive.push.len() {
@@ -284,8 +335,30 @@ impl Solver {
         let mut a = [real(0.0); 3];
         let mut b = [real(0.0); 4];
         let mut c = [real(0.0); 3];
+        if !drive.hull.is_empty() && self.tau > 0.0 {
+            let inv = real(1.0) / self.tau;
+            for (&alpha, w) in self.weights.iter().zip(&drive.hull) {
+                let wt = alpha * inv;
+                let (dx, dz, dvx, dvz) = (
+                    w[0] - self.start[0],
+                    w[1] - self.start[1],
+                    w[2] - self.start[2],
+                    w[3] - self.start[3],
+                );
+                a[0] += wt * dx * dx;
+                a[1] += wt * dx * dz;
+                a[2] += wt * dz * dz;
+                b[0] += wt * dx * dvx;
+                b[1] += wt * dx * dvz;
+                b[2] += wt * dz * dvx;
+                b[3] += wt * dz * dvz;
+                c[0] += wt * dvx * dvx;
+                c[1] += wt * dvx * dvz;
+                c[2] += wt * dvz * dvz;
+            }
+        }
         self.spread.clear();
-        self.spread.push([0.0; 7]);
+        self.spread.push([a[0], a[1], a[2], b[0], b[1], b[2], b[3]]);
         for t in 0..drive.push.len() {
             let k = drive.push[at(t)] / self.size[at(t)];
             let (hx, hz) = (
@@ -467,7 +540,7 @@ impl Solver {
         let mut active = Vec::new();
         // No member can do worse than pushing the wrong way throughout. Prices
         // that promise less than that show there is no member.
-        let mut worst = self.dual(drive, toward, &prices, 0.0);
+        let mut worst = self.dual(drive, toward, &prices, 0.0) - self.hull_span;
         for t in 0..drive.push.len() {
             worst -= real(2.0) * drive.push[at(t)] * self.size[at(t)];
         }
