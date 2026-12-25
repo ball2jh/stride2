@@ -181,6 +181,22 @@ fn slow_motion_resets_on_both_axes_at_once() {
 }
 
 #[test]
+fn turning_aside_keeps_forward_speed() {
+    let c = Course::parse("start 0 0 0\ngoal 0 0 1").unwrap();
+    let p = run(&c, SPAWN, "wa225,wa,wj0,war45,war,war225,war,war");
+    let straight = run(&c, p, "war45");
+    let short = run(&c, p, "war50.36");
+    let turn = run(&c, p, "war50.37");
+    let wide = run(&c, p, "war60");
+    // The turn gives up distance now to keep both velocity components next tick.
+    assert!(straight.motion.z > turn.motion.z);
+    assert!(crate::rules::resets(short.motion.vx, short.motion.vz));
+    assert!(!crate::rules::resets(turn.motion.vx, turn.motion.vz));
+    let finish = |q| c.reached(run(&c, q, "war45,war,war,war,war"));
+    assert!(!finish(straight) && !finish(short) && finish(turn) && !finish(wide));
+}
+
+#[test]
 fn sneaking_at_an_edge_keeps_speed() {
     // The floor ends at z = 1, so it holds a player up to z = 1.3.
     let c = Course::parse("start 0 0 0\ngoal 0 0 9").unwrap();

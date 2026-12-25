@@ -38,6 +38,13 @@ Most of these are pinned in [findings.rt](engine/src/tests/findings.rt).
 - **Slow motion resets.** Horizontal speed below 0.003 becomes exactly zero
   on both axes at once. Discarding a little sideways speed can raise the
   speed carried out of a jump.
+- **Turn aside to keep going forward.** In [this jump](engine/src/tests/findings.rt)
+  tick 8 leaves z speed −0.02366. Pushing straight south with `war45` adds
+  0.026, leaving 0.0021294 after drag. It vanishes next tick. Turning 5.36°
+  still loses the speed, but 5.37° adds enough sideways speed to keep both
+  components. Resume straight south for five ticks and finish at z = 0.70214
+  instead of 0.69380, just over the 0.7 needed. At 15° too much of the
+  push goes sideways and the player misses again. Minecraft matched all four.
 - **Pushing back can prevent a later fall.** In
   [tunnel-60](evaluation/challenges/jumps/technique/tunnel-60.course) a single
   backward tick on 59 keeps the bump rhythm. Without it the player misses the
@@ -525,6 +532,135 @@ four angles twice by least squares, dropping singular values below 0.001
 of the largest, gave 145 and 49 successes respectively.
 Use a repair as a candidate and replay it. Never discard one arrival just
 because another is nearby.
+
+### Four numbers for a free stretch, even with fixed push lengths
+
+Suppose the keys fix the length of every push in advance. Keep positive
+scalar drags and continuous headings. Omit zero pushes from the choices.
+Without walls, resets, rounding or intermediate requirements, **every
+reachable pair of final position and velocity** has a representative of
+this form.
+
+1. Point east for some prefix, possibly empty. Choose one heading freely.
+2. For the remaining pushes follow the line V + (aᵢ/bᵢ) P above, reversing
+   at most three individual headings. If the line hits zero there is one
+   free heading there.
+
+A boundary endpoint needs only step 2. Apart from reversals, the headings
+sweep monotonically through less than half a turn if the line misses
+the origin. A line through the origin can switch sides. The prefix length
+and reversal indices are discrete choices. The scale of (P,V) is immaterial,
+leaving three real parameters plus the one heading. In the zero case P and
+the zero index fix V, so the extra heading fits the same budget.
+
+**Why three reversals?** Write F for the four endpoint coordinates as a
+function of all headings. First aim at a point y outside the reachable
+set. At a closest trajectory the residual (P,V) = y − F is nonzero.
+Turning any one push uᵢ infinitesimally gives zero first derivative of
+squared distance. Thus uᵢ is parallel or antiparallel to qᵢ = aᵢ P + bᵢ V
+unless qᵢ vanishes. All derivative columns lie in the three-dimensional
+space perpendicular to the residual. Four antiparallel pushes would
+therefore admit a nonzero simultaneous turn h supported on those four
+with DF h = 0. The second derivative of half the squared distance is
+
+    ‖DF h‖² + Σᵢ (qᵢ · uᵢ) hᵢ² < 0,
+
+impossible at a minimum. Approach any boundary point from outside.
+Compactness gives a subsequence with convergent headings and unit
+residuals and the same reversal indices. The endpoints converge to the
+boundary point, and at most one limiting price vanishes by the strict
+ordering of aᵢ/bᵢ. This argument works even on the inside of a hole.
+
+For an interior target, fix as many initial pushes east as still allow
+it. If all fit, we are done. Otherwise the feasible angles of the next
+push form a nonempty closed proper subset of the circle. Pick a boundary
+angle. The endpoint still required from the suffix must be on its
+boundary too, since an interior point would allow nearby angles. Apply
+step 2 to the suffix. Four real parameters can actually be necessary
+for a finite collection of smooth formulas. With four pushes, point two
+east and two north. The four derivative columns are independent by the
+same strict ordering, so the endpoints contain an open set. Smooth
+families of lower dimension have zero four-dimensional volume.
+
+This preserves the endpoint of a given duration, including one chosen by
+a fastest route. It need not preserve the way past a corner, or even keep
+the player above the speed cutoff.
+
+### Four headings on a staircase
+
+On the [rod slalom](evaluation/challenges/jumps/chain/rod-slalom.course)
+the player starts steering for the next rod **before landing on this one**.
+Repeat the course up to height 256. Rise i is at (2i, i, ±1), starting
+positive and alternating. Use stone for the first four rises and the goal,
+upright end rods elsewhere. Jump every nine ticks. Minecraft 26.4.1 matched
+all 2,304 ticks, and all 90 on the short course. At four million steps the
+planner at `27ca0af` found 93 on the short course. Stride's
+[general bound](engine/BOUNDS.md) at that revision gives 90 on the short
+course and 2,304 on the long one at a budget of 20 million moves.
+This is evidence for optimality. The bound relies on a tested list of
+possible moves.
+
+The [generator and integer checks](evaluation/bound/test_slalom.py) use
+one repeated pattern. Count push directions, measured from east toward
+south in 65536ths of a turn. Use 11005 for three ticks, 6157 for two,
+−2861 for two and −10832 for two. Negate on even jumps. From rest replace
+the first three ticks by 5100 to center the oscillation. Launch with
+`wrj`, then hold `war`. Keeping the push direction through the key change
+requires turning the view by 45°.
+
+There is little room for error. Change only the opening three ticks on
+the short course. Table indices 5098 through 5101 all finish. At 5097
+the player misses rod seven. At 5102 the player misses rod six.
+Minecraft matched all six replays. A table step is about 0.0055°.
+
+**How to find it.** Score each displacement by (1, ±λ), changing sign
+on the landing move since the footprint must already overlap by then.
+Carry this price back as q ← score direction + drag × q, reflecting z
+between jumps. The error contracts by 0.546 × 0.91⁸ per jump. Multiply
+each price by the push strength, 0.3274 at launch and 0.026 thereafter.
+For each of the 56 ways to split nine ticks into four runs, aim along
+each run's sum and add up the lengths of those sums. Take the best split.
+Tuning λ for two blocks of forward travel per rise gave 3.638. The
+opening angle and this single tradeoff suffice for the entire route.
+
+**Four runs suffice and three fall short in a horizontal model.**
+A run holds a single push direction for consecutive ticks. Start at rest,
+fix the same schedule and use exact drag 0.546 on launch and 0.91
+otherwise. Allow any strength up to 0.32751 and 0.02611 respectively,
+including zero. Allow speed below 0.003 to reset. Ignore clipping and
+rounding. Require the center within 0.425 of each rod center on both
+axes just before landing. The four-run witness fits with rational pushes.
+Three runs per jump fail even when every jump gets its own angles,
+strengths and run lengths.
+
+**Why a reset cannot help between rods.** Speed before landing stays
+below 0.31 by induction. Each chord from one pre-landing position to the
+next needs at least 1.15 along each axis. Suppose speed resets after a
+launch or any of the next seven moves. From the first such reset, bound
+move lengths backwards by dividing the speed bound by drag, then adding
+the push limit to bound incoming speed. Bound the rest forwards from
+zero. Even adding 0.31 + 0.02611 for the previous landing move leaves
+the chord too short in all eight cases. A reset after the landing move
+itself would make that move shorter than 0.003/0.91. Working back from
+there on the preceding chord and forwards on the following one leaves
+each less than 1.575 along x, yet together they need 3.15.
+
+Score the displacement from rod i to rod i+1, for i = 5 through 254,
+by (1, ±3.6) toward the next rod, times min(1, (i−4)/8, (255−i)/8).
+These weights sum to 243. Each sideways move needs at least 1.15.
+The forward errors telescope, costing at most 0.85 since the weights
+rise once and fall once. Hence the score must reach
+
+    243 × (2 + 3.6 × 1.15) − 0.85 = 1491.17.
+
+Carry those prices back exactly from zero at the end. For any common
+direction the best strength on each tick is full or zero. Enumerate
+the subsets of active ticks in each run, taking the largest length of
+their summed prices. Through the landing on the first rod allow every
+possible reset by allowing a free speed correction of length up to 0.003
+each tick. Even the best of all 28 splits per jump gives less than 1489.569
+in total. This separates the two steering families on one schedule.
+It does not certify the fastest time in the game.
 
 ### Only two turns feel each push
 

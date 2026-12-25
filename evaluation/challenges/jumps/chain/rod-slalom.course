@@ -1,0 +1,15 @@
+# Chain: end rod slalom
+# Turn toward the next rod before landing on this one. See FINDINGS.md.
+# best 90 wrj-61.9849,war-16.9849,war,war-11.1786,war,war-60.7159,war,war-104.502,war,wrj-150.4523,war-105.4523,war,war-78.8214,war,war-29.2841,war,war14.502,war,wrj-29.5477,war15.4523,war,war-11.1786,war,war-60.7159,war,war-104.502,war,wrj-150.4523,war-105.4523,war,war-78.8214,war,war-29.2841,war,war14.502,war,wrj-29.5477,war15.4523,war,war-11.1786,war,war-60.7159,war,war-104.502,war,wrj-150.4523,war-105.4523,war,war-78.8214,war,war-29.2841,war,war14.502,war,wrj-29.5477,war15.4523,war,war-11.1786,war,war-60.7159,war,war-104.502,war,wrj-150.4523,war-105.4523,war,war-78.8214,war,war-29.2841,war,war14.502,war,wrj-29.5477,war15.4523,war,war-11.1786,war,war-60.7159,war,war-104.502,war,wrj-150.4523,war-105.4523,war,war-78.8214,war,war-29.2841,war,war14.502,war
+start 0 0 0
+shape end_rod[facing=up] 0,16 6,0,6,10,16,10 washed dam=no
+stone 2 1 1
+stone 4 2 -1
+stone 6 3 1
+stone 8 4 -1
+end_rod[facing=up] 10 5 1
+end_rod[facing=up] 12 6 -1
+end_rod[facing=up] 14 7 1
+end_rod[facing=up] 16 8 -1
+end_rod[facing=up] 18 9 1
+goal 20 10 -1
