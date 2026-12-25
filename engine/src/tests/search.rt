@@ -64,6 +64,19 @@ fn terrain_prefers_a_way_around_walls() {
     assert!(plan.best.is_some());
 }
 
+// Going around the same end of every wall would put the player
+// over the void. The guide must alternate sides at the three turns.
+#[test]
+fn steer_through_alternating_gaps() {
+    let course = Course::parse(
+        "start 0 0 0\ngoal 0 0 18\nfill -4 0 0 4 0 18\nfill -4 1 4 1 3 4\nfill -1 1 9 4 3 9\nfill -4 1 14 1 3 14",
+    ).unwrap();
+    let plan = course.plan(SPAWN, 80, 20000, |_, _| ()).unwrap();
+    let route = plan.best.unwrap();
+    assert!(route.len() <= 80);
+    assert!(course.reached(follow(&course, SPAWN, &route)));
+}
+
 // Interrupt a route at every tick, including mid-jump, and plan again from
 // the exact position and momentum the player has there.
 #[test]

@@ -110,6 +110,8 @@ counts.
 1. The planner first tries whole [approaches](engine/src/search/approach.rt).
    It varies the timing of a straight sprint or steers through several jumps
    together to climb a staircase, round a wall or fall through an opening.
+   On a flat floor it can [choose which corners to pass](FINDINGS.md#steering-between-wall-corners)
+   and fit all the turns together, running or sprint-jumping.
    On sparse chains it can [fit a whole line of jumps](FINDINGS.md#fitting-the-headings-of-a-whole-chain)
    and correct two headings per jump during replay.
    On long climbs it can [carry up to four turns](FINDINGS.md#how-many-arrivals-need-to-survive)

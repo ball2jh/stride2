@@ -465,6 +465,14 @@ impl Course {
         if limit >= 2000 && from.motion.grounded {
             // Try whole approaches once, outside the relay's shorter searches.
             approach::straight(self, from, &mut ceiling, &mut plan, limit / 8, &mut publish);
+            if plan.best.is_none() {
+                let stop = limit.saturating_sub(limit / 3).min(40_000);
+                if let Some(word) = approach::weave(self, from, ceiling, &mut plan.steps, stop) {
+                    ceiling = word.len();
+                    publish(plan.steps, &word);
+                    plan.best = Some(word);
+                }
+            }
             // Climbs can try several ways to divide the route.
             let cap = if self.summit >= from.motion.y + 2.0 {
                 QUICK

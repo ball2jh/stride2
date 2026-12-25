@@ -1,4 +1,4 @@
-//! Fit full-strength headings through a line of landings, then keep the
+//! Fit full-strength headings through landings or around corners, then keep the
 //! real player close by turning two pushes per jump. Both passes assume
 //! free horizontal motion. Only the replay can accept a route.
 use super::{aim, edge, sprint};
@@ -12,6 +12,10 @@ use crate::table::{Axis, Checked};
 use crate::ways::wider;
 use crate::rules::{gravity, HALF};
 
+mod corners;
+
+pub(in crate::search) use corners::weave;
+
 type Pair = [Real; 2];
 type State = [Real; 4];
 
@@ -23,6 +27,7 @@ const TOLERANCE: Real = INSET - 0.0002;
 enum Target {
     Free,
     Land(Patch),
+    Pass(Patch),
     Clear(Axis, Real, Real),
 }
 
@@ -47,7 +52,7 @@ impl Target {
     fn shift(self, [x, z, _, _]: State) -> Pair {
         match self {
             Self::Free => [0.0; 2],
-            Self::Land([a, b, c, d]) => [x.max(a).min(b) - x, z.max(c).min(d) - z],
+            Self::Land([a, b, c, d]) | Self::Pass([a, b, c, d]) => [x.max(a).min(b) - x, z.max(c).min(d) - z],
             Self::Clear(axis, sign, bound) => {
                 let mut correction = [real(0.0); 2];
                 correction[axis] = sign * (bound - sign * [x, z][axis]).min(0.0);
@@ -326,6 +331,17 @@ pub(super) fn chain(
         }
         (x, y, z) = (xx, floor.top, zz);
     }
+    solve(course, from, &mut line, start, steps, limit)
+}
+
+fn solve(
+    course: &Course,
+    from: Player,
+    line: &mut [Move],
+    start: State,
+    steps: &mut u64,
+    limit: u64,
+) -> Option<Vec<Input>> {
     let mut w = real(0.0);
     for tick in line.iter_mut().rev() {
         w = real(1.0) + tick.drag * w;
@@ -334,9 +350,9 @@ pub(super) fn chain(
     let work = line.len() as u64;
     // Charge one step per tick to set up, one for each pair of
     // backward and forward passes, and one for the final replay.
-    if !fit(&mut line, start, steps, limit.saturating_sub(work)) {
+    if !fit(line, start, steps, limit.saturating_sub(work)) {
         return None;
     }
     *steps = steps.plus(work);
-    replay(course, from, &line, start)
+    replay(course, from, line, start)
 }

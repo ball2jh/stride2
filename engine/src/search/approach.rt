@@ -15,6 +15,7 @@ use crate::ways::{empty, joined, meet, some, wider};
 use std::marker::Unconditional;
 
 mod shadow;
+pub(super) use shadow::weave;
 
 // Ticks from takeoff through landing on level stone.
 const LEVEL: usize = 12;

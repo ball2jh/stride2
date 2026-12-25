@@ -1,0 +1,346 @@
+//! On a flat floor, string together corners of the walls, then fit
+//! headings between them. The string only chooses which side to pass.
+//! The player can cut or widen each turn as the available pushes permit.
+use super::{fly, solve, sprint, Move, Pair, State, Target, INSET};
+use super::super::LEVEL;
+use crate::course::Course;
+use crate::movement::{Input, Player};
+use crate::real::{real, Functions, Real, INFINITY};
+use crate::rules::HALF;
+use crate::sets::Patch;
+use crate::table::{at, Checked};
+use crate::ways::{holds, joined, meet, wider};
+
+#[total]
+fn distance(a: Pair, b: Pair) -> Real {
+    let x = a[0] - b[0];
+    let z = a[1] - b[1];
+    (x * x + z * z).sqrt()
+}
+
+// Separating axes of a rectangle and a segment. Allow tangency.
+#[total]
+fn visible([x, z]: Pair, [u, v]: Pair, walls: &[Patch]) -> bool {
+    for &[a, b, c, d] in walls {
+        if x.max(u) <= a || x.min(u) >= b || z.max(v) <= c || z.min(v) >= d {
+            continue;
+        }
+        let l = (a - x) * (v - z);
+        let r = (b - x) * (v - z);
+        let s = (c - z) * (u - x);
+        let t = (d - z) * (u - x);
+        if l.min(r) < s.max(t) - 1e-8 && s.min(t) < l.max(r) - 1e-8 {
+            return false;
+        }
+    }
+    true
+}
+
+#[derive(Clone, Copy)]
+struct Corner {
+    point: Pair,
+    parent: usize,
+    length: Real,
+    estimate: Real,
+    done: bool,
+}
+
+// A* on the visibility graph. Test edges only when they might
+// shorten the path to a corner. The first two nodes are start and goal.
+fn string(
+    start: Pair,
+    goal: Pair,
+    floor: Patch,
+    walls: &[Patch],
+    steps: &mut u64,
+    limit: u64,
+) -> Option<Vec<Corner>> {
+    let unseen = |point: Pair| Corner {
+        point,
+        parent: 0,
+        length: INFINITY,
+        estimate: INFINITY,
+        done: false,
+    };
+    let mut corners = vec![Corner { length: 0.0, estimate: 0.0, ..unseen(start) }, unseen(goal)];
+    for &[a, b, c, d] in walls {
+        for point in [[a, c], [a, d], [b, c], [b, d]] {
+            // A corner beyond the rim can look like a shortcut
+            // around a wall that runs right to the edge.
+            let [x, z] = point;
+            if holds(floor, [x, x, z, z]) {
+                corners.push(unseen(point));
+            }
+        }
+    }
+    loop {
+        let (i, &here) = corners
+            .iter()
+            .enumerate()
+            .filter(|(_, p)| !p.done && p.estimate < INFINITY)
+            .min_by(|(_, a), (_, b)| a.estimate.order(b.estimate))?;
+        if i == 1 {
+            let mut route = vec![here];
+            let mut j = here.parent;
+            while j != 0 {
+                let p = corners[at(j)];
+                route.push(p);
+                j = p.parent;
+            }
+            route.reverse();
+            return Some(route);
+        }
+        corners[at(i)].done = true;
+        *steps = steps.plus(corners.len() as u64 / 4);
+        for next in &mut corners {
+            if next.done {
+                continue;
+            }
+            let length = here.length + distance(here.point, next.point);
+            if length < next.length {
+                *steps = steps.plus(1 + walls.len() as u64 / 12);
+                if *steps >= limit {
+                    return None;
+                }
+                if visible(here.point, next.point, walls) {
+                    next.length = length;
+                    next.estimate = length + distance(next.point, goal);
+                    next.parent = i;
+                }
+            }
+        }
+    }
+}
+
+// Keep both ends of a move on the same side of each wall so it
+// doesn't matter which horizontal axis the game moves along first.
+#[total]
+fn passage([x, z]: Pair, [u, v]: Pair, walls: &[Patch]) -> Patch {
+    let mut area = [-INFINITY, INFINITY, -INFINITY, INFINITY];
+    for &[a, b, c, d] in walls {
+        let left = a - x.max(u);
+        let right = x.min(u) - b;
+        let low = c - z.max(v);
+        let high = z.min(v) - d;
+        let best = left.max(right).max(low).max(high);
+        if best == left {
+            area[1] = area[1].min(a);
+        } else if best == right {
+            area[0] = area[0].max(b);
+        } else if best == low {
+            area[3] = area[3].min(c);
+        } else {
+            area[2] = area[2].max(d);
+        }
+    }
+    area
+}
+
+// Sum 1 - cos(turn) along the string. Frequent sharp turns favor
+// running on the floor, where the player can steer much harder.
+// Stop the guide just inside the nearest edge of the goal.
+#[total]
+fn measure(start: Pair, path: &[Corner]) -> (Real, Real) {
+    let mut turn = real(0.0);
+    let mut prev = start;
+    let mut dir = None;
+    let mut length = real(0.0);
+    for corner in path {
+        let r = distance(prev, corner.point);
+        let d = [
+            (corner.point[0] - prev[0]) / r,
+            (corner.point[1] - prev[1]) / r,
+        ];
+        if let Some([a, b]) = dir {
+            turn += real(1.0) - a * d[0] - b * d[1];
+        }
+        dir = Some(d);
+        prev = corner.point;
+        length = corner.length;
+    }
+    if let Some([x, z]) = dir {
+        length -= (real(0.75) / x.abs().max(z.abs())).min(length * 0.1);
+    }
+    (length, turn)
+}
+
+#[derive(Drop)]
+struct Guide {
+    walls: Vec<Patch>,
+    path: Vec<Corner>,
+    length: Real,
+    floor: Patch,
+    finish: Patch,
+    start: State,
+}
+
+impl Guide {
+    // Estimate the time of each turn by distance at full speed. Scale
+    // to the actual length of the string, then keep just the side of
+    // each wall at each tick. Two adjacent moves share an endpoint.
+    fn trace(&self, line: &mut [Move], far: Real) -> Option<()> {
+        let mut state = self.start;
+        let mut prev = [state[0], state[1]];
+        let mut base = prev;
+        let mut offset = real(0.0);
+        let mut legs = self.path.iter();
+        let mut next = legs.next()?;
+        let mut last: Option<&mut Move> = None;
+        for (i, tick) in line.iter_mut().enumerate() {
+            let s = tick.weight / far * self.length;
+            while s > next.length {
+                offset = next.length;
+                base = next.point;
+                next = legs.next()?;
+            }
+            let t = (s - offset) / (next.length - offset);
+            let point = [
+                base[0] + t * (next.point[0] - base[0]),
+                base[1] + t * (next.point[1] - base[1]),
+            ];
+            let area = meet(self.floor, passage(prev, point, &self.walls));
+            if let Some(old) = last {
+                if let Target::Pass(region) = old.target {
+                    old.target = Target::Pass(meet(region, area));
+                }
+            }
+            // Break parallel headings so the first fit has leverage
+            // in both directions even along a long straight wall.
+            let heading = (point[1] - prev[1]).atan2(point[0] - prev[0]);
+            let bend: Real = if i % 2 == 0 { 0.19 } else { -0.19 };
+            let angle = heading + bend;
+            tick.push = [tick.radius * angle.cos(), tick.radius * angle.sin()];
+            state = fly(state, tick.push, tick.drag);
+            tick.after = state;
+            tick.target = Target::Pass(area);
+            prev = point;
+            last = Some(tick);
+        }
+        let end = last?;
+        if let Target::Pass(region) = end.target {
+            end.target = Target::Pass(meet(region, self.finish));
+        }
+        Some(())
+    }
+}
+
+// Try consecutive jumps, putting leftover ground ticks first or last.
+// On tight turns or if that fails, run the whole way. These speeds
+// only select schedules to try, never bound a route.
+pub(in crate::search) fn weave(
+    course: &Course,
+    from: Player,
+    ceiling: usize,
+    steps: &mut u64,
+    limit: u64,
+) -> Option<Vec<Input>> {
+    let world = &course.world;
+    let p = from.motion;
+    let start = [p.x, p.z];
+    let goal = [real(course.goal.0) + 0.5, real(course.goal.2) + 0.5];
+    if course.summit != p.y
+        || !world.odd.is_empty()
+        || world.blocks.len() > 2048
+        || distance(start, goal) < 5.0
+        || limit.saturating_sub(*steps) < 2000
+        || !world.blocks.iter().any(|b| real(b.1) == p.y + 1.0)
+    {
+        return None;
+    }
+    // Look for posts on a continuous floor. Include the blocks under
+    // them, which are absent from the map of places to stand.
+    let layer = |y: Real| joined(
+        world
+            .blocks
+            .iter()
+            .filter(|b| real(b.1) == y)
+            .map(|&(x, _, z)| [real(x), real(x) + 1.0, real(z), real(z) + 1.0])
+            .collect(),
+    );
+    let mut walls = layer(p.y);
+    if walls.len() < 2 || walls.len() > 48 {
+        return None;
+    }
+    let floors = layer(p.y - 1.0);
+    let &[base] = floors.as_slice() else {
+        return None;
+    };
+    let floor = wider(base, HALF - INSET);
+    *steps = steps.plus(world.blocks.len() as u64);
+    for wall in &mut walls {
+        *wall = wider(*wall, HALF + INSET);
+    }
+    // Leave more room around the guide corners than the fit needs.
+    let wide: Vec<_> = walls.iter().map(|&w| wider(w, real(0.1))).collect();
+    let path = string(start, goal, floor, &wide, steps, limit)?;
+    let (length, turn) = measure(start, &path);
+    let guide = Guide {
+        walls,
+        path,
+        length,
+        floor,
+        start: [p.x, p.z, p.vx, p.vz],
+        finish: wider(*course.pads.first()?, HALF - INSET),
+    };
+    for running in [false, true] {
+        if !running && turn > real(0.06) * length {
+            continue;
+        }
+        let (pace, loss) = if running {
+            (real(0.287), real(0.35) * turn)
+        } else {
+            (real(0.357), real(0.0))
+        };
+        for n in 1..ceiling.min(512) {
+            if real(n) * pace < length - 0.5 + loss {
+                continue;
+            }
+            if !running && real(n) * pace > length + 2.5 {
+                break;
+            }
+            let run = if running { n } else { n % LEVEL };
+            let airborne = n.minus(run);
+            for wait in [run, 0] {
+                if *steps >= limit {
+                    return None;
+                }
+                let mut line = Vec::new();
+                let mut speed = p.vx.hypot(p.vz);
+                let mut far = real(0.0);
+                for i in 0..n {
+                    let ground = i < wait || i >= wait.plus(airborne);
+                    let launch = i >= wait && !ground && (i - wait) % LEVEL == 0;
+                    let key = sprint(ground || launch, launch);
+                    let radius = key.strength(&world.feels);
+                    let drag = key.drag(&world.feels);
+                    speed += radius;
+                    far += speed;
+                    speed *= drag;
+                    line.push(Move {
+                        launch,
+                        radius,
+                        drag,
+                        push: [0.0; 2],
+                        target: Target::Free,
+                        after: guide.start,
+                        weight: far,
+                        offset: 0.0,
+                        gain: [0.0; 4],
+                    });
+                }
+                *steps = steps.plus(n as u64 / 4);
+                if far >= length - 0.25 {
+                    *steps = steps.plus((n as u64).times(1 + guide.walls.len() as u64 / 12));
+                    guide.trace(&mut line, far)?;
+                    if let Some(word) = solve(course, from, &mut line, guide.start, steps, limit) {
+                        return Some(word);
+                    }
+                }
+                if run == 0 || airborne == 0 {
+                    break;
+                }
+            }
+        }
+    }
+    None
+}

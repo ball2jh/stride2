@@ -1003,6 +1003,60 @@ are upright end rods. Use Python Random and inclusive randint.
   magnitude two, replacing the magnitude by randint(1,2) whenever
   randrange(4) is zero.
 
+### Steering between wall corners
+
+On the [slalom](evaluation/challenges/jumps/wall/slalom.course), going
+around the same end of every wall looks short. It takes the player
+off the floor. Keep only corners where the footprint can overlap the
+floor. The planner now alternates sides and finishes in 116 ticks at
+step 1,217. This is a first route within a short search. The 73-tick
+record still runs around the outside, jumping over the void.
+
+On a rectangular floor the [planner](engine/src/search/approach/shadow/corners.rt)
+widens walls by half a player plus clearance, then joins visible corners
+with straight segments and searches this graph by A*. Try successive
+sprint jumps with any remaining ground ticks first or last. For frequent
+sharp turns, run the whole way to keep the stronger ground steering.
+
+For each schedule, divide the line in proportion to distance traveled
+at full speed. Each move picks the side of each wall with the most
+clearance for **both** endpoints. This lets either horizontal axis move
+first. The [heading fit](#fitting-the-headings-of-a-whole-chain) can move
+freely within these limits. In particular it need never visit a corner.
+The line can pick the wrong corridor or a schedule with too little time
+to turn. Only the replay counts.
+
+Generate 100 mazes and 100 pillar layouts with [routes.py](evaluation/challenges/make/routes.py),
+using Python Random("weave/maze") and Random("weave/pillars") respectively,
+taking the first 100 calls to each generator without filtering on success.
+At a planner limit of 100,000, stop after the straight and corner attempts,
+with up to 40,000 steps in all. To follow the line directly, point each
+push along its assigned segment, keeping the same timing choices and replay.
+
+| Steering | Mazes finished | Pillars finished |
+| --- | ---: | ---: |
+| Follow the line directly | 45 | 57 |
+| Fit headings, running only | 100 | 100 |
+| Fit headings, also trying jumps | 100 | 99 |
+
+Trying jumps saved 733 ticks on the 99 shared pillar finishes.
+With the rest of the planner enabled all 200 finished, up from 194 at
+`7225329`. On those 194, total ticks fell from 23,386 to 20,611, with
+four routes longer. Minecraft 26.4.1 matched the 199 finishes from
+the combined fit, the twelve open maze and pillar courses, the slalom
+and the [three-wall test](engine/src/tests/search.rt), 23,035 ticks.
+
+A short budget can run out before the ordinary search gets a chance.
+At 20,000 steps the generated mazes went from 24 finishes to 82 and
+the pillars from 81 to 68. On the open set the planner gained five
+mazes and the slalom, from 327 to 333 of 484. On heldout it gained
+three mazes and lost two pillar layouts, from 98 to 99 of 130.
+
+At four million steps, the same 462 open courses finished. Against the
+records at `7225329`, excess on mazes fell from 20.4% to 10.8% and on
+pillars from 7.1% to −0.8%. On heldout the same 125 of 130 finished,
+with overall excess falling from 7.0% to 6.6%.
+
 ### Four headings on a staircase
 
 On the [rod slalom](evaluation/challenges/jumps/chain/rod-slalom.course)
