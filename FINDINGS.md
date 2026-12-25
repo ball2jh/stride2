@@ -1271,14 +1271,16 @@ rules at every location and length, and even nondeterministic guesses
 (accept if any path accepts). How many distinct control states must
 it have **at a single block and rise**?
 
-In the diagonal model above it needs **Ω(n / log n)** states for climbs
-of at most n rises, even with one extra running tick. More generally
-no constant suffices with o(n) extra ticks. The checker must accept all
-on-schedule words and may also accept words that fit with the extra
-ticks. This is a lower bound on one-pass recognition. It says nothing
-about the number of players an offline planner inspecting the entire
-course must keep. A single real-valued variable can encode infinitely
-many states.
+In the diagonal model above, with a budget of b extra running ticks,
+it needs **Ω(n / (b+1))** states for climbs of at most n rises. One
+extra tick still requires linearly many states. No fixed number of
+states suffices with sublinear slack.
+
+The checker must accept every on-schedule word and reject every word
+that cannot fit even with the extra ticks. This bound concerns one-pass
+recognition. It says nothing about the number of players an offline
+planner inspecting the entire course must keep. A single real-valued
+variable can encode infinitely many states.
 
 **How to charge for a mistake.** Make k versions of a section. All
 meet on one block at the same rise midway through, then finish with
@@ -1290,24 +1292,35 @@ a whole section, each bad section costs at least one. This includes
 inserting ground moves between jumps, with every checkpoint still
 required. Stone pushes and drag preserve the speed cap of one.
 
-Concatenate m independently chosen versions after a common start.
-Choose one accepting path for each of the kᵐ words. Record the state at
-the meeting in each section. If two records agree, switch the two paths
-at **every** meeting. Both new paths accept, because the state, block,
-rise, total length and goal agree there. In every section whose versions
-differ, one of the two new words has a bad section. If each can spend
-at most b extra ticks, the original words differ in at most 2b sections.
+**One more section than the budget.** After a common start, concatenate
+b+1 sections. Each can independently be any of the k versions. Suppose
+fewer than k states suffice at each meeting.
 
-Thus with width w, counting words within 2b changes of one word per
-record gives
+For each state at each meeting, form a set S of incoming versions. Put
+i in S if a path from the start can reach that state using the first
+part of version i in this section, with **every earlier section bad**.
+Allow those earlier sections to mix the two parts of different versions.
+At the first meeting there are no earlier conditions.
 
-    kᵐ ≤ wᵐ Σⱼ₌₀…min(2b,m) binomial(m,j) (k−1)ʲ.
+Say i in S is safe here if the tail of i avoids a bad section after
+every incoming version in S. Each state protects at most one such i.
+Two safe versions would allow both ways of swapping their tails, yet
+one swap is bad. So at each meeting choose a version safe in no state.
+These choices depend only on the checker, since all combinations have
+the same meeting places, length and goal.
 
-For fixed k and b = o(m) the sum is exp(o(m)), by the binomial bound
-binomial(m,j) ≤ (em/j)ʲ. Hence w must eventually reach k, for any k.
-For b = 1 take m = ceil(log k). The sum is at most (1 + mk)², so
-w = Ω(k). The sections below have length O(k), giving the stated
-bound by taking k of order n / log n.
+The word made of the chosen intact versions fits on schedule. Take
+an accepting path. At the first meeting its incoming version belongs
+to S and is unsafe. Replace the prefix by a path into that very state
+that makes the section bad with the original tail. The rest of the path
+still accepts. At the next meeting the incoming version again belongs
+to S, since every earlier section is now bad. Repeat. Each replacement
+preserves the fact that every earlier section is bad, even if it changes
+which words made them bad. We end with an accepted word containing
+b+1 bad sections, an impossibility.
+
+Thus at least one meeting needs k states. The sections below have
+length O(k), so k can be of order n / (b+1).
 
 **Making a repeatable section.** Use the earlier F and α. In one
 coordinate write v for speed, v★ = V/√2 for the steady maximum,
@@ -1369,9 +1382,10 @@ both exponential errors smaller.
 The [exact example](evaluation/bound/test_merges.py) uses 24 versions
 of 85 rises, meeting at 108 on rise 46 and finishing at 198. It checks
 the rational pushes, every footprint and every pair of splices.
-Five sections after the start give 430 rises. Four states per meeting
-cannot suffice even with one extra tick. This concerns states of a
-recognizer, distinct from the planner's four real-valued arrivals.
+With one extra tick, two sections after the five-rise start suffice.
+These 175-rise words meet at (118,118) on rise 51 and (316,316) on
+rise 136, then finish at (406,406). At least one of those two meetings
+requires **24 states**.
 
 ### Choosing the next landing
 

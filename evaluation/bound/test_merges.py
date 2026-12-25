@@ -6,7 +6,7 @@ trajectory. At a common block, each pair has an impossible cross-splice.
 
 import unittest
 from fractions import Fraction as Q
-from math import comb, floor, isqrt
+from math import floor, isqrt
 
 from turns import FIRST, RADIUS, RISE, UNIT, straight
 
@@ -123,8 +123,20 @@ class Merges(unittest.TestCase):
         xs, _ = stretch(first, 3, 10)
         check(0, [2, 4, 6, 8, 10], [first[0], *xs])
 
-    def test_cross_splices(self):
+    def test_one_extra_move(self):
         paths = {i: section(i) for i in range(2, CHOICES + 2)}
+        # Two sections suffice. All pairs of intact versions have the
+        # same two meetings and the same finish, including exit speed.
+        self.assertEqual(len(paths), 24)
+        self.assertEqual(len({tuple(row[:JOIN]) for row in paths.values()}), 24)
+        for row in paths.values():
+            self.assertEqual((5 + JOIN, 10 + row[JOIN - 1]), (51, 118))
+            self.assertEqual((5 + len(row) + JOIN, 10 + row[-1] + MEET), (136, 316))
+            self.assertEqual((5 + 2 * len(row), 10 + 2 * row[-1]), (175, 406))
+
+        # If prefix i followed by tail j is impossible, a state that can
+        # receive both prefixes cannot protect j. Check every pair.
+        bad = set()
         for i, row in paths.items():
             # Even if entry speed was as high as 1, at the pin its
             # excess over steady speed is at most K**pin.
@@ -137,13 +149,12 @@ class Merges(unittest.TestCase):
                 k = next(t for t in range(JOIN, JOIN + TAIL) if row[t] != other[t])
                 if other[k] > row[k]:
                     cap = b + 2 * R + (k + 1 - pin) * UP * DISTANCE + drift
-                    self.assertLess(cap, other[k])
-
-    def test_one_extra_move(self):
-        repeats = 5
-        self.assertEqual(5 + repeats * (JOIN + TAIL + 16), 430)
-        volume = sum(comb(repeats, j) * (CHOICES - 1) ** j for j in range(3))
-        self.assertGreater(CHOICES**repeats, 4**repeats * volume)
+                    if cap < other[k]:
+                        bad.add((i, j))
+        for i in paths:
+            for j in paths:
+                if i < j:
+                    self.assertTrue((i, j) in bad or (j, i) in bad, (i, j))
 
 
 if __name__ == "__main__":
