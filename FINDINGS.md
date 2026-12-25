@@ -1176,6 +1176,93 @@ classification also assumes no wall contact, no edge holds, no rounding
 and no change to jump times. The planner uses none of these inequalities
 to reject game routes.
 
+### How much of a staircase must we remember?
+
+**No finite automaton decides which climbs fit.** Even with only two
+offsets, (2,2) and (3,3), one infinite climb has a different set of
+possible continuations after every rise. Even at **the same block on
+the same rise**, arbitrarily many histories can be distinguished by
+what comes next.
+
+Use the [turn model](evaluation/bound/turns.py) from rest, with real disc
+pushes, stone drag and a box of radius R = 0.80001 on each axis at tick
+9n−1. Ignore clipping and rounding. Write c for the block at (c,c) and
+2 or 3 for the offset along both axes. Push at full strength along the
+positive diagonal throughout. Let sₙ be either coordinate at checkpoint n.
+Nobody can get (x+z)/2 above sₙ. Project onto the unit diagonal. Each
+push adds at most its radius and each drag is positive. Even a free
+reset to zero leaves speed below the straight flight's positive speed.
+That flight stays above the 0.003 cutoff after every move.
+
+Along this line, one nine-move leg with incoming speed v gives distance
+D + A v and exit speed W + B v. All four coefficients are rational,
+with B = 0.546 × 0.91⁸. The first checkpoint speed is below V = W/(1−B),
+so speeds increase to V. The coordinate gain per leg rises from 2.14075…
+to
+
+    α = (D + A V)/√2 = 2.41595051…
+
+which is irrational. The first coordinate s₁ is about 1.34416. Choose
+c₀ = 0 and cₙ = floor(sₙ + R). These blocks fit since 2R > 1, the first
+is 2 and each subsequent offset is 2 or 3. At **every** length n this
+one climb reaches the furthest possible diagonal block.
+
+Its offsets cannot be eventually periodic, since cₙ/n tends to α and
+a repeating pattern has rational mean. Thus after any two different
+prefixes the two tails have a first disagreement. Take the continuation
+through that disagreement ending in 3. It fits one prefix. After the
+other, it overshoots the furthest possible block by one. An automaton
+in the same state after both prefixes would have to answer both alike.
+
+In fact the language is not even context-free. Otherwise its restriction
+to these two offsets would be context-free too. By Parikh's theorem the
+pairs (length, final coordinate) would form a finite union of base points
+plus nonnegative integer combinations of period vectors. The limiting
+upper ratio of coordinate to length would be the largest period slope,
+rational. Each nonzero period increases length since coordinate is at
+most three times length.
+
+**Meeting on one block.** At any rise m through block b, the coordinate
+average is at most b + R and diagonal speed at most V. Thus t rises
+later the block can be at most b + F(t), where
+
+    F(t) = floor(2R + α t)     for t ≥ 2.
+
+Set F(0) = 0 and F(1) = 3 so the first two offsets are both 3.
+Pick any finite number of different ages d ≥ 2. As before, the tails
+of F's offsets starting at those ages differ pairwise. Take a finite
+horizon covering their first disagreements. We will realize all those
+tails through that horizon from one block K = floor(sₙ) − 1 at rise n.
+For each age take
+
+    m = n − d,     b = K − F(d).
+
+Arrange to reach coordinate b + R at m. The required loss sₘ − b − R
+is between 0 and 3 for sufficiently large n, since sₙ − sₘ tends to
+α d from below. Scale all pushes through checkpoint 20 by one common
+factor, then push fully. The loss varies linearly and a factor of 0.935
+already loses more than 3 since s₂₀ > 46.8. So the first block can still
+be 2 and each subsequent coordinate gain stays between 2 and 3.
+
+Through m−2 use the floor of the new coordinate plus R. The last such
+block is b−4, since the last two gains tend to α. Use b−2 and b next,
+then b + F(t). These fit for large m. Relative to b the coordinates
+at m−1 and m+1 tend to R−α and R+α. At every fixed t ≥ 2 they approach
+R + α t from below, and 2R + α t is never an integer. Only finitely
+many t are needed. Each history now reaches K and attains its own upper
+bound at every subsequent rise through the horizon. The same first
+disagreement distinguishes them.
+
+**A finite example.** The [rational check](evaluation/bound/test_turns.py)
+gives 100 such histories at (311,311) on rise 130. Take ages 2 through
+101. The check constructs rational pushes through rise 254 and verifies
+every landing. All 100 strings of 124 further offsets differ. Even starting
+checkpoint 20 with zero speed, the remaining loss against steady travel
+after m−2 ≥ 27 is at most A V B⁷/((1−B)√2) < 0.0001. This covers both
+the approach to b and every floor through t = 225. These are bounds on
+exact recognition in the continuous model. They do not require keeping
+100 players in a search or imply that the game admits these flights.
+
 ### Choosing the next landing
 
 How much does the direction of a bend matter? Put a stone at (2,0,0)

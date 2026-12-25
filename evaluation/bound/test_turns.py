@@ -3,6 +3,7 @@
 import unittest
 from fractions import Fraction
 from itertools import product
+from math import lcm
 from pathlib import Path
 
 from separate import RADIUS, SCALE, UNIT, check, classify
@@ -34,6 +35,86 @@ class Turns(unittest.TestCase):
         self.assertLessEqual(straight(FIRST)[1], SPEED)
         self.assertLessEqual(straight(RISE, SPEED)[1], SPEED)
         self.assertGreater(straight(RISE, SPEED - 1)[1], SPEED - 1)
+
+    def test_diagonal_histories(self):
+        # Work along the unit diagonal. One coordinate is length / sqrt(2).
+        def between(length, low, high):
+            self.assertLess(2 * (low * UNIT) ** 2, length**2)
+            self.assertLess(length**2, 2 * (high * UNIT) ** 2)
+
+        first, speed = straight(FIRST)
+        distance, gain = straight(RISE)
+        a, b = straight(RISE, 1)
+        a -= distance
+        b -= gain
+        steady = gain / (1 - b)
+        self.assertLess(speed, steady)
+        self.assertTrue(0 < b < Fraction(257, 1000))
+        between(first, Fraction("1.34"), Fraction("1.35"))
+        between(distance + a * speed, Fraction("2.14"), Fraction("2.15"))
+        lo, hi = Fraction("2.41595051"), Fraction("2.41595052")
+        between(distance + a * steady, lo, hi)
+        between(a * steady / (1 - b), 0, Fraction("1.35"))
+        self.assertLess(Fraction("1.35") * b**7, Fraction("0.0001"))
+
+        # At age t after the block that constrains the approach, F[t] is
+        # the furthest integer offset. Check that the small speed deficit
+        # cannot change any of these floors. See FINDINGS.md.
+        radius = Fraction(RADIUS, UNIT)
+        self.assertEqual(radius, Fraction("0.80001"))
+        f = [0, 3]
+        for t in range(2, 226):
+            low = 2 * radius + t * lo
+            high = 2 * radius + t * hi
+            self.assertEqual(int(low - Fraction("0.0001")), int(high))
+            f.append(int(high))
+
+        # Split distance into the contributions from pushes through rise
+        # 20 and those afterwards. Keep one denominator for both.
+        parts = []
+        total, v = first, speed
+        early, ve = first, speed
+        for i in range(1, 255):
+            if i == 20:
+                between(total, Fraction("46.8"), 47)
+            if i == 130:
+                between(total, 312, 313)
+            den = lcm(total.denominator, early.denominator)
+            parts.append((int(early * den), int((total - early) * den), den))
+            total, v = total + distance + a * v, gain + b * v
+            if i < 20:
+                early, ve = total, v
+            else:
+                early, ve = early + a * ve, b * ve
+
+        # Use rational diagonal pushes, rounding down at the two strengths.
+        scale = 10**9
+        full = 707106781
+        self.assertLessEqual(2 * full**2, scale**2)
+        histories, tails = set(), set()
+        for d in range(2, 102):
+            m, block = 130 - d, 311 - f[d]
+            early, late, den = parts[m - 1]
+            weak = ((block * UNIT + RADIUS) * den * scale - full * late) // early
+            self.assertTrue(935 * full < 1000 * weak <= 1000 * full)
+            path = [0]
+            for i, (early, late, den) in enumerate(parts, 1):
+                x = early * weak + late * full
+                q = den * scale
+                if i >= m:
+                    center = block + f[i - m]
+                elif i == m - 1:
+                    center = block - 2
+                else:
+                    center = (x + RADIUS * q) // (UNIT * q)
+                self.assertIn(center - path[-1], (2, 3))
+                self.assertLessEqual(abs(x - center * UNIT * q), RADIUS * q)
+                path.append(center)
+            self.assertEqual(path[130], 311)
+            histories.add(tuple(path[:131]))
+            tails.add(tuple(path[131:]))
+        self.assertEqual(len(histories), 100)
+        self.assertEqual(len(tails), 100)
 
     def test_reversal(self):
         contacts = [(0, 0, 0), (9, 2, -4), (18, 4, 0)]
