@@ -8,11 +8,13 @@ from random import Random
 from separate import AIR, JUMP, RADIUS, SCALE, UNIT, check, extreme, separate
 
 
-def exhaustive(steps, weights):
+def exhaustive(steps, weights, forbidden=()):
     # Send an impulse forward from each tick and count its contribution
     # to each checkpoint. No backward recurrence or choice of last reset.
     best = 0
     for resets in product([False, True], repeat=len(steps) - 1):
+        if any(resets[i - 1] for i in forbidden):
+            continue
         score = 0
         for i, (_, push) in enumerate(steps):
             price = 0j
@@ -44,6 +46,20 @@ class Separation(unittest.TestCase):
             excess = cap / (UNIT * SCALE) - exact
             self.assertGreaterEqual(excess, -1e-12)
             self.assertLessEqual(excess, n / SCALE)
+
+    def test_restricted_resets(self):
+        steps = [AIR, JUMP, AIR, (0, 2611), AIR, AIR, AIR]
+        ticks = [2, 5, 7]
+        prices = [(1, -3), (-4, 7), (2, -5)]
+        weights = [complex(x, z) for x, z in prices]
+        for mask in product([False, True], repeat=6):
+            forbidden = {i for i, ban in enumerate(mask, 1) if ban}
+            exact = exhaustive(steps, dict(zip(ticks, weights)), forbidden)
+            path = extreme(steps, ticks, weights, forbidden)
+            score = sum((p.conjugate() * w).real for p, w in zip(path, weights))
+            self.assertAlmostEqual(exact, score)
+            _, cap = check(steps, [(t, 0, 0) for t in ticks], prices, forbidden)
+            self.assertAlmostEqual(exact, cap / (UNIT * SCALE))
 
     def test_turns_and_controls(self):
         steps = [JUMP if i in (1, 10) else AIR for i in range(1, 18)]

@@ -30,7 +30,7 @@ def directions(n, ticks, weights):
     return d
 
 
-def extreme(steps, ticks, weights):
+def steer(steps, ticks, weights, forbidden=()):
     """One maximizing trajectory, using complex numbers for (x,z)."""
     n = len(steps)
     d = directions(n, ticks, weights)
@@ -44,25 +44,34 @@ def extreme(steps, ticks, weights):
             drag, push = steps[i - 1]
             q = d[i] + drag / 1000 * q
             cost += push / UNIT * abs(q)
-            if best[i - 1] + cost >= best[j]:
+            if (i == 1 or i - 1 not in forbidden) and best[i - 1] + cost >= best[j]:
                 best[j] = best[i - 1] + cost
                 start[j] = i
 
-    moves = [0j] * (n + 1)
+    controls = [None] * n
     j = n
     while j:
-        q = v = 0j
+        q = 0j
         for i in range(j, start[j] - 1, -1):
             drag, push = steps[i - 1]
             q = d[i] + drag / 1000 * q
-            moves[i] = q * (push / UNIT / abs(q)) if q else 0j
-        for i in range(start[j], j + 1):
-            moves[i] += v
-            v = steps[i - 1][0] / 1000 * moves[i]
+            controls[i - 1] = (q * (push / UNIT / abs(q)) if q else 0j, i == j)
         j = start[j] - 1
-    for i in range(1, n + 1):
-        moves[i] += moves[i - 1]
-    return [moves[t] for t in ticks]
+    return controls
+
+
+def places(steps, ticks, controls):
+    path = [0j]
+    v = 0j
+    for (drag, _), (push, reset) in zip(steps, controls, strict=True):
+        v += push
+        path.append(path[-1] + v)
+        v = 0j if reset else drag / 1000 * v
+    return [path[t] for t in ticks]
+
+
+def extreme(steps, ticks, weights, forbidden=()):
+    return places(steps, ticks, steer(steps, ticks, weights, forbidden))
 
 
 def length(x, z, denominator, scale):
@@ -83,8 +92,10 @@ def lengths(steps, d, end, scale):
         yield i, length(x, z, den, scale)
 
 
-def check(steps, contacts, weights):
+def check(steps, contacts, weights, forbidden=()):
     """Independent integer bounds on required and possible scores, in UNIT*SCALE."""
+    if contacts[0][0] == 0 and any(map(sum, zip(*weights))):
+        raise ValueError("weights must cancel for a free start")
     need = 0
     d = [(0, 0)] * (len(steps) + 1)
     for (t, x, z), (a, b) in zip(contacts, weights, strict=True):
@@ -97,6 +108,9 @@ def check(steps, contacts, weights):
     # backtracking. By the time j is reached, best[j+1] is final.
     best = [0] * (len(steps) + 2)
     for j in range(len(steps), 0, -1):
+        # A segment may cross a forbidden reset, but cannot end there.
+        if j in forbidden and j < len(steps):
+            continue
         cost = best[j + 1]
         for i, price in lengths(steps, d, j, SCALE):
             cost += steps[i - 1][1] * price
@@ -115,37 +129,64 @@ def certificate(steps, first, weights):
 
 def separate(steps, contacts):
     """Cut off one bad choice of weights at a time. Failure is inconclusive."""
+    weights, _ = classify(steps, contacts)
+    return weights
+
+
+def classify(steps, contacts, forbidden=()):
+    """Return checked separating weights or a candidate convex combination.
+
+    A tick-zero checkpoint lets the initial position vary within its box.
+    Then the score must be invariant under a common translation.
+    Forbid resets after the given ticks. To force a reset use zero drag.
+    """
     from scipy.optimize import linprog
 
     ticks = [t for t, x, z in contacts]
     centers = [complex(x, z) for t, x, z in contacts]
-    w = centers
-    cuts = []
     size = 4 * len(ticks)
+    equations = [[1] * size + [0]]
+    rhs = [1]
+    w = centers.copy()
+    if ticks[0] == 0:
+        for axis in ([1, -1, 0, 0], [0, 0, 1, -1]):
+            equations.append(axis * len(ticks) + [0])
+            rhs.append(0)
+        w[0] = -sum(w[1:])
+    cuts = []
+    flights = []
     for _ in range(100):
-        places = extreme(steps, ticks, w)
+        flights.append(steer(steps, ticks, w, forbidden))
+        path = places(steps, ticks, flights[-1])
         # Split each coordinate into nonnegative + and - parts with total
         # mass 1. The last variable is the least advantage over any player
         # seen so far. The footprint costs RADIUS/UNIT per unit of mass.
         row = []
         advantage = 0
-        for p, c, a in zip(places, centers, w):
+        for p, c, a in zip(path, centers, w):
             delta = p - c
             advantage -= (delta.conjugate() * a).real + RADIUS / UNIT * (abs(a.real) + abs(a.imag))
             row.extend((delta.real, -delta.real, delta.imag, -delta.imag))
         if advantage > 0:
             for factor in range(1, 257):
                 weights = [(round(a.real * factor), round(a.imag * factor)) for a in w]
-                need, cap = check(steps, contacts, weights)
+                if ticks[0] == 0:
+                    weights[0] = tuple(-sum(p[i] for p in weights[1:]) for i in (0, 1))
+                need, cap = check(steps, contacts, weights, forbidden)
                 if need > cap:
-                    return weights
+                    return weights, None
         cuts.append(row + [1])
         lp = linprog(
-            [0] * size + [-1], A_ub=cuts, b_ub=[0] * len(cuts), A_eq=[[1] * size + [0]], b_eq=[1]
+            [0] * size + [-1], A_ub=cuts, b_ub=[0] * len(cuts), A_eq=equations, b_eq=rhs
         )
-        if not lp.success or -lp.fun <= RADIUS / UNIT:
+        if not lp.success:
             break
+        # The multipliers of the flight constraints suggest how to mix
+        # those flights so that their average reaches all the boxes.
+        if -lp.fun <= RADIUS / UNIT:
+            return None, list(zip(-lp.ineqlin.marginals, flights, strict=True))
         w = [complex(a - b, c - d) for a, b, c, d in lp.x[:-1].reshape(-1, 4)]
+    return None, None
 
 
 def arguments(description):

@@ -871,6 +871,69 @@ the main axis every three jumps, 108 finished on schedule at 20,000
 steps, up from 84. Minecraft 26.4.1 matched all 824 finishes from the
 new planner across these three runs (111,468 ticks).
 
+### One failed turn on many staircases
+
+Take three successive blocks on a climb of one rise every nine ticks.
+Try offsets (2, −4) then (2, 4). Each gap fits in isolation. Give the
+player any speed up to 0.305 at the first checkpoint and even allow
+full speed resets after any move. Writing z₀, z₁, z₂ for positions just
+before the three landing moves, the boxes require
+
+    z₀ − 4 z₁ + 3 z₂ ≥ 9.59992.
+
+The [integer check](evaluation/bound/turns.py) gives at most 9.47804.
+The coefficients sum to zero, so the starting location drops out.
+Allow 0.80001 on each axis at each block. For **any** successive block
+offsets a and b, in either horizontal axis, we must have
+
+    |3 b − a| ≤ 15.
+
+The reversal scores 16. Change only the second offset to (2, 3) and a
+rational flight fits. This is the [free horizontal model](engine/BOUNDS.md#reuse-a-failed-turn)
+on stone. Clipping, sneaking and changing the jump schedule are outside it.
+
+On [three staircases](evaluation/challenges/jumps/chain/three-staircases.course)
+there are 43,046,721 choices. Checking the start and gaps of one or
+two rises leaves 1,136,689. This one inequality leaves 222,664,
+including the recorded 153-tick route, which alternates z = 1 and 0.
+It also rejects 119 distinct turns up to reflections and axis swaps,
+all of which pass the three pair tests.
+
+**One inequality can finish the count.** Put block i at x = i, y = i.
+Use z = 0 on the first two rises, either 0 or 5 for the next 64 and
+only 5 on the last. A single crossing needs 3.39998 blocks along z
+between footprints and a fresh arrival can cover 3.41668. The same
+pair checks leave all 2⁶⁴ sequences. But the first change of lane
+always has a = 0, b = 5 along z. Its [cut](evaluation/bound/test_turns.py)
+is |4 b − a| ≤ 19, violated by one. No sequence survives. Reversing
+the order of the two offsets, crossing first and then going straight,
+does fit locally. Every triple of heights in isolation offers a way
+through, even just by staying in one lane.
+
+**The limit of one inequality.** The 93 possible individual offsets
+give 1,132 turns up to symmetry. Of those, 790 have a rational local
+flight and 328 admit a separating linear score. The other 14 fit a
+convex combination of flights but no single flight. For example, take
+(−5, −1) then (1, −3). Weigh the three positions in order, counting
+moves from the first checkpoint. Leave every other reset optional.
+
+| Reset after move | Position weights | Required | At most |
+| --- | --- | ---: | ---: |
+| 9 | (7,1), (−7,0), (0,−1) | 26.19984 | 26.18004 |
+| 10 but not 9 | (6,1), (−6,0), (0,−1) | 22.79986 | 22.76452 |
+| Neither 9 nor 10 | (21,2), (−22,0), (1,−2) | 75.59952 | 75.59904 |
+
+The [tests](evaluation/bound/test_turns.py) check all turns, including
+those that pass.
+
+On 384 more climbs generated as in [Choosing a staircase](#choosing-a-staircase)
+with seed 4331, the reversal inequality reduced the count after pair
+tests on 249. All turn checks together reduced it on 330, with a median
+ratio of 2.36 between the pair and turn counts across all 384. Every
+course still had candidates. These are counts of sequences, not savings
+in planner time. The planner already ranks prefixes without listing
+every sequence and can spend an extra tick on a run.
+
 ### Choosing the next landing
 
 How much does the direction of a bend matter? Put a stone at (2,0,0)

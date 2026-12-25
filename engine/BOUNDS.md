@@ -247,3 +247,59 @@ optimizer, retries and growth in integer size.
 See [the derivation and limits](../FINDINGS.md#the-cost-of-losing-speed).
 Neither clipping nor edge holds are covered. This check cannot reject
 a route in the general planner.
+
+## Reuse a failed turn
+
+For a staircase with one or more stone blocks at each height, try
+launches on ticks 1, 10, 19 and so on. Require overlap with one chosen
+block per height just before landing, including the goal. The
+[turn solver](../evaluation/bound/turns.py) counts how many choices
+survive local checks in the horizontal model above. It accepts plain
+`start 0 0 0`, `stone` and `goal` lines with the goal alone on top.
+
+```sh
+python evaluation/bound/turns.py evaluation/challenges/jumps/chain/three-staircases.course
+python evaluation/bound/turns.py --all
+```
+
+The first command learns from the turns on that course. The second
+classifies every integer pair of successive offsets within individual
+jump range. Several courses can share one set of inequalities.
+
+**Entering a turn.** At tick 8, speed from rest is at most 0.220.
+Between successive checkpoints there is one air move, a launch and
+seven more air moves. Starting at speed 0.305 and aligning every push
+ends below 0.305, so the same bound holds throughout the staircase.
+A turn starts with any speed vector in that disc. Add its radius to
+the first air push. Starting place can be anywhere in the first box.
+
+**Reading a cut.** Let a and b be successive offsets between block
+centers. A `Cut` gives the largest allowed integer score
+`first · a + second · b` and applies equally after swapping or negating
+axes. Ask the [separator](../evaluation/bound/separate.py) for three
+position weights summing to zero. Translation then costs nothing.
+Rounding the last two and recomputing the first preserves cancellation.
+Negate the first weight and keep the last to get the weights on a and b.
+Add the footprint allowance for all three weights to the checked flight
+bound before rounding down to an integer.
+
+**When a cut cannot exist.** The linear program can instead suggest
+a weighted average of flights that fits the boxes. Round the pushes
+inward and replay with rational arithmetic. Check the discs and find
+a common translation by intersecting three intervals on each axis.
+Such an average precludes any separating linear score on positions.
+If all reset decisions agree, averaging the pushes gives one flight.
+Otherwise pick a tick where they disagree. In one branch give it zero
+drag. In the other forbid ending a segment there in both the optimizer
+and integer check. A `Split` excludes a turn only when both branches
+exclude it. A missing or invalid witness stops the calculation.
+
+**Counting.** First check the reach from spawn to the first checkpoint
+and the distance between boxes one or two rises apart, giving each
+pair a fresh speed allowance. Then apply the learned exclusions to
+every consecutive triple of landings. Sum counts by the last two
+blocks. With the local tests tabulated this takes at most b³ transitions
+per level and b² counts for b choices per level. Overlapping triples
+may require different speeds or places on their shared blocks. The
+survivors are candidates. The [example and counts](../FINDINGS.md#one-failed-turn-on-many-staircases)
+apply only to this schedule and projection.
