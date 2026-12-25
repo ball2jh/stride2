@@ -911,6 +911,98 @@ python evaluation/bound/test_shadow.py "$plan" --naive >scratch/naive.txt
   com.nettarion.stride.oracle.Shadow "$plan" ../../shadow.course ../../naive.txt)
 ```
 
+### Fitting the headings of a whole chain
+
+The [planner](engine/src/search/approach/shadow.rt) can now construct a
+continuous path with legal push lengths. On
+[rolling rods](evaluation/challenges/jumps/chain/rolling-rods.course)
+it takes 345 ticks to turn through 32 jumps of changing height, first
+found at step 2,448. At 20,000 steps the previous planner took 377 ticks.
+There is no claim that the player must visit every rod.
+
+**Fit angles, then correct two.** Try the floors in order on the longer
+axis, jumping immediately each time. Aim inside each landing box one
+move before contact. On a rise, also stay outside one face until the
+feet clear the top. Without that constraint even a perfect fit through
+the boxes can lose all its forward speed on the second move.
+
+Start each jump with two different directions. Linearize each push
+around its current heading, so its change is a scalar times the tangent.
+Penalize missed targets and large turns by squared distance and squared
+angle. Eliminating the last angle leaves a quadratic in the four incoming
+position and velocity coordinates. Repeat back to the start, then play
+the turns forward, restoring full strength after each turn and accounting
+for that change in all later turns. This is iterative linear quadratic
+control. Each pass costs linear time in the number of ticks. A cap of 24
+passes limits the work. It need not converge.
+
+For replay use the [weighted error](#when-continuous-steering-gives-real-keys)
+with zero terminal weight. Pair the launch with the air push giving the
+largest absolute determinant of the weighted tangents. Cap the air turn
+at 0.001 radians and use the launch to cancel the remaining error along
+its tangent. This prevents nearly parallel pushes from calling for two
+large turns in opposite directions.
+
+**What did feedback buy?** At a planner limit of 500,000 steps the
+fit could use up to 100,000. It found 477 continuous lines on 481
+courses. Replay each line four ways, keeping the reference fixed
+throughout. This isolates the tracker's input choice from its window
+solves.
+
+| How to turn the reference into inputs | Finished |
+| --- | ---: |
+| Aim at the next position with the tracker's choice of keys | 183 |
+| Aim at the next position with fixed keys | 189 |
+| Round each heading independently | 476 |
+| Correct two headings per jump | 477 |
+
+The one miss from rounding alone was the 256-rise slalom. The more
+general gain was precision. The largest horizontal error on a
+successful replay fell from 0.00848 blocks with independent rounding
+to 0.000252 with feedback, rounded up. Minecraft 26.4.1 matched all
+540,269 ticks of the 477 corrected routes. These are measurements,
+without a guarantee on clearance, conditioning or speed resets.
+
+**What did the planner gain?** Compare with `a3de44b` on those same
+courses. Count a finish as on time if it takes at most the sum of
+the scheduled flight times, including each landing move. This is a
+target, since the game can let us skip a landing.
+
+| Courses | Planner steps | Finishes before → after | On time before → after |
+| --- | ---: | ---: | ---: |
+| All 481 | 100,000 | 451 → 455 | 162 → 444 |
+| All 121 with 256 jumps | 200,000 | 91 → 121 | 10 → 121 |
+
+At 100,000 steps 279 common finishes got shorter and none longer.
+Letting a fit displace the ordinary jump search had cost eleven
+shortcuts on the 96 mixed-height stone courses. Keep looking for skips.
+At four million steps the short rod slalom went from 93 to 90 ticks.
+Solves were unchanged at 426/482 on the original open set and 114/130
+held out. The order of supports on a crowded map is
+still a problem. The real-map chains stayed at 30/69 and long at 2/6.
+
+**Reproduce the sample.** Include the 256-rise slalom and 24 courses at
+each length in each of five families. Start at the origin. Use stone
+except on rod climbs, where rises five through the penultimate rise
+are upright end rods. Use Python Random and inclusive randint.
+
+- Extend the [overlap experiment](#solving-a-long-climb-in-short-stretches)
+  with lengths 128 and 256, keeping 32, 64, 128 and 256. Alternate z
+  increments from −2 through 0 on even rises and 0 through 2 on odd
+  rises after the first.
+- At each of 16, 64, 128 and 256 jumps restart Random(379). For each
+  trial first draw a rod climb advancing two along x and one up, with
+  the first z step 1 and the others from −2 through 2. Then draw a stone
+  chain with rise from −1 through 1 followed by z step from −2 through
+  2 on every jump. Advance along x by two on the first jump and by
+  three minus the rise thereafter.
+- At each of 32, 64, 128 and 256 rises use seeds 0 through 23 for two
+  further rod climbs, restarting for each. Start as on the random rod
+  climb. After the first rise, one repeats eight drawn z steps from −2
+  through 2. The other alternates negative and positive z steps of
+  magnitude two, replacing the magnitude by randint(1,2) whenever
+  randrange(4) is zero.
+
 ### Four headings on a staircase
 
 On the [rod slalom](evaluation/challenges/jumps/chain/rod-slalom.course)

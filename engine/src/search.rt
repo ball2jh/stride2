@@ -907,9 +907,12 @@ impl Course {
                 continue;
             }
             let before = *ceiling;
-            // Rank whole jumps before simulating them. Give the usual
-            // single-player search any time left over from this pass.
-            if pass.chain && plan.best.is_none() && legs::applies(self, from, *ceiling) {
+            // A continuous fit visits every stand. Give the jump search
+            // its usual chance to skip one even if that fit succeeded.
+            if pass.chain
+                && (plan.best.is_none() || approach::chain_axis(self, from).is_some())
+                && legs::applies(self, from, *ceiling)
+            {
                 let stop = share.min(plan.steps.saturating_add(12000));
                 let mut flights = Frontier::new(self, &terrain, guide, pass.greed, from);
                 if let Some(word) = flights.jumps(*ceiling, &mut plan.steps, stop) {

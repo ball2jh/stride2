@@ -232,6 +232,45 @@ fn climbs_respect_a_short_search() {
     }
 }
 
+// On this line of narrow landings the fitted headings miss when rounded
+// independently. One correction per rise gets through all 256.
+#[test]
+fn feedback_across_a_long_climb() {
+    let mut text = "start 0 0 0\nshape rod 0,16 6,0,6,10,16,10\ngoal 512 256 -1".to_string();
+    for i in 1..256 {
+        let kind = if i <= 4 { "stone" } else { "rod" };
+        let z = if i % 2 == 0 { -1 } else { 1 };
+        text += &format!("\n{kind} {} {i} {z}", 2 * i);
+    }
+    let course = Course::parse(&text).unwrap();
+    let mut first = None;
+    let plan = course
+        .plan(SPAWN, 2304, 150000, |at, _| first = Some(at))
+        .unwrap();
+    let word = plan.best.unwrap();
+    assert!(first.unwrap() <= 30000 && word.len() == 2304);
+    assert!(course.reached(follow(&course, SPAWN, &word)));
+}
+
+// A good line across every floor can still cost a whole jump.
+#[test]
+fn skip_after_a_fit() {
+    let course = Course::parse(
+        "start 0 0 0\nstone 2 -1 2\nstone 5 -1 2\nstone 7 0 2\nstone 10 0 4\nstone 14 -1 5\nstone 17 -1 5\nstone 19 0 4\nstone 23 -1 6\nstone 25 0 8\nstone 27 1 8\nstone 30 1 9\nstone 34 0 9\nstone 38 -1 9\nstone 40 0 9\nstone 43 0 11\ngoal 47 -1 11",
+    )
+    .unwrap();
+    let mut best = MAX_ROUTE;
+    course
+        .plan(SPAWN, 190, 20000, |at, word| {
+            assert!(course.reached(follow(&course, SPAWN, word)));
+            if at <= 2000 {
+                best = word.len();
+            }
+        })
+        .unwrap();
+    assert!(best <= 180);
+}
+
 #[test]
 fn branching_staircase() {
     // Three choices at each height. Enumerating them in level order

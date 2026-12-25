@@ -110,6 +110,8 @@ counts.
 1. The planner first tries whole [approaches](engine/src/search/approach.rt).
    It varies the timing of a straight sprint or steers through several jumps
    together to climb a staircase, round a wall or fall through an opening.
+   On sparse chains it can [fit a whole line of jumps](FINDINGS.md#fitting-the-headings-of-a-whole-chain)
+   and correct two headings per jump during replay.
    On long climbs it can [carry up to four turns](FINDINGS.md#how-many-arrivals-need-to-survive)
    between each pair of ledges, then replay a whole line from the start.
 2. The [guess](engine/src/search.rt) tries single players. On longer trips

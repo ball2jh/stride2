@@ -14,6 +14,8 @@ use crate::table::{at, Axis, Checked, AXES};
 use crate::ways::{empty, joined, meet, some, wider};
 use std::marker::Unconditional;
 
+mod shadow;
+
 // Ticks from takeoff through landing on level stone.
 const LEVEL: usize = 12;
 
@@ -151,6 +153,20 @@ fn crossing(course: &Course, p: State, goal: Patch) -> Option<Crossing> {
     None
 }
 
+// A long, sparse chain might be playable in order along this axis.
+pub(super) fn chain_axis(course: &Course, from: Player) -> Option<(Axis, Real)> {
+    let n = course.stands.len();
+    let dx = real(course.goal.0) + 0.5 - from.motion.x;
+    let dz = real(course.goal.2) + 0.5 - from.motion.z;
+    if n < 9 || dx.abs().max(dz.abs()) < real(n) {
+        None
+    } else if dx.abs() > dz.abs() {
+        Some((Axis::X, dx))
+    } else {
+        Some((Axis::Z, dz))
+    }
+}
+
 pub(super) fn bend(
     course: &Course,
     from: Player,
@@ -158,6 +174,9 @@ pub(super) fn bend(
     steps: &mut u64,
     limit: u64,
 ) -> Option<Vec<Input>> {
+    if let Some(word) = shadow::chain(course, from, ceiling, steps, limit) {
+        return Some(word);
+    }
     let world = &course.world;
     if !world.odd.is_empty() || *steps >= limit {
         return None;
