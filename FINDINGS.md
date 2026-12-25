@@ -1417,6 +1417,32 @@ Including braided stairs, both planners finished 345/460 open courses
 at 20,000 steps and 436/460 at four million. On heldout the new one
 finished 101/101 at four million, 3.2% over recorded times.
 
+### When can we keep every arrival as arcs?
+
+On the landing circles above, keep the **set of air headings** for each
+pair of points. With a launch disc, two closed arcs per triple of
+successive points suffice, however many gaps the incoming set has.
+For b choices per level this takes at most 2b arcs per final edge.
+Even an arbitrarily narrow band of launch lengths from R to R + δ
+gives a bound independent of climb length on nine-move rises.
+
+With launch length fixed at R, just aiming two blocks east on every
+rise gives **2ⁿ distinct speeds after n rises**. Each has a next
+point that only it can reach. Even using only integer points, eight
+different endings require all eight speeds after three rises. Keeping
+four individual players there must lose at least four of those endings.
+The separation survives squares of half-width .0001 around every point.
+
+The [proofs](evaluation/bound/ARCS.md) use one air heading per jump,
+real steering and prescribed points after landing. The [tests](evaluation/bound/test_arcs.py)
+check the eight endings with rational arithmetic. On the 72 climbs
+above, the [floating calculation](evaluation/bound/arcs.py) reached
+71 final centers both with a disc and with launch lengths between R and
+1.01 R. The largest number of connected arcs on one edge was one and
+23 respectively. Both missed rise 35 on the twentieth 100-rise climb
+with spacing three. These are horizontal model results. The search
+still has to replay legal inputs.
+
 ### Solving a long climb in short stretches
 
 The [planner](engine/src/search/plan.rt) now rewards slight sideways progress
