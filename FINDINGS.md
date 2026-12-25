@@ -1263,6 +1263,116 @@ the approach to b and every floor through t = 225. These are bounds on
 exact recognition in the continuous model. They do not require keeping
 100 players in a search or imply that the game admits these flights.
 
+### Even an extra tick and the exact block do not bound memory
+
+Suppose a checker reads one offset at a time. Give it the current
+block and rise, total length and final block for free. Allow different
+rules at every location and length, and even nondeterministic guesses
+(accept if any path accepts). How many distinct control states must
+it have **at a single block and rise**?
+
+In the diagonal model above it needs **Ω(n / log n)** states for climbs
+of at most n rises, even with one extra running tick. More generally
+no constant suffices with o(n) extra ticks. The checker must accept all
+on-schedule words and may also accept words that fit with the extra
+ticks. This is a lower bound on one-pass recognition. It says nothing
+about the number of players an offline planner inspecting the entire
+course must keep. A single real-valued variable can encode infinitely
+many states.
+
+**How to charge for a mistake.** Make k versions of a section. All
+meet on one block at the same rise midway through, then finish with
+the same displacement, duration **and velocity**. For any two versions,
+swap their tails at the meeting. At least one resulting section is
+impossible on schedule, even entering with any speed up to one. Call
+that a bad section. Even granting an extra tick the power to excuse
+a whole section, each bad section costs at least one. This includes
+inserting ground moves between jumps, with every checkpoint still
+required. Stone pushes and drag preserve the speed cap of one.
+
+Concatenate m independently chosen versions after a common start.
+Choose one accepting path for each of the kᵐ words. Record the state at
+the meeting in each section. If two records agree, switch the two paths
+at **every** meeting. Both new paths accept, because the state, block,
+rise, total length and goal agree there. In every section whose versions
+differ, one of the two new words has a bad section. If each can spend
+at most b extra ticks, the original words differ in at most 2b sections.
+
+Thus with width w, counting words within 2b changes of one word per
+record gives
+
+    kᵐ ≤ wᵐ Σⱼ₌₀…min(2b,m) binomial(m,j) (k−1)ʲ.
+
+For fixed k and b = o(m) the sum is exp(o(m)), by the binomial bound
+binomial(m,j) ≤ (em/j)ʲ. Hence w must eventually reach k, for any k.
+For b = 1 take m = ceil(log k). The sum is at most (1 + mk)², so
+w = Ω(k). The sections below have length O(k), giving the stated
+bound by taking k of order n / log n.
+
+**Making a repeatable section.** Use the earlier F and α. In one
+coordinate write v for speed, v★ = V/√2 for the steady maximum,
+u = 2v★/α for cruise speed. A rise at a fraction f of full diagonal
+pushes has
+
+    Δx = A v + f D/√2,     v′ = B v + f W/√2,
+    Δ(x + A v/(1−B)) = α f.
+
+Start and end each section at an integer center at speed u. From rest,
+five rises suffice to reach center 10 at that speed. Use full pushes
+to the first checkpoint, one common fraction for three rises and set
+the last fraction to restore speed u. Fractions 0.91 and 1 for the
+middle three give final coordinates below 9.74 and above 10.31.
+Interpolate. Centers 2, 4, 6, 8, 10 fit.
+
+Choose ages d = 2 through k+1. Meet at rise N on center
+M = floor(αN) − 3, relative to the section start. As before, at
+rise r = N−d go through center p = M−F(d) at coordinate p+R. The
+required loss αr − (p+R) is between 2.8 and 4.81. Use a common
+fraction from 0.85 to 1 for the first 16 rises, then full pushes.
+By the last identity, 0.85 loses over 5.79 blocks and 1 loses less
+than 0.23. Interpolation hits p+R exactly.
+
+Follow centers p+F(t) with full pushes until H rises after the
+meeting. The velocity deficit at r is at most v★ Bʳ⁻¹⁶, so all later
+position deficits against steady travel are at most A v★ Bʳ⁻¹⁶/(1−B).
+Conversely any approach to p, even from speed one at section entry,
+can exceed the steady displacement from p+R by at most A Bʳ/(1−B).
+For N large enough neither error can change any of the relevant
+floors. The first disagreement argument now forces a bad section.
+
+At rise N+H the coordinate lies between M+αH−0.81 and M+αH+0.2.
+Finish at center M+floor(αH)+35, a distance between 33.8 and 35.81.
+Use a common fraction for 15 rises, then restore u on the sixteenth
+with f = (u−Bv)√2/W. For incoming speeds between u and v★, fraction
+0.85 gives total distance below 33.02 and 1 gives above 38.09.
+The last fraction lies between 0.76 and 0.83. Throughout the approach
+and finish each gain lies between 2 and 3. To fill in integer centers,
+round to nearest and clamp to the intervals reachable from both fixed
+ends with increments 2 or 3. Min and max preserve those increment
+bounds. Each clamp moves the center no farther than R from the flight
+since both endpoints fit and the flight obeys the same increment bounds.
+
+**Why linear section length suffices.** The quadratic irrational α
+satisfies |qα−a| ≥ c/q for positive integers q and integers a, for some
+c > 0. Square and clear the fixed denominator of α², then divide by
+qα+a for the nearest a. Thus the k phases of αd are separated modulo
+one by at least c/k. The first L multiples of α leave gaps O(1/L).
+Indeed, by pigeonhole find a reduced fraction a/q with q ≤ L and
+|qα−a| ≤ 1/L. Then q ≥ cL and the first q multiples are within 1/L
+of a permuted grid of spacing 1/q. Taking H a sufficiently large
+multiple of k therefore separates every pair of phases by a floor
+crossing in F(d+t)−F(d) for some t ≤ H. Since 2R is rational, clearing
+its denominator gives distance Ω(1/k) from 2R+αt to any integer for
+2 ≤ t ≤ k+1+H. Taking N = 2k plus a sufficiently large constant makes
+both exponential errors smaller.
+
+The [exact example](evaluation/bound/test_merges.py) uses 24 versions
+of 85 rises, meeting at 108 on rise 46 and finishing at 198. It checks
+the rational pushes, every footprint and every pair of splices.
+Five sections after the start give 430 rises. Four states per meeting
+cannot suffice even with one extra tick. This concerns states of a
+recognizer, distinct from the planner's four real-valued arrivals.
+
 ### Choosing the next landing
 
 How much does the direction of a bend matter? Put a stone at (2,0,0)
