@@ -2094,6 +2094,63 @@ all 121 on the longest courses at 200,000. Minecraft matched those
 121 long routes, rolling rods and the 71 real-map chain and long
 finishes from the combined planner (308,015 ticks).
 
+### What momentum does a known ending need?
+
+On the [two-jump test](engine/src/search/legs/shortcut.rt), a run-up
+and two jumps take 25 ticks. Omit the run-up and aim for the old
+landing position. Neither bend works with the old second jump.
+Landing 0.446 blocks farther west works. The extra 0.0906 blocks per
+tick of eastward speed bring the player back within 0.0001 blocks
+of the old finish, one tick sooner.
+
+Keep the remaining inputs. In free horizontal motion, the difference
+in final position from changing an arrival is Δp + w Δv. Start with
+w = 0 at the goal and replace it by 1 + k w going back through a move
+with drag k. This is the same [carry](#when-continuous-steering-gives-real-keys)
+used to correct small steering errors. Here we can change a whole jump,
+including its timing. Aim for p + w v from the old landing. Apply the
+same weight to the last move of the new jump and solve the resulting
+[two-heading triangle](#choosing-the-next-landing). A sprint with one
+turn works the same way.
+
+After the relay, scan backwards on static routes of at least 60 ticks.
+Try replacing up to 50 ticks between grounded players. Keep a change
+only if simulating the replacement and the remaining inputs reaches the
+goal sooner. Continue backwards from the start of the replacement with
+its new carry. Clipping, resets, a change of grip or missing a landing
+can all spoil the calculation. No test here rules out another approach.
+
+Take the 64 open chain and long routes found by `7225329` at four
+million steps, 11,239 ticks in all. Try just this pass on each with
+150,000 steps. A fixed weight of three looks ahead about as far as the
+[landing queues](#let-the-hard-landing-use-more-tries). Keep zero at
+the goal in every case.
+
+| Target at the join | Shorter routes | Ticks saved | Total steps |
+|---|---:|---:|---:|
+| Position | 33 | 274 | 938,523 |
+| Position plus three times velocity | 40 | 361 | 902,268 |
+| Carry from the remaining route | 43 | 483 | 683,422 |
+
+In the planner give the pass a tenth of what remains after the relay,
+up to 150,000 steps. At four million steps the same 462 of 484 open
+courses finished. Of these, 93 got shorter and none longer. The total
+fell from 52,132 ticks to 51,303. The 64 chains and long courses saved
+441 ticks, including 47 on [LC Rank III](evaluation/challenges/long/lc-rank-iii/1.course).
+[Scatter 2](evaluation/challenges/routes/scatter/2.course) alone went
+from 439 to 255, still well above the recorded 133.
+
+At 400,000 steps on the 75 open chains and long courses, both planners
+finished the same 38. Of those, 24 got shorter and none longer, from
+7,240 ticks to 6,846 in total. In one paired run alternating which
+binary went first, child CPU time including startup was 49.5 and 49.1
+seconds respectively. This was a busy machine.
+
+At four million on heldout, the same 125 of 130 finished, 27 shorter
+and none longer. The total went from 12,433 ticks to 12,083. Minecraft
+26.4.1 matched the two test routes and all 121 changed open and held-out
+routes at four million, including one equal-time change (30,236 ticks).
+
 ### The cost of losing speed
 
 On [stair reversal](evaluation/challenges/jumps/basic/stair-reversal.course)

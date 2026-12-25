@@ -13,6 +13,9 @@ use crate::sets::Patch;
 use crate::table::{at, Checked};
 use std::collections::{BTreeMap, HashMap};
 
+mod shortcut;
+pub(super) use shortcut::shorten;
+
 // Group landings in squares as wide as the scan on either side.
 const RANGE: Real = 10.0;
 
@@ -176,15 +179,13 @@ fn brake(course: &Course, floor: &Stand, p: State, feel: Feel) -> Option<Jump> {
     })
 }
 
-impl Jump {
-    fn keys(self) -> (Input, Input, Input) {
-        let launch = -self.take[0].atan2(self.take[1]).to_degrees();
-        let air = -self.fly[0].atan2(self.fly[1]).to_degrees();
-        let run = aim::sprint(launch + 45.0, true, false);
-        let take = aim::sprint(launch, false, true);
-        let fly = aim::sprint(air + 45.0, true, false);
-        (run, take, fly)
-    }
+fn headings(take: [Real; 2], fly: [Real; 2]) -> (Input, Input, Input) {
+    let launch = -take[0].atan2(take[1]).to_degrees();
+    let air = -fly[0].atan2(fly[1]).to_degrees();
+    let run = aim::sprint(launch + 45.0, true, false);
+    let take = aim::sprint(launch, false, true);
+    let fly = aim::sprint(air + 45.0, true, false);
+    (run, take, fly)
 }
 
 type Turn = (State, usize, Jump);
@@ -304,7 +305,7 @@ pub(super) fn compose(
     let mut word = Vec::new();
     let mut player = from;
     for jump in turns.into_iter().rev() {
-        let (_, take, fly) = jump.keys();
+        let (_, take, fly) = headings(jump.take, jump.fly);
         for t in 0..ticks {
             if *steps >= limit {
                 return None;
@@ -529,7 +530,7 @@ impl<'a> Frontier<'a> {
     }
 
     fn play(&mut self, from: &Node, jump: Jump, steps: &mut u64) -> Option<Node> {
-        let (run, take, fly) = jump.keys();
+        let (run, take, fly) = headings(jump.take, jump.fly);
         let mut player = from.player;
         let mut last = from.last;
         for i in 0..jump.ticks.plus(jump.run) {

@@ -129,7 +129,10 @@ counts.
    [exposed rims](FINDINGS.md#an-occupied-center-need-not-hide-the-floor)
    as targets and can retry with a smaller penalty for crossing walls.
 3. The [relay](engine/src/search/relay.rt) shortens a long route in stretches,
-   each starting from where the last one left the player.
+   each starting from where the last one left the player. Then it tries
+   [shortcuts](FINDINGS.md#what-momentum-does-a-known-ending-need)
+   from the end backwards. It can land elsewhere with enough speed
+   to make the rest of the route work with the same inputs.
 4. The [refinement](engine/src/search/refine.rt) moves whole
    [sets of players](engine/src/sets.rt) at once. All players who jump on the
    same ticks and pass the same side of each wall form one convex set, and a

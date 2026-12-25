@@ -1,0 +1,212 @@
+//! Shorten a route from the end. Match the position that the old inputs
+//! would carry us to, so that the whole tail can stay in place.
+use super::{aim, headings, Flight};
+use crate::course::Course;
+use crate::movement::{Input, Player, State};
+use crate::real::{real, Real};
+use crate::rules::{AIR_DRAG, DIAGONAL};
+use crate::search::relay;
+use crate::table::{at, Checked};
+use std::marker::Unconditional;
+
+// Pull a position difference back through a move with drag k:
+// dp' + w dv' = dp + (1 + k w) (dv + change of push).
+// Use the same weight both to aim and to price the preceding move.
+// This assumes free horizontal motion, no resets and unchanged drag.
+#[derive(Clone, Copy)]
+struct Run {
+    carry: Real,
+    reach: Real,
+}
+
+impl Run {
+    #[total]
+    fn prepend(&mut self, drag: Real, push: Real) {
+        self.carry = real(1.0) + drag * self.carry;
+        self.reach += push * self.carry;
+    }
+}
+
+// Replace up to fifty ticks by a sprint or one jump. Both have two
+// headings. For each timing try both bends to the weighted target,
+// allowing a small miss when the target lies outside the ring.
+fn bridge(
+    course: &Course,
+    from: Player,
+    end: State,
+    weight: Real,
+    span: usize,
+    tail: &[Input],
+    steps: &mut u64,
+    limit: u64,
+) -> Option<(Vec<Input>, Real)> {
+    let p = from.motion;
+    let feel = course.world.stood_on(from);
+    let flight = aim::moves(feel, end.y - p.y)?;
+    if flight < 3 || (p.y != end.y && flight >= span) {
+        return None;
+    }
+    let push = feel.run * DIAGONAL * real(2.0).sqrt();
+    let mut run = Run { carry: weight, reach: 0.0 };
+    let mut half = run;
+    let mut leg = Flight::new(feel, flight);
+    let last = real(1.0) + AIR_DRAG * weight;
+    let first = if p.y == end.y { 1 } else { flight };
+    for n in first..span.min(flight.plus(5)) {
+        if *steps >= limit {
+            return None;
+        }
+        *steps = steps.plus(1);
+        let (carry, a, b, split) = if n < flight {
+            // Change direction halfway through the run. The last
+            // floor(n/2) pushes contribute the second radius.
+            run.prepend(feel.drag, push);
+            if n % 2 == 0 {
+                half.prepend(feel.drag, push);
+            }
+            if n < 2 {
+                continue;
+            }
+            (run.carry, run.reach - half.reach, half.reach, n.minus(n / 2))
+        } else {
+            // Run up to four ticks in the launch direction. Flight
+            // stops before touchdown, so include the last move here.
+            if n > flight {
+                leg.earlier(feel);
+            }
+            (
+                leg.carry + last * leg.drag,
+                leg.launch + last * leg.kick,
+                leg.air + last * leg.steer,
+                n.minus(flight).plus(1),
+            )
+        };
+        let x = end.x - p.x + weight * end.vx - carry * p.vx;
+        let z = end.z - p.z + weight * end.vz - carry * p.vz;
+        let r = (x * x + z * z).sqrt();
+        if r < 1e-6 || r > a + b + 0.3 || r < (a - b).abs() - 0.3 {
+            continue;
+        }
+        for sign in [real(1.0), real(-1.0)] {
+            let (take, fly, _) = Flight::triangle(a, b, x, z, sign);
+            let (walk, launch, air) = headings(take, fly);
+            let mut player = from;
+            let mut word = Vec::new();
+            let approach = (0..n).map(|t| {
+                if t >= split {
+                    air
+                } else if n >= flight && t.plus(1) == split {
+                    launch
+                } else {
+                    walk
+                }
+            });
+            for input in approach.chain(tail.iter().copied()) {
+                if *steps >= limit {
+                    return None;
+                }
+                *steps = steps.plus(1);
+                player = course.world.tick(player, input)?;
+                word.push(input);
+                if course.reached(player) {
+                    return Some((word, carry));
+                }
+                if word.len() == n && (!player.motion.grounded || player.motion.y != end.y) {
+                    break;
+                }
+            }
+            if r >= a + b {
+                break;
+            }
+        }
+    }
+    None
+}
+
+pub(crate) fn shorten<F: FnMut(u64, &[Input]) + Drop + Unconditional>(
+    course: &Course,
+    from: Player,
+    word: &mut Vec<Input>,
+    steps: &mut u64,
+    limit: u64,
+    publish: &mut F,
+) {
+    let work = (word.len() as u64).times(2);
+    if !course.later.is_empty() || limit.saturating_sub(*steps) < work {
+        return;
+    }
+    *steps = steps.plus(work);
+    let old = relay::replay(course, from, word);
+    let mut weight = real(0.0);
+    let mut j = word.len();
+    // Everything before j is still the original route. After a successful
+    // join the new tail starts at i and has its own carry.
+    'back: while j > 0 {
+        let end = old[at(j)].motion;
+        if end.grounded {
+            for i in j.saturating_sub(50)..j.saturating_sub(3) {
+                if *steps >= limit {
+                    return;
+                }
+                *steps = steps.plus(1);
+                let start = old[at(i)];
+                if !start.motion.grounded {
+                    continue;
+                }
+                let Some(tail) = word.get(j..) else { return };
+                if let Some((better, carry)) = bridge(
+                    course, start, end, weight, j.minus(i), tail, steps, limit,
+                ) {
+                    word.truncate(i);
+                    word.extend(better);
+                    publish(*steps, word);
+                    j = i;
+                    weight = carry;
+                    continue 'back;
+                }
+            }
+        }
+        j -= 1;
+        let start = old[at(j)];
+        let drag = if start.motion.grounded {
+            course.world.stood_on(start).drag
+        } else {
+            AIR_DRAG
+        };
+        weight = real(1.0) + drag * weight;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{bridge, shorten, relay, Course, Input};
+    use crate::{read_route, SPAWN};
+
+    // Drop the run-up but keep the entire second jump. The new landing
+    // farther west carries more eastward speed. Aiming for the old
+    // landing position alone misses the goal with either bend.
+    #[test]
+    fn trade_position_for_speed() {
+        let course = Course::parse("start 0 0 0\nstone 2 0 2\ngoal 4 0 4").unwrap();
+        let mut word = read_route(
+            "war-60,wrj,war45,war,war,war,war,war,war,war,war,war,war,wrj-60,war-15,war,war,war,war,war,war,war,war,war,war",
+        ).unwrap();
+        let old = relay::replay(&course, SPAWN, &word);
+        assert!(course.reached(*old.last().unwrap()));
+        let tail = word.get(13..).unwrap().to_vec();
+        let a = old.get(13).unwrap().motion;
+        let mut trial = 0;
+        assert!(bridge(&course, SPAWN, a, 0.0, 13, &tail, &mut trial, 300).is_none());
+        let mut steps = 0;
+        shorten(&course, SPAWN, &mut word, &mut steps, 300, &mut |_, _: &[Input]| ());
+        assert!(steps <= 300 && word.len() == 24 && word.get(12..).unwrap() == &tail[..]);
+        let new = relay::replay(&course, SPAWN, &word);
+        let b = new.get(12).unwrap().motion;
+        assert!(b.grounded && a.x - b.x > 0.4 && b.vx - a.vx > 0.09);
+        let before = old.last().unwrap().motion;
+        let after = *new.last().unwrap();
+        assert!(course.reached(after));
+        assert!((before.x - after.motion.x).abs() < 0.0001);
+        assert!((before.z - after.motion.z).abs() < 0.0001);
+    }
+}
