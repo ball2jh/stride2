@@ -7,6 +7,28 @@ use super::{advance, hold, run, IDLE};
 use crate::{Block, Course, Keys, World, SPAWN};
 
 #[test]
+fn jump_on_the_tick_the_feet_enter_the_vine() {
+    let c = Course::parse(
+        "start 0 0 0\nshape vine[north=true] - climb soft washed\nvine[north=true] 0 2 4\ngoal 0 2 5",
+    )
+    .unwrap();
+    let p = run(&c, SPAWN, "w0,war45,war,war,war,wrj0,war45,war,war,war,war,war");
+    let catch = run(&c, p, "warj45");
+    let late = run(&c, p, "war45");
+    assert!(p.motion.z < 4.0 && catch.motion.z > 4.0);
+    assert!(catch.motion.z == late.motion.z && catch.motion.y == late.motion.y);
+    assert!(catch.motion.y > 2.02 && catch.motion.y < 2.03);
+    assert!(catch.motion.vy > 0.11 && late.motion.vy < -0.22);
+    assert!(run(&c, late, "wrj0").motion.y < 2.0);
+    let climb = "wrj0,wrj,wrj,wrj,wrj,wrj,wrj,wrj,wrj,wrj,wrj,wrj";
+    assert!(c.reached(run(&c, catch, climb)));
+    assert!(!c.reached(run(&c, late, climb)));
+    let saved = run(&c, late, "jc0");
+    assert!(saved.motion.y == late.motion.y && saved.motion.vy == catch.motion.vy);
+    assert!(c.reached(run(&c, saved, climb)));
+}
+
+#[test]
 fn a_step_can_stay_grounded_entirely_over_void() {
     let layout = "start 0 0 0\nstone 2 0 0\ngoal 4 0 3";
     let c = Course::parse(layout).unwrap();

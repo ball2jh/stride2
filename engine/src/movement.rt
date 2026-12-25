@@ -641,6 +641,7 @@ impl World {
     }
 
     /// Whether a player is climbing or in a fluid, for planning.
+    #[total]
     pub(crate) fn hauls(&self, player: Player) -> bool {
         let p = player.motion;
         !self.odd.is_empty()
@@ -1047,7 +1048,7 @@ fn lift(v: Vector, by: Real) -> Vector {
 }
 
 #[total]
-fn feet(place: Vector) -> Block {
+pub(crate) fn feet(place: Vector) -> Block {
     (
         whole::<i32>(place[0].floor()),
         whole::<i32>(place[1].floor()),

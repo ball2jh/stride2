@@ -22,6 +22,15 @@ Most of these are pinned in [findings.rt](engine/src/tests/findings.rt).
   but one of 29,726 running ticks in recorded and random routes.
 - **You can stand on nothing for a tick.** That one exception starts and ends
   over void. X resolves first, clips past a stone, then steps up by zero.
+- **Catch a vine on entry or brake on the next tick.** In
+  [last grab](evaluation/challenges/jumps/climb/last-grab.course), the
+  footprint touches the vine on tick 12. The center of the feet enters
+  on tick 13, just 0.0244 blocks above the bottom. Jump on 13 and the
+  climb starts after the move. Wait until 14 and even the 0.15 fall limit
+  carries the player below the vine before jump takes effect. Holding
+  sneak with jump on 14 stops the fall before the move and starts the
+  climb after it. The two finishes take 25 and 26 ticks. Minecraft
+  matched both and the fall.
 - **A jump into the edge of a ceiling keeps its push but gains no height.** The
   blocked sideways move is retried at floor height, so the player lands two
   ticks later. The fastest low tunnels open with it.
@@ -2101,12 +2110,116 @@ leaving a saving of 139 ticks on the four changed common finishes.
 Heldout stayed at 125 of 130. At 400,000 steps the open chains and
 long courses stayed at 38 of 75.
 
-Some gains come from the rankings. On shaped courses the first queues
-now spend at most 1.25 million steps. The retry first prices a wall
-like a few jumps, then favors detours and measures long jumps by the
-nearest edges of the regions. Keeping both rankings but giving each
+Some gains came from the rankings. In this comparison the first queues
+on shaped courses spent at most 1.25 million steps. The retry priced
+a wall like a few jumps, then favored detours and measured jumps by
+the nearest edges of the regions. Keeping both rankings but giving each
 stand just its expanded bounding box still found LC Rank VIII and
 LC Rank XIII. It missed Arcade 3, mixed LC Rank IX and LC Rank X.
+
+### How much of a route do the landing queues need?
+
+At `7225329` the planner missed eleven of the 75 open chains and long
+courses at four million steps. On those eleven, run the landing queues
+alone from spawn. The ordinary terrain map gave three finishes at that
+budget. Giving the queues just the order of supports from each recorded
+route gave nine. At 1.4 million steps the counts were zero and seven.
+
+For that diagnostic, replay the record and note changes of stand on the
+ground and while climbing or swimming. Use the ordinary terrain lookup,
+trying the horizontal position before the tick too if necessary. Aim at
+the next stand. Advance on reaching it or any of the next three, and
+otherwise keep the same target. Charge 32 per remaining stand plus the
+usual cost for repeated visits. Only the simulated goal counts. The
+search had no recorded keys to follow and no prescribed landing points.
+
+At 1.4 million, aiming at the recorded points and rewarding arrivals
+close to them still gave seven, with one course traded. Rewarding just
+the recorded horizontal velocities gave eight, losing one and gaining
+two. All eight combinations of hints about position, speed and time
+gave seven or eight each. Minecraft matched the 59 finishes (13,433
+ticks). These are measurements with advance knowledge of the course,
+including a change in queue order. They say how far the steering can go
+with help. Finding the right platforms remains a separate problem.
+
+Even a single intermediate goal sometimes sufficed. Try each distinct
+block remembered on an airborne landing before the goal, excluding
+spawn. Give the ordinary planner 400,000 steps to reach its top, then
+400,000 from its first route's actual end state to finish. Seven of
+155 choices worked across four courses. On [Arcade 3](evaluation/challenges/chains/arcade-3/1.course)
+the only one was the ladder at (−17,4,−13). Minecraft matched all
+1,301 ticks of the seven joined routes.
+
+Across all 173 recorded landings before the goal, including repeats,
+starting with the full player state gave 75 finishes in 400,000 steps
+each. Zeroing just the horizontal velocity lost eight and gained one.
+Reversing it lost ten and gained four. On [Linkcraft](evaluation/challenges/chains/linkcraft-mcpro-io/1.course)
+the first landing at tick 19 sufficed and the next at 31 did not.
+Reversing the velocities exchanged those results. These altered starts
+test sensitivity to velocity. They need not be reachable from spawn.
+
+### Which arrivals count as progress?
+
+On [Linkcraft](evaluation/challenges/chains/linkcraft-mcpro-io/1.course)
+the player lands on a wall at tick 19 and a fence at 31. Both times
+the horizontal move takes the player beyond the support. Try crediting
+the block Minecraft remembers when the footprint misses. With this and
+the ladder test below, the ordinary queues finished three of the eleven
+misses in 1.4 million steps. They also lost Evil XIV and long LC Rank III
+at that budget. We kept the previous rule. A player with no support
+underfoot stays in the same queue and can try another approach.
+
+A ladder works the other way round. The feet can overlap the cell
+before climbing is possible. On the ordinary map, wait for the center
+of the feet to enter the cell. Within it, favor height plus two ticks
+of vertical speed. On [LC Rank X](evaluation/challenges/chains/lc-rank-x/1.course)
+this reduced the first finish from 419 ticks to 294. Try the
+[sneak and jump recovery](evaluation/challenges/jumps/climb/last-grab.course)
+when the next move could drop the player below this cell. The split
+map also tries nearby ladders as intermediate targets before contact.
+Allowing the same recovery on those speculative approaches lost Arcade 3.
+For ascents of at least two blocks and steeper than one in three, try
+cheaper wall crossings before splitting the floors. These choices only
+order the search.
+
+We also tried keeping all queued players, their input trails and the
+buckets already expanded when switching between the two unsplit maps.
+Charge 40 per block below both endpoints and raise the price of a target
+that stays unreached by 12 ln(1 + attempts / 32). Alone against
+`7225329` this gained LC Rank XIII and long LC Rank IV at four million
+steps. The combined search also finished both. In a paired test of
+the climb retry, keeping the queues shortened LC Rank II but lost
+LC Bonus 3. Start the retry fresh.
+
+### Combining the changes
+
+Compare with `7225329` on the same courses, using the corner fit,
+landing regions, ladder search and backward shortcuts together.
+No recorded route or intermediate goal goes into the planner.
+
+| Steps | Courses | Before | After | Ticks on common finishes |
+|---:|---|---:|---:|---:|
+| 20,000 | Open | 327/484 | 333/484 | 20,577 → 20,493 |
+| 400,000 | Open chains and long | 38/75 | 41/75 | 7,240 → 6,827 |
+| 4,000,000 | Open chains and long | 64/75 | 71/75 | 11,239 → 10,752 |
+| 4,000,000 | Open | 462/484 | 470/484 | 52,132 → 51,187 |
+| 4,000,000 | Heldout | 125/130 | 125/130 | 12,433 → 12,056 |
+
+Every previous finish survived in each row. At four million steps,
+120 common routes got shorter. Four got longer by 13 ticks in all.
+The largest saving was 184 ticks on [Scatter 2](evaluation/challenges/routes/scatter/2.course).
+On the new vine challenge, separate from the table, the planner took
+25 ticks, down from 30. Minecraft 26.4.1 matched all 596 final routes
+and 1,116 random traces (131,703 ticks). It also matched the 42 new
+or changed open routes at the smaller budgets and nine such routes
+on heldout at 20,000. At this short budget the planner gained three
+held-out mazes and lost two pillar courses, from 98 to 99 of 130.
+
+Time the 30 open chains and long courses where the old planner still
+had no route after two million steps. At four million, alternating which
+binary ran first on one CPU, total child CPU time including startup
+went from 112.8 to 115.6 seconds. The planner found seven more routes.
+This single run on a busy machine gives only a rough cost.
 
 ### What does the following jump need?
 

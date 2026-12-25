@@ -465,12 +465,25 @@ pub(super) struct Target {
 
 // A single proposed continuation, with the ordinary run-ups and midair
 // turns in case the direct jump misses or a different landing helps.
-pub(super) fn toward(course: &Course, player: Player, target: &Target) -> Vec<Aim> {
+pub(super) fn toward(
+    course: &Course,
+    player: Player,
+    target: &Target,
+    ladder: Option<Real>,
+) -> Vec<Aim> {
     let mut aims = Vec::new();
     let p = player.motion;
     let world = &course.world;
     if world.hauls(player) {
         haul(&mut aims, course, player, player.wades());
+        // Jump acts after moving. On a low catch the feet may
+        // leave the vine first. Sneak arrests the fall before moving.
+        if !p.grounded && !player.wades() && ladder.is_some_and(|y| p.y + p.vy < y) {
+            let mut catch = hold(0.0, false, true);
+            catch.first.keys.sneak = true;
+            catch.first.keys.ahead = 0;
+            aims.push(catch);
+        }
         if !p.grounded {
             return aims;
         }

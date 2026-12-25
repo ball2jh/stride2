@@ -430,6 +430,17 @@ impl Terrain {
         }
     }
 
+    // Only the ordinary queues require the feet inside a ladder
+    // cell. The region retry can also aim beyond a near miss.
+    #[total]
+    pub(super) fn ladder(&self, course: &Course, i: usize) -> Option<Real> {
+        if !self.regions.is_empty() {
+            return None;
+        }
+        let stand = course.stands.get(i)?;
+        matches!(stand.hold, Hold::Ladder).then_some(stand.top)
+    }
+
     // Pick a support under the player, even if momentum points elsewhere.
     // A player between supports keeps working on the same jump.
     pub(super) fn stage(&self, course: &Course, p: State) -> Option<(usize, usize, Real)> {
@@ -455,6 +466,13 @@ impl Terrain {
                     }
                     if node.hold == Hold::Floor {
                         if !p.grounded || p.y != node.top {
+                            continue;
+                        }
+                    } else if node.hold == Hold::Ladder && !detailed {
+                        // A footprint brushing the ladder does not start a
+                        // climb. The region retry also explores near misses.
+                        let stand = &course.stands[at(node.stand)];
+                        if stand.cell != crate::movement::feet([p.x, p.y, p.z]) {
                             continue;
                         }
                     } else if (p.y - node.top).abs() > 1.0 {

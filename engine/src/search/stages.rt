@@ -12,6 +12,7 @@ use std::marker::Unconditional;
 #[derive(Drop)]
 struct Stage {
     target: aim::Target,
+    ladder: Option<Real>,
     left: Real,
     visits: u64,
     offered: HashMap<(i32, i32, bool), u64>,
@@ -19,9 +20,10 @@ struct Stage {
 }
 
 impl Stage {
-    fn new(target: aim::Target, left: Real) -> Self {
+    fn new(target: aim::Target, left: Real, ladder: Option<Real>) -> Self {
         Self {
             target,
+            ladder,
             left,
             visits: 0,
             offered: HashMap::new(),
@@ -36,7 +38,7 @@ impl Stage {
         whole::<i64>((self.left + real(12.0) * (real(self.visits) + 1.0).ln()) * 1000.0)
     }
 
-    fn offer(&mut self, node: Node, order: u64) {
+    fn offer(&mut self, course: &Course, node: Node, order: u64) {
         let p = node.player.motion;
         let (x, z) = (self.target.x, self.target.z);
         // Group approaches by where momentum carries them relative to
@@ -50,7 +52,16 @@ impl Stage {
             p.grounded,
         );
         let count = self.offered.entry(class).or_insert(0);
-        let cost = real(node.ticks)
+        // Credit the height already climbed within this ladder cell
+        // and two ticks of lift. A player in flight can still be in
+        // the same queue after leaving the ladder.
+        let climb = match self.ladder {
+            Some(y) if course.world.hauls(node.player) => {
+                real(-2.0) * super::terrain::PACE * (p.y - y + real(2.0) * p.vy)
+            }
+            _ => real(0.0),
+        };
+        let cost = climb + real(node.ticks)
             + super::terrain::PACE * dx.hypot(dz)
             + if p.grounded { real(0.0) } else { AIRBORNE }
             + real(3.0) * (real(*count) + 1.0).ln();
@@ -77,8 +88,12 @@ fn search(
     // Exactly one entry for each nonempty queue, including after a
     // previously empty queue receives another landing.
     let mut active = BTreeSet::new();
-    let mut start = Stage::new(terrain.target(course, target), left);
-    start.offer(frontier.queue.pop_first()?.1, *steps);
+    let mut start = Stage::new(
+        terrain.target(course, target),
+        left,
+        terrain.ladder(course, first),
+    );
+    start.offer(course, frontier.queue.pop_first()?.1, *steps);
     active.insert((start.rank(), first));
     stages.insert(first, start);
     while *steps < limit {
@@ -86,6 +101,7 @@ fn search(
         let stage = stages.get_mut(&i)?;
         let (_, node) = stage.queue.pop_first()?;
         let target = stage.target;
+        let ladder = stage.ladder;
         let fresh = !frontier.known(node.player, node.ticks);
         if fresh {
             stage.visits = stage.visits.plus(1);
@@ -97,7 +113,7 @@ fn search(
             continue;
         }
         frontier.seen.insert(bucket(node.player), node.ticks);
-        for aim in aim::toward(course, node.player, &target) {
+        for aim in aim::toward(course, node.player, &target, ladder) {
             if *steps >= limit {
                 return None;
             }
@@ -108,9 +124,9 @@ fn search(
                 return Some(frontier.route(next.last));
             }
             let (j, group) = if let Some((j, t, cost)) = terrain.stage(course, next.player.motion) {
-                let group = stages
-                    .entry(j)
-                    .or_insert_with(|| Stage::new(terrain.target(course, t), cost));
+                let group = stages.entry(j).or_insert_with(|| {
+                    Stage::new(terrain.target(course, t), cost, terrain.ladder(course, j))
+                });
                 (j, group)
             } else {
                 (i, stages.get_mut(&i)?)
@@ -118,7 +134,7 @@ fn search(
             if group.queue.is_empty() {
                 active.insert((group.rank(), j));
             }
-            group.offer(next, *steps);
+            group.offer(course, next, *steps);
         }
     }
     None
@@ -143,9 +159,26 @@ pub(super) fn rescue<F: FnMut(u64, &[Input]) + Drop + Unconditional>(
     // Leave room to shorten a find or try the sets. Bound the size of
     // the shared input trail even when the overall budget is very large.
     let shaped = !course.world.odd.is_empty();
-    let cap = if shaped { 1_250_000 } else { 2_000_000 };
+    let cap = if shaped { 1_300_000 } else { 2_000_000 };
     let stop = plan.after(limit, 0.7).min(plan.steps.saturating_add(cap));
     let mut found = search(course, terrain, from, *ceiling, &mut plan.steps, stop);
+    // A sustained climb can be hidden by an expensive wall crossing.
+    // Try the cheaper crossing on the original map before subdividing it.
+    let rise = course.summit - from.motion.y;
+    let dx = real(course.goal.0) + 0.5 - from.motion.x;
+    let dz = real(course.goal.2) + 0.5 - from.motion.z;
+    let price = (course.stands.len() as u64).saturating_mul(32);
+    if found.is_none()
+        && shaped
+        && rise >= 2.0
+        && real(3.0) * rise > dx.hypot(dz)
+        && limit.saturating_sub(plan.steps) > price.saturating_add(400_000)
+    {
+        plan.steps = plan.steps.plus(price);
+        let direct = Terrain::map(course, Vec::new(), true);
+        let end = plan.after(limit, 0.4).min(plan.steps.saturating_add(2_000_000));
+        found = search(course, &direct, from, *ceiling, &mut plan.steps, end);
+    }
     // After a miss, split supports into the places the player fits.
     // Price a blocked line like a few jumps first, then try detours
     // around walls using the shortest gap between the regions.
@@ -166,7 +199,7 @@ pub(super) fn rescue<F: FnMut(u64, &[Input]) + Drop + Unconditional>(
             plan.steps = plan.steps.plus(price);
             let map = Terrain::map(course, regions.clone(), direct);
             let end = if direct && limit.saturating_sub(plan.steps) > 400_000 {
-                plan.after(limit, 0.6)
+                plan.after(limit, 0.5)
             } else {
                 limit
             };

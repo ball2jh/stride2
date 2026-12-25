@@ -1,0 +1,7 @@
+# Climb: catch a low vine
+# Only the center of the feet has to enter the vine. Jump on that tick.
+# best 25 w0,war45,war,war,war,wrj0,war45,war,war,war,war,war,warj45,wrj0,wrj,wrj,wrj,wrj,wrj,wrj,wrj,wrj,wrj,wrj,wrj
+start 0 0 0
+shape vine[north=true] - climb soft washed
+vine[north=true] 0 2 4
+goal 0 2 5
