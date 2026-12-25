@@ -114,6 +114,50 @@ Most of these are pinned in [findings.rt](engine/src/tests/findings.rt).
   little late, and a stale one can switch sprint on or off for a moment. A
   held sprint key hides it. Seen on about one live run in fifty.
 
+### Waiting one more tick can lose a jump, then win it back
+
+On [Arcade 3](evaluation/challenges/chains/arcade-3/2.course), an approach
+to the glass pane at (15,2,2) took 83 ticks. With the same 64 inputs
+afterwards, stopping there with sneak for two or three ticks worked.
+Zero, one, four, five and six all missed. What can a planner safely
+forget about the wait?
+
+The [small replay](engine/src/tests/findings.rt) needs just a start, a
+pane at (1,0,0) and a goal at (4,0,0). Run `war-64.55,war,war,war`,
+hold only sneak, run east twice with `war-45,war`, then jump east with
+`wrj-90` and eleven `wr`. Waiting 1, 3, 5 or 7 ticks wins. Waiting
+2, 4 or 6 loses the floor on the second running tick. Seven brings
+the speed below 0.003 and the next tick zeros both components.
+
+The pane starts at z = 7/16. The player's center must stay above
+about 0.1375 for the second run to start over it. Let m be the
+remaining room and u the speed toward the edge. Here u is below
+0.05, so another sneak either takes the entire sideways move or
+holds it all back. Running east instead takes the entire move.
+Thus we can read six different release times off **one** sneaking
+trace. Write 1 for a move that fits and 0 for a hold. In real arithmetic
+
+    b = 1 if m > u, otherwise 0
+    m' = m − b u
+    u' = k u,  k ≈ 0.546.
+
+Before the speed cutoff, **0111 cannot occur**. After the zero there
+is at most u of room, and the next three moves want
+(k + k² + k³) u ≈ 1.00689 u. This excludes 12 of 64 six-bit words.
+Every other word actually occurs. Vary just the first yaw from −63.50
+to −66.80 in steps of 0.01 degrees. The test checks both the sideways
+move and the outcome of the entire jump. Minecraft 26.4.1 matched all
+2,648 replays for waits of one through eight ticks (59,580 ticks).
+
+**One search bucket contains 47 different words.** After one tick
+of sneak, all 305 angles from −63.76 to −66.80 share the
+[bucket](engine/src/search.rt) (11,16,1,1,−2,−1,1) at `a3de44b`.
+Take just −65.09, −65.82, −66.24, −66.48, −66.61 and −66.69.
+Among the six release times each of these arrivals wins at exactly
+one, in order. Keeping any five loses a continuation. This tests
+those particular inputs. A search free to change direction, wait
+longer or jump earlier can still find other routes.
+
 ## Geometry of a jump
 
 - **Landings form a ring.** With no walls or resets, a 12-tick sprint jump
@@ -156,6 +200,14 @@ Most of these are pinned in [findings.rt](engine/src/tests/findings.rt).
   planner yet. Try finding them in the search.
 - **Distance makes it worse.** Of 16 stretches with 18 or more jumps, each with a
   known route, the planner solved 3 at four million steps and the same 3 at forty.
+- **One perfect hint is too little.** At `a3de44b`, the planner solved 32
+  of 75 open chains and long courses at four million steps. Give it a block
+  under the recorded player near the middle tick. Spend two million on
+  reaching that block, then two million from the fastest actual arrival.
+  This gained four courses and lost five. On 30 of the 43 original misses
+  it never reached the hint. Even starting the second half from the exact
+  recorded player, it solved only 25 of those 43 second halves. A single
+  split still leaves long searches on either side.
 
 ## Sets of players
 

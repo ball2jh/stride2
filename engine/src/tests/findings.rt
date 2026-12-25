@@ -2,9 +2,9 @@
 //! FINDINGS.md explains why. Minecraft 26.4.1 agreed with every trace.
 use std::sync::Arc;
 use crate::table::{at, Checked};
-use crate::real::{real};
+use crate::real::{real, single};
 use super::{advance, hold, run, IDLE};
-use crate::{Block, Course, World, SPAWN};
+use crate::{Block, Course, Keys, World, SPAWN};
 
 #[test]
 fn a_step_can_stay_grounded_entirely_over_void() {
@@ -210,6 +210,45 @@ fn sneaking_at_an_edge_keeps_speed() {
     // little of the speed that a jump then uses.
     assert!(!run(&c, rush, "war45,war,war").motion.grounded);
     assert!(held.motion.grounded && held.motion.z <= 1.3 && held.motion.vz > 0.07);
+}
+
+#[test]
+fn the_safe_times_to_release_sneak_can_alternate() {
+    let c = Course::parse(
+        "shape pane 0,16 0,0,7,9,16,9\nstart 0 0 0\npane 1 0 0\ngoal 4 0 0",
+    ).unwrap();
+    let jump = "war-45,war,wrj-90,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr";
+    let mut seen = [false; 64];
+    for angle in 6350i32..=6680 {
+        let yaw = single(-real(angle) / 100.0);
+        let mut p = SPAWN;
+        for _ in 0..4 {
+            p = hold(&c, p, yaw, Keys { strafe: 1, ..super::RUN });
+        }
+        p = run(&c, p, "c");
+        let mut mask = 0usize;
+        for _ in 0..6 {
+            // One more sneak tick spends exactly the sideways distance
+            // that releasing now would need for the run-up.
+            let next = run(&c, p, "c");
+            let fits = next.motion.z < p.motion.z;
+            assert!(c.reached(run(&c, p, jump)) == fits);
+            mask = mask.times(2).plus(fits as usize);
+            p = next;
+        }
+        seen[at(mask)] = true;
+        if angle == 6455 {
+            assert!(mask == 0b101010);
+        }
+        // On the seventh release the speed cutoff cancels both components.
+        assert!(c.reached(run(&c, p, jump)));
+    }
+    for (mask, &possible) in seen.iter().enumerate() {
+        // After a hold, three more full sideways moves would consume
+        // more room than the move just refused.
+        let forbidden = (mask & 15) == 7 || (mask & 30) == 14 || (mask & 60) == 28;
+        assert!(possible != forbidden);
+    }
 }
 
 #[test]
