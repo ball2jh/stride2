@@ -1126,6 +1126,45 @@ course still had candidates. These are counts of sequences, not savings
 in planner time. The planner already ranks prefixes without listing
 every sequence and can spend an extra tick on a run.
 
+### A complete test for a local turn
+
+Once resets respect the 0.003 cutoff, the distinction between keeping
+and discarding small speeds **does not change which of the 1,132 turns
+fit**. This holds for the integer block offsets and two nine-move chords
+above, with free starting position in the first box, speed up to 0.305,
+and disc pushes. It is a statement about existence. The same control
+can still land in a different place when a speed resets.
+
+The [19 inequalities](evaluation/bound/turns.py) exclude 388 turns even
+allowing an optional reset at every speed up to 0.003. The other 744
+each have a [rational witness](evaluation/bound/test_turns.py) with
+resets disabled and one with resets required below 0.003. This closes
+both sides of the test. It also eliminates all 14 cases that needed
+splitting with arbitrary resets, plus 46 that previously fit.
+
+The first inequality alone rules out 246 turns, up from 119. On either
+axis it is
+
+    |3 b − a| ≤ 13.
+
+The margin is small. Including the three footprint allowances the
+[reset calculation](engine/BOUNDS.md#price-the-speed-about-to-be-discarded)
+gives less than 13.99879. Offsets −2 then 4 score 14 and fail. With
+arbitrary resets even the whole two-dimensional turn (−2, 0) then
+(4, 0) fits. The other direction is sharp too. Offsets (−1, 0) then
+(4, 0) score 13 and fit.
+
+On the same 384 climbs as above, the 19 inequalities reduce the count
+after pair checks on 331 courses. The median ratio rises from 2.36 to
+2.48. Compared with the full arbitrary-reset test, 82 counts get smaller.
+Every course still has candidates.
+
+The finite catalog is complete only for those two chords. A longer
+route still needs a common arrival across overlapping turns. The
+classification also assumes no wall contact, no edge holds, no rounding
+and no change to jump times. The planner uses none of these inequalities
+to reject game routes.
+
 ### Choosing the next landing
 
 How much does the direction of a bend matter? Put a stone at (2,0,0)

@@ -80,10 +80,9 @@ def length(x, z, denominator, scale):
     return 0 if not square else isqrt(square - 1) // denominator + 1
 
 
-def lengths(steps, d, end, scale):
+def lengths(steps, d, end, scale, terminal=(0, 0, 1)):
     """Prices of pushes since the last reset, with no intermediate rounding."""
-    x = z = 0
-    den = 1
+    x, z, den = terminal
     for i in range(end, 0, -1):
         drag, _ = steps[i - 1]
         den *= 1000
@@ -176,9 +175,7 @@ def classify(steps, contacts, forbidden=()):
                 if need > cap:
                     return weights, None
         cuts.append(row + [1])
-        lp = linprog(
-            [0] * size + [-1], A_ub=cuts, b_ub=[0] * len(cuts), A_eq=equations, b_eq=rhs
-        )
+        lp = linprog([0] * size + [-1], A_ub=cuts, b_ub=[0] * len(cuts), A_eq=equations, b_eq=rhs)
         if not lp.success:
             break
         # The multipliers of the flight constraints suggest how to mix

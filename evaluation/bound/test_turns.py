@@ -1,10 +1,11 @@
 """Local turn certificates, including all integer gaps within one rise."""
 
 import unittest
+from fractions import Fraction
 from itertools import product
 from pathlib import Path
 
-from separate import RADIUS, SCALE, UNIT, check
+from separate import RADIUS, SCALE, UNIT, check, classify
 from turns import (
     FIRST,
     FLIGHT,
@@ -19,6 +20,7 @@ from turns import (
     count,
     delta,
     learn,
+    limited_catalog,
     reaches,
     staircase,
     straight,
@@ -91,6 +93,42 @@ class Turns(unittest.TestCase):
         self.assertEqual(
             (len(patterns), len(fits), len(single), len(rejected - single)), (1132, 790, 328, 14)
         )
+
+    def test_limited_catalog(self):
+        cuts = limited_catalog()
+        self.assertEqual(cuts[0], Cut((0, -1), (0, 3), 13))
+        patterns = turns()
+        self.assertEqual(sum(cuts[0].excludes(*p) for p in patterns), 246)
+        fits = {p for p in patterns if not any(c.excludes(*p) for c in cuts)}
+        self.assertEqual(len(fits), 744)
+        # The LP only suggests pushes. Check each trajectory with rational
+        # arithmetic both with resets disabled and with the cutoff enforced.
+        for a, b in sorted(fits):
+            contacts = [(0, 0, 0), (9, *a), (18, a[0] + b[0], a[1] + b[1])]
+            _, mix = classify(FLIGHT, contacts, range(1, 18))
+            self.assertTrue(mix, (a, b))
+            pushes = [sum(m * path[i][0] for m, path in mix) for i in range(18)]
+            for cutoff in (0, 300):
+                scale = 10**9
+                x = z = vx = vz = 0
+                offsets = [(0, 0)]
+                for i, ((k, radius), u) in enumerate(zip(FLIGHT, pushes, strict=True), 1):
+                    dx = int(u.real * UNIT * (scale - 1))
+                    dz = int(u.imag * UNIT * (scale - 1))
+                    self.assertLessEqual(dx * dx + dz * dz, (radius * scale) ** 2)
+                    vx += dx
+                    vz += dz
+                    x += vx
+                    z += vz
+                    if i % 9 == 0:
+                        _, cx, cz = contacts[i // 9]
+                        offsets.append((cx * UNIT * scale - x, cz * UNIT * scale - z))
+                    vx *= Fraction(k, 1000)
+                    vz *= Fraction(k, 1000)
+                    if vx * vx + vz * vz < (cutoff * scale) ** 2:
+                        vx = vz = 0
+                for axis in zip(*offsets):
+                    self.assertLessEqual(max(axis) - min(axis), 2 * RADIUS * scale, (a, b, cutoff))
 
     def test_count(self):
         path = (

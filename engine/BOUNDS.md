@@ -303,3 +303,37 @@ per level and b² counts for b choices per level. Overlapping triples
 may require different speeds or places on their shared blocks. The
 survivors are candidates. The [example and counts](../FINDINGS.md#one-failed-turn-on-many-staircases)
 apply only to this schedule and projection.
+
+## Price the speed about to be discarded
+
+Run `python evaluation/bound/turns.py --small --all` to check the 19
+inequalities for the same local turns with the 0.003 cutoff. Substitute
+a staircase file for `--all` to count surviving sequences. Once the
+inequalities are checked, applying them takes just integer arithmetic.
+The [tests](../evaluation/bound/test_turns.py) independently check a
+flight for each surviving turn, using SciPy to propose the pushes.
+
+Each reset ends a segment that started from rest, folding any incoming
+speed at the first checkpoint into the first push. For a segment ending
+on tick j let v be velocity **after drag, before the reset**. Add h · v
+to the segment score and pay 0.003 |h| to cover the subtraction, for
+any vector h. The usual backward price recurrence now starts at h
+instead of zero. If qᵢ was the original price on push i and Kᵢ is the
+product of drags from i through j, its new price is qᵢ + Kᵢ h. Hence
+
+    segment score ≤ 0.003 |h| + Σᵢ radiusᵢ |qᵢ + Kᵢ h|.
+
+Try zero and every h = −qᵢ / Kᵢ. Each cancels one term. Each gives a
+valid bound even if the best h lies elsewhere. Use only zero on the last
+segment since it need not end at low speed. Round every norm up, take
+the least bound for each segment, then take the largest sum over all
+partitions by the same backwards recurrence as for arbitrary resets.
+There are O(T³) operations for T moves. The [linear pass](#how-much-steering-is-left)
+uses a different estimate and can also bound individual steering angles.
+
+To find directions for the catalog, separate turns with all resets
+disabled, reuse the resulting inequalities after recomputing their
+thresholds with the cutoff, and keep the directions covering the most
+remaining failures. The [result](../FINDINGS.md#a-complete-test-for-a-local-turn)
+depends only on the final checked directions and witnesses. There may
+be a shorter list.

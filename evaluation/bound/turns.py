@@ -14,10 +14,11 @@ from itertools import product
 from math import prod
 from pathlib import Path
 
-from separate import AIR, JUMP, RADIUS, SCALE, UNIT, check, classify
+from separate import AIR, JUMP, RADIUS, SCALE, UNIT, check, classify, length, lengths
 
 FIRST = [JUMP] + [AIR] * 7
 RISE = [AIR] + FIRST
+CUTOFF = 300  # .003 in UNIT
 SPEED = 30500  # in UNIT, inductive at every checkpoint (see test_turns)
 # The sum of the incoming velocity disc and first air push is a disc.
 FLIGHT = [(AIR[0], AIR[1] + SPEED)] + RISE[1:] + RISE
@@ -67,6 +68,71 @@ class Cut:
             abs(x * a[0] + u * b[0]) + abs(z * a[1] + v * b[1]) > self.limit
             or abs(x * a[1] + u * b[1]) + abs(z * a[0] + v * b[0]) > self.limit
         )
+
+
+def reset_prices(d, end):
+    """Terminal velocity prices that cancel one earlier push price."""
+    yield 0, 0, 1
+    if end == len(FLIGHT):
+        return  # No cutoff on the final velocity.
+    x = z = 0
+    den = drag = 1
+    for i in range(end, 0, -1):
+        k = FLIGHT[i - 1][0]
+        drag *= k
+        den *= 1000
+        x = k * x + den * d[i][0]
+        z = k * z + den * d[i][1]
+        yield -x, -z, drag
+
+
+def limited(first, second):
+    """Certify a turn inequality even with optional resets at speed <= .003."""
+    # Score the two displacements. Starting position cancels.
+    d = [None] + [first] * len(RISE) + [second] * len(RISE)
+    best = [0] * (len(FLIGHT) + 2)
+    for j in range(len(FLIGHT), 0, -1):
+        # Any price on the discarded velocity is valid if we pay for
+        # its norm times the cutoff. Minimize for each segment separately.
+        least = {}
+        for price in reset_prices(d, j):
+            cost = CUTOFF * length(*price, SCALE)
+            for i, q in lengths(FLIGHT, d, j, SCALE, price):
+                cost += FLIGHT[i - 1][1] * q
+                least[i] = min(cost, least.get(i, cost))
+        for i, cost in least.items():
+            best[i] = max(best[i], cost + best[j + 1])
+    spread = sum(abs(a) + abs(a - b) + abs(b) for a, b in zip(first, second))
+    return Cut(first, second, (best[1] + SCALE * RADIUS * spread) // (UNIT * SCALE))
+
+
+# Directions suggested by solving the turns without resets. Recompute
+# every threshold allowing small resets. See test_limited_catalog.
+def limited_catalog():
+    return [
+        limited(a, b)
+        for a, b in [
+            ((0, -1), (0, 3)),
+            ((-5, -2), (-5, -2)),
+            ((-1, -2), (4, 7)),
+            ((-2, 0), (0, -1)),
+            ((-2, -1), (-2, 1)),
+            ((-1, 0), (-1, 2)),
+            ((-14, 0), (-9, 0)),
+            ((0, -1), (-4, 0)),
+            ((-1, -1), (0, 1)),
+            ((-1, -1), (-1, -1)),
+            ((-7, 0), (1, 1)),
+            ((-1, -2), (-1, 1)),
+            ((-6, 0), (-3, 2)),
+            ((-3, -3), (-3, 4)),
+            ((-2, -3), (5, 9)),
+            ((0, -1), (-8, -1)),
+            ((-27, -2), (1, -2)),
+            ((-3, -1), (7, 4)),
+            ((0, 1), (-3, -4)),
+        ]
+    ]
 
 
 @dataclass(frozen=True)
@@ -238,6 +304,7 @@ def main():
         "courses", nargs="*", type=Path, help="plain staircases, choose one block per rise"
     )
     parser.add_argument("--all", action="store_true", help="classify every local turn")
+    parser.add_argument("--small", action="store_true", help="only allow resets at speed <= 0.003")
     args = parser.parse_args()
     if not args.courses and not args.all:
         parser.error("supply staircases or --all")
@@ -247,7 +314,11 @@ def main():
         levels = staircase(path)
         pairs = count(levels, collect=patterns)
         courses.append((path, levels, pairs))
-    cuts, fits = catalog(patterns)
+    if args.small:
+        cuts = limited_catalog()
+        fits = {p for p in patterns if not any(c.excludes(*p) for c in cuts)}
+    else:
+        cuts, fits = catalog(patterns)
     splits = sum(isinstance(c, Split) for c in cuts)
     print(
         f"turns {len(patterns)}, local fits {len(fits)}, "
