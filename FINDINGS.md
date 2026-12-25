@@ -444,6 +444,120 @@ of the largest, gave 145 and 49 successes respectively.
 Use a repair as a candidate and replay it. Never discard one arrival just
 because another is nearby.
 
+### Only two turns feel each push
+
+For a **fixed horizontal schedule**, the whole path through prescribed
+points can be written without any velocity variables. Let each tick move
+by v + r u, then set v to k times that move. The push radius r is positive,
+drag k is nonnegative and the two-dimensional control u can have any length
+up to ρ. Minimize ρ. A scheduled speed reset can use k = 0. This leaves
+out rounding, obstacles, key choices and deciding when a reset is legal.
+
+For positive drags there is a simple picture. Give each tick a duration
+equal to the product of all preceding drags. With that clock a coasting
+player draws a straight line. A push changes its slope by r u divided by
+that tick's duration. Take chords between successive checkpoints. A push
+can affect the change of slope at either end of its chord. Every later
+chord gets the same added slope, which cancels in the difference.
+
+**Compute it locally.** Start a new clock at each checkpoint. Within one
+leg, work back from (a,b) = (0,1), replacing it at each tick by
+(1 + k a, k b). A push here adds a r u to displacement and b r u to
+exit speed. Call the first tick's pair A,B. It also multiplies incoming
+speed. Write Dᵢ for displacement on leg i and define
+
+    zᵢ = Dᵢ/Aᵢ − Bᵢ₋₁ Dᵢ₋₁/Aᵢ₋₁     (subtract initial speed on leg 1)
+    h = r a/A                       q = r (b − B a/A)
+    zᵢ = Σᵢ h u + Σᵢ₋₁ q u.
+
+Each sum uses the ticks in just the indicated leg. Indeed, exit speed is
+B D/A + Σ q u. Substitution gives the last equation, and meeting every
+equation recovers every D in order. The [checked algebra](engine/proofs/Shapes.antt)
+covers cancellation and a directional upper bound across two legs.
+The [rational implementation](evaluation/bound/bends.py) and
+[tests](evaluation/bound/test_bends.py) also cover the constructions below.
+
+**How much steering is enough?** Write U = Σ h, V = Σ q on each leg.
+The ratio b/a cannot decrease going forward, by the backward recurrence.
+So q starts at zero and stays nonnegative. Each bend separately fills
+a disc of radius ρ Kᵢ, where Kᵢ = Uᵢ + Vᵢ₋₁ and V₀ = 0. Adjacent discs
+share controls. To steer independently, maximize F = Σ h s subject to
+Σ q s = 0 and −1 ≤ s ≤ 1. Start all s at 1, then reduce them from the
+last tick back until the sum vanishes. This spends the least h per q
+first, since q/h is nondecreasing. The first push remains available,
+so F > 0. Controls s zᵢ/Fᵢ give exactly zᵢ and leave zero for the next bend.
+
+Set C = max Kᵢ/Fᵢ. For finitely many possible points at each checkpoint,
+minimize γ = max ‖zᵢ‖/Kᵢ. A dynamic program keeps only the best value per
+pair of consecutive points. With m levels of at most b choices this takes
+O(m b³) transitions. For the true minimum strength over all these paths,
+
+    γ ≤ ρ* ≤ C γ.
+
+Using the [turn bound's](evaluation/bound/separate.py) radii, take a jump
+and seven air ticks to the first point, then an air tick, a jump and seven
+air ticks thereafter. C < 1.471 for any length. This is close to sharp.
+For identical nine-tick legs prescribe alternating bends of length Kᵢ on
+one axis. Each alone fits at unit strength. Score them with alternating
+signs. Each internal leg earns at most ρ Σ |h − q|, the last at most ρ U.
+Already on 1,000 legs one needs ρ > 1.470. These are freely placed points.
+
+**Even varying leg lengths admit a uniform C.** Suppose each k ≤ d < 1
+and 0 < r₀ ≤ r ≤ R. In a leg of n ticks, qⱼ ≤ qₙ (R/r₀) dⁿ⁻ʲ.
+Indeed bⱼ ≤ bₙ dⁿ⁻ʲ and the factor 1 − (B/A)(aⱼ/bⱼ) increases
+with j wherever bⱼ is positive. Zero b gives zero q.
+Choose M ≥ 1 with (R/r₀) dᴹ/(1−d) ≤ 1. All ticks before the last M
+together contribute at most qₙ. The greedy construction therefore
+changes at most M signs. Each h ≤ R/(1−d), so U−F ≤ 2M R/(1−d).
+Also V ≤ R d/(1−d) and F ≥ r₀ by using just the first push.
+Hence C ≤ 1 + (2M+d) R/((1−d) r₀). This loose bound needs no pattern
+of jumps, or even a maximum time between checkpoints.
+
+**A short window suffices with slack.** Fix one consistent sequence of
+points. Suppose every window of w consecutive bend equations has a
+solution at strength L, free to use all pushes in those equations. Include
+windows overhanging either end, restricting to existing equations. Sum
+the solutions, keeping a leg only when its two bend indices i,i+1 are
+both in the untrimmed window. Each leg contributes w−1 times. Each bend
+was solved w times. The only missing terms are its h sum from the window
+ending there and its previous q sum from the window starting there.
+Their sum has length at most L Kᵢ. Fill this deficit independently with
+the s above, then divide all controls by w. Thus
+
+    L ≤ ρ* ≤ (1 + (C − 1)/w) L
+
+where ρ* here fixes the points and L is the largest local minimum.
+Five bends cost at most 9.42% extra on the rises above, however long
+the route. This argument requires shared target points, even where two
+windows could each pick a different corner of the same block.
+
+**Branching with arbitrary precision.** One can also avoid the exponential
+cost of remembering w choices. The only unknown carried by a leg is
+c = Σ q u / V (use zero if V = 0), of length at most ρ. Round each c with
+error e of length at most δ. On leg i change every control by
+
+    eᵢ − (s/Fᵢ) (Vᵢ₋₁ eᵢ₋₁ + Uᵢ eᵢ).
+
+This changes the q sum by Vᵢ eᵢ and the h sum by exactly −Vᵢ₋₁ eᵢ₋₁.
+All positions survive. Peak strength increases by at most (1+C)δ, once
+for the entire route. For γ > 0 cover the disc of radius C γ with a
+grid of accuracy δ = ε γ/(1+C). For γ = 0 coasting suffices.
+
+Keep the last pair of points and one grid value. For each transition
+minimize peak strength on **one leg**, with h sum zᵢ − Vᵢ₋₁ cᵢ₋₁ and
+q sum Vᵢ cᵢ. This is a convex disc problem. Minimize the largest transition
+cost by dynamic programming. A grid has O(ε⁻²) entries for bounded C.
+With exact local solves the result is within 1+ε of optimum in
+O(m b³ ε⁻⁴) transitions. Solver accuracy is separate. The point choices
+must be finite. For boxes, moving each checkpoint by at most η changes
+each bend by at most 2η (1/Aᵢ + Bᵢ₋₁/Aᵢ₋₁), omitting the previous term
+at the start.
+Dividing by Fᵢ bounds the extra strength to repair it. So a mesh inside
+each box gives an additive error bound independent of the number of boxes
+when those coefficients stay bounded. The grid algorithm is a consequence
+of the construction. The code tests the repair and implements the cheaper
+single-bend dynamic program.
+
 ### Solving a long climb in short stretches
 
 The [planner](engine/src/search/plan.rt) now rewards slight sideways progress
@@ -486,6 +600,58 @@ climb at every tick.
 Minecraft 26.4.1 matched 1,307 generated routes on all 108,453 ticks.
 Those are the 755 finishes at 20,000 steps on three to seven rises and
 all 552 finishes at 100,000 on the two other samples.
+
+### Choosing a staircase
+
+On [three staircases](evaluation/challenges/jumps/chain/three-staircases.course)
+there are 3¹⁶ ways to choose one ledge at each height. Trying them in order
+barely changes the top half. Rank them by the sum of squared distances
+between centers. Keep the best three prefixes per ledge and follow their
+parent links from the goal. With b choices per level this scores at most
+3b² links per level, then sorts the arrivals at each ledge. The 153-tick
+route first appeared at step 1,994 instead of 12,284 on a 20,000-step run.
+
+Why use distance after deriving the bend equations? A block gives a choice
+of points, and the game can clip movement on the way. On 120 six-rise
+climbs with two mirror-image choices at the third rise, choosing a single
+prefix by the sum of fourth powers of normalized bends between centers
+gave 40 finishes in 54 ticks. Using distances alone gave 45 and trying
+both gave 50. On longer branches, scoring the minimum bend over triples
+of rectangles also lost to keeping several routes to the same ledge.
+These trials used `f70e3b1` and a limit of 20,000. Only replay chooses
+a winner. A bad score never rules out a route in the general search.
+
+On 384 branching climbs we compared against `aa18465`. The target
+schedule takes nine ticks per rise. A faster route may exist in the game.
+
+| Step limit | Finished before → after | On schedule before → after | Shorter | Longer |
+| ---: | ---: | ---: | ---: | ---: |
+| 20,000 | 307 → 313 | 162 → 232 | 79 | 2 |
+| 100,000 | 353 → 353 | 190 → 268 | 89 | 4 |
+
+Shorter and longer count common finishes. At 20,000 steps the new planner
+gained eight finishes and lost two. At 100,000 the same courses finished.
+In one missed 33-rise case the old 297-tick route followed a side lane.
+Over 57 million ledge sequences had cheaper center scores. Keeping
+a few more prefixes would still miss that line.
+
+To reproduce, use Python Random(2105), in order by family below, then
+5, 9, 17 and 33 rises, 24 trials each. Draw x sign by choice([-1,1])
+and whether to swap axes by randrange(2), applying both at the end.
+From (0,0) add randint(1,2) on x the first time, then randint(2,3),
+and always randint(−2,2) on z. At each new point except the goal add
+the offsets for that family in order, drawing x before z.
+
+- (0,−6), (0,6)
+- (randint(−1,1),−3), (randint(−1,1),3)
+- (randint(−1,1), choice([-2,2]))
+- (choice([-2,2]), choice([-2,2]))
+
+Move any point directly above spawn in the first two rises to z = 3
+before reflection and swapping. On 192 further staircases switching
+the main axis every three jumps, 108 finished on schedule at 20,000
+steps, up from 84. Minecraft 26.4.1 matched all 824 finishes from the
+new planner across these three runs (111,468 ticks).
 
 ## What cuts the search
 

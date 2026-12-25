@@ -228,3 +228,24 @@ fn climbs_respect_a_short_search() {
         assert!(course.reached(follow(&course, SPAWN, &plan.best.unwrap())));
     }
 }
+
+#[test]
+fn branching_staircase() {
+    // Three choices at each height. Enumerating them in level order
+    // spends the entire budget varying the bottom of the staircase.
+    for lanes in [[-3i8, 0, 3], [3, 0, -3]] {
+        let mut layout = "start 0 0 0\ngoal 34 17 1".to_string();
+        for y in 1..17 {
+            for lane in lanes {
+                layout += &format!("\nstone {} {y} {}", 2 * y, y % 2 + lane as i32);
+            }
+        }
+        let c = Course::parse(&layout).unwrap();
+        let mut found = None;
+        let plan = c.plan(SPAWN, 200, 20000, |at, _| found = Some(at)).unwrap();
+        assert!(found.unwrap() <= 4000);
+        let word = plan.best.unwrap();
+        assert!(plan.steps <= 20000 && word.len() == 153);
+        assert!(c.reached(follow(&c, SPAWN, &word)));
+    }
+}

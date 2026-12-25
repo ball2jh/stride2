@@ -10,7 +10,7 @@ use crate::reach::{Limit, PLANNING};
 use crate::real::{real, whole, Functions, Real};
 use crate::rules::{HALF, HEIGHT};
 use crate::sets::{Explorer, Patch, Push};
-use crate::table::{Axis, Checked, AXES};
+use crate::table::{at, Axis, Checked, AXES};
 use crate::ways::{empty, joined, meet, some, wider};
 use std::marker::Unconditional;
 
@@ -273,6 +273,71 @@ pub(super) fn bend(
     None
 }
 
+#[derive(Clone, Copy)]
+struct Link {
+    patch: Patch,
+    parent: usize,
+    cost: Real,
+}
+
+// Rank whole climbs by the sum of squared distances between centers.
+// Future costs depend only on the last ledge, so the best three ways
+// onto each suffice to find the best three overall. Actual momentum
+// can make even the cheapest line unplayable. Try alternatives in replay.
+fn choose(ledges: &[Vec<Patch>], from: State, steps: &mut u64, limit: u64) -> Vec<Vec<Patch>> {
+    if ledges.iter().all(|l| l.len() == 1) {
+        return vec![ledges.iter().flatten().copied().collect()];
+    }
+    let start = Link {
+        patch: [from.x, from.x, from.z, from.z],
+        parent: 0,
+        cost: 0.0,
+    };
+    let mut arena = vec![start];
+    let mut ends = vec![0usize];
+    for ledge in ledges {
+        let mut next = Vec::new();
+        for &patch in ledge {
+            let mut choices = Vec::new();
+            for &parent in &ends {
+                if *steps >= limit {
+                    return Vec::new();
+                }
+                *steps = steps.plus(1);
+                let link = arena[at(parent)];
+                let [x, xx, z, zz] = patch;
+                let [a, aa, b, bb] = link.patch;
+                let dx = (x + xx - a - aa) * 0.5;
+                let dz = (z + zz - b - bb) * 0.5;
+                let cost = link.cost + dx * dx + dz * dz;
+                choices.push(Link {
+                    patch,
+                    parent,
+                    cost,
+                });
+            }
+            choices.sort_by(|a, b| a.cost.order(b.cost));
+            for link in choices.into_iter().take(3) {
+                next.push(arena.len());
+                arena.push(link);
+            }
+        }
+        ends = next;
+    }
+    let mut lines = Vec::new();
+    for mut i in ends {
+        let mut line = Vec::new();
+        for _ in ledges {
+            let link = arena[at(i)];
+            line.push(link.patch);
+            i = link.parent;
+        }
+        line.reverse();
+        lines.push(line);
+    }
+    lines
+}
+
 // Each landing needs overlap one tick before it happens. Aiming at the
 // next pair alone can spend speed needed for the third turn. Choose all
 // the ledges first and steer through them together. Try placing a single
@@ -298,16 +363,15 @@ fn climb(
         return None;
     }
     let mut ledges = Vec::new();
-    let mut paths = 1usize;
     for level in 1..count {
         let patches = floor(course, from.motion.y + real(level));
         if patches.is_empty() {
             return None;
         }
-        paths = paths.saturating_mul(patches.len());
         ledges.push(patches);
     }
     ledges.push(vec![goal]);
+    let paths = choose(&ledges, from.motion, steps, limit);
     let explorer = Explorer::new(&course.world, from, 4);
     // Try cheap replays across schedules before spending the budget
     // fitting the entire remaining climb again on every tick.
@@ -320,16 +384,12 @@ fn climb(
             if run > 0 && fastest.plus(1) >= ceiling {
                 break;
             }
-            for path in 0..paths {
+            for path in &paths {
                 if *steps >= limit {
                     return None;
                 }
                 let mut set = explorer.start();
-                // Read one digit per level, with as many choices as patches.
-                let mut choice = path;
-                for (i, patches) in ledges.iter().enumerate() {
-                    let patch = *patches.get(choice.checked_rem(patches.len())?)?;
-                    choice = choice.checked_div(patches.len())?;
+                for (i, &patch) in path.iter().enumerate() {
                     if run == i.plus(1) {
                         set.pushes.push(sprint(true, false));
                     }

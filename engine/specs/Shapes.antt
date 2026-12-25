@@ -121,3 +121,29 @@ Redistribute = (a b c d e f : ℚ) →
     let y = c * d - a * f in
     let z = a * e - b * d in
     (a * x + b * y + c * z ≡ 𝟘) × (d * x + e * y + f * z ≡ 𝟘)
+
+-- A stretch of free ticks seen along any unit direction. A,B carry
+-- incoming speed into displacement and speed. R,S are the corresponding
+-- contributions of pushing as hard as possible that way from rest.
+abbrev pub Drift : Type 0
+Drift = (A B R S d v u r k : ℚ)
+    → 𝟘 ≤ A → 𝟘 ≤ k → u ≤ r → A * v - B * d ≤ A * S - B * R
+    → (A + B) * (k * (v + u)) - k * B * (d + (v + u))
+        ≤ (A + B) * (k * (S + r)) - k * B * (R + (S + r))
+
+-- At the next checkpoint the unknown speed v cancels. C and T are
+-- the next stretch's carry and displacement from rest.
+abbrev pub Bend : Type 0
+Bend = (A B R S C T d v e : ℚ)
+    → 𝟘 ≤ A → 𝟘 ≤ C → A * v - B * d ≤ A * S - B * R
+    → e ≤ C * v + T
+    → A * e - C * B * d ≤ A * T + C * (A * S - B * R)
+
+-- Displacement and speed from pushes alone are p and q in this
+-- stretch, and displacement from pushes alone is r in the next.
+-- The incoming speed u disappears from the change in chord slope.
+abbrev pub Chord : Type 0
+Chord = (A B C p q r u : ℚ) →
+    let d = A * u + p in
+    let e = C * (B * u + q) + r in
+    A * e - C * B * d ≡ A * r + C * (A * q - B * p)
