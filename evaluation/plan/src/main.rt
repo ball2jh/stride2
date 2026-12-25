@@ -63,7 +63,7 @@ fn run() -> Result<(), &'static str> {
     })?;
     println!("steps {}", plan.steps);
     let (lower, kind) = if usual {
-        bound(&course, plan.best.as_deref())
+        bound(&course)
     } else {
         (0, "")
     };
@@ -79,14 +79,14 @@ fn run() -> Result<(), &'static str> {
     Ok(())
 }
 
-fn bound(course: &Course, route: Option<&[Input]>) -> (usize, &'static str) {
+fn bound(course: &Course) -> (usize, &'static str) {
     let flat = course.gap_lower();
     if flat != 0 {
         return (flat, "conditional flat");
     }
-    let turn = course.turn_lower();
-    if turn != 0 && route.is_none_or(|r| r.iter().all(|input| !input.keys.sneak)) {
-        return (turn, "conditional turn");
+    let turn = course.checked_turn_lower();
+    if turn != 0 {
+        return (turn, "turn");
     }
     (course.ascent_lower(), "vertical")
 }
@@ -94,7 +94,7 @@ fn bound(course: &Course, route: Option<&[Input]>) -> (usize, &'static str) {
 // Check a claimed optimum from the course and the route alone.
 #[unconfined]
 fn verify(course: &Course, route: &[Input]) -> Result<(), &'static str> {
-    let (lower, kind) = bound(course, Some(route));
+    let (lower, kind) = bound(course);
     if lower == 0 || route.len() != lower {
         return Err("No matching bound for this course and length.");
     }

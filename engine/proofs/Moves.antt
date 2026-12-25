@@ -2,9 +2,11 @@
 from RattleGenerated.Prelude use ThisTarget
 mod Moves ⦃this_target : ThisTarget⦄ where
 
-from Prim.Native.Nat use ℕ
+from Prim.Native.Nat use suc, ℕ
 from RattleGenerated.Prelude use None, Option, Some, ℤ, pos
 from Rattle.motion.crate.needs use
+    movement-impl-World-hold_back-returns-2-clause-edge-goal, movement-impl-World-hold_back-across-preserved-goal,
+    movement-impl-World-hold_back-forward-preserved-goal, movement-impl-World-hold_back-both-preserved-goal,
     collide-length2-returns-goal, movement-put-returns-goal, movement-impl-World-go-returns-clause-gone-goal,
     movement-impl-Input-push-returns-then-ahead-ne0-goal, movement-impl-Input-push-returns-then-strafe-ne0-goal,
     movement-impl-Effort-thrust-returns-then-not-astray-goal, movement-impl-Effort-thrust-returns-goal,
@@ -13,7 +15,7 @@ from Rattle.motion.crate.needs use
 from Rattle.motion.crate.proofs.Collide use at, cubes, three
 from Rattle.motion.specs use damp, drive, floor_hit, gravity, resets, vertical
 from Rattle.motion.specs.Tick use
-    Aimed, Compass, Dry, Gone, Key, Kept, Nowhere, Slowed, Thrust, Ticked, Turned, leapt, slowed, blocked, boosted, eps, length2, put, rested, sign, speed, tall, thrust
+    Aimed, Compass, Dry, Gone, Held, Shorter, nudge, Key, Kept, Nowhere, Slowed, Thrust, Ticked, Turned, leapt, slowed, blocked, boosted, eps, length2, put, rested, sign, speed, tall, thrust
 from Rattle.motion.specs.Walls use Collided, along, even, grip, zero
 from Rattle.motion.types use movement-Direction as Direction, movement-Push as Push, movement-Player as Player, movement-State as State, world-World as World
 from RattleIeee.Arithmetic use add, mul, sub
@@ -81,6 +83,25 @@ upward : (hit c : Bool) (x v r : Float) → hit ≡ c → (hit ≡ true) × (r �
 upward hit c x v r e (inl (h, k)) = rw (sym e ∙ h) k
 upward hit c x v r e (inr (h, k)) = rw (sym e ∙ h) k
 
+shorten : (v d r : Float) → Shorter v d → r ≡ nudge d → Shorter v r
+shorten v d r (n, p) h = (suc n, h ∙ ap nudge p)
+
+pub movement-impl-World-hold_back-across-preserved {𝓁} : movement-impl-World-hold_back-across-preserved-goal {𝓁}
+movement-impl-World-hold_back-across-preserved k = shorten _ _ _ k.across.invariant k.nudge-x.ensures.value
+
+pub movement-impl-World-hold_back-forward-preserved {𝓁} : movement-impl-World-hold_back-forward-preserved-goal {𝓁}
+movement-impl-World-hold_back-forward-preserved k = shorten _ _ _ k.forward.invariant k.nudge-z.ensures.value
+
+pub movement-impl-World-hold_back-both-preserved {𝓁} : movement-impl-World-hold_back-both-preserved-goal {𝓁}
+movement-impl-World-hold_back-both-preserved k =
+    (shorten _ _ _ k.both.invariant.0 k.nudge-x-2.ensures.value,
+        shorten _ _ _ k.both.invariant.1 k.nudge-z-2.ensures.value)
+
+pub movement-impl-World-hold_back-returns-2-clause-edge {𝓁} : movement-impl-World-hold_back-returns-2-clause-edge-goal {𝓁}
+movement-impl-World-hold_back-returns-2-clause-edge k =
+    (λ up. absurd (false≢true (sym k.if-v-gt0.is ∙ ap (lt zero) (sym (at k.args.v 1 _ k.element-v.is)) ∙ up)),
+        k.both.invariant.0, k.both.invariant.1)
+
 pub movement-impl-World-go-returns-clause-gone {𝓁} : movement-impl-World-go-returns-clause-gone-goal {𝓁}
 movement-impl-World-go-returns-clause-gone known plain dry =
     let v = known.args.v in
@@ -96,6 +117,12 @@ movement-impl-World-go-returns-clause-gone known plain dry =
           | inl way ↦ (λ no_sneak. absurd (false≢true (sym no_sneak ∙ way.if-sneaking.is)),
                 ap (λ l. along l 1) way.wanted-is ∙ way.hold_back-wanted.ensures.value ∙ ap (λ l. along l 1) free.1)
           | inr way ↦ (λ _. way.wanted-is ∙ free.1, ap (λ l. along l 1) (way.wanted-is ∙ free.1))
+        ] in
+    let held : Held v want =
+        elim known.if-sneaking.branch [
+          | inl way ↦ subst (Held v) (sym way.wanted-is)
+                (subst (λ u. Held u way.hold_back-wanted.result) free.1 way.hold_back-wanted.ensures.edge)
+          | inr way ↦ subst (Held v) (sym (way.wanted-is ∙ free.1)) (λ _. refl, (0, refl), (0, refl))
         ] in
     let hit : Collided known.args.self.now known.args.place (tall known.args.pose) known.args.ground want d =
         subst (λ h. Collided known.args.self.now known.args.place h known.args.ground want d)
@@ -129,7 +156,7 @@ movement-impl-World-go-returns-clause-gone known plain dry =
         ] in
     (want, d, easy.0, easy.1, hit, known.put-end.ensures.value, subst (Slowed want d v) (sym last) slowed,
         known.floor_hit-grounded.ensures.value ∙ ap (λ x. floor_hit x known.element-d-3.value) (sym w1)
-            ∙ ap (floor_hit (along want 1)) (sym d1))
+            ∙ ap (floor_hit (along want 1)) (sym d1), held)
 
 clash : (b : Bool) → b ≡ true → b ≡ false → ⊥
 clash b h k = false≢true (sym k ∙ h)

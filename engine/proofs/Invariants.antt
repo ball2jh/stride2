@@ -18,6 +18,16 @@ from Rattle.motion.specs.Turn use Bend
 from Rattle.motion.specs.Walls use Cubes, Line, Real, Rises, along, left
 from RattleGenerated.Prelude use length, ⊤, ◌*◌, ◌-◌, ◌≡◌, ◌≤◌
 
+from Rattle.motion.crate.given use movement-impl-World-hold_back-given
+from Rattle.motion.specs.Tick use Shorter
+
+abbrev pub movement-impl-World-hold_back {𝓁} : movement-impl-World-hold_back-given {𝓁, _}
+movement-impl-World-hold_back = record {
+    across = λ now. Shorter (along now.v 0) now.x;
+    forward = λ now. Shorter (along now.v 2) now.z;
+    both = λ now. Shorter (along now.v 0) now.x × Shorter (along now.v 2) now.z;
+}
+
 abbrev pub bounds-layered {𝓁} : bounds-layered-given {𝓁, _}
 bounds-layered = record {
     loop-block = λ now. Layers now.block-iterator → Layers now.blocks.now;

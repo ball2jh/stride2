@@ -31,15 +31,17 @@ diff <("$plan" "$courses/turn.course" --replay "$held" | tail -4 | cut -d' ' -f2
 for name in stair-turn stair-fork; do
     turn=$courses/$name.course
     short=$courses/$name-short.course
-    "$plan" "$turn" --limit 0 | grep -qx 'conditional turn lower 19 upper unknown'
+    "$plan" "$turn" --limit 0 | grep -qx 'turn lower 19 upper unknown'
     word=$(awk '/^# best / {print $4}' "$turn")
-    "$plan" "$turn" --verify "$word" | grep -qx 'conditional turn lower 19 upper 19 gap 0'
+    "$plan" "$turn" --verify "$word" | grep -qx 'turn lower 19 upper 19 gap 0'
+    # Sneaking on the landing still wins. The bound also covers every
+    # competing route that sneaks earlier, even on both landings.
+    sneaking="${word%,*},c${word##*,}"
+    "$plan" "$turn" --verify "$sneaking" | grep -qx 'turn lower 19 upper 19 gap 0'
+    if "$plan" "$turn" --verify "${word#*,}"; then exit 1; fi
     "$plan" "$short" --verify "$(awk '/^# best / {print $4}' "$short")" | grep -qx 'vertical lower 18 upper 18 gap 0'
 done
-# The projection excludes sneaking and changes on the way.
-sneaking="${word%,*},c${word##*,}"
-"$plan" "$turn" --replay "$sneaking" | awk 'END {exit !$11}'
-if "$plan" "$turn" --verify "$sneaking"; then exit 1; fi
+# The layout has to stay fixed.
 moving=$(mktemp)
 trap 'rm -f "$moving"' EXIT
 cat "$turn" >"$moving"

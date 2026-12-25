@@ -319,6 +319,32 @@ the solver finds a different inequality for each side. The straight route
 between them lands in thin air. Combining the landing options into one
 convex set would admit it.
 
+**A held move keeps speed but costs strength.** Allow arbitrary shortening
+on all downward ticks of the 18-tick schedule, with full speed carried
+through each hold. Shortening Z on tick 9 alone takes the upper bound on
+the (9, 3, −4) score above 21.35, more than the required 21.19984.
+But a hold implies sneak and the player has room to crouch on tick 10.
+Even allowing sprint, that launch adds at most 0.294. Including this one
+consequence brings the [upper bound](engine/BOUNDS.md#what-an-edge-hold-costs)
+below 21.186. On the fork even a costless hold cannot save the tick.
+
+The matching upper bound was checked on 256 distinct layouts. Take the
+turn or fork, adding (0, 0, 2) to the fork to break its symmetry. Include
+or omit each of four groups of stones independently, then use all eight
+rotations and reflections.
+
+* (0, 0, 1) and (1, 0, 1)
+* (1, 1, 2) and (3, 1, 3)
+* (4, 2, −2) on the turn or (6, 2, 0) on the fork
+* (0, 1, 2)
+
+Transform the recorded yaw angles along with the course and swap strafe
+keys on reflection. Replay with and without sneak on the last tick.
+`--verify` closed all 512 gaps at 19 ticks and Minecraft matched all
+9,728 ticks. The [lower bound](engine/BOUNDS.md#when-the-turn-costs-a-tick)
+covers any number of stones satisfying its layout test. Such a course
+need not admit a 19-tick route.
+
 ### When a wall saves a tick
 
 Put a [chest](evaluation/challenges/jumps/shape/stair-brake.course)
@@ -328,8 +354,8 @@ stopped at Z ≈ 1.7625 still overlaps the floor. On tick 8 the face
 kills Z speed but leaves X speed above 0.14. The hard hit costs sprint
 on tick 9, the landing, so the player can sprint again for takeoff on
 tick 10. The general bound gives 18 with the chest. The 19 without it
-uses the [conditional turn bound](engine/BOUNDS.md#when-the-turn-costs-a-tick),
-which excludes sneaking. Even a free reset of **both** speeds cannot
+uses the [turn bound](engine/BOUNDS.md#when-the-turn-costs-a-tick),
+including sneaking. Even a free reset of **both** speeds cannot
 explain this improvement in that projection.
 
 - Change tick 7 from coasting to sprinting south. Z and Z speed differ,

@@ -96,7 +96,7 @@ fn a_turn_needs_an_extra_tick_in_every_orientation() {
     ] {
         let layout = format!("start 0 0 0\nstone {middle}\ngoal {top}");
         let c = Course::parse(&layout).unwrap();
-        assert!(c.turn_lower() == 19 && c.ascent_lower() == 18);
+        assert!(c.checked_turn_lower() == 19 && c.ascent_lower() == 18);
     }
     let layout = "start 0 0 0\nstone 2 1 2\ngoal 4 2 -1";
     // Any other support that spoils a clearance or landing condition
@@ -110,10 +110,10 @@ fn a_turn_needs_an_extra_tick_in_every_orientation() {
         "shape slab 0,8,16 0,0,0,16,8,16\nslab 0 0 1",
     ] {
         let c = Course::parse(&format!("{layout}\n{extra}")).unwrap();
-        assert!(c.turn_lower() == 0);
+        assert!(c.checked_turn_lower() == 0);
     }
     let more = Course::parse(&format!("{layout}\nstone 1 1 3\nstone 5 2 -2")).unwrap();
-    assert!(more.turn_lower() == 19);
+    assert!(more.checked_turn_lower() == 19);
 }
 
 #[test]
@@ -128,7 +128,7 @@ fn either_arm_of_a_fork_costs_a_tick() {
     ] {
         let layout = format!("start 0 0 0\n{ledges}\ngoal {goal}");
         let c = Course::parse(&layout).unwrap();
-        assert!(c.turn_lower() == 19);
+        assert!(c.checked_turn_lower() == 19);
     }
     let start = "start 0 0 0\nstone 2 1 2\nstone 2 1 -2";
     for extra in [
@@ -141,6 +141,6 @@ fn either_arm_of_a_fork_costs_a_tick() {
         "stone 5 2 -1\ngoal 5 2 0",
     ] {
         let c = Course::parse(&format!("{start}\n{extra}")).unwrap();
-        assert!(c.turn_lower() == 0);
+        assert!(c.checked_turn_lower() == 0);
     }
 }

@@ -63,10 +63,11 @@ And so is one part of the list itself. Cutting an area around blocks into the
 block, whatever the blocks. The [proof](proofs/Rooms.antt) is about the code that runs.
 
 What is left is tested, not proved: that the list has a way for each of the moves
-above, that a player never ends up inside a cube, and how far sneaking shortens a
-move at an edge.
+above, that a player never ends up inside a cube, and exactly when the edge tests
+stop shortening a move. The [tick contract](specs/Tick.antt) now proves that
+each shortened component is a sequence of rounded nudges towards zero.
 
-The proved bounds below are for special cases and exclude the sneak key.
+The special bounds below have different scopes. The turn check covers sneaking.
 
 ## Check a flat gap at any steering angle
 
@@ -132,58 +133,156 @@ for course in evaluation/challenges/jumps/basic/stair-{turn,fork}{,-short}.cours
 done
 ```
 
-Each long version prints `conditional turn lower 19 upper 19 gap 0`.
-Moving the goal one row towards a middle ledge gives
-`vertical lower 18 upper 18 gap 0`. The [checker](src/bounds.rt) accepts
-rotations and reflections. Measure from the start block, with X along the
-crossing. All blocks must be stone at base heights 0, 1 or 2, the goal at 2.
+Each long version prints `turn lower 19 upper 19 gap 0`. Moving the goal one
+row towards a middle ledge gives `vertical lower 18 upper 18 gap 0`. The
+19-tick result covers **all keys, including sneak**, and every view. This
+is a computer-assisted proof about [World::tick](src/movement.rt). AnTT
+checks the tick contract, the push bounds and the layout test. The
+[finite calculations](src/bounds/flight.rt) run at verification time.
+The argument connecting them is given here in prose. There is no single
+AnTT theorem for the whole result.
+
+The [layout test](src/bounds.rt) accepts rotations and reflections.
+Measure from the start block, with X along the crossing. All blocks must
+be stone at base heights 0, 1 or 2, the goal at 2.
 
 | Course | Every block at 1 | Every block at 2 |
 |---|---|---|
 | [Turn](../evaluation/challenges/jumps/basic/stair-turn.course) | Z ≥ 2 | X ≥ 4 and Z ≤ −1 |
 | [Fork](../evaluation/challenges/jumps/basic/stair-fork.course) | Z ≥ 2 or Z ≤ −2 | X ≥ 5 and Z = 0 |
 
-Checking just the goal could miss a player landing on a neighbouring
-block and moving onto the goal on the same tick.
+Check every top block. A player can land next to the goal and move onto
+it in the same tick. In a static parsed course the grid is built from
+exactly these cubes. With an empty grid the world looks them up in the
+same list.
 
-The [vertical proof](proofs/Ascent.antt) checks that any 18-tick win
-launches on ticks 1 and 10 and lands on ticks 9 and 18. The feet clear
-the next ledge by the end of each third move. The [horizontal proof](proofs/Turn.antt)
-even grants a win for reaching the side of a ledge before clearing it.
-By tick 2 the player can cover at most 0.533 blocks towards the first
-ledge, which needs 1.19999. By tick 11 the player can cover at most
-3.026 towards the second, which needs at least 3.19999.
+### Which trajectories need a horizontal test?
 
-On the turn, the footprints just before landing require
+Start at spawn. [Ticked](specs/Tick.antt) preserves dry memory on stone.
+The jump decision is allowed to be either value on ground and must be
+false in air. Sneak preserves vertical speed. Use all three pose heights
+on every move, even granting swimming.
+
+Height resolves first. The [heights lemma](proofs/Ways.antt) allows any
+set of displacements containing the request and closed under snapping and
+clipping against cubes overlapping the **initial** footprint. `slides`
+constructs such a set by saturating with the actual binary64 `snap` and
+`clip_face` on each possible base. It remembers which base last changed
+the result, forgetting the evidence on an independent snap. Every
+nontrivial clip in the real slide therefore has a witness in the world.
+The closure terminates since the only new values are zero and the two
+face differences per base.
+
+Also follow every [step retry](specs/Walls.antt) from ground or after a
+landing. Shift the box if landed, try every base and top within step
+height after binary32 conversion, and close the new vertical move again.
+Keep the support witness from the first slide. Even a retry which would
+lose the horizontal comparison is allowed. Apply the game's correction
+for the shifted box, floor test and gravity. Grant both outcomes of
+`put` whenever the vertical square alone does not exceed EPS. Otherwise
+adding the other two nonnegative squares cannot suppress the move.
+
+Merge only equal height and vertical speed bits with equal ground flags.
+A prefix violating any proposed condition makes the merged state suspect.
+No earlier state can win. Every grounded arrival at height 3 on tick 18
+passes the following checks.
+
+* Launch on 1 and 10, land on 9 and 18, otherwise stay airborne. Both
+  landings need an initial slide clipped by a cube at the required base,
+  respectively 1 and 2. The first ends at height 2.
+* Every vertical square exceeds EPS. Moves 1–6 and 10–15 go up.
+* During horizontal resolution, no base-0 face can interfere. Base 1
+  cannot interfere after tick 2, nor base 2 after tick 11. This uses
+  `overlaps_face` on the box actually used for each slide, including retries.
+
+### Why side impacts and rounding fit the calculation
+
+The [push theorem](proofs/Pushes.antt) includes all rounding through the
+velocity update. The [integer radii](proofs/Lib.antt) cover those proved
+strengths. The input range for the theorem is automatic. In 18 ticks even adding
+0.3275 every time keeps either component below 6. A collision can only
+zero a component of stored velocity, drag has magnitude below one and
+rounding it cannot increase magnitude above its input. A requested move
+can only shrink under [edge nudges](specs/Tick.antt). Subtracting 0.05
+from a larger magnitude rounds to a number between zero and that
+magnitude. A face clip cannot grow the magnitude past the larger of its
+input and EPS, even when the face lies slightly behind the player.
+Thus horizontal positions stay within 128. Vertical speed is finite too.
+A clip replaces it by zero before gravity, and otherwise it changes by
+gravity or a launch. Over 18 ticks its magnitude stays below 2. The
+squared lengths in `put` are finite even on losing paths.
+
+On the forced schedule, `clear` bounds each component before a first
+side impact, including the attempted move. Add 0.3275 on launch and
+0.0261 otherwise. Grant the full move and then multiply velocity by
+0.546 or 0.91 respectively, rounding upwards. Allow another 0.000001
+per component for **each** of position and velocity. For speed below
+one, the drag constant differs by less than 0.0000001, and ordinary
+binary64 rounding here costs less than 0.000000000001. Snapping loses
+at most EPS and cannot trigger the larger wall tolerance. All attempted
+speeds through tick 17 check below one.
+
+The first two moves reach at most 0.532418, and the first eleven at
+most 3.025298. Even adding 0.80001 leaves them short of rows 2 and 4.
+That allowance covers half a cube, the player's 0.30000001192092896
+half-width, EPS and the rounding of the box ends. Each intermediate
+axis position stays in that same sweep in either order. Together with
+the height checks this excludes a first side impact through tick 17.
+In particular no axis can separately lose its speed. The game's reset
+of both components together is allowed after any move, at any speed.
+
+### What an edge hold costs
+
+The [edge contract](specs/Tick.antt) gives a sequence of actual rounded
+nudges for each component, and none while rising. Thus on descent grant
+any fraction between zero and one of each displacement, preserving the
+full speed. The remaining error is covered by the allowance above.
+A shortened move on tick 9 requires sneak. On tick 10 the previous key
+is still remembered. At height 2 the inset crouching box
+starts at 2 + EPS, so the [cube scan](src/collide.rt) starts at row 2.
+Even the tick-9 sweep misses every upper block. Thus `fits` succeeds
+and `slow` is true. The [crouching
+lemma](proofs/Pushes.antt) bounds the launch by 0.294 even with a sprint
+boost. The fork proof can grant full strength here.
+
+On the turn, the support witnesses imply
 
     9 z₈ + 3 x₁₇ − 4 z₁₇ ≥ 21.19984.
 
-The proof bounds the left side by 21.19. At tick 8 it weighs position
-along (3, 5) and velocity along (3, −4). A move with drag k takes weights
-(d, q) back to (d, d + k q). Each push contributes at most its strength
-times the length of that second vector. The proof checks rational upper
-bounds on those lengths by squaring. At every tick it takes the larger of
-the new mixed bound and the bound on position alone. That covers a full
-velocity reset, which actually raises the maximum here.
+On the fork, orient Z towards whichever arm supplies the first witness.
+Then
 
-On the fork, let s be the sign of the middle block's Z coordinate. Then
+    4 z₈ + 3 x₁₇ − z₁₇ ≥ 16.59992.
 
-    4 s z₈ + 3 x₁₇ − s z₁₇ ≥ 16.59992.
+For fixed reset times and pushes the score is affine in the displacement
+fractions, so it suffices to check their endpoints. If tick 9 was
+shortened, the endpoint with full displacement can also be granted full
+launch strength. In X the position weight is always positive. Restoring
+all X displacements can only increase the X coefficient of each push,
+which was nonnegative already. This can only increase the norm used
+below. Thus only five binary Z choices remain.
 
-The same proof gives at most 16.45 for either sign. A single inequality
-for both sides would also have to exclude the empty space between them,
-where a straight sprint jump can go.
+Split the flight at resets. Working backwards inside a segment from
+q = 0, replace q by d + k q, where k is drag and d is the displacement
+weight, with its Z component zeroed on a hold. The contribution of
+each push is at most its radius times the norm of this new q by
+Cauchy–Schwarz. Try every segment ending and add the best suffix after
+the reset. This covers every reset pattern and all 32 hold masks.
 
-This result is **conditional** on the [projection](specs/Turn.antt).
-It uses the vertical model above and assumes that an 18-tick win either
-reaches a side as described or follows free horizontal motion through
-tick 17, with support within 0.80001 per axis at ticks 8 and 17.
-It uses exact rational drag 0.546 on takeoff and 0.91 in air and allows
-pushes of 0.32751 and 0.02611 respectively. The extra 0.00001 is intended
-to cover rounding and tiny suppressed components. The link from binary64
-collision and movement code to these assumptions remains unproved.
-Sneaking can shorten a move while keeping its speed and is excluded.
-The general `./stride bound` still covers sneaking and is unchanged.
+Prices use millionths. Truncating after the drag multiplication loses
+less than one unit per component each time, at most 17 in all since
+drag contracts. Add 35 to the integer square root to cover both
+components and the root rounding. The sum of absolute displacement
+weights on a move is at most 8, so the same sum for a speed price is at
+most 17 × 8. All the movement errors together cost at most
+17 × (8 + 17 × 8) millionths. Including 2500 millionths for them gives
+at most **21.185801** and **16.522455** respectively. Both fall short.
+Grant a costless Z hold on tick 9 and the first upper bound rises above
+21.35. That defeats this inequality alone.
+
+The older [AnTT turn theorem](proofs/Turn.antt) still checks a separate
+rational free-flight projection. Its assumptions and the following
+offline tools are independent of the executable check above.
 
 ## Find weights for a flight
 
@@ -215,8 +314,9 @@ Extending each segment backwards one tick at a time takes O(T²) steps
 over all T ticks. The integer check combines segments in reverse order.
 
 This only tests the given schedule and checkpoints. The solver knows
-nothing about walls or which landings are compulsory. Only the two cases
-above have a machine-checked link to the vertical proof and course layout.
+nothing about walls or which landings are compulsory. The two inequalities
+used above also have a machine-checked link to the older vertical projection
+and course layout.
 
 ## How much steering is left?
 

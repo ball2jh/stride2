@@ -1,6 +1,10 @@
 -- What the exact rules of a tick among cubes come down to.
 from Prim.Native.Nat use ℕ
-from Rattle.motion.specs.Walls use Real, along, resolved, zero
+from RattleGenerated.Prelude use ℤ
+from RattleFloats.Proofs.Whole use int
+from Rattle.motion.specs use clip, spans
+from Rattle.motion.specs.Stones use Block, Stone
+from Rattle.motion.specs.Walls use Real, along, corner, resolved, tiny, zero
 from Rattle.motion.specs.Tick use Aimed, Nowhere, Thrust, eps
 from Rattle.motion.types use collide-Piece as Piece, movement-Push as Push, world-World as World
 from Rattle.core.specs.Numbers.F64 use abs
@@ -10,7 +14,7 @@ from RattleIeee.Compare use lt
 from RattleIeee.Float use Float, binary64
 from RattleFloats.Value use IsFinite, val
 from reals.Rational.Rat use nat, neg, ℚ, ◌*◌, ◌+◌, ◌-◌, ◌//◌, ◌≤◌
-from std.Bool use Bool, cond, true
+from std.Bool use Bool, cond, true, ◌&&◌
 from std.List use List, [], ◌∷◌
 from std.Logic use ◌⊎◌
 from std.Path use ◌≡◌
@@ -47,3 +51,29 @@ Pushes = (v r : List Float) (ground jump : Bool) (p : Push) → (jump ≡ true �
         × (let x = val (along r 0) - val (along v 0) in
             let z = val (along r 2) - val (along v 2) in
             x * x + z * z ≤ strength ground jump * strength ground jump)
+
+-- Even if sprint lasts through the crouch, the launch is weaker.
+abbrev pub slow_strength : Bool → Bool → ℚ
+slow_strength ground jump = cond jump (294 // 1000) (strength ground jump)
+
+-- Millionths used by the executable certificate.
+abbrev pub Covers : Bool → Bool → ℤ → Type 0
+Covers jump crouch r =
+    cond crouch (slow_strength jump jump) (strength jump jump) * nat 1000000 ≤ int r
+
+-- Every vertical slide belongs to *any* set closed under snap and under
+-- clips by real cubes below the original footprint. In particular if
+-- omitting a height loses a displacement, there must be support there.
+abbrev pub Under : List Float → List Float → Block → Type 0
+Under lo hi c = spans (along lo 0) (along hi 0) (along (corner c) 0)
+    && spans (along lo 2) (along hi 2) (along (corner c) 2) ≡ true
+
+abbrev pub Closed : World → List Float → List Float → (Float → Type 0) → Type 0
+Closed w lo hi P = ((d : Float) → P d → P (tiny d))
+    × ((c : Block) (d : Float) → Stone w c → Under lo hi c → P d →
+        P (clip (along lo 1) (along hi 1) (along (corner c) 1) (tiny d)))
+
+abbrev pub Heights : Type 1
+Heights = (w : World) (lo hi v : List Float) (bs : List Piece) → Real w bs
+    → (P : Float → Type 0) → P (along v 1) → Closed w lo hi P
+    → P (along (resolved lo hi v bs) 1)

@@ -1,4 +1,5 @@
 -- One tick of a player in a world of stone cubes: everything that can happen.
+from Prim.Native.Nat use suc, zero as nil, ℕ
 from RattleGenerated.Prelude use None, Some, ℤ, pos
 from RattleIntegers.Integer use negsuc
 from Rattle.motion.specs use damp, drive, floor_hit, gravity, resets, vertical
@@ -78,13 +79,31 @@ Slowed want d v r = Kept (blocked (along want 0) (along d 0)) (along v 0) (along
     × Kept (blocked (along want 2) (along d 2)) (along v 2) (along r 2)
     × (along r 1 ≡ cond (ne (along want 1) (along d 1)) (mul binary64 (sub binary64 zero (along v 1)) zero) (along v 1))
 
+-- Holding at an edge may shorten each horizontal component independently.
+-- Count the actual rounded nudges, including those made in the diagonal loop.
+abbrev pub nudge : Float → Float
+nudge d =
+    let by = of_bits binary64 4587366580439587226 in
+    cond (le (abs d) by) zero (cond (lt zero d) (sub binary64 d by) (add binary64 d by))
+
+abbrev pub held : Float → ℕ → Float
+held d nil = d
+held d (suc n) = nudge (held d n)
+
+abbrev pub Shorter : Float → Float → Type 0
+Shorter d r = (n : ℕ) × (r ≡ held d n)
+
+abbrev pub Held : List Float → List Float → Type 0
+Held v want = (lt zero (along v 1) ≡ true → want ≡ v)
+    × Shorter (along v 0) (along want 0) × Shorter (along v 2) (along want 2)
+
 -- One move. Only sneaking makes it want less than its speed.
 abbrev pub Gone : World → List Float → List Float → Bool → Float → Bool → Moved → Type 0
 Gone w place v ground height sneaking r = (want d : List Float)
     × (sneaking ≡ false → want ≡ v) × (along want 1 ≡ along v 1)
     × Collided w place height ground want d
     × (r.place ≡ put place want d) × Slowed want d v r.v
-    × (r.grounded ≡ floor_hit (along want 1) (along d 1))
+    × (r.grounded ≡ floor_hit (along want 1) (along d 1)) × Held v want
 
 -- A heading is hardly longer than one. A key or two keys push along it or across.
 abbrev pub unit : Float

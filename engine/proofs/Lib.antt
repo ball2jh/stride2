@@ -18,8 +18,12 @@ from Rattle.motion.crate.proofs.Ascent use ledge, stairs
 from Rattle.motion.crate.proofs.Gap use lower as gap_lower
 from Rattle.motion.crate.proofs.Turn use lower as turn_lower
 from std.Logic use inl, inr
-from std.Bool use false, true
+from std.Bool use Bool, false, true
+from RattleGenerated.Prelude use pos
+from reals.Rational.Rat use computes
+from Rattle.motion.specs.Ways use Covers
 from Rattle.motion.crate.needs use
+    bounds-flight-power-returns-goal,
     bounds-impl-Course-turn_lower-returns-then-bend-clause-bound-goal,
     bounds-impl-Course-gap_lower-returns-then-bank_rows-clause-bound-goal,
     bounds-impl-Course-ascent_lower-returns-clause-ledge-goal,
@@ -49,3 +53,18 @@ bounds-impl-Course-turn_lower-returns-then-bend-clause-bound k ok =
       | inr way ↦ subst Lower grind_qf (turn_lower true _ _ _ way.deref-else-bend.result.now
           (way.bend-else-bend.ensures.value way.if-bend-else-bend.is))
     ])
+
+air : (c : Bool) → Covers false c (pos 26100)
+unfolding computes
+air true = tt
+air false = tt
+
+pub bounds-flight-power-returns {𝓁} : bounds-flight-power-returns-goal {𝓁}
+unfolding computes
+bounds-flight-power-returns k = elim k.if-jump.branch [
+  | inl j ↦ elim j.if-crouch.branch [
+      | inl c ↦ rw (j.if-jump.is, c.if-crouch.is, j.value-is, c.value-is) tt
+      | inr c ↦ rw (j.if-jump.is, c.if-crouch.is, j.value-is, c.value-is) tt
+    ]
+  | inr j ↦ rw (j.if-jump.is, j.value-is) (air k.args.crouch)
+]

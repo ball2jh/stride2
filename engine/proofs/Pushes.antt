@@ -7,7 +7,7 @@ from Rattle.motion.specs use damp, drive, keyboard
 from Rattle.motion.specs.Walls use along, zero
 from Rattle.motion.specs.Tick use
     Aimed, Compass, Key, Nowhere, Thrust, Turned, boosted, driven, shoved, sign, speed, thrust, unit
-from Rattle.motion.specs.Ways use Pushes, Small, strength
+from Rattle.motion.specs.Ways use Pushes, Small, strength, slow_strength
 from Rattle.motion.types use movement-Direction as Direction, movement-Push as Push
 from Rattle.core.specs.Numbers.F64 use abs as absᶠ
 from RattleFloats.Proofs.FloatOps use InRange, abs_val, add_val, le_iff, mul_val, neg_val, val-zero
@@ -574,7 +574,7 @@ slack : (ground sprint left jump : Bool) → (jump ≡ true → ground ≡ true)
         let B = boost jump sprint in
         let E = cond left A 𝟘 in
         (nat 2 * (B * B * (1000001 // 1000000)) + nat 2 * (((𝟘 + A) * (𝟘 + A) + E * E) * (1000001 // 1000000) + 1 // 1000000)
-                ≤ strength ground jump * strength ground jump)
+                ≤ slow_strength ground jump * slow_strength ground jump)
             × (((𝟘 + A) * (𝟘 + A) + E * E) * (1000001 // 1000000) ≤ 𝟙) × (𝟘 + A ≤ 1 // 2) × (E ≤ 1 // 2)
 unfolding computes
 slack true true true true h = (tt, tt, tt, tt)
@@ -601,7 +601,7 @@ shoves : (v r : List Float) (ground sprint jump : Bool) (p : Push) (look : Direc
     → IsFinite (along r 0) × IsFinite (along r 2)
         × (let x = val (along r 0) - val (along v 0) in
             let z = val (along r 2) - val (along v 2) in
-            x * x + z * z ≤ strength ground jump * strength ground jump)
+            x * x + z * z ≤ slow_strength ground jump * slow_strength ground jump)
 shoves v r ground sprint jump p look compass floor hx hz x z c s d t len turn is =
     let left = p.both in
     let (lx, lz, bx, bz, far) = heading look compass in
@@ -640,26 +640,52 @@ shoves v r ground sprint jump p look compass floor hx hz x z c s d t len turn is
     (subst IsFinite (sym rx) nx.0, subst IsFinite (sym rz) nz.0,
         subst (λ a. let x = val a - vx in
                 let z = val (along r 2) - vz in
-                x * x + z * z ≤ strength ground jump * strength ground jump) (sym rx)
+                x * x + z * z ≤ slow_strength ground jump * slow_strength ground jump) (sym rx)
             (subst (λ b. let x = ox - vx in
                     let z = val b - vz in
-                    x * x + z * z ≤ strength ground jump * strength ground jump) (sym rz)
+                    x * x + z * z ≤ slow_strength ground jump * slow_strength ground jump) (sym rz)
                 (lin (done & launch & fit) (reify atom) unfold follows in tt)))
   where
     swap : (r : Float) (q q' : ℚ) → Near r q (nat 2 * tick) → q ≡ q' → Near r q' (nat 2 * tick)
     swap r q q' h e = subst (λ q. Near r q (nat 2 * tick)) e h
+
+ordinary_strength : (g j : Bool) → (j ≡ true → g ≡ true)
+    → slow_strength g j * slow_strength g j ≤ strength g j * strength g j
+unfolding computes
+ordinary_strength true true h = tt
+ordinary_strength true false h = tt
+ordinary_strength false true h = absurd (false≢true (h refl))
+ordinary_strength false false h = tt
+
+pub crouching : (v r : List Float) (ground jump sprint : Bool) (p : Push) (look : Direction)
+    → (jump ≡ true → ground ≡ true) → Small (along v 0) (nat 8) → Small (along v 2) (nat 8)
+    → Aimed p ⊎ Nowhere p → Compass look → r ≡ shoved v p look ground sprint true jump
+    → IsFinite (along r 0) × IsFinite (along r 2)
+        × (let x = val (along r 0) - val (along v 0) in
+            let z = val (along r 2) - val (along v 2) in
+            x * x + z * z ≤ slow_strength ground jump * slow_strength ground jump)
+crouching v r g j s p look floor hx hz (inl aimed) compass is =
+    let (x, z, c, a, d, t, len, wx, wz, turn) = turned p aimed in
+    shoves v r g s j p look compass floor hx hz x z c a d t len turn is
+crouching v r g j s p look floor hx hz (inr idle) compass is =
+    shoves v r g s j p look compass floor hx hz 𝟘 𝟘 𝟘 𝟘 𝟘 𝟘
+        (lin none (reify atom) unfold follows in tt) (still p idle) is
 
 pub pushes : Pushes
 pushes v r ground jump p floor hx hz (inl aimed) (sprint, way) =
     let (x, z, c, s, d, t, len, wx, wz, turn) = turned p aimed in
     elim way [
       | inl is ↦ drives v r ground sprint jump p floor hx hz x z c s d t len turn is
-      | inr (look, compass, is) ↦ shoves v r ground sprint jump p look compass floor hx hz x z c s d t len turn is
+      | inr (look, compass, is) ↦
+          let (fx, fz, h) = shoves v r ground sprint jump p look compass floor hx hz x z c s d t len turn is in
+          (fx, fz, ≤_trans _ _ _ h (ordinary_strength ground jump floor))
     ]
 pushes v r ground jump p floor hx hz (inr idle) (sprint, way) =
     let turn = still p idle in
     let len : 𝟘 * 𝟘 + 𝟘 * 𝟘 ≤ 1000001 // 1000000 = lin none (reify atom) unfold follows in tt in
     elim way [
       | inl is ↦ drives v r ground sprint jump p floor hx hz 𝟘 𝟘 𝟘 𝟘 𝟘 𝟘 len turn is
-      | inr (look, compass, is) ↦ shoves v r ground sprint jump p look compass floor hx hz 𝟘 𝟘 𝟘 𝟘 𝟘 𝟘 len turn is
+      | inr (look, compass, is) ↦
+          let (fx, fz, h) = shoves v r ground sprint jump p look compass floor hx hz 𝟘 𝟘 𝟘 𝟘 𝟘 𝟘 len turn is in
+          (fx, fz, ≤_trans _ _ _ h (ordinary_strength ground jump floor))
     ]

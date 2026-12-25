@@ -1,10 +1,10 @@
 from Prim.Native.Nat use suc, zero as nil, ℕ
 from Rattle.motion.specs use clip, spans
 from Rattle.motion.specs.Walls use
-    after, along, first, left, order, resolved, second, slid, slides, start, stop, stopped, tiny, zero, Slide
+    Real, corner, after, along, first, left, order, resolved, second, slid, slides, start, stop, stopped, tiny, zero, Slide
 from Rattle.motion.specs.Tick use eps
-from Rattle.motion.specs.Ways use Sides, ToFace, Went
-from Rattle.motion.types use collide-Piece as Piece
+from Rattle.motion.specs.Ways use Sides, ToFace, Went, Closed, Heights
+from Rattle.motion.types use collide-Piece as Piece, world-World as World
 from Rattle.core.specs.Numbers.F64 use abs
 from RattleIeee.Arithmetic use add, sub
 from RattleIeee.Bits use of_bits
@@ -177,3 +177,46 @@ sides bs lo hi v i which = pick (lt (abs (along v 0)) (abs (along v 2))) which
         (sym e) (first_axis bs 1 0 2 (ne 1 0 refl) (ne 1 2 refl) (ne 0 2 refl) s)
     pick false (inr (inr e)) = subst (λ i. Went bs i (along lo i) (along hi i) (along v i) (along (slides bs [ 1, 0, 2 ] s).d i))
         (sym e) (last_axis bs 1 0 2 (ne 1 0 refl) (ne 1 2 refl) (ne 0 2 refl) s)
+
+-- Height moves first. Only this pass can create a new landing contact.
+mod _ (w : World) (lo hi : List Float) (P : Float → Type 0) (closed : Closed w lo hi P) where
+  vertical : (bs : List Piece) (d : Float) → Real w bs → P d → P (stopped 1 0 2 lo hi bs d)
+  vertical [] d real h = h
+  vertical (b ∷ bs) d real h =
+      let next = stop 1 0 2 lo hi b (tiny d) in
+      vertical bs next real.3 (pick b.at real.1)
+    where
+      both : List Float → Bool
+      both a = spans (along lo 0) (along hi 0) (along a 0) && spans (along lo 2) (along hi 2) (along a 2)
+      choice : (a : List Float) (on : Bool) → a ≡ corner b.cell → both a ≡ on
+          → P (cond on (clip (along lo 1) (along hi 1) (along a 1) (tiny d)) (tiny d))
+      choice a false e hit = closed.0 d h
+      choice a true e hit = subst (λ t. P (clip (along lo 1) (along hi 1) (along t 1) (tiny d))) (sym e)
+          (closed.1 b.cell d real.2 (sym (ap both e) ∙ hit) h)
+      pick : (a : List Float) → a ≡ corner b.cell
+          → P (cond (both a) (clip (along lo 1) (along hi 1) (along a 1) (tiny d)) (tiny d))
+      pick a e = choice a (both a) e refl
+
+pub heights : Heights
+heights w lo hi v bs real P h closed =
+    choose (lt (abs (along v 0)) (abs (along v 2)))
+  where
+    s : Slide
+    s = start lo hi v
+    t : Slide
+    t = slid bs 1 s
+    pass : (skip : Bool) → eq (along v 1) zero ≡ skip
+        → P (along (cond skip v (set v 1 (left 1 lo hi bs (along v 1)))) 1)
+    pass true e = h
+    pass false e = subst P (sym (changed v 1 _ e)) (vertical w lo hi P closed bs (along v 1) real h)
+    first_pass : P (along t.d 1)
+    first_pass = eq_case (eq (along v 1) zero) refl
+      where
+        eq_case : (skip : Bool) → eq (along v 1) zero ≡ skip → P (along t.d 1)
+        eq_case true e = rw e h
+        eq_case false e = rw e (pass false e)
+    last : (a b : ℕ) → (1 ≡ a → ⊥) → (1 ≡ b → ⊥) → P (along (slides bs [ a, b ] t).d 1)
+    last a b x y = subst P (sym ((aside bs 1 b (slid bs a t) y).2 ∙ (aside bs 1 a t x).2)) first_pass
+    choose : (z : Bool) → P (along (slides bs (cond z [ 1, 2, 0 ] [ 1, 0, 2 ]) s).d 1)
+    choose true = last 2 0 (λ e. absurd omega) (λ e. absurd omega)
+    choose false = last 0 2 (λ e. absurd omega) (λ e. absurd omega)

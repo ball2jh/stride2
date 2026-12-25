@@ -98,8 +98,9 @@ answer is the time of the recorded route, nobody can beat it.
 For some static layouts, `./stride plan COURSE --verify ROUTE` checks a
 matching lower bound and replays the route without searching. The
 [stair turn](engine/BOUNDS.md#when-the-turn-costs-a-tick) illustrates why
-a landing can cost an extra tick. These special bounds exclude sneaking
-and depend on the stated movement assumptions.
+a landing can cost an extra tick. The turn check covers every key, including
+sneak. It combines AnTT proofs with an executable calculation and a written
+argument about the tick. The other special bounds use projected rules.
 
 Several searches share the budget. Each route they find is simulated before it
 counts.

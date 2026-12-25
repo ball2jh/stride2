@@ -1,0 +1,260 @@
+//! A computer-assisted bound for two rising jumps. See BOUNDS.md for the
+//! argument connecting the two finite calculations to World::tick.
+use crate::movement::START;
+use crate::real::{real, single, Real};
+use crate::rules::{
+    clip_face, drag, floor_hit, gravity, overlaps_face, snap, vertical_speed, CROUCH, EPS, HALF,
+    HEIGHT, STEP, TOL,
+};
+use crate::table::{at, Checked};
+
+ghost { from Rattle.motion.specs.Ways use Covers };
+
+// Every possible result of the axis loop, with the last base that actually
+// changed the displacement. A snap without a face gives no support evidence.
+#[derive(Clone, Copy)]
+struct Slide {
+    d: Real,
+    base: i32,
+}
+
+fn slides(lo: Real, hi: Real, v: Real) -> Vec<Slide> {
+    let mut all = vec![Slide { d: v, base: -1 }];
+    let mut i = 0usize;
+    while i < all.len() {
+        let old = all[i];
+        let d = snap(old.d);
+        for b in -1..=2 {
+            // -1 means a block that fails either horizontal overlap test.
+            let r = if b < 0 { d } else { clip_face(lo, hi, real(b), d) };
+            let base = if r != d { b } else if d != old.d { -1 } else { old.base };
+            if !all.iter().any(|s| s.d.to_bits() == r.to_bits() && s.base == base) {
+                all.push(Slide { d: r, base });
+            }
+        }
+        i += 1;
+    }
+    all
+}
+
+#[derive(Clone, Copy)]
+struct Flight {
+    feet: Real,
+    velocity: Real,
+    ground: bool,
+    // Keep even a single prefix outside the proposed schedule.
+    timely: bool,
+}
+
+#[derive(Drop)]
+struct Move {
+    tick: usize,
+    start: Flight,
+    jump: bool,
+    v: Real,
+    base: i32,
+}
+
+impl Move {
+    // 'low' and 'high' are the sides of the box during horizontal resolution,
+    // which can differ from the final position when stepping up.
+    fn finish(&self, low: Real, high: Real, d: Real, out: &mut Vec<Flight>) {
+        let t = self.tick;
+        let ground = floor_hit(self.v, d);
+        let zero: Real = 0.0;
+        let velocity = gravity(if self.v != d { (zero - self.v) * 0.0 } else { self.v });
+        let launch = launch(t);
+        let landing = t == 9 || t == 18;
+        let rising = rising(t);
+        // A side at level 1 can only matter before the first clearance.
+        // A side at 2 has until the second. The horizontal check covers both.
+        let clear = !overlaps_face(low, high, 0.0)
+            && (t <= 2 || !overlaps_face(low, high, 1.0))
+            && (t <= 11 || !overlaps_face(low, high, 2.0));
+        let timely = self.start.timely && self.start.ground == launch && self.jump == launch
+            && ground == landing && (!rising || self.v > 0.0) && d * d > EPS && clear
+            && (t != 9 || (self.base == 1 && self.start.feet + d == 2.0))
+            && (t != 18 || self.base == 2);
+        for suppress in [false, true] {
+            if suppress && d * d > EPS {
+                continue;
+            }
+            let feet = if suppress { self.start.feet } else { self.start.feet + d };
+            if let Some(other) = out.iter_mut().find(|q| {
+                q.feet.to_bits() == feet.to_bits() && q.velocity.to_bits() == velocity.to_bits()
+                    && q.ground == ground
+            }) {
+                other.timely &= timely;
+            } else {
+                out.push(Flight { feet, velocity, ground, timely });
+            }
+        }
+    }
+}
+
+fn schedule() -> bool {
+    let mut states = vec![Flight {
+        feet: START.y,
+        velocity: START.vy,
+        ground: START.grounded,
+        timely: true,
+    }];
+    for tick in 1..=18 {
+        let mut next = Vec::new();
+        for &p in &states {
+            for jump in [false, true] {
+                if jump && !p.ground {
+                    continue;
+                }
+                let v = vertical_speed(p.velocity, jump);
+                for height in [HEIGHT, CROUCH, STEP] {
+                    let head = p.feet + height;
+                    for s in slides(p.feet, head, v) {
+                        let m = Move { tick, start: p, jump, v, base: s.base };
+                        m.finish(p.feet + s.d, head + s.d, s.d, &mut next);
+                        let landed = floor_hit(v, s.d);
+                        if !landed && !p.ground {
+                            continue;
+                        }
+                        let low = if landed { p.feet + s.d } else { p.feet };
+                        let high = if landed { head + s.d } else { head };
+                        // Both grid lines of every possible cube. Even allow
+                        // a retry that doesn't improve horizontal distance.
+                        for line in 0..=3 {
+                            let up = real(single(real(line) - low));
+                            if up >= 0.0 && up <= STEP {
+                                for r in slides(low, high, up) {
+                                    m.finish(low + r.d, high + r.d, r.d - (p.feet - low), &mut next);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if next.iter().any(|p| p.ground && p.feet == 3.0 && (tick < 18 || !p.timely)) {
+            return false;
+        }
+        states = next;
+    }
+    states.iter().any(|p| p.ground && p.feet == 3.0)
+}
+
+// One unit is a millionth of a block. In a flight each component of
+// displacement and carried speed has less than one unit of error (BOUNDS.md).
+const UNIT: i64 = 1_000_000;
+const FOOT: i64 = 800_010;
+
+#[total]
+fn launch(t: usize) -> bool {
+    t == 1 || t == 10
+}
+
+#[total]
+fn rising(t: usize) -> bool {
+    t <= 6 || (t >= 10 && t <= 15)
+}
+
+// Ways.strength and Ways.slow_strength, in millionths.
+#[total]
+fn power(jump: bool, crouch: bool) -> i64
+    ensures { Covers jump crouch result }
+{
+    if jump {
+        if crouch { 294000 } else { 327500 }
+    } else {
+        26100
+    }
+}
+
+#[total]
+fn k(t: usize) -> i64 {
+    if launch(t) { 546 } else { 910 }
+}
+
+// A first side collision requires the attempted move to reach the stone.
+// A crouch after the first landing must fit clear of every upper ledge
+// because even the sweep of that move cannot reach its X coordinate.
+fn clear() -> bool {
+    if !(HALF < 0.300001 && EPS > 0.0 && EPS < 0.000001 && EPS < TOL) {
+        return false;
+    }
+    let mut reach = 0i64;
+    let mut speed = 0i64;
+    for t in 1..=17 {
+        if (drag(launch(t)) - real(k(t)) / 1000.0).abs() > 0.0000001 {
+            return false;
+        }
+        let step = speed.plus(power(launch(t), false));
+        reach = reach.plus(step).plus(1);
+        if step >= UNIT || (t <= 2 && reach.plus(FOOT) >= 2 * UNIT)
+            || (t <= 11 && reach.plus(FOOT) >= 4 * UNIT)
+        {
+            return false;
+        }
+        speed = step.times(k(t)).plus(999) / 1000 + 1;
+    }
+    true
+}
+
+// For each possible last move before a reset, run its segment backwards.
+// best[i] is the greatest score allowed from rest at the start of move i.
+// A held component pays no displacement but keeps its share of future speed.
+fn score(out: i64, back: i64, hold: &[bool; 18], slow: bool) -> i64 {
+    let mut best = [0i64; 19];
+    for end in (1usize..=17).rev() {
+        let mut sum = best[at(end.plus(1))];
+        let (mut x, mut z) = (0i64, 0i64);
+        for t in (1..=end).rev() {
+            let d = if hold[at(t)] { 0 } else if t <= 8 { out } else { back };
+            x = 3_000_000i64.plus(k(t).times(x) / 1000);
+            z = d.times(UNIT).plus(k(t).times(z) / 1000);
+            // Truncating the price recurrence loses at most 17 units per
+            // component. Add both errors and round the square root up.
+            let square = x.times(x).plus(z.times(z));
+            let length = i64::try_from(u64::try_from(square).unwrap().isqrt()).unwrap().plus(35);
+            sum = sum.plus(length.times(power(launch(t), slow && t == 10)));
+            best[at(t)] = best[at(t)].max(sum);
+        }
+    }
+    // 17 moves, at most 8 units of weight per move, hence less than
+    // 17 * (8 + 17 * 8) millionths from all position and drag errors.
+    best[1].plus(2500 * UNIT)
+}
+
+pub(super) fn checked() -> bool {
+    if !schedule() || !clear() {
+        return false;
+    }
+    let mut masks = vec![[false; 18]];
+    for t in 1..=17 {
+        if !rising(t) {
+            for i in 0..masks.len() {
+                let mut cut = masks[at(i)];
+                cut[at(t)] = true;
+                masks.push(cut);
+            }
+        }
+    }
+    // The coefficients are proposals. Check both possible families, including
+    // both arms of a fork by taking positive Z towards the arm used.
+    for hold in &masks {
+        let turn = score(5, -4, hold, hold[9]);
+        let fork = score(3, -1, hold, false);
+        if turn >= (34 * UNIT - 16 * FOOT) * UNIT || fork >= (23 * UNIT - 8 * FOOT) * UNIT {
+            return false;
+        }
+    }
+    true
+}
+
+#[test]
+fn a_free_hold_on_the_landing_would_defeat_the_turn_score() {
+    let mut hold = [false; 18];
+    hold[9] = true;
+    let needed = (34 * UNIT - 16 * FOOT) * UNIT;
+    assert!(score(5, -4, &hold, false) > needed);
+    assert!(score(5, -4, &hold, true) < needed);
+    // On the fork the same freedom is harmless.
+    assert!(score(3, -1, &hold, false) < (23 * UNIT - 8 * FOOT) * UNIT);
+}

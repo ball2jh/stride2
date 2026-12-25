@@ -18,7 +18,7 @@ ghost { from Rattle.motion.specs.Walls use along, even, grip, zero };
 ghost { from Rattle.motion.specs.Walls use grip as grip_of_stone };
 ghost { from RattleIeee.Arithmetic use mul as float_mul, sub as float_sub };
 ghost { from RattleIeee.Float use binary64 };
-ghost { from Rattle.motion.specs.Tick use Dry, Gone, Kept, blocked, put, tall };
+ghost { from Rattle.motion.specs.Tick use Dry, Gone, Held, Kept, blocked, nudge as nudged, put, tall };
 ghost { from Rattle.motion.specs.Tick use Aimed, Compass, Key, Turned, sign as factor };
 ghost { from Rattle.motion.specs.Tick use Fair, Thrust, Ticked, leapt, slowed, thrust };
 
@@ -811,6 +811,7 @@ impl World {
     #[total]
     fn hold_back(&self, place: Vector, v: Vector, ground: bool, stance: Stance) -> Vector
         ensures { along result 1 ≡ along v 1 }
+        ensures edge { Held v result }
     {
         let body = Body::of(place, stance.height);
         let falls = |dx: Real, dz: Real, by: Real| -> bool {
@@ -824,30 +825,21 @@ impl World {
         if v[1] > 0.0 || !(ground || (stance.fall < STEP && !falls(0.0, 0.0, STEP - stance.fall))) {
             return v;
         }
-        let nudge = |d: Real| -> Real {
-            if d.abs() <= 0.05 {
-                0.0
-            } else if d > 0.0 {
-                d - 0.05
-            } else {
-                d + 0.05
-            }
-        };
         let (mut x, mut z) = (v[0], v[2]);
         // Enough for any speed the game can reach.
-        for _ in 0..2000 {
+        'across: for _ in 0..2000 {
             if x == 0.0 || !falls(x, 0.0, STEP) {
                 break;
             }
             x = nudge(x);
         }
-        for _ in 0..2000 {
+        'forward: for _ in 0..2000 {
             if z == 0.0 || !falls(0.0, z, STEP) {
                 break;
             }
             z = nudge(z);
         }
-        for _ in 0..2000 {
+        'both: for _ in 0..2000 {
             if x == 0.0 || z == 0.0 || !falls(x, z, STEP) {
                 break;
             }
@@ -968,6 +960,20 @@ impl World {
         }
         memory.support = found;
         memory.floating = found.is_none();
+    }
+}
+
+// One twentieth of a block towards zero.
+#[total]
+fn nudge(d: Real) -> Real
+    ensures { result ≡ nudged d }
+{
+    if d.abs() <= 0.05 {
+        0.0
+    } else if d > 0.0 {
+        d - 0.05
+    } else {
+        d + 0.05
     }
 }
 

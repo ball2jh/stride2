@@ -1,5 +1,7 @@
-//! Times no route can beat, under stated assumptions. They hold for any view
-//! angle and keys but sneak, from rest on the origin block. BOUNDS.md has the details.
+//! Times no route can beat from rest on the origin block. See BOUNDS.md
+//! for the scope of the different checks.
+mod flight;
+
 use crate::course::Course;
 use crate::world::Block;
 
@@ -8,6 +10,21 @@ ghost { use Rattle.motion.specs.Gap as gap };
 ghost { use Rattle.motion.specs.Turn as turn };
 
 impl Course {
+    /// All keys, including sneak. The vertical and score checks run afresh.
+    pub fn checked_turn_lower(&self) -> usize
+        ensures course {
+            result ≢ 0 → self.now.goal.1 ≡ pos 2 × ascent.Layers self.now.world.blocks
+        }
+        ensures bound { result ≢ 0 → (result ≡ 19) × turn.Lower self.now.world.blocks }
+    {
+        let bound = self.turn_lower();
+        if bound > 0 && self.summit == 3.0 && flight::checked() {
+            bound
+        } else {
+            0
+        }
+    }
+
     /// Lower bound in the flat swept-contact relaxation, for any steering.
     #[total]
     pub fn gap_lower(&self) -> usize
@@ -26,7 +43,7 @@ impl Course {
         0
     }
 
-    /// An ascent that forces a turn too sharp for two immediate jumps.
+    /// The original projected bound. Use checked_turn_lower for actual ticks.
     #[total]
     pub fn turn_lower(&self) -> usize
         ensures course {
