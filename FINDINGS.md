@@ -1511,7 +1511,7 @@ the rational pushes, every footprint and every pair of splices.
 With one extra tick, two sections after the five-rise start suffice.
 These 175-rise words meet at (118,118) on rise 51 and (316,316) on
 rise 136, then finish at (406,406). At least one of those two meetings
-requires **24 states**.
+requires **at least 24 states**.
 
 ### Choosing the next landing
 
@@ -1862,11 +1862,12 @@ first and rising next costs 12 + 9. Either can drop in 14 and rise in
 The inequalities also check all possible skips. The last price is
 24 + 64 × 44. The general `bound` at 600,000 moves stopped at 2,837.
 
-Minecraft 26.4.1 matched 64 distinct schedules to the last bit, 181,760
+Minecraft 26.4.1 matched 192 distinct schedules to the last bit, 545,280
 ticks in all. In [the generator](evaluation/bound/test_contacts.py) use
-all early rises, all late, both alternating orders, then 60 lists from
-Python `Random(312).choices((0,1), k=64)` on one stream. Alternate sides
-+1 and −1 between routes. The other schedules are untested.
+all late rises, all early, both alternating orders starting with late
+then early, then 60 lists from Python `Random(312).choices((0,1), k=64)`
+on one stream and 128 more with seed 5544. Alternate sides +1 and −1
+between routes. The other schedules are untested.
 
 On recorded static stone courses the same check matched 20/154 jumps
 and 2/102 routes. Both 153-tick branching staircases closed. It matched
