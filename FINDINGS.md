@@ -624,6 +624,132 @@ This preserves the endpoint of a given duration, including one chosen by
 a fastest route. It need not preserve the way past a corner, or even keep
 the player above the speed cutoff.
 
+### When continuous steering gives real keys
+
+On the [256-rise slalom](#four-headings-on-a-staircase), change just
+the sixth heading per rise by +0.502 sine-table steps on odd rises
+and −0.498 on even ones. The continuous path still clears each required
+landing edge by over 0.00036 blocks. Rounding independently misses rise
+70 on tick 630. **Keep every key fixed and correct just two angles per
+rise** and the greatest horizontal error over 2,304 ticks is 0.0000182
+blocks, rounded up. Minecraft 26.4.1 matched both traces through the
+finish and the miss respectively. The controller reads the real state
+once per rise. It does no search.
+
+**Track one vector.** Fix the schedule on dry stone, including which
+ticks start grounded. Require room for the whole error tube to keep the
+same jumps, vertical contacts and free horizontal moves. No sneaking,
+edge holds, horizontal clips or other changes of movement rules. Write
+k for drag, u for the reference push. The reference moves by v + u and
+keeps k(v + u), without resets. Compute weights backwards by
+
+    w = 1 + k w′,      D = e + w f,
+
+where primes mean next tick and e,f are actual minus reference horizontal
+place and speed **before** the cutoff. Use terminal weight zero or the
+periodic solution on a repeating schedule. Thus w is the remaining
+distance from one unit of push. Let the actual move be speed minus
+cutoff loss c plus push a. Allow extra errors ξ in position and ν in
+outgoing speed, with |ξ| + w′|ν| ≤ η. Direct substitution gives
+
+    D′ = D + w(a − u − c) + ξ + w′ν,
+    e′ = (1 − 1/w)e + D′/w + (1 − 1/w)ξ − (w′/w)ν.
+
+Starting together, a uniform bound H on |D| gives |e| ≤ H + max(w)η
+by convex averaging. The speed error before a move is at most
+(H + |e|)/w. These are bounds at **every tick**, independent of duration.
+
+**Two angles suffice with a regular turn.** Use pushes on legal circles
+of radii r, keeping the keys fixed. Require speed clear of the cutoff
+by the speed error above, or an identical zero start. In every block
+choose two pushes whose headings differ by θ with |sin θ| ≥ s > 0.
+Let Aᵢ = wᵢ rᵢ. At block entry with |D| ≤ B, express −D in the two
+unit tangent directions. Each signed component has magnitude ≤ B/s.
+Divide by the corresponding A to get the two turns in radians. They
+cancel D to first order. Between the two turns just one component
+remains. Rotating by t differs from the tangent prediction by at most
+t²/2 on the unit circle, by integrating the second derivative twice.
+
+Allow push error ε r from rounding each heading. The entry bound repeats
+if each block satisfies
+
+    ε Σ A + (#ticks) η + (B/s)² (1/Aᵢ + 1/Aⱼ)/2 ≤ B.
+
+Then H = B/s + B works even inside blocks. An off-circle reference can
+also use this test by adding Σ w |radius error| on the left and using
+the chosen legal radii in A. A nearly straight route may fail this test.
+
+For the slalom, use the actual drag constants and nominal full radii
+from [sets](engine/src/sets.rt), sprint forward on launch and sprint
+diagonally in air. Turn moves 5 and 9 of each rise. Take s = 0.99,
+B = 0.00017, η = 0.0000002 and ε = 0.0000481. Aim at the nearest of
+65,536 table indices with a small view angle. Half a step costs under
+0.00004794 and rounding both sine values costs under 0.00000005 in norm.
+The [test](evaluation/bound/test_shadow.py) checks the budget with
+rational arithmetic. This gives a position tube of **0.000345** for
+any number of such rises. It checks speeds and overlaps numerically on
+the 256-rise reference. The error allowances and contact conditions are
+hypotheses, not a formal verification of Minecraft. In particular the
+game can skip a tiny move on vertical impact, outside this small η.
+
+**Arbitrary disc pushes with reserve.** Even without regular turns
+there is a coarser construction. Measure c first. Aim along
+
+    t = u + c − D/w
+
+with the nearest legal radius. Use zero, backward diagonal to cancel
+sprint, sprint diagonal, and on launch also sprint straight. The next
+|D| is at most
+
+    max(w g, |D| + w (|c| − slack)) + w ε R + η,
+
+where R is the largest radius, slack = R − |u| and g is half the
+largest gap between successive radii. Inside the disc the radial miss
+is at most g. Beyond it the excess is at most |D|/w + |c| − slack.
+Thus slack ≥ |c| + ε R + η/w suffices, with H = max(w g + w ε R + η).
+One can also run the recurrence itself when slack varies.
+
+On stone, w < 7.067 on ground and < 11.112 in air. Half-gaps are below
+0.103035 and 0.014 respectively. Even allowing η = 0.000317 for tiny
+skipped moves and |c| ≤ 0.003001 every tick, a push reserve of 0.00334
+gives a position tube of **0.735 blocks**. Wide open routes can use this.
+It says little about a narrow landing. Neither construction decides
+which schedule to try or gives a pruning rule on failure.
+
+**Clearance alone cannot save a straight run.** From rest on uninterrupted
+flat stone, fix running ticks without jumps. Let R be the nominal
+diagonal sprint radius and point along the unit vector proportional to
+(990054839, −140681969). The [Minecraft check](evaluation/vanilla/Shadow.java)
+tries all finite binary32 radian magnitudes, both signs and both strafe
+keys, including huge views. Maximum projected push divided by R is
+0.9999999632298041. The last digits are numerical. Even 0.999999965
+leaves room for binary64 arithmetic. Single keys and walking are weaker.
+
+A continuous push of 0.999999999 R each tick therefore gains over
+4 × 10⁻⁹ blocks per tick even before crediting carried speed. Indeed
+the upper bound on real projected speed starts at zero, adds the
+projected cap and multiplies by k each tick. Resetting to zero cannot
+beat this nonnegative bound. Snapping a tiny axis to zero cannot either.
+On tick t the unrestricted move norm is at most 1.000001 R times
+1 + k + … + kᵗ⁻¹, and either axis alone projects by less than 0.991.
+Within ±30 million the final coordinate additions can return less than
+2.2 × 10⁻⁹ per tick in projection. Thus even the nominal disc with a
+tiny positive inset admits **linear drift**. Unbounded loss refers to
+the indefinitely extended recurrence. Minecraft has a world border,
+and changing the jump schedule is a different comparison.
+
+To reproduce with a built plan binary and the classpath prepared by
+`./stride vanilla`, run from the project root:
+
+```sh
+plan=$PWD/scratch/bazel-bin/evaluation/plan/plan
+python evaluation/bound/test_shadow.py "$plan" >scratch/shadow.course
+python evaluation/bound/test_shadow.py "$plan" --naive >scratch/naive.txt
+(cd scratch/vanilla/26.4.1 &&
+  /usr/lib/jvm/java-25-openjdk/bin/java -cp "classes:$(cut -f3 artifacts | paste -sd: -)" \
+  com.nettarion.stride.oracle.Shadow "$plan" ../../shadow.course ../../naive.txt)
+```
+
 ### Four headings on a staircase
 
 On the [rod slalom](evaluation/challenges/jumps/chain/rod-slalom.course)
