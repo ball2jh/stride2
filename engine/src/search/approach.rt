@@ -159,13 +159,16 @@ pub(super) fn bend(
     limit: u64,
 ) -> Option<Vec<Input>> {
     let world = &course.world;
-    if !world.odd.is_empty() || world.blocks.len() > 256 || *steps >= limit {
+    if !world.odd.is_empty() || *steps >= limit {
         return None;
     }
     let p = from.motion;
     let goal = *course.pads.first()?;
     if course.summit >= p.y + 2.0 {
         return climb(course, from, goal, ceiling, steps, limit);
+    }
+    if world.blocks.len() > 256 {
+        return None;
     }
     let flight = aim::moves(Feel::STONE, course.summit - p.y)?;
     if course.summit < p.y - 3.0 {
@@ -362,15 +365,37 @@ fn climb(
     if limit.saturating_sub(*steps) < fastest.times(8) as u64 {
         return None;
     }
+    // Allow long, sparse staircases past the usual size limit.
+    let large = course.world.blocks.len() > 256;
+    if large && course.world.blocks.len() > count.times(4) {
+        return None;
+    }
+    // Collect levels in one pass, even when there are hundreds of rises.
+    let mut rows: Vec<Vec<Patch>> = (1..count).map(|_| Vec::new()).collect();
+    for stand in course.stands.iter() {
+        let i = whole::<usize>(stand.top - from.motion.y);
+        if i > 0 && i < count && stand.top == from.motion.y + real(i) {
+            rows[at(i.minus(1))].push(stand.rect);
+        }
+    }
     let mut ledges = Vec::new();
-    for level in 1..count {
-        let patches = floor(course, from.motion.y + real(level));
-        if patches.is_empty() {
+    for row in rows {
+        if row.is_empty() {
             return None;
         }
-        ledges.push(patches);
+        ledges.push(joined(row));
     }
     ledges.push(vec![goal]);
+    // On long climbs try composing the two turns through each pair of
+    // centers before choosing a line and fitting through wider patches.
+    if fastest > 64 {
+        if let Some(word) = super::legs::compose(course, from, &ledges, flight, steps, limit) {
+            return Some(word);
+        }
+    }
+    if large {
+        return None;
+    }
     let paths = choose(&ledges, from.motion, steps, limit);
     let explorer = Explorer::new(&course.world, from, 4);
     // Try cheap replays across schedules before spending the budget

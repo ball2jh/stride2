@@ -1,6 +1,7 @@
 //! Search from landing to landing. Carry the effects of a turn to the
-//! next jump using just the last chord and its residual speed. Rank
-//! predictions first. Only replayed arrivals can start another jump.
+//! next jump using just the last chord and its residual speed. The frontier
+//! replays each jump before trying the next. On a climb we can first
+//! compose turns between fixed centers and replay the whole line once.
 use super::{aim, bucket, Frontier, Node};
 use crate::course::Course;
 use crate::kind::Feel;
@@ -8,6 +9,7 @@ use crate::movement::{Input, Player, State};
 use crate::real::{real, whole, Functions, Real};
 use crate::rules::{AIR_DRAG, DIAGONAL, FLY_RUN, HALF};
 use crate::scene::{Hold, Stand};
+use crate::sets::Patch;
 use crate::table::{at, Checked};
 use std::collections::{BTreeMap, HashMap};
 
@@ -72,18 +74,30 @@ impl Flight {
         self.kick += self.drag * push;
     }
 
-    // Solve the two sides of the triangle in aim::landing in vector form.
-    // Clamp the requested point to the ring. A request for the center
-    // can still land on the near side of the patch.
-    fn aim(self, p: State, x: Real, z: Real, sign: Real, run: usize) -> (Jump, State) {
-        let (a, b) = (self.launch, self.air);
+    // Solve both sides of the triangle in aim::landing in vector form.
+    #[total]
+    fn triangle(
+        a: Real,
+        b: Real,
+        x: Real,
+        z: Real,
+        sign: Real,
+    ) -> ([Real; 2], [Real; 2], [Real; 2]) {
         let length = (x * x + z * z).sqrt();
-        let r = length.clamp((a - b).abs().max(1e-6), a + b);
+        let r = length.max((a - b).abs().max(1e-6)).min(a + b);
         let (u, v) = (x / length, z / length);
         let cos = ((r * r + a * a - b * b) / (real(2.0) * r * a)).clamp(-1.0, 1.0);
         let sin = sign * (real(1.0) - cos * cos).max(0.0).sqrt();
         let take = [u * cos - v * sin, v * cos + u * sin];
         let fly = [(u * r - a * take[0]) / b, (v * r - a * take[1]) / b];
+        (take, fly, [r * u, r * v])
+    }
+
+    // Clamp the requested point to the ring. A request for the center
+    // can still land on the near side of the patch.
+    fn aim(self, p: State, x: Real, z: Real, sign: Real, run: usize) -> (Jump, State) {
+        let (a, b) = (self.launch, self.air);
+        let (take, fly, offset) = Self::triangle(a, b, x, z, sign);
 
         // Subtract B/A times displacement from speed. Incoming speed
         // cancels. With no run the launch term cancels too. Include the
@@ -92,12 +106,12 @@ impl Flight {
         let turn = self.kick - slope * a;
         let steer = self.steer - slope * b;
         let exit = |speed: Real, dir: Real, t: Real, f: Real| {
-            let chord = self.carry * speed + r * dir;
+            let chord = self.carry * speed + dir;
             let last = slope * chord + turn * t + steer * f;
             (chord + last, AIR_DRAG * last)
         };
-        let (dx, vx) = exit(p.vx, u, take[0], fly[0]);
-        let (dz, vz) = exit(p.vz, v, take[1], fly[1]);
+        let (dx, vx) = exit(p.vx, offset[0], take[0], fly[0]);
+        let (dz, vz) = exit(p.vz, offset[1], take[1], fly[1]);
         let end = State {
             x: p.x + dx,
             z: p.z + dz,
@@ -159,6 +173,151 @@ fn brake(course: &Course, floor: &Stand, p: State, feel: Feel) -> Option<Jump> {
         take,
         fly: take,
     })
+}
+
+impl Jump {
+    fn keys(self) -> (Input, Input, Input) {
+        let launch = -self.take[0].atan2(self.take[1]).to_degrees();
+        let air = -self.fly[0].atan2(self.fly[1]).to_degrees();
+        let run = aim::sprint(launch + 45.0, true, false);
+        let take = aim::sprint(launch, false, true);
+        let fly = aim::sprint(air + 45.0, true, false);
+        (run, take, fly)
+    }
+}
+
+type Turn = (State, usize, Jump);
+
+// On a semicircle, ordering by x is ordering by angle in one direction
+// or the other. Leave the second slot empty for a singleton.
+#[total]
+fn include(ends: &mut [Option<Turn>; 2], turn: Turn) {
+    let x = turn.2.fly[0];
+    let Some(low) = ends[0] else {
+        ends[0] = Some(turn);
+        return
+    };
+    if x < low.2.fly[0] {
+        if ends[1].is_none() {
+            ends[1] = Some(low);
+        }
+        ends[0] = Some(turn);
+    } else if x > low.2.fly[0] {
+        if let Some(high) = ends[1] {
+            if x <= high.2.fly[0] {
+                return;
+            }
+        }
+        ends[1] = Some(turn);
+    }
+}
+
+// Aim at the center after the landing move. For a fixed pair of centers the
+// possible exit speeds lie on one circle, indexed by the air heading.
+// Keep both ends of each occupied semicircle, with their own histories.
+// The discrete launch has fixed strength, so this can miss a continuation.
+pub(super) fn compose(
+    course: &Course,
+    from: Player,
+    levels: &[Vec<Patch>],
+    ticks: usize,
+    steps: &mut u64,
+    limit: u64,
+) -> Option<Vec<Input>> {
+    let leg = Flight::new(Feel::STONE, ticks);
+    let carry = leg.carry + leg.drag;
+    let a = leg.launch + leg.kick;
+    let b = leg.air + leg.steer;
+    let mut trail: Vec<(State, Option<(usize, Jump)>)> = vec![(from.motion, None)];
+    let mut groups = vec![vec![0usize]];
+    for level in levels {
+        let mut next = Vec::new();
+        for &[x, xx, z, zz] in level {
+            let (x, z) = ((x + xx) * 0.5, (z + zz) * 0.5);
+            let mut group = Vec::new();
+            for sources in &groups {
+                let mut ends = [[None; 2]; 2];
+                for &parent in sources {
+                    if *steps >= limit {
+                        return None;
+                    }
+                    *steps = steps.plus(1);
+                    let p = trail[at(parent)].0;
+                    let dx = x - p.x - carry * p.vx;
+                    let dz = z - p.z - carry * p.vz;
+                    let r = dx * dx + dz * dz;
+                    if r < (a - b) * (a - b) || r > (a + b) * (a + b) {
+                        continue;
+                    }
+                    if limit.saturating_sub(*steps) < 2 {
+                        return None;
+                    }
+                    *steps = steps.plus(2);
+                    for sign in [real(-1.0), real(1.0)] {
+                        let (take, fly, _) = Flight::triangle(a, b, dx, dz, sign);
+                        let jump = Jump {
+                            brake: false,
+                            ticks,
+                            run: 0,
+                            take,
+                            fly,
+                        };
+                        let end = State {
+                            x,
+                            z,
+                            vx: AIR_DRAG
+                                * (leg.drag * p.vx + leg.kick * take[0] + leg.steer * fly[0]),
+                            vz: AIR_DRAG
+                                * (leg.drag * p.vz + leg.kick * take[1] + leg.steer * fly[1]),
+                            ..p
+                        };
+                        let half = if fly[1] < 0.0 {
+                            &mut ends[0]
+                        } else {
+                            &mut ends[1]
+                        };
+                        include(half, (end, parent, jump));
+                    }
+                }
+                for (end, parent, jump) in ends.into_iter().flatten().flatten() {
+                    group.push(trail.len());
+                    trail.push((end, Some((parent, jump))));
+                }
+            }
+            if !group.is_empty() {
+                next.push(group);
+            }
+        }
+        if next.is_empty() {
+            return None;
+        }
+        groups = next;
+    }
+    let mut i = *groups.first()?.first()?;
+    let mut turns = Vec::new();
+    for _ in levels {
+        let (parent, jump) = trail[at(i)].1?;
+        turns.push(jump);
+        i = parent;
+    }
+    let mut word = Vec::new();
+    let mut player = from;
+    for jump in turns.into_iter().rev() {
+        let (_, take, fly) = jump.keys();
+        for t in 0..ticks {
+            if *steps >= limit {
+                return None;
+            }
+            *steps = steps.plus(1);
+            let input = if t == 0 { take } else { fly };
+            player = course.at(word.len()).tick(player, input)?;
+            word.push(input);
+            if course.reached(player) {
+                return Some(word);
+            }
+        }
+    }
+    None
 }
 
 // Rank before turning directions into keys. The parent is an actual
@@ -257,11 +416,7 @@ impl<'a> Frontier<'a> {
     }
 
     fn play(&mut self, from: &Node, jump: Jump, steps: &mut u64) -> Option<Node> {
-        let launch = -jump.take[0].atan2(jump.take[1]).to_degrees();
-        let air = -jump.fly[0].atan2(jump.fly[1]).to_degrees();
-        let run = aim::sprint(launch + 45.0, true, false);
-        let take = aim::sprint(launch, false, true);
-        let fly = aim::sprint(air + 45.0, true, false);
+        let (run, take, fly) = jump.keys();
         let mut player = from.player;
         let mut last = from.last;
         for i in 0..jump.ticks.plus(jump.run) {

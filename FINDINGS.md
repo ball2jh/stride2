@@ -803,6 +803,171 @@ when those coefficients stay bounded. The grid algorithm is a consequence
 of the construction. The code tests the repair and implements the cheaper
 single-bend dynamic program.
 
+### How many arrivals need to survive?
+
+Fix a landing point and the next push radius R. In the free disc model,
+what matters about the incoming speeds S is the **union of discs** of
+radius R centered on S. Any two ways of making the same first move
+leave identical place and speed. Replacing that union by its convex hull
+can fill holes. Keeping a subset of the incoming speeds preserves actual
+prefixes, even across different choices of ledges.
+
+**Circles on a climb.** Aim at points *after* the landing move. Hold
+one unit air direction f per jump. Use the bend coefficients from above,
+including the landing tick. Set d = D/A, H = Σ h over the air ticks,
+Q = Σ q over the whole jump. From speed v, the required launch push and
+exit speed are
+
+    t = d − v − H f                 v' = B d + Q f.
+
+Every arrival from the same preceding point lies on one circle, even
+when its history differs. For a launch disc the legal angles satisfy
+|d − v − H f| ≤ R, an arc. For a launch of exactly R, normally only the
+two endpoints survive.
+
+Split the circle into N equal sectors. In each, keep only the least and
+greatest feasible angles with their own predecessors. They can come
+from disconnected arcs. For any discarded speed and any first move y
+within R of it on the **next** jump, consider
+
+    g(θ) = |y − B d − Q (cos θ, sin θ)|².
+
+Its second derivative is at most 2 Q (R + Q). Interpolating between
+the two retained angles overestimates g at the discarded angle by at
+most Q (R + Q) (π/N)². At least one endpoint does as well as the
+interpolation. Thus it can make y with radius (1 + ε) R if
+
+    N ≥ π √(Q (R + Q) / (R² ε (2 + ε))).
+
+With the [turn](evaluation/bound/separate.py) radii and nine moves per
+rise, Q = 0.09312… and 14 sectors suffice for 1%. With b choices of
+point per level, at most 2 N b² arrivals survive each level. Sweep each
+incoming arc through the sectors for O(N² b³) work per level. The
+[construction](evaluation/bound/arrivals.py) uses floating point.
+[Tests](evaluation/bound/test_arrivals.py) replay the resulting controls
+by the tick recurrence.
+
+**Why the allowance is paid only once.** Run the search with the larger
+launch discs. Inductively, before compressing a layer it contains a
+prefix with the original exit speed and point. After compressing,
+some kept prefix can still make the original next move with the larger
+push. All later controls in that leg stay unchanged, recovering the
+original exit speed before compressing again. This works for any length
+and any branching. It assumes the same legal suffix from matching
+states. It does not transfer to a launch constrained to the rim.
+
+**What the rim costs.** On an exit circle of radius Q, take the next
+push tangent to the circle, of length R. To reproduce this move from
+an angle α further around, the required squared length changes by
+2 Q² (1 − cos α) − 2 R Q sin α. The error is first order. On a sufficiently
+short arc, spacing arrivals by a large enough multiple of ε forces
+Ω(1/ε) representatives to keep every move within ε R of the rim.
+An angular mesh that fine also suffices by the triangle inequality.
+This concerns an arbitrary family on one circle. It explains why even
+the [14-sector example](evaluation/bound/test_arrivals.py) loses a
+fixed-strength continuation with 1% tolerance.
+
+**Arbitrary air steering and landing regions.** There is a corresponding
+bound without circles of exit speeds. Measure speeds in units of the
+next push radius. In a cluster of centers c within 1/4 of a common
+origin, put N equally spaced probes on the circle of radius 1/2. For
+each probe retain a nearest center. Every unit disc contains the origin,
+so it suffices to cover its boundary, extending any shorter move radially
+from the origin. For y on the boundary about c, the segment from c to y
+meets the probe circle at fraction λ between 1/4 and 3/4. A probe w
+lies within π/(2N) of that crossing.
+
+    w = c + λ (y − c) + e
+    |w − d|² ≤ |w − c|² + η
+    |y − d|² ≤ 1 + |e|² / (λ (1 − λ)) + η / λ.
+
+The last line follows by completing the square in d − c. For a nearest
+center d take η = 0. A bounded family takes a bounded number of clusters,
+so O(1/√ε) representatives suffice even for arbitrary compact speed
+sets. This counts stored prefixes. Finding a nearest member of a
+continuous family may itself require a solve.
+
+When both place p and speed v vary, preserve the next **two** places.
+The first place and the second place minus (1 + k) times the first are
+
+    p + v + u₁                    −k p + u₂,
+
+where k is first drag and u₁,u₂ are the actual pushes. These two places
+also determine second exit speed. Scale each coordinate pair by its own
+push radius. A prefix now supplies a product of two unit discs. Cluster
+both centers as above, use all pairs of probes and keep a tradeoff list
+per pair. Cover squared distances to the first probe by closed intervals
+of width ε/4 and in each keep a prefix nearest the second probe.
+For that same prefix the display applies on both sides with η ≤ ε/4.
+With N ≥ 2π/√(3ε) both squared distances are at most 1 + 2ε.
+This takes O(ε⁻²) prefixes per bounded region, with no mesh on landing
+positions. The [finite version](evaluation/bound/arrivals.py) visits
+each prefix once, taking O(1/ε) comparisons per prefix. The induction requires at least two moves between cuts here.
+Both arguments assume fixed drags, positive push radii and no rounding,
+clipping or unscheduled resets. Cluster counts depend on the scaled
+diameter, which can be large for weak pushes.
+
+**These exponents are sharp for subsets covering all such moves.**
+Put centers at radius r > 0, spaced in angle by a sufficiently large
+constant times √ε. Each radially outward unit move requires its own
+center, since a neighbor at angle α needs squared distance
+1 + 2 r (1 + r) (1 − cos α). For two discs use both angular grids
+independently and radii r + s, r − s with |s| ≤ r/2 in steps of 2ε.
+Changing s makes one required move too far even if the angles agree.
+This gives Ω(ε⁻²) necessary pairs. For positive first drag the center
+map is invertible. Such small families fit in an open set reached by
+two free pushes. These are worst cases for preserving all continuations
+of an arbitrary family, not lower bounds on solving a given course.
+
+**What survives in Minecraft?** The [climb search](engine/src/search/legs.rt)
+tries two semicircles, at most four arrivals per pair of centers, each
+with a parent and both headings. It pays a step to test the ring from
+an incoming speed and one per turn tried, then a step per tick to replay
+the first surviving line. It tries only full-strength launches, so this
+is a guess. On [braided stairs](evaluation/challenges/jumps/chain/braided-stairs.course)
+the replay switches lanes on rises 2, 10 and 13. It takes 153 ticks,
+first found at step 969. At 20,000 steps the previous planner took 154.
+
+Generate stairs with x = 2i on rise i. Start z at zero on rise one,
+then add randint(−2,2) each rise. Offer z − d, z, z + d except at the
+goal, which has only z. Restart Python Random(225) for each (length, d)
+and draw 24 courses in sequence. Against `27ca0af` at 100,000 steps,
+both versions finished all 72. The table counts finishes in exactly
+nine ticks per rise. This is a target schedule, without an optimality
+claim.
+
+| Rises | d | Before | After |
+| ---: | ---: | ---: | ---: |
+| 80 | 2 | 6 | 24 |
+| 100 | 2 | 4 | 24 |
+| 100 | 3 | 2 | 20 |
+
+The 100-rise courses exceed the old 256-block cutoff for fitting a
+climb. The 80-rise courses fit under it. Minecraft 26.4.1 matched all
+72 final routes and braided stairs on all 60,639 ticks.
+At 50,000 steps the two planners finished 15 and 46 of the 72.
+The opening approaches share a fifth of the budget, capped at 100,000
+steps. The search through centers can run out just before replay.
+
+How much does keeping different arrivals help? Run the
+[offline calculation](evaluation/bound/arrivals.py) with the turn radii,
+nine ticks, rim launches and two sectors. Keeping just the fastest exit
+per pair of centers reached the final center on 33/72, keeping the
+greatest x speed gave 27, and retaining both ends of each semicircle
+gave 68. These count model trajectories before replay.
+
+On 9, 17 and 33 rises with both spacings at 20,000 steps, finishes went
+from 126 to 144 of 144 and on-schedule finishes from 112 to 142.
+Thirteen routes got shorter and one got longer. On the 384
+[branching climbs](#choosing-a-staircase) below, two 297-tick routes
+got longer at that limit. A failed attempt through centers spent 26
+and 14 steps respectively, enough to crowd out the last solve.
+At 100,000 steps neither shorter set changed any finish time.
+
+Including braided stairs, both planners finished 345/460 open courses
+at 20,000 steps and 436/460 at four million. On heldout the new one
+finished 101/101 at four million, 3.2% over recorded times.
+
 ### Solving a long climb in short stretches
 
 The [planner](engine/src/search/plan.rt) now rewards slight sideways progress
