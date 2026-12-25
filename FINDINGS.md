@@ -2848,6 +2848,58 @@ regardless of the approach. Each has only two banks. On mixed ground
 the caps have to follow the possible contacts. A short flight under a
 ceiling, for instance, can leave more speed.
 
+### One turn closes 33 crossings
+
+On a [205-rise stone climb](evaluation/bound/test_rises.py), **1,847
+ticks** suffice and no faster play survives the [check against the
+stone tick](engine/BOUNDS.md#a-platform-price-checked-two-rises-at-a-time).
+The certificate assigns an extra two ticks to every block with negative
+Z and zero to every other block. Add nine per level. The verifier needs
+646 digits and checks at most three successive layers together. It reads
+neither the replay nor any list of itineraries.
+
+The player can start up the positive side immediately. On the other side
+the first stone is at (2,1,−3). It needs over 2.504 blocks of horizontal
+travel before landing. Even with a running tick the first jump gives at
+most 2.310373. The winning route takes two runs into that jump, turns
+east and spends most of the climb coasting between launches.
+
+Why not start immediately and cross later? Every sixth rise from 12
+through 204 has a bridge. To cross on schedule, one jump goes four
+blocks back along X and the next four forward. Meanwhile the player
+must cover at least six along Z between stone centers. Each jump fits
+the distance test on its own. Just taking the last bridge, the positive
+side offers two disjoint landing boxes at each of levels 2…202. Every
+one of those 2²⁰¹ sequences passes the independent gap tests.
+
+For consecutive landing blocks A, B and C, the crossing needs
+
+    |Ax − 3 Bx + 2 Cx| + |Az − Cz| ≥ 18.
+
+Even with arbitrary edge holds and side stops, the upper limits are
+16.859 without a run, 17.037 with one on the first leg and 17.552 with
+one on the second. A run anywhere else leaves the first limit in force.
+A player arriving at a bridge from the negative side has already paid
+the two ticks. This is why the certificate can forget the approach
+after checking a turn.
+
+The old block graph and speed curves both give 1,779 under their broader
+ceiling assumptions. With the new clearance check, independent gaps give
+1,845. Adding the turn but allowing 0.395 speed at every checkpoint gives
+1,846. Bounding checkpoint speed by 0.3051 gives 1,847. Moving just the
+first bridge one block forward breaks the certificate. That alone says
+nothing about whether a faster play exists there.
+
+Minecraft 26.4.1 matched all 32,439 ticks of 33 winning routes on the
+family from 13 to 205 rises in steps of six. The
+[19-rise course](evaluation/challenges/jumps/chain/two-crossings.course)
+is a challenge. The lower bound combines proved movement contracts,
+executable checks and a written argument. The checker covers
+clear stone climbs and stops two ticks above the vertical minimum.
+At four million steps the unmodified planner found 1,848 on the longest
+one. The general bound stopped at 1,443 with a budget of 600,000 moves
+and two threads.
+
 ### Paying for a change of direction
 
 One [score calculation](evaluation/bound/chords.py) covers runs, jumps

@@ -697,3 +697,130 @@ the course) returns the last bound established. Timings can still branch
 exponentially. Neither limit affects the all-time test.
 [Tests](../evaluation/bound/test_momentum.py) check the price calculation against all hold and reset masks on short
 flights and deliberately break contact certificates.
+
+## A platform price checked two rises at a time
+
+```sh
+python evaluation/bound/test_rises.py > scratch/gates.course
+python evaluation/bound/rises.py scratch/gates.course --write scratch/gates.prices
+python evaluation/bound/rises.py scratch/gates.course --check scratch/gates.prices
+./stride plan scratch/gates.course --replay "$(awk '/^# best / {print $4}' scratch/gates.course)" | tail -1
+```
+
+The [checker](../evaluation/bound/rises.py) reads the blocks and one digit
+per block in sorted (x,y,z) order. It ignores the route and needs no solver.
+The [205-rise example](../FINDINGS.md#one-turn-closes-33-crossings) gives
+`lower 1847 prices 646`. The last command checks a separate upper bound.
+This is a computer-assisted argument for [World::tick](src/movement.rt)
+from spawn with all keys and views. It uses the proved stone tick contract,
+binary64 and integer calculations in Python and the argument below.
+There is no end-to-end AnTT theorem. The planner is unchanged.
+
+### Why the only spare move is a ground step
+
+Use a valid static full stone course. Only the start is on level 0 and
+only the goal is on the highest level N. Require all levels in 0…N and
+N positive. For each pair three or four levels apart require a difference
+of at least four along X or Z. These guards exclude overhead blocks that
+can shorten a rise. Checking just the takeoffs on a proposed path would
+miss approaches from other stones.
+
+Use [Ticked](specs/Tick.antt), [Pushes](specs/Ways.antt) and the
+[rounding argument](#why-side-impacts-and-rounding-fit-the-calculation)
+with the following allowances. The calculation `advance` starts with a
+bound on speed. Add 0.32751 for a jump, 0.13011 for a ground step and
+0.02611 otherwise. Charge that much total speed plus 0.000001 for travel,
+then multiply the speed by 0.546001 on ground or 0.910001 in air and round
+up to millionths. This preserves 0.395 on every tick. These push allowances
+exceed the proved radii by 0.00001, covering even the rounding of the drag.
+Stops and resets only reduce speed. For the signed calculation allow
+each component of displacement and carry to shrink independently as in
+[the checkpoint score](#a-turn-with-any-number-of-checkpoints). The actual
+drag is below the allowed factor. A side clip past zero costs at most EPS,
+a suppressed move can use zero, and all position and velocity errors fit
+a millionth per component. Even 9 × 319 + 1 moves of less than one block
+keep the horizontal coordinates inside ±3000. Fall speed stays below four.
+
+Induct from a grounded player with feet at integer h and vertical speed
+gravity(0). On cubes the vertical slide resolves first. A descent stopped
+at a floor uses the top of a cube that overlaps the initial footprint.
+The distance to that cube's center on either axis is at most 0.801.
+A [retry](src/collide.rt) after this clip starts at the floor. From any
+integer height the only grid height within the 0.6 step is zero relative
+to the feet. The correction for the shifted box gives back the same
+vertical clip. If the initial slide missed the floor and the player started
+grounded, a retry at zero can also turn a walk into a grounded step. In
+this case some cube in the retry sweep offered that grid line, either
+its top or its bottom. The player finishes within 0.801 plus the attempted
+move per axis of the cube center. This follows from the two ends of the
+sweep and component shortening, even if the final footprint has no floor.
+A retry at zero on launch leaves the player airborne and falling.
+
+A head hit that could save time must occur at or above h + 1. The only
+possibility is standing against the underside at h + 3 on move five.
+Indeed the free jump reaches 1.1661… above h after four moves, 1.2491…
+after five and peaks below 1.253. The standing head already passes that
+face after five moves and neither shorter pose reaches it. An underside
+at h + 2 can stop a standing or crouching player only below the rise.
+Even allowing the swimming pose it would take a rise of 1.4 to hit it.
+For the move-five hit the initial footprint must overlap the overhead
+cube. Its base is four above the last floor's base, or three above a
+cube that offered its bottom on a retry. Count the previous landing move
+and the first four moves of the jump. Starting at 0.395, they cover at
+most 2.341844 in air on landing or 2.205076 with ground drag on landing.
+Adding twice 0.801 still gives less than four. Spawn needs no landing move.
+
+`physics` checks the details of this induction at each possible starting
+height. It follows a free jump, a fall from rest and the three earlier
+possible head clips (rises of about 0.2, 0.4 or 0.5). The 0.4 is the short
+pose against the underside at h + 1. It uses the binary64 initial speeds,
+pose heights and gravity. No free velocity triggers the small-speed reset.
+All nonzero vertical moves, including clips at crossed integer floors, have
+square above EPS, so `put` cannot suppress them. Before a downward slide
+no floor is just behind the feet within EPS. The nearest floor below is
+either at the feet or over 0.000317 away. A face clip uses the difference
+to an integer and adding it recovers the integer exactly here. Once below
+the lowest floor a fall cannot win. Only the free jump can land higher,
+by exactly one level on tick nine. Any ground contact resets vertical speed.
+
+Thus a finish by 9N + 1 needs N rises and at most one other tick. A drop
+would cost another rise. A jump never grounds on launch, so the only
+spare tick is a non-jumping ground step. This includes any such step at
+spawn and any across a gap. A rise requires footprint overlap *before*
+the landing move, including on the final rise. The goal is alone at the
+top. No horizontal restriction on the final landing move is needed.
+
+### Pricing a turn locally
+
+The checkpoint of a rise is the position just before its landing move.
+Between checkpoints take one air move, zero or one ground step, a launch
+and seven air moves. Start at the exact origin without that first air move.
+`advance` checks that speed at checkpoints stays below 0.3051. On each
+leg compare the Euclidean gap between the 0.801 boxes with travel at
+this speed, starting at rest for the first leg.
+
+For three successive checkpoint blocks A, B, C, also bound
+
+    |Ax − 3 Bx + 2 Cx| + |Az − Cz|
+
+and its axis swap. Apply the signed score with weights (1,1), (−3,0),
+(2,−1). All reflections cost the same. The weights sum to zero, so for
+a free entry position charge the incoming speed disc once by enlarging
+the first air push. At spawn there is no extra speed or footprint.
+The checker computes just six ceilings, with or without spawn and with
+the spare step in either leg or absent. Away from spawn the limits on the
+integer score are 16 without a run and 17 with one in either leg.
+
+Write P(C) for extra ticks beyond nine per rise, capped at two. Require
+P(start) = 0. On the first rise test P(C) ≤ j for each surviving leg with
+j runs. Subsequently, for every surviving triple with i runs on the first
+leg, j on the second and i + j ≤ 1, require
+
+    P(C) ≤ max(P(B), P(A) + i) + j.
+
+Both terms in the maximum lower-bound the excess at B by induction.
+Every faster play supplies a triple at each step, even after branches
+merge. This proves the goal bound. The largest valid prices follow in
+one forward pass by taking the minimum right side at each block, starting
+at two. The number of triples to check is at most the sum of products of
+three consecutive layer sizes. The certificate only stores the prices.
