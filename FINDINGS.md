@@ -2034,13 +2034,25 @@ scaffolding, snow, ladders and water. It says nothing about the flight
 or where the last horizontal move will take the player. Only the
 simulator decides which arrivals to queue.
 
-At four million steps, compared with `7225329`, the planner found
+At four million steps, compared with `7225329`, the planner kept all
+462 open finishes and found four more out of 484. It finished
 [Arcade 3](evaluation/challenges/chains/arcade-3/1.course) in 194 ticks,
-LC Rank VIII in 231 and [LC Rank XIII](evaluation/challenges/chains/lc-rank-xiii/1.course)
-in 117. On [LC Rank X](evaluation/challenges/chains/lc-rank-x/1.course)
+LC Rank VIII in 231, [LC Rank XIII](evaluation/challenges/chains/lc-rank-xiii/1.course)
+in 117 and [mixed LC Rank IX](evaluation/challenges/mixed/lc-rank-ix/3.course)
+in 45. On [LC Rank X](evaluation/challenges/chains/lc-rank-x/1.course)
 it went from 371 to 213 ticks. On tick 190 the player stands on stone
-beside a pane at (4,7,−10). Minecraft 26.4.1 matched all 755 ticks of
-these four routes.
+beside a pane at (4,7,−10). Minecraft 26.4.1 matched all 800 ticks of
+these five routes. Three other chains got slower by 10, 7 and 2 ticks,
+leaving a saving of 139 ticks on the four changed common finishes.
+Heldout stayed at 125 of 130. At 400,000 steps the open chains and
+long courses stayed at 38 of 75.
+
+Some gains come from the rankings. On shaped courses the first queues
+now spend at most 1.25 million steps. The retry first prices a wall
+like a few jumps, then favors detours and measures long jumps by the
+nearest edges of the regions. Keeping both rankings but giving each
+stand just its expanded bounding box still found LC Rank VIII and
+LC Rank XIII. It missed Arcade 3, mixed LC Rank IX and LC Rank X.
 
 ### What does the following jump need?
 
