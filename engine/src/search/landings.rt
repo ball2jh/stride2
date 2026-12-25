@@ -1,0 +1,158 @@
+//! Find a first route from landing to landing. The terrain map says which places
+//! to try from each, and how far they still are from the goal. Most jumps take
+//! a few hundred steps to find and some a hundred thousand, and nothing tells
+//! them apart beforehand. So try each with little, and come back with more
+//! when nothing nearer to the goal is left to try.
+use crate::real::{real, whole, Real};
+use crate::course::Course;
+use crate::movement::{Input, Player};
+use crate::table::{at, Checked};
+use crate::world::Block;
+use super::relay::{nearby, replay};
+use super::terrain::Terrain;
+use super::{approach, swerve, Route, STAGE, STILL};
+use std::collections::BTreeSet;
+
+// Steps for the first try of a jump. Each later one gets twice as many.
+const TRY: u64 = 1500;
+// Ticks nearer to the goal that make up for one more try.
+const EFFORT: Real = 5.0;
+// Steps as dear as one tick nearer to the goal. Before long this makes other
+// ways worth a look.
+const WORTH: Real = 4000.0;
+// The most ticks for one jump, with its run-up.
+const HASTE: usize = 160;
+// Ticks for a sneaking player to come to rest.
+const REST: usize = 12;
+// Arrivals to keep in one place. Speed and position decide the next jump.
+const ARRIVALS: usize = 3;
+
+#[derive(Drop)]
+struct Landing {
+    player: Player,
+    before: usize,
+    word: Vec<Input>,
+    ticks: usize,
+}
+
+// A jump to try: its rank, the landing it starts from, where it goes, tries
+// so far, and the distance from there.
+type Jump = (i64, usize, Block, u32, i64);
+
+fn rank(left: Real, tries: u32) -> i64 {
+    let spent = real(TRY << tries.min(20));
+    whole::<i64>(real(1000.0) * (left + EFFORT * real(tries) + spent / WORTH))
+}
+
+pub(crate) fn landings(
+    course: &Course,
+    terrain: &Terrain,
+    from: Player,
+    ceiling: usize,
+    limit: u64,
+    steps: &mut u64,
+) -> Option<Vec<Input>> {
+    let mut landings = vec![Landing {
+        player: from,
+        before: 0,
+        word: Vec::new(),
+        ticks: 0,
+    }];
+    let mut queue: BTreeSet<Jump> = BTreeSet::new();
+    let mut arrivals: Vec<Block> = Vec::new();
+    for (to, left) in terrain.onward(course, from.motion) {
+        queue.insert((rank(left, 0), 0, to, 0, whole::<i64>(real(1000.0) * left)));
+    }
+    while *steps < limit {
+        let (_, n, to, tries, left) = queue.pop_first()?;
+        let same = |a: &&Block| {
+            a.0.abs_diff(to.0) <= 1 && a.1 == to.1 && a.2.abs_diff(to.2) <= 1
+        };
+        if to != course.goal && arrivals.iter().filter(same).count() >= ARRIVALS {
+            continue;
+        }
+        let (player, ticks) = (landings[at(n)].player, landings[at(n)].ticks);
+        let p = player.motion;
+        let spots = [
+            [p.x, p.y, p.z],
+            [real(to.0) + 0.5, real(to.1) + 1.0, real(to.2) + 0.5],
+        ];
+        let local = nearby(course, &spots, to);
+        let mut plan = Route::new(None);
+        let mut bound = ceiling.saturating_sub(ticks).min(HASTE);
+        let room = (TRY << tries.min(20)).min(limit.saturating_sub(*steps));
+        let quiet = &mut |_, _: &[Input]| ();
+        // A straight run finds most jumps at once.
+        if player.motion.grounded {
+            approach::straight(&local, player, &mut bound, &mut plan, room / 4, quiet);
+            if plan.best.is_none() {
+                plan.best = approach::bend(&local, player, bound, &mut plan.steps, room / 2);
+            }
+        }
+        if plan.best.is_none() && player.motion.grounded {
+            let angles = if tries < 2 { 12 } else { 32 };
+            let stop = plan.steps.plus(room);
+            plan.best = if tries == 0 {
+                swerve::swerve(&local, player, bound, angles, &mut plan.steps, stop)
+            } else {
+                swerve::poised(&local, player, bound, angles, &mut plan.steps, stop)
+            };
+        }
+        if plan.best.is_none() {
+            let room = plan.steps.plus(room);
+            local.guess(player, &mut bound, room, &STAGE, None, &mut plan, quiet);
+        }
+        // Even a try that ends at once costs something.
+        *steps = (*steps).plus(plan.steps.max(1));
+        let Some(word) = plan.best else {
+            let more = tries.saturating_add(1);
+            queue.insert((rank(real(left) / 1000.0, more), n, to, more, left));
+            continue;
+        };
+        let end = replay(course, player, &word).last().copied()?;
+        let ticks = ticks.plus(word.len());
+        landings.push(Landing {
+            player: end,
+            before: n,
+            word,
+            ticks,
+        });
+        let last = landings.len().minus(1);
+        if course.reached(end) {
+            return Some(join(&landings, last));
+        }
+        arrivals.push(to);
+        // Going on at once keeps the speed. Stopping first is safer.
+        let rest = vec![STILL; REST];
+        let rested = replay(course, end, &rest).last().copied()?;
+        if rested.motion.grounded {
+            landings.push(Landing {
+                player: rested,
+                before: last,
+                word: rest,
+                ticks: ticks.plus(REST),
+            });
+        }
+        for n in last..landings.len() {
+            for (to, left) in terrain.onward(course, landings[at(n)].player.motion) {
+                let left = left + real(n.minus(last)) * real(REST) / 2.0;
+                queue.insert((rank(left, 0), n, to, 0, whole::<i64>(real(1000.0) * left)));
+            }
+        }
+    }
+    None
+}
+
+// All the inputs up to this landing.
+fn join(landings: &[Landing], mut last: usize) -> Vec<Input> {
+    let mut parts = Vec::new();
+    while last > 0 {
+        parts.push(last);
+        last = landings[at(last)].before;
+    }
+    let mut word = Vec::new();
+    for n in parts.into_iter().rev() {
+        word.extend_from_slice(&landings[at(n)].word);
+    }
+    word
+}

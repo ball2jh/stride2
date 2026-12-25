@@ -84,12 +84,11 @@ fn ledge(world: &World, player: Player) -> Option<Block> {
     best
 }
 
-// Only the part of the world near these players.
-fn nearby(course: &Course, path: &[Player], goal: Block) -> Course {
+/// Only the part of the world near these places.
+pub(super) fn nearby(course: &Course, path: &[[Real; 3]], goal: Block) -> Course {
     let mut low = [INFINITY; 3];
     let mut high = [-INFINITY; 3];
     for p in path {
-        let p = [p.motion.x, p.motion.y, p.motion.z];
         for i in 0..3 {
             low[i] = low[i].min(p[i]);
             high[i] = high[i].max(p[i]);
@@ -155,7 +154,11 @@ pub(super) fn relay(
         let then = course.after(word.len());
         // A small world is quicker, but knows nothing of changes to come.
         let local = if course.later.is_empty() {
-            nearby(course, path, goal)
+            let places: Vec<[Real; 3]> = path
+                .iter()
+                .map(|p| [p.motion.x, p.motion.y, p.motion.z])
+                .collect();
+            nearby(course, &places, goal)
         } else {
             then.toward(goal)
         };

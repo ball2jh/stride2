@@ -200,13 +200,9 @@ longer or jump earlier can still find other routes.
   cross trace the course without knowing where it begins. Difficulty alone found
   roofs instead. [chains.py](evaluation/challenges/make/chains.py) cuts sections
   this way.
-- **The planner lacks stepping stones, not jumps.** With forty million steps it
-  solved 66 of 106 such sections. Told which platforms come next, it solved 104,
-  98 of them within forty million steps, 7.3 million at the median. Each plan ran
-  from the last landing to a platform up to three ahead. If none worked, the
-  player stopped by sneaking and tried again. Two were never solved. The
-  platforms came from the graph, whose cost is not counted here, so this is no
-  planner yet. Try finding them in the search.
+- **The planner lacked stepping stones, not jumps.** With forty million steps it
+  solved 66 of 106 such sections. Told which platforms come next, it solved 104.
+  It now [finds them itself](#from-landing-to-landing).
 - **Distance makes it worse.** Of 16 stretches with 18 or more jumps, each with a
   known route, the planner solved 3 at four million steps and the same 3 at forty.
 - **One perfect hint is too little.** At `a3de44b`, the planner solved 32
@@ -2000,6 +1996,37 @@ On heldout at four million, chains went from 12 to 18 of 25 and long
 from one to two of four. All other courses there finished both times.
 Minecraft 26.4.1 matched all 12,497 ticks of the 71 routes the new
 planner found across both sets of chains and long courses.
+
+### From landing to landing
+
+The [landing queues](engine/src/search/stages.rt) are the better use of a small
+budget. At four million steps they solve 101 of the 104 sections in `chains`,
+`long` and their held-out halves, and at forty million the same. There a
+second [search](engine/src/search/landings.rt) brings that to 102, and routes
+from 3.6% over the best known to 2.2%. It keeps the landings it has reached and
+gives whole small searches to jumps between them.
+
+- **Most jumps are cheap, a few are not, and nothing tells them apart.** Of 377
+  jumps on known routes, starting just as the route landed, 243 were found
+  within 100 steps and 340 within 10,000. The rest took up to a million. Twenty
+  thousand steps for each try ran out after a few. Start with 1,500 and double.
+- **Count effort by the jump, not by the visit.** Going back one landing and
+  starting over with little tried one hopeless jump 36 times.
+- **Where a player stands decides the jump.** From the corner of a block, the way
+  around the pillar beside it took 44 steps to find. From the middle it took
+  22,908. So [sneak to each edge first](engine/src/search/swerve.rt), then
+  leave at some angle, hold it for a few ticks and steer home. Leaving at an
+  angle and steering home alone took jumps found within 1,000 steps from 298
+  to 347 of the 377.
+- **A dead end looked cheaper than a wall.** The terrain map charged 2,000 for a
+  place with no way on and 100,000 for a way past a wall. Near a neo it then
+  aimed for pits. This had misled every search that uses the map.
+
+Tried and left out: stopping at the first way that fails and barring its jumps,
+ranking a jump by the whole way through it, up to 40 places from each landing,
+and giving this search part of a small budget. With an earlier version of the
+queues that made routes shorter, 6.1% over the best known instead of 9.6%, but
+solved 82 sections instead of 88.
 
 ### An occupied center need not hide the floor
 

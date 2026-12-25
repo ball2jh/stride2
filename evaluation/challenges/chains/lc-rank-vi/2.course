@@ -1,6 +1,6 @@
 # LC Rank VI chain 2
 # 6 jumps in a real map. The start block is 365 18 -1036 in "LC Rank VI".
-# best 111 war-45/0,war,war,wrj-112.22275,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj-110.00635,war-16.530468,war,war,war,war,war,war,war,war,war,war,war0,wrj-30.368126,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj-83.26238/0,war-38.262383,war,war,war,war,war-90,war,wr0,wr,wr,wr,wrj-107.10552,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj-113.20348,war-68.20348,war,war,war,war,war,war,war,war,war-90,wrj-139.77553,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,war157.3286/0,war,war,war,wr108.73433,wrj112.10622,war157.10622,war,war,war,war,war,war,war,war135,war,war,war,war,war
+# best 105 war-70.76891,war,war,wrj-115.76891,war-70.76891,war,war,war,war,war,war,war,war,war,war,war,war,war,war-24.722858,wrj-69.722855,war-24.722858,war,war,war,war,war,war,war,war,war,war,war-4.1470623,war,wrj-49.14706,war-8.912005,war,war,war,war,war,war,war,war,war,war,war,war-99.985344,wrj-144.98534,war9.382944,war,war,war,war,war,war,war,war,war,war,war-50.589783,war,war,wrj-95.58978,war-50.589787,war,war,war,war,war,war,war,war,war-84.99977,wrj-129.99977,war-156.9081,war,war,war,war,war,war,war,war,war,war,wrj135.10573,war138.30032,war,war,war,war,war,war,war,wrj104.421646,war149.42165,war,war,war,war,war,war,war,war,war
 shape packed_ice 0,16 0,0,0,16,16,16 grip=0.98
 shape quartz_stairs[facing=south,half=top,shape=straight,waterlogged=false] 0,8,16 0,0,8,16,16,16 0,8,0,16,16,8
 shape quartz_stairs[facing=north,half=top,shape=straight,waterlogged=false] 0,8,16 0,0,0,16,16,8 0,8,8,16,16,16

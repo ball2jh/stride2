@@ -1,6 +1,6 @@
 # LC Bonus 9 chain 3
 # 6 jumps in a real map. The start block is 605 10 -1138 in "LC Bonus 9".
-# best 93 war-180/0,war,war,war,wrj141.66801,war-173.33199,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj158.83336,war-176.03255,war,war,war,war,war,war,war,war,war,war,war,war,war179.5209,war,war,war,wrj133.35312,wr,wr,wr,wr,wr,wr,wr,wr,wrj-100.121254/0,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj-130.69456,war-85.69457,war,war,war,war,war,war,war,war,war,war-90,war,war-135,war,wrj168.44014,wr,wr,war179.27925,war,war-148.42868/0,war,wrj166.57132,war-148.42868,war,war,war,war,war,war,war,war,war
+# best 83 wrj101.30993,war146.30994,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj166.02052,war-148.97948,war,war,war,war,war,war,war,war,war,war,wrj-176.78343,war-131.78343,war,war,war,war,war,war,war,war,war,war,war,war,wrj-153.64276,war-108.64277,war,war,war,war,war,war,war,wrj-158.8513,war-113.851295,war,war,war,war,war,war,war,war,war,war-135,wrj166.2506,war-148.7494,war,war-157.59319,war,wrj165.63617,war-149.36383,war,wrj171.32077,wr,wr,wr,wr,war142.6968,war,war,war,war,war
 shape cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] 0,24 4,0,4,12,24,12 wall
 shape stone_brick_stairs[facing=east,half=bottom,shape=straight,waterlogged=false] 0,8,16 0,0,0,16,8,16 8,8,0,16,16,16 sides=ed
 shape lime_carpet 0,1 0,0,0,16,1,16 washed dam=no

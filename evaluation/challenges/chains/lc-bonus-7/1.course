@@ -1,6 +1,6 @@
 # LC Bonus 7 chain 1
 # 7 jumps in a real map. The start block is 348 15 -412 in "LC Bonus 7".
-# best 128 wrj80.34798/0,war46.03961,war,war,war,war,war,war,war,wrj-66.626015,war145.09186,war,war,war,war,war,war,war,war,war,war,war,war,wrj91.667366,war136.66737,war,wrj92.00062,war137.00063,war,wrj69.584366,war-167.72453,war,war,war,war,war,war,war,war,war,war,war,war90/0,war,war,war,war,war,wrj30.958637,war99.05069,war,war,war,war,war,war,war,war,war,wrj97.89548,war-174.59595,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj135.72687,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr-45/0,wrj80.05952,war125.05952,war,war,war,war134.99706,war,war,war,wrj96.47335/0,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj79.163765,war171.94481,war,war,war,war,war,war,war,war,war,war,war,war,war,war,war
+# best 121 wrc-180,wrj0,wr,wr,wr,wr,wr,wr,wr,wr,wr56.24713,wr0,wrc,wr,wr,wr,wr,wrj147.93776,war44.08884,wrc45,war135,wrj145.06543,war60.986546,war,wrj90,wr,wr,wrj91.32072,wr91.42063,wr,wrj90,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr45,wrj90,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrc135,war-180,war135,wrj131.8145,war151.38158,war,war,war,war,war,war,war,war,war,war,wrc0,war90,wr,wrj97.0733,wr,wr,wr,wr,wr,wr,wr,wr,wrj127.68071,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj90,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrc-135,war,wrc135
 shape oak_sign[rotation=8,waterlogged=false] - dry dam
 shape slime_block 0,16 0,0,0,16,16,16 grip=0.8 bounce=1.0 slime
 shape smooth_stone_slab[type=bottom,waterlogged=false] 0,8,16 0,0,0,16,8,16

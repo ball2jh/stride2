@@ -1,0 +1,184 @@
+//! Jump out and come back in: around a corner onto a ledge beside it, or up
+//! past an overhang. Leave at some angle, hold it for a few ticks, then steer
+//! for the goal on every tick. Straight runs cannot do it, and searching the
+//! angles tick by tick is slow.
+use crate::real::{real, single, Functions, Real};
+use crate::course::Course;
+use crate::movement::{Input, Keys, Player};
+use crate::table::Checked;
+
+// Ticks to hold the first angle.
+const HOLDS: [usize; 6] = [0, 1, 2, 3, 5, 7];
+// Ticks on the ground before the jump.
+const RUNS: usize = 3;
+// Coming in, aim for where the player would drift to in a few ticks.
+const DRIFT: Real = 4.0;
+// The longest way home, long enough to climb a ladder.
+const HOME: usize = 60;
+
+// Ticks to sneak across a block.
+const SHUFFLE: usize = 14;
+
+// Sprint, walk, or go straight up before steering.
+const WAYS: [(i8, bool); 3] = [(1, true), (1, false), (0, false)];
+
+fn press(yaw: Real, ahead: i8, sprint: bool, jump: bool) -> Input {
+    Input {
+        pitch: 0.0,
+        yaw: single(yaw),
+        keys: Keys {
+            ahead,
+            strafe: 0,
+            sprint,
+            jump,
+            sneak: false,
+        },
+    }
+}
+
+// Where to look to face the goal.
+fn bearing(goal: (Real, Real), x: Real, z: Real) -> Real {
+    -(goal.0 - x).atan2(goal.1 - z).to_degrees()
+}
+
+/// The first such jump that reaches the goal, trying this many angles.
+pub(super) fn swerve(
+    course: &Course,
+    from: Player,
+    ceiling: usize,
+    angles: i32,
+    steps: &mut u64,
+    limit: u64,
+) -> Option<Vec<Input>> {
+    // This looks at the world as it is now.
+    if !course.later.is_empty() || !course.moving.is_empty() {
+        return None;
+    }
+    let pad = *course.pads.first()?;
+    let p = from.motion;
+    // Out of reach of one jump.
+    let far = |low: Real, high: Real, at: Real| (low - at).max(at - high).max(0.0);
+    if far(pad[0], pad[1], p.x).hypot(far(pad[2], pad[3], p.z)) > 6.0 {
+        return None;
+    }
+    let goal = ((pad[0] + pad[1]) / 2.0, (pad[2] + pad[3]) / 2.0);
+    let first = bearing(goal, from.motion.x, from.motion.z);
+    for (ahead, sprint) in WAYS {
+        // Without a direction all angles are one.
+        let turns = if ahead == 0 { 1 } else { angles };
+        for turn in 0..turns {
+            // From straight ahead to both sides in turn.
+            let side = if turn % 2 == 0 { 1 } else { -1 };
+            let bend = real(side * (turn.saturating_add(1) / 2)) * 360.0 / real(turns);
+            let yaw = (first + bend + 180.0).rem_euclid(360.0) - 180.0;
+            let mut runner = from;
+            let mut run: Vec<Input> = Vec::new();
+            for _ in 0..RUNS {
+                // Jump from here, and turn home after each hold.
+                let mut player = runner;
+                let mut word = run.clone();
+                for t in 0..=HOLDS[HOLDS.len() - 1] {
+                    let input = press(yaw, ahead, sprint, t == 0);
+                    player = course.world.tick(player, input)?;
+                    word.push(input);
+                    *steps = (*steps).plus(1);
+                    if course.reached(player) && word.len() < ceiling {
+                        return Some(word);
+                    }
+                    if player.motion.grounded || *steps >= limit {
+                        break;
+                    }
+                    if HOLDS.contains(&t) {
+                        let room = ceiling.saturating_sub(word.len());
+                        if let Some(rest) = home(course, player, goal, sprint, room, steps) {
+                            word.extend(rest);
+                            return Some(word);
+                        }
+                    }
+                }
+                if ahead == 0 || *steps >= limit {
+                    break;
+                }
+                let input = press(yaw, ahead, sprint, false);
+                runner = course.world.tick(runner, input)?;
+                run.push(input);
+                *steps = (*steps).plus(1);
+                if !runner.motion.grounded {
+                    break;
+                }
+            }
+            if *steps >= limit {
+                return None;
+            }
+        }
+    }
+    None
+}
+
+// Steer for the goal until landing somewhere. Hold jump on a ladder.
+fn home(
+    course: &Course,
+    mut player: Player,
+    goal: (Real, Real),
+    sprint: bool,
+    ceiling: usize,
+    steps: &mut u64,
+) -> Option<Vec<Input>> {
+    let mut word = Vec::new();
+    for _ in 1..ceiling.min(HOME) {
+        let p = player.motion;
+        let hauled = course.world.hauls(player);
+        let yaw = bearing(goal, p.x + DRIFT * p.vx, p.z + DRIFT * p.vz);
+        let input = press(yaw, 1, sprint, hauled);
+        player = course.world.tick(player, input)?;
+        word.push(input);
+        *steps = (*steps).plus(1);
+        if course.reached(player) {
+            return Some(word);
+        }
+        let p = player.motion;
+        if p.grounded || (p.vy < 0.0 && !hauled && p.y < course.summit - 0.1) {
+            return None;
+        }
+    }
+    None
+}
+
+/// First sneak to an edge or a corner of the floor, then jump from there. Where
+/// the player stands can decide between a jump that anyone finds and one that
+/// takes thousands of tries. Sneaking does not fall off.
+pub(crate) fn poised(
+    course: &Course,
+    from: Player,
+    ceiling: usize,
+    angles: i32,
+    steps: &mut u64,
+    limit: u64,
+) -> Option<Vec<Input>> {
+    let share = limit.saturating_sub(*steps) / 8;
+    for side in 0..8i32 {
+        let yaw = real(side) * 45.0 - 180.0;
+        let mut input = press(yaw, 1, false, false);
+        input.keys.sneak = true;
+        let mut player = from;
+        let mut word = Vec::new();
+        for _ in 0..SHUFFLE {
+            player = course.world.tick(player, input)?;
+            word.push(input);
+            *steps = (*steps).plus(1);
+            if !player.motion.grounded {
+                break;
+            }
+        }
+        if !player.motion.grounded || word.len() >= ceiling {
+            continue;
+        }
+        let stop = (*steps).plus(share).min(limit);
+        let left = ceiling.minus(word.len());
+        if let Some(rest) = swerve(course, player, left, angles, steps, stop) {
+            word.extend(rest);
+            return Some(word);
+        }
+    }
+    None
+}

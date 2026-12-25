@@ -3,7 +3,7 @@ use crate::table::{at};
 use crate::real::{real, single, Real};
 use super::{follow, JUMP, RUN};
 use crate::{Course, Input, World, MAX_ROUTE, SPAWN};
-use crate::search::terrain::Terrain;
+use crate::search::{landings::landings, swerve::poised, terrain::Terrain};
 
 #[test]
 fn oblique_landing_window() {
@@ -44,6 +44,44 @@ fn every_budget_reports_only_checked_routes() {
     }
     let same = Course::parse("start 0 0 0\ngoal 0 0 0").unwrap();
     assert!(same.plan(SPAWN, 0, 0, |_, _| ()).unwrap().best.unwrap().is_empty());
+}
+
+#[test]
+fn a_pit_is_no_better_than_a_hard_way() {
+    // The only way on is around a wall, which the map can but dislike. A pit
+    // that nobody leaves once looked cheaper, and hid the way.
+    let neo = "start 0 0 0\nfill 0 0 1 0 4 1\ngoal 0 0 2\n";
+    let left = |layout: &str| {
+        let course = Course::parse(layout).unwrap();
+        Terrain::new(&course).estimate(&course, SPAWN.motion)
+    };
+    assert!(left(neo) == left(&format!("{neo}stone 2 -9 0")));
+}
+
+#[test]
+fn landings_lead_to_the_goal() {
+    // Alone, without the searches that usually come first.
+    let layout = "start 0 0 0\nstone 0 1 3\nstone 3 1 5\nstone 6 2 5\nstone 8 3 3\ngoal 8 3 -1";
+    let course = Course::parse(layout).unwrap();
+    let mut steps = 0;
+    let terrain = Terrain::new(&course);
+    let limit = 200_000;
+    let route = landings(&course, &terrain, SPAWN, MAX_ROUTE, limit, &mut steps).unwrap();
+    assert!(steps <= limit && course.reached(follow(&course, SPAWN, &route)));
+}
+
+#[test]
+fn a_better_edge_opens_a_jump() {
+    // From the middle of a post, the pillar beside it is in the way.
+    let layout = "shape post 0,16 7,0,7,9,16,9\nstart 0 0 0\npost 0 1 3\n\
+        fill -1 0 3 -1 5 3\ngoal post -1 2 4";
+    let course = Course::parse(layout).unwrap();
+    let mut player = SPAWN;
+    player.motion.y = 2.0;
+    player.motion.z = 3.5;
+    let mut steps = 0;
+    let route = poised(&course, player, 80, 12, &mut steps, 20_000).unwrap();
+    assert!(course.reached(follow(&course, player, &route)));
 }
 
 #[test]
@@ -270,8 +308,7 @@ fn feedback_across_a_long_climb() {
 fn skip_after_a_fit() {
     let course = Course::parse(
         "start 0 0 0\nstone 2 -1 2\nstone 5 -1 2\nstone 7 0 2\nstone 10 0 4\nstone 14 -1 5\nstone 17 -1 5\nstone 19 0 4\nstone 23 -1 6\nstone 25 0 8\nstone 27 1 8\nstone 30 1 9\nstone 34 0 9\nstone 38 -1 9\nstone 40 0 9\nstone 43 0 11\ngoal 47 -1 11",
-    )
-    .unwrap();
+    ).unwrap();
     let mut best = MAX_ROUTE;
     course
         .plan(SPAWN, 190, 20000, |at, word| {
@@ -335,7 +372,11 @@ fn a_pane_leaves_a_rim_but_stacked_walls_cover_each_other() {
         "start 0 0 0\nshape pane 0,16 7,0,7,9,16,9\nstone 0 0 4\npane 0 1 4 0 3 4\ngoal 0 0 8",
     ).unwrap();
     assert!(course.stands.iter().any(|s| s.cell == (0, 0, 4)));
-    let route = course.plan(SPAWN, 64, 5000, |_, _| ()).unwrap().best.unwrap();
+    let route = course
+        .plan(SPAWN, 64, 5000, |_, _| ())
+        .unwrap()
+        .best
+        .unwrap();
     assert!(course.reached(follow(&course, SPAWN, &route)));
 
     let stack = Course::parse(

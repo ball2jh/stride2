@@ -13,8 +13,10 @@ use std::collections::{BTreeMap, HashMap};
 
 mod aim;
 mod legs;
+pub(crate) mod landings;
 mod stages;
 mod regions;
+pub(crate) mod swerve;
 mod approach;
 mod chart;
 pub(crate) mod limit;
@@ -46,6 +48,8 @@ struct Pass {
     greed: Real,
     share: Real,
     sneaks: bool,
+    /// Stop at the first route it finds.
+    first: bool,
 }
 
 const PASSES: [Pass; 3] = [
@@ -54,18 +58,21 @@ const PASSES: [Pass; 3] = [
         greed: 1.0,
         share: 0.2,
         sneaks: false,
+        first: false,
     },
     Pass {
         chain: false,
         greed: 1.0,
         share: 0.25,
         sneaks: false,
+        first: false,
     },
     Pass {
         chain: false,
         greed: 0.5,
         share: 1.0,
         sneaks: false,
+        first: false,
     },
 ];
 
@@ -76,6 +83,7 @@ const WADING: Pass = Pass {
     greed: 8.0,
     share: 0.35,
     sneaks: false,
+    first: false,
 };
 
 // Sneaking seldom helps, but now and then it beats everything else.
@@ -84,6 +92,7 @@ const SNEAKING: [Pass; 1] = [Pass {
     greed: 0.5,
     share: 1.0,
     sneaks: true,
+    first: false,
 }];
 
 // Once a route exists, skip states too slow to beat it. The terrain map can
@@ -98,36 +107,60 @@ const GUIDED: [Pass; 6] = [
         greed: 8.0,
         share: 0.15,
         sneaks: false,
+        first: true,
     },
     Pass {
         chain: false,
         greed: 8.0,
         share: 0.2,
         sneaks: false,
+        first: true,
     },
     Pass {
         chain: false,
         greed: 5.0,
         share: 0.25,
         sneaks: false,
+        first: true,
     },
     Pass {
         chain: false,
         greed: 3.0,
         share: 0.35,
         sneaks: false,
+        first: true,
     },
     Pass {
         chain: false,
         greed: 2.0,
         share: 0.5,
         sneaks: false,
+        first: true,
     },
     Pass {
         chain: false,
         greed: 1.5,
         share: 1.0,
         sneaks: false,
+        first: true,
+    },
+];
+
+// For one landing. Any way there will do.
+const STAGE: [Pass; 2] = [
+    Pass {
+        chain: true,
+        greed: 1.0,
+        share: 0.3,
+        sneaks: false,
+        first: true,
+    },
+    Pass {
+        chain: false,
+        greed: 1.0,
+        share: 1.0,
+        sneaks: false,
+        first: true,
     },
 ];
 
@@ -635,6 +668,27 @@ impl Course {
         }
     }
 
+    // Without any route yet, look for one from landing to landing.
+    fn staged<F: FnMut(u64, &[Input]) + Drop + Unconditional>(
+        &self,
+        from: Player,
+        terrain: &Terrain,
+        ceiling: &mut usize,
+        limit: u64,
+        plan: &mut Route,
+        publish: &mut F,
+    ) {
+        if plan.best.is_some() || !self.later.is_empty() {
+            return;
+        }
+        let found = landings::landings(self, terrain, from, *ceiling, limit, &mut plan.steps);
+        if let Some(word) = found {
+            *ceiling = word.len();
+            publish(plan.steps, &word);
+            plan.best = Some(word);
+        }
+    }
+
     // With little time: guess, shorten a long route, then use sets.
     fn brief<F: FnMut(u64, &[Input]) + Drop + Unconditional>(
         &self,
@@ -683,9 +737,16 @@ impl Course {
         plan: &mut Route,
         publish: &mut F,
     ) {
-        self.guess(from, &mut ceiling, limit / 10, &PASSES, None, plan, publish);
+        let terrain = self.guess(from, &mut ceiling, limit / 10, &PASSES, None, plan, publish);
+        if whole {
+            // Search from landing to landing, in two ways, before trying harder.
+            stages::rescue(self, &terrain, from, &mut ceiling, limit, plan, publish);
+            let stop = plan.after(limit, 0.4);
+            self.staged(from, &terrain, &mut ceiling, stop, plan, publish);
+        }
+        drop(terrain);
         if plan.best.is_none() {
-            let terrain = self.guess(
+            self.guess(
                 from,
                 &mut ceiling,
                 plan.after(limit, 0.5),
@@ -694,9 +755,6 @@ impl Course {
                 plan,
                 publish,
             );
-            if whole {
-                stages::rescue(self, &terrain, from, &mut ceiling, limit, plan, publish);
-            }
         }
         // Small problems need nothing more than sets.
         if self.sets(
@@ -984,7 +1042,7 @@ impl Course {
                 };
                 if plan.steps >= budget
                     || ((pass.chain || hasty) && found)
-                    || (guide.is_some() && *ceiling < before)
+                    || (pass.first && *ceiling < before)
                 {
                     break;
                 }

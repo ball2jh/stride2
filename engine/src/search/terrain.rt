@@ -4,7 +4,7 @@ use crate::table::{at, Checked};
 use crate::real::{real, whole, INFINITY, Real};
 use crate::course::Course;
 use crate::movement::{Player, State};
-use crate::rules::HEIGHT;
+use crate::rules::{HALF, HEIGHT};
 use crate::scene::Hold;
 use super::regions::{Region, INSET};
 use crate::world::{Block, World};
@@ -19,6 +19,10 @@ pub(super) const PACE: Real = 7.0;
 const WALL: Real = 100000.0;
 const CROSSING: Real = 30.0;
 const STRANDED: Real = 2000.0;
+// Blocks to walk before it counts as another landing.
+const WALK: i32 = 8;
+// Places to try from one landing.
+const OFFERS: usize = 12;
 
 fn charge(key: Real) -> Real {
     let walls = (key / WALL).floor();
@@ -37,6 +41,10 @@ struct Node {
     /// How much higher a bounce here can reach than a jump.
     lift: Real,
     cost: Real,
+    /// The height of its cell.
+    y: i32,
+    /// Where the way to the goal goes from here.
+    next: Option<Spot>,
 }
 
 // How to price a jump whose center line runs into an obstacle.
@@ -238,8 +246,10 @@ impl World {
             } else {
                 real(1.5) + real(0.35) * -rise
             }
-        } else if rise > 0.0 {
+        } else if rise > 0.5 {
             3.4
+        } else if rise > 0.0 {
+            3.95
         } else {
             real(4.3) + real(0.4) * -rise
         };
@@ -358,6 +368,8 @@ impl Terrain {
                 hold: stand.hold,
                 lift: real(5.0) * course.world.feels[at(stand.feel as usize)].bounce,
                 cost: if goal { 0.0 } else { INFINITY },
+                y: stand.cell.1,
+                next: None,
             });
         }
         while let Some((key, spot)) = queue.pop_first() {
@@ -382,6 +394,7 @@ impl Terrain {
                         {
                             if cost + step < node.cost {
                                 node.cost = cost + step;
+                                node.next = Some(spot);
                                 links[at(node.stand)].1 = Some(b.2.stand);
                                 queue.insert((whole::<u64>(real(1000.0) * node.cost), (x, z, n)));
                             }
@@ -414,6 +427,118 @@ impl Terrain {
 
     fn node(&self, spot: Spot) -> Node {
         self.columns[&(spot.0, spot.1)][at(spot.2)]
+    }
+
+    // Of the places this player stands on, the nearest to the goal.
+    fn underfoot(&self, p: State) -> Option<Spot> {
+        let mut best = None;
+        let mut least = INFINITY;
+        for x in whole::<i32>((p.x - HALF).floor())..=whole::<i32>((p.x + HALF).floor()) {
+            for z in whole::<i32>((p.z - HALF).floor())..=whole::<i32>((p.z + HALF).floor()) {
+                let Some(column) = self.columns.get(&(x, z)) else {
+                    continue;
+                };
+                for (n, node) in column.iter().enumerate() {
+                    if (node.top - p.y).abs() < 1e-6
+                        && node.cost < least
+                        && (node.next.is_some() || node.cost == 0.0)
+                    {
+                        least = node.cost;
+                        best = Some((x, z, n));
+                    }
+                }
+            }
+        }
+        best
+    }
+
+    /// Where to land next, with the ticks still to go: up to three places ahead
+    /// on the best way, then other places that a jump may reach.
+    pub(super) fn onward(&self, course: &Course, p: State) -> Vec<(Block, Real)> {
+        let cell = (
+            whole::<i32>(p.x.floor()),
+            whole::<i32>(p.y.floor()),
+            whole::<i32>(p.z.floor()),
+        );
+        let mut found = Vec::new();
+        let here = match self.underfoot(p) {
+            Some(spot) => spot,
+            None => {
+                let Some((spot, _)) = self.choose(course, cell) else {
+                    return found;
+                };
+                self.offer(spot, &mut found);
+                spot
+            }
+        };
+        let mut ahead = here;
+        for _ in 0..3 {
+            let Some(next) = self.next_floor(ahead) else {
+                break;
+            };
+            self.offer(next, &mut found);
+            ahead = next;
+        }
+        let a = self.node(here);
+        let mut others: Vec<(u64, Spot)> = Vec::new();
+        for dx in -REACH..=REACH {
+            for dz in -REACH..=REACH {
+                let (x, z) = (here.0.plus(dx), here.1.plus(dz));
+                let Some(column) = self.columns.get(&(x, z)) else {
+                    continue;
+                };
+                for (n, b) in column.iter().enumerate() {
+                    let apart = dx.abs().max(dz.abs()) > 1 || (a.top - b.top).abs() > 0.6;
+                    if !apart || (b.next.is_none() && b.cost > 0.0) {
+                        continue;
+                    }
+                    let (from, to) = ((here.0, here.1, a), (x, z, *b));
+                    if let Some(step) = course.world.hop(from, to, Crossing::Avoid, &[]) {
+                        others.push((whole::<u64>(real(1000.0) * (step + b.cost)), (x, z, n)));
+                    }
+                }
+            }
+        }
+        others.sort();
+        for (_, spot) in others {
+            if found.len() >= OFFERS {
+                break;
+            }
+            // From a ladder or water, go on to the next floor.
+            if self.node(spot).hold == Hold::Floor {
+                self.offer(spot, &mut found);
+            } else if let Some(next) = self.next_floor(spot) {
+                self.offer(next, &mut found);
+            }
+        }
+        found
+    }
+
+    // Add a place unless one right beside it is there already.
+    fn offer(&self, spot: Spot, found: &mut Vec<(Block, Real)>) {
+        let node = self.node(spot);
+        let same = |b: &(Block, Real)| {
+            b.0.0.abs_diff(spot.0) <= 1 && b.0.1 == node.y && b.0.2.abs_diff(spot.1) <= 1
+        };
+        if !found.iter().any(same) || node.cost == 0.0 {
+            found.push(((spot.0, node.y, spot.1), charge(node.cost) / 2.0));
+        }
+    }
+
+    // The next floor that the best way comes to by more than a step.
+    fn next_floor(&self, mut here: Spot) -> Option<Spot> {
+        let since = here;
+        loop {
+            let next = self.node(here).next?;
+            let (a, b) = (self.node(here), self.node(next));
+            let step = next.0.minus(here.0).abs().max(next.1.minus(here.1).abs());
+            let walk = next.0.minus(since.0).abs().max(next.1.minus(since.1).abs());
+            let lands = step > 1 || (b.top - a.top).abs() > 0.6 || walk >= WALK;
+            if b.next.is_none() || (lands && b.hold == Hold::Floor) {
+                return Some(next);
+            }
+            here = next;
+        }
     }
 
     // The best standing place to head for from this cell.
@@ -454,6 +579,10 @@ impl Terrain {
                     {
                         wall = WALL;
                         total += WALL;
+                    }
+                    // Any way at all is better than none, whatever it crosses.
+                    if node.next.is_none() && node.cost > 0.0 {
+                        total += WALL * 1000.0;
                     }
                     if total < least {
                         least = total;

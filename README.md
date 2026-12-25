@@ -133,6 +133,9 @@ counts.
    and aims at the edges of the next support. It can also
    [split each floor](engine/src/search/regions.rt) into the rectangles
    where the player fits, with a queue for each.
+   With 6,000,000 steps or more it then searches
+   [from landing to landing](FINDINGS.md#from-landing-to-landing), trying many
+   jumps a little before any of them a lot.
 3. The [relay](engine/src/search/relay.rt) shortens a long route in stretches,
    each starting from where the last one left the player. Then it tries
    [shortcuts](FINDINGS.md#what-momentum-does-a-known-ending-need)
