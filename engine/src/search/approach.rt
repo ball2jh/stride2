@@ -7,7 +7,7 @@ use crate::course::Course;
 use crate::kind::Feel;
 use crate::movement::{Input, Player, State};
 use crate::reach::{Limit, PLANNING};
-use crate::real::{real, Functions, Real};
+use crate::real::{real, whole, Functions, Real};
 use crate::rules::{HALF, HEIGHT};
 use crate::sets::{Explorer, Patch, Push};
 use crate::table::{Axis, Checked, AXES};
@@ -164,6 +164,9 @@ pub(super) fn bend(
     }
     let p = from.motion;
     let goal = *course.pads.first()?;
+    if course.summit >= p.y + 2.0 {
+        return climb(course, from, goal, ceiling, steps, limit);
+    }
     let flight = aim::moves(Feel::STONE, course.summit - p.y)?;
     if course.summit < p.y - 3.0 {
         return fall(course, from, flight, ceiling, steps, limit);
@@ -264,6 +267,86 @@ pub(super) fn bend(
                         }
                     }
                 }
+            }
+        }
+    }
+    None
+}
+
+// Each landing needs overlap one tick before it happens. Aiming at the
+// next pair alone can spend speed needed for the third turn. Choose all
+// the ledges first and steer through them together. Try placing a single
+// running tick on any level, including before the very first jump.
+fn climb(
+    course: &Course,
+    from: Player,
+    goal: Patch,
+    ceiling: usize,
+    steps: &mut u64,
+    limit: u64,
+) -> Option<Vec<Input>> {
+    let height = course.summit - from.motion.y;
+    let count = whole::<usize>(height);
+    let flight = aim::moves(Feel::STONE, real(1.0))?;
+    let fastest = count.checked_mul(flight)?;
+    if real(count) != height || fastest >= ceiling || fastest > 64 {
+        return None;
+    }
+    // Fitting a whole route again at every tick takes roughly quadratic
+    // work. For very short budgets leave enough time for the first guess.
+    if limit.saturating_sub(*steps) < fastest.times(fastest) as u64 {
+        return None;
+    }
+    let mut ledges = Vec::new();
+    let mut paths = 1usize;
+    for level in 1..count {
+        let patches = floor(course, from.motion.y + real(level));
+        if patches.is_empty() {
+            return None;
+        }
+        paths = paths.saturating_mul(patches.len());
+        ledges.push(patches);
+    }
+    ledges.push(vec![goal]);
+    let explorer = Explorer::new(&course.world, from, 4);
+    // Zero means no run. Otherwise run just before jump number `run`.
+    for run in 0..=count {
+        if run > 0 && fastest.plus(1) >= ceiling {
+            break;
+        }
+        for path in 0..paths {
+            if *steps >= limit {
+                return None;
+            }
+            let mut set = explorer.start();
+            // Read one digit per level, with as many choices as patches.
+            let mut choice = path;
+            for (i, patches) in ledges.iter().enumerate() {
+                let patch = *patches.get(choice.checked_rem(patches.len())?)?;
+                choice = choice.checked_div(patches.len())?;
+                if run == i.plus(1) {
+                    set.pushes.push(sprint(true, false));
+                }
+                for tick in 0..flight {
+                    set.pushes.push(sprint(tick == 0, tick == 0));
+                }
+                let end = set.pushes.len();
+                set.onto(patch, end.minus(1), None);
+                if run == i.plus(2) || i.plus(1) == count {
+                    set.onto(patch, end, None);
+                }
+            }
+            *steps = steps.plus(set.pushes.len() as u64 / 4);
+            let (word, cost) = plan::within(
+                course,
+                from,
+                &explorer,
+                &set,
+                limit.saturating_sub(*steps),
+            );
+            *steps = steps.plus(cost);
+            if word.is_some() {
+                return word;
             }
         }
     }

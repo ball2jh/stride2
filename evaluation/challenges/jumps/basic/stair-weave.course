@@ -1,0 +1,7 @@
+# Basic: stair weave
+# Every pair of landings fits the relaxed flight. One running tick lets the player make all three.
+# best 28 war-4.1807237,wrj-54.232304,war-14.279522,war-18.507156,war-23.921848,war-30.91546,war-39.926563,war-51.244267,war-64.58798,war-78.78078,wrj-119.57596,war-68.297295,war-62.98634,war-56.161755,war-47.411457,war-36.45792,war-23.517618,war-9.633801,war3.596841,wrj-41.821213,war2.5698698,war2.0068815,war1.2290322,war0.088149644,war-1.7282999,war-5.0397463,war-12.814416,war-45
+start 0 0 0
+stone 2 1 2
+stone 4 2 0
+goal 8 3 3

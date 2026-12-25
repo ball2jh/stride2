@@ -1,0 +1,7 @@
+# Basic: stair weave short
+# Move the last block one step west and all three jumps fit back to back.
+# best 27 wrj-43.72579,war-3.5094016,war-7.692235,war-13.298256,war-20.97392,war-31.577826,war-45.8282,war-63.22984,war-81.113686,wrj-121.94867,war-70.669365,war-65.300285,war-58.325153,war-49.27333,war-37.808815,war-24.173878,war-9.592366,war4.0901046,wrj-41.327076,war3.0652537,war2.5035179,war1.7255574,war0.58635575,war-1.2315584,war-4.5519176,war-12.358988,war-45
+start 0 0 0
+stone 2 1 2
+stone 4 2 0
+goal 7 3 3

@@ -41,9 +41,24 @@ pub(super) fn exact(
     explorer: &Explorer,
     set: &Set,
 ) -> (Option<Vec<Input>>, u64) {
+    within(course, from, explorer, set, u64::MAX)
+}
+
+// Solving again after every push can spend a short search's whole budget
+// on one long climb. Stop between solves, including retries on the same tick.
+pub(super) fn within(
+    course: &Course,
+    from: Player,
+    explorer: &Explorer,
+    set: &Set,
+    limit: u64,
+) -> (Option<Vec<Input>>, u64) {
     let mut solver = Solver::new();
-    let mut steps = 0;
+    let mut steps = 0u64;
     for aim in AIMS {
+        if steps.plus(solver.work / VISITS) >= limit {
+            break;
+        }
         if let Some((word, player)) = follow(
             course,
             from,
@@ -52,6 +67,7 @@ pub(super) fn exact(
             aim,
             &mut solver,
             &mut steps,
+            limit,
         ) {
             if course.reached(player) {
                 return (Some(word), steps.plus(solver.work / VISITS));
@@ -72,7 +88,16 @@ pub(super) fn toward(
     steps: &mut u64,
 ) -> Option<(Vec<Input>, Player)> {
     let mut solver = Solver::new();
-    let found = follow(course, from, explorer, set, aim, &mut solver, steps);
+    let found = follow(
+        course,
+        from,
+        explorer,
+        set,
+        aim,
+        &mut solver,
+        steps,
+        u64::MAX,
+    );
     *steps = (*steps).plus(solver.work / VISITS);
     found
 }
@@ -117,6 +142,7 @@ fn follow(
     aim: [Real; 4],
     solver: &mut Solver,
     steps: &mut u64,
+    limit: u64,
 ) -> Option<(Vec<Input>, Player)> {
     let mut player = from;
     let mut word = Vec::new();
@@ -137,6 +163,9 @@ fn follow(
         let limits = rest(&set.limits, t);
         let mut wanted = None;
         for (margin, slack) in TRIES {
+            if steps.plus(solver.work / VISITS) >= limit {
+                return None;
+            }
             solver.load(&limits, margin);
             let drive = remaining(t, [p.x, p.z], [p.vx, p.vz], slack);
             wanted = solver.furthest(&drive, aim, precision(margin));
@@ -154,6 +183,9 @@ fn follow(
             let after = rest(&set.limits, t.plus(1));
             solver.load(&after, 2e-5);
             for &(input, real) in &choices {
+                if steps.plus(solver.work / VISITS) >= limit {
+                    return None;
+                }
                 let moved = [p.vx + real[0], p.vz + real[1]];
                 let place = [p.x + moved[0], p.z + moved[1]];
                 let meets = limits.iter().all(|&limit| match limit {

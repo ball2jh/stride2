@@ -149,17 +149,22 @@ fn long_routes_are_shortened_in_stretches() {
     assert!(c.reached(follow(&c, SPAWN, &better)));
 }
 
-// A run-up can have jumps of its own. On the first course two of them
-// put the player at the lip with enough speed for a six-block crossing.
-// On the second the first input takes the player away from the wall.
+// The opening input can determine a much later turn or crossing. Exercise
+// climbs, run-ups with jumps of their own, wall turns and a drop.
 #[test]
 fn steer_the_approach_and_the_jump_together() {
     for (layout, ticks, budget) in [
         (
-            "start 0 0 0\nfill -1 0 0 1 0 8\ngoal 0 -1 14",
-            42usize,
-            4000,
+            "start 0 0 0\nstone 2 1 2\nstone 4 2 0\ngoal 8 3 3",
+            28usize,
+            20000,
         ),
+        (
+            "start 0 0 0\nstone 2 1 2\nstone 2 1 -2\ngoal 5 2 0",
+            19,
+            20000,
+        ),
+        ("start 0 0 0\nfill -1 0 0 1 0 8\ngoal 0 -1 14", 42, 4000),
         (
             "start 0 0 0\nfill 0 0 1 0 0 2\nfill 0 1 3 0 2 5\ngoal 0 0 6",
             25,
@@ -190,5 +195,21 @@ fn steer_the_approach_and_the_jump_together() {
             assert!(best == plan.best.as_ref().map(|r| r.len()));
             assert!(horizon < ticks || best.is_some());
         }
+    }
+}
+
+#[test]
+fn climbs_respect_a_short_search() {
+    let fork = Course::parse("start 0 0 0\nstone 2 1 2\nstone 2 1 -2\ngoal 5 2 -1").unwrap();
+    let early = fork.plan(SPAWN, 100, 4000, |_, _| ()).unwrap();
+    assert!(early.steps <= 4000 && early.best.unwrap().len() == 18);
+
+    let course = Course::parse(
+        "start 0 0 0\nstone 0 1 2\nstone 0 2 4\nstone 0 3 6\nstone 0 4 8\nstone 0 5 10\ngoal 0 6 12",
+    ).unwrap();
+    for limit in [2000, 20000] {
+        let plan = course.plan(SPAWN, 100, limit, |_, _| ()).unwrap();
+        assert!(plan.steps <= limit);
+        assert!(course.reached(follow(&course, SPAWN, &plan.best.unwrap())));
     }
 }

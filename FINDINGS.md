@@ -304,11 +304,51 @@ directions. This counterexample concerns one unsplit flight.
 
 **A reset changes which weights work.** If the player can discard speed
 before tick 9, the maximum for (11, 3, −5) rises to 24.53 in the same model.
-Try to separate the landings both with and without that carry. The weights
-(15, 5, −7) work in both cases. Checking the position bound at each earlier
-tick covers a reset there too. The [checked turn bound](engine/BOUNDS.md#when-the-turn-costs-a-tick)
-now gives 19 under its projection, even with arbitrary full speed resets.
-The general bound still gives 18.
+The [solver](engine/BOUNDS.md#find-weights-for-a-flight) finds (9, 3, −4)
+even allowing a reset after any tick. The [checked bound](engine/BOUNDS.md#when-the-turn-costs-a-tick)
+gives 19 under its projection. On the [fork](evaluation/challenges/jumps/basic/stair-fork.course)
+the solver finds a different inequality for each side. The straight route
+between them lands in thin air. Combining the landing options into one
+convex set would admit it.
+
+### Three landings can disagree even when every pair works
+
+On the [weave](evaluation/challenges/jumps/basic/stair-weave.course), try
+launches on ticks 1, 10 and 19 from rest. Use the same horizontal projection
+as the turn proof, with full speed resets allowed. To overlap the blocks
+at (2, 2), (4, 0) and (8, 3) just before landing requires
+
+    2 z₈ − 2 z₁₇ + x₂₆ + z₂₆ ≥ 10.19994.
+
+The [integer check](evaluation/bound/separate.py) gives at most 9.668.
+There is a simple reason resets cannot help these particular weights.
+The displacements in the three stretches earn (1, 1), (1, −1), (1, 1).
+Each dot product is nonnegative. Each push earns a sum of those directions
+with positive drag factors. A reset cuts terms from the sum, which can
+only shorten it.
+
+Drop any checkpoint and the other two fit, even without resets.
+The [test](evaluation/bound/test_separate.py) gives three sets of rational
+pushes. The launch times stay fixed even when a landing requirement is
+dropped. These are trajectories in the relaxation. They say nothing about
+a player's ability to jump from empty space.
+
+One running tick before the first jump lets a real player finish in 28.
+Move the goal [one block west](evaluation/challenges/jumps/basic/stair-weave-short.course)
+and 27 works. The [planner](engine/src/search/approach.rt) chooses the
+ledges and fits all the headings together, trying the running tick at
+each takeoff. It found 28 after 3,194 steps where the previous search
+found 29 in 40 million. The inequality rules out one projected schedule.
+The general bound still leaves a tick open at 600,000 moves.
+
+At 20,000 steps this helped beyond the example. Take three successive
+rises of one block. Vary the horizontal offsets of the first jump over
+{1, 2} × {1, 2}, the second over {2, 3} × {−3, −2, −1, 0} and the third
+over {2, 3, 4} × {0, 1, 2, 3}. Of these 384 layouts, the planner solved
+369 against 352 before, keeping every previous solve. On the common 352,
+138 routes got shorter and 15 longer. Spending some of the budget on
+the fastest schedules leaves less for other approaches. Minecraft matched
+all 369 routes, tick for tick.
 
 ## What cuts the search
 

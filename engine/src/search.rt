@@ -462,7 +462,13 @@ impl Course {
         if limit >= 2000 && from.motion.grounded {
             // Try whole approaches once, outside the relay's shorter searches.
             approach::straight(self, from, &mut ceiling, &mut plan, limit / 8, &mut publish);
-            let stop = (limit / 5).min(40_000);
+            // Long climbs solve again at each tick through several jumps.
+            let cap = if self.summit >= from.motion.y + 2.0 {
+                QUICK
+            } else {
+                40_000
+            };
+            let stop = (limit / 5).min(cap);
             if let Some(word) = approach::bend(self, from, ceiling, &mut plan.steps, stop) {
                 ceiling = word.len();
                 publish(plan.steps, &word);
@@ -624,6 +630,11 @@ impl Course {
         let half = QUICK.max(limit / 2).min(limit);
         self.guess(from, &mut ceiling, half, &PASSES, None, plan, publish);
         self.shorten(from, limit, plan, publish);
+        // A single expansion on a fork can take over 10,000 steps.
+        // Save a small remainder if we already have a route.
+        if plan.best.is_some() && limit.saturating_sub(plan.steps) < 20_000 {
+            return;
+        }
         ceiling = plan.best.as_ref().map_or(ceiling, |r| r.len());
         let low = self.low();
         let stop = if low { plan.after(limit, 0.6) } else { limit };

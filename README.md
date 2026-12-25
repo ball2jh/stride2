@@ -106,7 +106,7 @@ counts.
 
 1. For nearby goals the planner first tries whole [approaches](engine/src/search/approach.rt).
    It varies the timing of a straight sprint or steers through several jumps
-   together to round a wall or fall through an opening.
+   together to climb a staircase, round a wall or fall through an opening.
 2. The [guess](engine/src/search.rt) tries single players. It picks takeoff
    times and steers at launches, contacts and impacts, using
    [jump geometry](engine/src/search/aim.rt) and a
