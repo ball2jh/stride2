@@ -1,7 +1,7 @@
 # LC Bonus 9 2
 # Real map section. The start block is 551 9 -1194 in "LC Bonus 9".
 # Cut automatically, so it may not follow the intended path.
-# best 28 wr83.659805,wrj83.65979,war128.65979,war,war,war,war,war,war,war,war,war128.65932,war,war,war,war,war,war,war,war,war,war,war,wrj83.65712,war128.65712,war,war,war
+# best 27 war120.256065,war,war,wrj75.256065,war120.256065,war,war,war,war,war,war,war,wrj94.521126,war139.52113,war150.03355,war,war,wrj105.03355,war150.03355,wrj62.553913,war107.55392,wrj112.07432,war101.9044,wrj37.489788,war-152.47842,wrj143.08246,war8.0824585
 start 0 0 0
 goal -9 6 1
 shape spruce_stairs[facing=west,half=bottom,shape=straight,waterlogged=false] 0,8,16 0,0,0,16,8,16 0,8,0,8,16,16 sides=wd

@@ -427,6 +427,17 @@ steps the old planner finished 3 of 192. The new one finished 60, 31
 and 0 respectively. Minecraft 26.4.1 matched all 503 successful runs
 across the two experiments, counting repeats.
 
+Trying the same tactic above the goal height cost 13 ticks on
+[Blue Parkour](evaluation/challenges/mixed/blue-parkour-stride-void-26-2/1.course)
+at 20,000 steps. There is no ascent left to price there. Skipping
+those proposals restored 63 ticks at 20,000 steps and 58 at four
+million. On [LC Bonus 9](evaluation/challenges/mixed/lc-bonus-9/2.course)
+the combined planner found 27 at step 2,120, down from 28. Minecraft
+matched. Against `d7dff6e` with all six new challenges included,
+completions rose from 349 to 351 of 465 at 20,000 steps and from 440
+to 441 at four million. Both gains at the lower budget were on the two
+chest courses. At four million only the spiral was new.
+
 ### Three landings can disagree even when every pair works
 
 On the [weave](evaluation/challenges/jumps/basic/stair-weave.course), try

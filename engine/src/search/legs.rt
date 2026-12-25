@@ -148,7 +148,8 @@ fn brake(course: &Course, floor: &Stand, p: State, feel: Feel) -> Option<Jump> {
     let (bx, by, bz) = floor.cell;
     let rise = real(by) - p.y;
     let [a, b, c, d] = floor.rect;
-    if rise <= 0.0
+    if course.summit < real(by)
+        || rise <= 0.0
         || rise > 1.3
         || (b - a >= 1.0 && d - c >= 1.0)
         || !course.world.contains(bx, by.minus(1), bz)
