@@ -1,7 +1,7 @@
 from Prim.Native.Nat use suc, zero, ℕ, ◌+◌ as ◌+ℕ◌, ◌≤◌ as ◌≤ℕ◌
 from Rattle.motion.specs.Shapes use
-    Arrives, Backward, Band, Bend, Between, Chord, Comes, Drift, Forward, Hold, Limit, Pair, Past,
-    Redistribute, Repair, Stone, Tube, Within,
+    AirLoss, Arrives, Backward, Band, Bend, Between, Chord, Comes, Drift, Forward, Hold, Limit, Pair, Past,
+    Redistribute, Repair, RunUp, Stone, Tube, Within,
     along, moved, reach, slowed
 from RattleFloats.Solve.Rat use alike, atom, follows, lin, multiple, ring, ◌&◌, ◌✕◌
 from reals.Rational.Rat use abs, computes, neg, ℚ, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌//◌, ◌≤◌
@@ -93,3 +93,11 @@ bend A B R S C T d v e a c m n =
 
 chord : Chord
 chord A B C p q r u = ring (reify atom) (unfold alike in tt)
+
+airLoss : AirLoss
+airLoss v p u k = ring (reify atom) (unfold alike in tt)
+
+runUp : RunUp
+runUp A B L K v r k t =
+    (ring (reify atom) (unfold alike in tt),
+     ring (reify atom) (unfold alike in tt))

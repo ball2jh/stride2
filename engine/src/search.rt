@@ -12,6 +12,7 @@ use crate::world::{Block, Cell};
 use std::collections::{BTreeMap, HashMap};
 
 mod aim;
+mod legs;
 mod approach;
 mod chart;
 pub(crate) mod limit;
@@ -900,6 +901,21 @@ impl Course {
                 continue;
             }
             let before = *ceiling;
+            // Rank whole jumps before simulating them. Give the usual
+            // single-player search any time left over from this pass.
+            if pass.chain && plan.best.is_none() && legs::applies(self, from, *ceiling) {
+                let stop = share.min(plan.steps.saturating_add(12000));
+                let mut flights = Frontier::new(self, &terrain, guide, pass.greed, from);
+                if let Some(word) = flights.jumps(*ceiling, &mut plan.steps, stop) {
+                    *ceiling = word.len();
+                    publish(plan.steps, &word);
+                    plan.best = Some(word);
+                    continue;
+                }
+                if plan.steps >= share {
+                    continue;
+                }
+            }
             let mut frontier = Frontier::new(self, &terrain, guide, pass.greed, from);
             loop {
                 // A chain stops at its first route. Without any route yet,

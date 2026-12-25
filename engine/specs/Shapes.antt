@@ -147,3 +147,19 @@ Chord = (A B C p q r u : ℚ) →
     let d = A * u + p in
     let e = C * (B * u + q) + r in
     A * e - C * B * d ≡ A * r + C * (A * q - B * p)
+
+-- During a stretch of constant drag k, each block flown takes 1-k
+-- from speed. The launch is separate, with its own ground drag.
+abbrev pub AirLoss : Type 0
+AirLoss = (v p u k : ℚ) →
+    k * (v + u) + (𝟙 - k) * (p + (v + u)) ≡ v + (𝟙 - k) * p + u
+
+-- Prepending a running tick in the launch direction. A and B carry
+-- speed, L and K multiply that heading for place and speed.
+abbrev pub RunUp : Type 0
+RunUp = (A B L K v r k t : ℚ) →
+    let step = v + r * t in
+    let C = 𝟙 + A * k in
+    let D = B * k in
+    (step + (A * (k * step) + L * t) ≡ C * v + (L + C * r) * t)
+        × (B * (k * step) + K * t ≡ D * v + (K + D * r) * t)

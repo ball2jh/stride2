@@ -65,7 +65,7 @@ fn jump(yaw: Real, air: Real, left: bool) -> Aim {
 // must already overlap the floor. Without clipping or resets, the moves before
 // displace us by beta * incoming_velocity + a * launch_unit + b * air_unit.
 // The two freely chosen directions trace an annulus about the shifted origin.
-fn flight(feel: Feel, moves: usize) -> (Real, Real, Real) {
+pub(super) fn flight(feel: Feel, moves: usize) -> (Real, Real, Real) {
     let mut sum: Real = 0.0;
     let mut air: Real = 0.0;
     for _ in 2..moves {
@@ -173,7 +173,7 @@ pub(super) fn moves(feel: Feel, rise: Real) -> Option<usize> {
 }
 
 // How far from a stand's middle a player may be, and that middle.
-fn target(stand: &Stand) -> ([Real; 2], Real, Real) {
+pub(super) fn target(stand: &Stand) -> ([Real; 2], Real, Real) {
     let [a, b, c, d] = stand.rect;
     (
         [(b - a) / 2.0 + 0.2999, (d - c) / 2.0 + 0.2999],

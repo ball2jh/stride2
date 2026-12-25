@@ -145,7 +145,10 @@ fn long_routes_are_shortened_in_stretches() {
         .unwrap()
         .best
         .unwrap();
-    assert!(better.len() + 5 < quick.len());
+    // The first chain can already match the old million-step route.
+    assert!(quick.len() <= 72);
+    assert!(better.len() <= 67 && better.len() <= quick.len());
+    assert!(c.reached(follow(&c, SPAWN, &quick)));
     assert!(c.reached(follow(&c, SPAWN, &better)));
 }
 
@@ -247,5 +250,29 @@ fn branching_staircase() {
         let word = plan.best.unwrap();
         assert!(plan.steps <= 20000 && word.len() == 153);
         assert!(c.reached(follow(&c, SPAWN, &word)));
+    }
+}
+
+#[test]
+fn run_then_skip_a_stone() {
+    // A running start reaches the lower platform directly. Keep the
+    // speed to jump up and then down without another run.
+    let c = Course::parse(
+        "start 0 0 0\nstone 2 0 -1\nstone 5 -1 -1\nstone 8 0 1\ngoal 11 -1 0",
+    ).unwrap();
+    for (horizon, limit) in [(39, 2000), (40, 5000), (100, 20000)] {
+        let mut found = false;
+        let route = c
+            .plan(SPAWN, horizon, limit, |at, word| {
+                assert!(word.len() <= horizon && at <= limit);
+                assert!(c.reached(follow(&c, SPAWN, word)));
+                if word.len() <= 40 && at <= 1000 {
+                    found = true;
+                }
+            })
+            .unwrap();
+        if horizon >= 40 {
+            assert!(found && route.best.unwrap().len() <= 40);
+        }
     }
 }

@@ -653,6 +653,118 @@ the main axis every three jumps, 108 finished on schedule at 20,000
 steps, up from 84. Minecraft 26.4.1 matched all 824 finishes from the
 new planner across these three runs (111,468 ticks).
 
+### Choosing the next landing
+
+How much does the direction of a bend matter? Put a stone at (2,0,0)
+and the goal at (2,0,3). Start at rest. Jump with `wrj-123.2810523`
+then hold `war4.8699823` for eleven ticks. Compare with
+`wrj-56.7189477` then `war-94.8699823`. At tick 11 the two players
+are about 0.0000301 blocks apart as they cross the middle of the stone.
+On tick 12 they land. Relative to spawn, z is now ±0.10440 and the
+velocity along z is ±0.09501. Give both the same second jump,
+`wrj27.2882921` then eleven ticks of `war57.3294193`. One finishes at
+z = 3.26425. The other misses at z = 2.12112.
+
+In the free disc model we can explain the miss even allowing a different
+heading on every tick. The footprint must overlap the goal before move
+12 of the second jump. Coasting carries the player 4.70421 times their
+incoming velocity on the first eleven moves. From there the second
+player needs 2.755 blocks to reach the nearest acceptable point. Even
+aligning all pushes gives only 2.646. This assumes an immediate jump,
+stone, no clipping, resets or rounding. A run-up changes the calculation.
+
+The [landing search](engine/src/search/legs.rt) uses the same local
+calculation on mixed heights, forks and turns. Write t and f for unit
+directions at launch and in flight, v for incoming speed and D for the
+chord ending one move before landing. Run in direction t before jumping.
+For a fixed timing the last move, including its air push, is
+
+    D = A v + L t + R f
+    last = B v + K t + S f
+         = (B/A) D + (K − B L/A) t + (S − B R/A) f.
+
+With no run, K − B L/A vanishes. The launch push and incoming speed
+travel together from the very first move. Compute the exit coefficients
+alongside the usual jump radii. In air with drag k, each push adds
+exactly its strength times its direction to v + (1−k) p, where p is
+position. Sum this through the chord, then add the final push. A ground
+move with drag g and push r t prepended to the schedule replaces A,B
+by (1+g A, g B) and adds the **new** (A r, B r) to (L, K). The two
+[identities](engine/proofs/Shapes.antt) hold over rationals. A test
+compares both turns with the disc model tick by tick.
+
+Look up floors within ten blocks on each axis using a grid. Try the
+shortest of zero to three running ticks that brings the footprint within
+outer reach. Aim for the center, nearest point and a point toward the
+goal, trying both bends. Rank by elapsed ticks plus the terrain estimate
+at the predicted position and velocity after landing. Simulate the best
+proposal, keeping the actual arrival to start another leg. The search
+can use an unexpected landing. These samples can miss routes and never
+rule any out. The pass spends at most 12,000 steps from the existing
+chain budget, charging for each stand indexed, target inspected, turn
+queued and tick replayed.
+
+Compared with `3ee3b81` on 320 generated courses, with the same step
+limits and any legal route allowed, the biggest gain at 20,000 steps was
+on routes that changed direction every three stones. Those went from
+46/64 to 64/64. Shorter and longer count common finishes.
+
+| Steps | Finished before → after | Shorter | Longer | Lost |
+| ---: | ---: | ---: | ---: | ---: |
+| 5,000 | 181 → 221 | 55 | 19 | 0 |
+| 20,000 | 289 → 319 | 123 | 21 | 0 |
+| 100,000 | 318 → 319 | 125 | 10 | 0 |
+
+**What helped?** In an earlier version scanning all stands, at 20,000
+steps, trying only the first run length within reach finished 310
+courses against 294 for trying every length, with two target points
+and half the chain budget. With the full share, adding the forward
+point cost two finishes overall (316 to 314) but shortened 124 of the
+313 common finishes and lengthened 21. Zeroing speed just in terrain
+scoring with three points and half the budget barely mattered (301
+to 302 finishes). Both versions still used the predicted last move
+to locate the landing, then carried actual velocity into the next jump.
+
+On 64 longer routes both planners finished all at 100,000 steps. On
+the sixteen longest, each with 287 stands, the first finish arrived
+within 12,000 steps on one course before and all sixteen after. The
+final routes took 10,346 and 9,364 ticks in total. Growth still depends
+on the number of nearby stands, turns tried and arrivals kept. Dense
+maps can exhaust the queue budget before trying a useful jump.
+
+To reproduce the 320 courses, use Python Random(721) in order by family
+(level, mixed, forks, turns, long gaps), then 4, 8, 16 and 32 legs, 16
+trials each. From spawn, draw dy by choice([-1,0,1]) except on level
+courses where it is zero. The first dx is randint(1,2), then choice([2,3])
+on rises or choice([3,4]) otherwise. For long gaps add randint(0,1)
+after the first leg. Draw dz by randint(-2,2). For turns swap dx,dz
+on alternate groups of three starting with the second group. On forks
+place stones at z offsets sample([-3,0,3],3) except at the goal.
+
+For the longer routes use Random(9301), 16 trials each of 16, 32, 64
+and 96 legs. Use dx = 2 on the first leg then randint(2,3), draw
+dz by randint(-1,1), swap axes every six legs as above, then draw dy
+by choice([-1,0,1]). Place stones at offsets (d,−d) in the horizontal
+plane for d = −4, 0, 4 except at the goal. Minecraft 26.4.1 matched
+both turn traces and the 923 finishes across all four runs on generated
+courses (144,125 ticks for the finishes).
+
+On the open set including [skip the ledge](evaluation/challenges/jumps/chain/skip-the-ledge.course),
+20,000 steps gave 344/459 finishes against 335. Eleven gained, two lost.
+Of the common finishes, 44 got shorter and 17 longer. The old planner
+first finished mixed/lc-bonus-5/3 and routes/islands/3 after 18,572
+and 19,576 steps. Both came back at a 30,000 limit with the new pass.
+At four million the count rose from 434 to 435 with no losses.
+On skip the ledge the old planner took 93 ticks at 20,000 and 82 at
+four million. The new one found 80 at step 387. On heldout it finished
+101/101 at four million, 3.2% over recorded times.
+
+In one paired run at 20,000 steps, alternating which binary went first,
+total child CPU seconds including startup went from 1.35 to 1.36 on the
+generated set and 4.79 to 4.67 on open. Minecraft also matched all 344
+open finishes at that limit, the two recovered routes and the new 84
+and 110 tick routes on mixed/lc-bonus-9/1 and mixed/lc-rank-iv/3.
+
 ## What cuts the search
 
 Measured with the set search on 337 open courses of every kind, without

@@ -1,0 +1,367 @@
+//! Search from landing to landing. Carry the effects of a turn to the
+//! next jump using just the last chord and its residual speed. Rank
+//! predictions first. Only replayed arrivals can start another jump.
+use super::{aim, bucket, Frontier, Node};
+use crate::course::Course;
+use crate::kind::Feel;
+use crate::movement::{Input, Player, State};
+use crate::real::{real, whole, Functions, Real};
+use crate::rules::{AIR_DRAG, DIAGONAL, FLY_RUN, HALF};
+use crate::scene::{Hold, Stand};
+use crate::table::{at, Checked};
+use std::collections::{BTreeMap, HashMap};
+
+// Group landings in squares as wide as the scan on either side.
+const RANGE: Real = 10.0;
+
+pub(super) fn applies(course: &Course, from: Player, ceiling: usize) -> bool {
+    let p = from.motion;
+    if !p.grounded || ceiling <= 18 || course.stands.len() < 3 || course.world.hauls(from) {
+        return false;
+    }
+    // Inside one jump's reach the ordinary aims already try the goal.
+    let feel = course.world.stood_on(from);
+    if let Some(n) = aim::moves(feel, course.summit - p.y) {
+        let (carry, launch, air) = aim::flight(feel, n);
+        let near = |d: Real| (d.abs() - 0.5 - HALF).max(0.0);
+        let x = near(real(course.goal.0) + 0.5 - p.x - carry * p.vx);
+        let z = near(real(course.goal.2) + 0.5 - p.z - carry * p.vz);
+        return x * x + z * z > (launch + air) * (launch + air);
+    }
+    true
+}
+
+#[derive(Clone, Copy)]
+struct Flight {
+    ticks: usize,
+    carry: Real,
+    launch: Real,
+    air: Real,
+    drag: Real,
+    kick: Real,
+    steer: Real,
+}
+
+impl Flight {
+    // End the chord one tick before landing. Air drag loses
+    // (1-k) times each displacement. Sum those losses over the chord to
+    // get exit speed without stepping through the flight a second time.
+    fn new(feel: Feel, ticks: usize) -> Self {
+        let (carry, launch, air) = aim::flight(feel, ticks);
+        let loss = real(1.0) - AIR_DRAG;
+        let drag = feel.drag - loss * (carry - 1.0);
+        let thrust = FLY_RUN * DIAGONAL * real(2.0).sqrt();
+        Self {
+            ticks,
+            carry,
+            launch,
+            air,
+            drag,
+            kick: drag * launch / carry,
+            steer: real(ticks.minus(1)) * thrust - loss * air,
+        }
+    }
+
+    // Prepend one ground move in the launch direction.
+    #[total]
+    fn earlier(&mut self, feel: Feel) {
+        let push = feel.run * DIAGONAL * real(2.0).sqrt();
+        self.carry = real(1.0) + feel.drag * self.carry;
+        self.drag *= feel.drag;
+        self.launch += self.carry * push;
+        self.kick += self.drag * push;
+    }
+
+    // Solve the two sides of the triangle in aim::landing in vector form.
+    // Clamp the requested point to the ring. A request for the center
+    // can still land on the near side of the patch.
+    fn aim(self, p: State, x: Real, z: Real, sign: Real, run: usize) -> (Jump, State) {
+        let (a, b) = (self.launch, self.air);
+        let length = (x * x + z * z).sqrt();
+        let r = length.clamp((a - b).abs().max(1e-6), a + b);
+        let (u, v) = (x / length, z / length);
+        let cos = ((r * r + a * a - b * b) / (real(2.0) * r * a)).clamp(-1.0, 1.0);
+        let sin = sign * (real(1.0) - cos * cos).max(0.0).sqrt();
+        let take = [u * cos - v * sin, v * cos + u * sin];
+        let fly = [(u * r - a * take[0]) / b, (v * r - a * take[1]) / b];
+
+        // Subtract B/A times displacement from speed. Incoming speed
+        // cancels. With no run the launch term cancels too. Include the
+        // last air push, then move and apply the landing tick's drag.
+        let slope = self.drag / self.carry;
+        let turn = self.kick - slope * a;
+        let steer = self.steer - slope * b;
+        let exit = |speed: Real, dir: Real, t: Real, f: Real| {
+            let chord = self.carry * speed + r * dir;
+            let last = slope * chord + turn * t + steer * f;
+            (chord + last, AIR_DRAG * last)
+        };
+        let (dx, vx) = exit(p.vx, u, take[0], fly[0]);
+        let (dz, vz) = exit(p.vz, v, take[1], fly[1]);
+        let end = State {
+            x: p.x + dx,
+            z: p.z + dz,
+            vx,
+            vz,
+            ..p
+        };
+        (
+            Jump {
+                ticks: self.ticks,
+                run,
+                take,
+                fly,
+            },
+            end,
+        )
+    }
+}
+
+#[derive(Clone, Copy)]
+struct Jump {
+    run: usize,
+    ticks: usize,
+    take: [Real; 2],
+    fly: [Real; 2],
+}
+
+// Rank before turning directions into keys. The parent is an actual
+// player and a link into the frontier's shared input trail.
+type Queue = BTreeMap<(i64, u64), (usize, Jump)>;
+
+impl<'a> Frontier<'a> {
+    fn offer(
+        &self,
+        queue: &mut Queue,
+        parent: usize,
+        node: &Node,
+        floor: &Stand,
+        feel: Feel,
+        steps: &mut u64,
+        limit: u64,
+        ceiling: usize,
+    ) {
+        let p = node.player.motion;
+        let ([hx, hz], x, z) = aim::target(floor);
+        if (x - p.x).abs() > RANGE || (z - p.z).abs() > RANGE || floor.top > p.y + 1.3 {
+            return;
+        }
+        let Some(n) = aim::moves(feel, floor.top - p.y) else {
+            return
+        };
+        if !(3..=22).contains(&n) {
+            return;
+        }
+        let mut leg = Flight::new(feel, n);
+        // Use the shortest run-up putting the patch within outer reach.
+        // Whether the ground lasts that long is decided during replay.
+        for run in 0..=3usize {
+            if run > 0 {
+                leg.earlier(feel);
+            }
+            let total = node.ticks.plus(n).plus(run);
+            if total >= ceiling {
+                return;
+            }
+            let dx = x - p.x - leg.carry * p.vx;
+            let dz = z - p.z - leg.carry * p.vz;
+            let nx = dx - dx.clamp(-hx, hx);
+            let nz = dz - dz.clamp(-hz, hz);
+            let far = leg.launch + leg.air;
+            if nx * nx + nz * nz > far * far {
+                continue;
+            }
+            // Center, nearest point, and a point toward the goal.
+            let gx = real(self.course.goal.0) + 0.5 - x;
+            let gz = real(self.course.goal.2) + 0.5 - z;
+            let len = (gx * gx + gz * gz).sqrt().max(1e-6);
+            let forward = (dx + gx * hx / len, dz + gz * hz / len);
+            for (a, b) in [(dx, dz), (nx, nz), forward] {
+                if a * a + b * b < 1e-8 {
+                    continue;
+                }
+                for sign in [real(1.0), real(-1.0)] {
+                    if *steps >= limit {
+                        return;
+                    }
+                    *steps = steps.plus(1);
+                    let (jump, mut end) = leg.aim(p, a, b, sign, run);
+                    end.y = floor.top;
+                    let done = floor.cell == self.course.goal
+                        && (x - end.x).abs() < hx
+                        && (z - end.z).abs() < hz;
+                    let left = if done {
+                        real(0.0)
+                    } else {
+                        self.terrain.estimate(self.course, end)
+                    };
+                    let key = whole::<i64>((real(total) + left) * 10000.0);
+                    queue.insert((key, *steps), (parent, jump));
+                    if a * a + b * b >= far * far {
+                        break;
+                    }
+                }
+            }
+            break;
+        }
+    }
+
+    fn play(&mut self, from: &Node, jump: Jump, steps: &mut u64) -> Option<Node> {
+        let launch = -jump.take[0].atan2(jump.take[1]).to_degrees();
+        let air = -jump.fly[0].atan2(jump.fly[1]).to_degrees();
+        let run = aim::sprint(launch + 45.0, true, false);
+        let take = aim::sprint(launch, false, true);
+        let fly = aim::sprint(air + 45.0, true, false);
+        let mut player = from.player;
+        let mut last = from.last;
+        for i in 0..jump.ticks.plus(jump.run) {
+            let input = if i < jump.run {
+                run
+            } else if i == jump.run {
+                take
+            } else {
+                fly
+            };
+            let tick = from.ticks.plus(i);
+            *steps = steps.plus(1);
+            player = self.course.at(tick).tick(player, input)?;
+            self.trail.push((last, input));
+            last = self.trail.len() - 1;
+            if self.course.reached(player) || (i >= jump.run && player.motion.grounded) {
+                return Some(Node {
+                    player,
+                    ticks: tick.plus(1),
+                    last,
+                });
+            }
+            if i < jump.run && !player.motion.grounded {
+                return None;
+            }
+        }
+        None
+    }
+
+    pub(super) fn jumps(
+        &mut self,
+        ceiling: usize,
+        steps: &mut u64,
+        limit: u64,
+    ) -> Option<Vec<Input>> {
+        // Group nearby landings once. A long route through a sparse
+        // world should not scan all the floors again at every landing.
+        let mut tiles: HashMap<(i32, i32), Vec<usize>> = HashMap::new();
+        let tile = |v: Real| whole::<i32>((v / RANGE).floor());
+        // Charge a step to index a stand, examine a target, or enqueue
+        // a turn, in addition to the cost of each simulated tick.
+        if self.course.stands.len() as u64 > limit.saturating_sub(*steps) / 2 {
+            return None;
+        }
+        *steps = steps.plus(self.course.stands.len() as u64);
+        for (i, floor) in self.course.stands.iter().enumerate() {
+            if floor.hold == Hold::Floor {
+                let (_, x, z) = aim::target(floor);
+                tiles.entry((tile(x), tile(z))).or_default().push(i);
+            }
+        }
+        let mut queue = Queue::new();
+        let mut arrivals = Vec::new();
+        let mut node = self.take(ceiling)?;
+        loop {
+            let feel = self.course.at(node.ticks).stood_on(node.player);
+            let p = node.player.motion;
+            for x in tile(p.x - RANGE)..=tile(p.x + RANGE) {
+                for z in tile(p.z - RANGE)..=tile(p.z + RANGE) {
+                    let Some(stands) = tiles.get(&(x, z)) else {
+                        continue
+                    };
+                    for &i in stands {
+                        if *steps >= limit {
+                            return None;
+                        }
+                        *steps = steps.plus(1);
+                        self.offer(
+                            &mut queue,
+                            arrivals.len(),
+                            &node,
+                            &self.course.stands[at(i)],
+                            feel,
+                            steps,
+                            limit,
+                            ceiling,
+                        );
+                    }
+                }
+            }
+            arrivals.push(node);
+            loop {
+                let (_, (parent, jump)) = queue.pop_first()?;
+                if limit.saturating_sub(*steps) < jump.ticks.plus(jump.run) as u64 {
+                    return None;
+                }
+                let mark = self.trail.len();
+                if let Some(next) = self.play(&arrivals[at(parent)], jump, steps) {
+                    if self.course.reached(next.player) {
+                        return Some(self.route(next.last));
+                    }
+                    if !self.known(next.player, next.ticks) {
+                        self.seen.insert(bucket(next.player), next.ticks);
+                        node = next;
+                        break;
+                    }
+                }
+                self.trail.truncate(mark);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Flight, Feel};
+    use crate::real::real;
+    use crate::sets::Push;
+    use crate::table::Checked;
+    use crate::SPAWN;
+
+    // Compare the closed form with every move in the disc model. Try a
+    // moving start and both bends, including run-ups and different heights.
+    #[test]
+    fn chord_predicts_landing_and_exit() {
+        let mut p = SPAWN.motion;
+        p.vx = 0.13;
+        p.vz = -0.07;
+        let feels = [Feel::STONE];
+        for n in [9usize, 12, 14, 22] {
+            let mut leg = Flight::new(Feel::STONE, n);
+            for run in 0..=3usize {
+                if run > 0 {
+                    leg.earlier(Feel::STONE);
+                }
+                for sign in [real(-1.0), real(1.0)] {
+                    let (jump, end) = leg.aim(p, leg.launch, leg.air, sign, run);
+                    let (mut x, mut z, mut vx, mut vz) = (p.x, p.z, p.vx, p.vz);
+                    for i in 0..n.plus(run) {
+                        let push = Push {
+                            jump: i == run,
+                            ground: i <= run,
+                            sprint: true,
+                            slow: false,
+                            feel: 0,
+                            after: 0,
+                            bounced: false,
+                        };
+                        let [a, b] = if i <= run { jump.take } else { jump.fly };
+                        vx += push.strength(&feels) * a;
+                        vz += push.strength(&feels) * b;
+                        x += vx;
+                        z += vz;
+                        vx *= push.drag(&feels);
+                        vz *= push.drag(&feels);
+                    }
+                    assert!((x - end.x).abs() < 1e-10 && (z - end.z).abs() < 1e-10);
+                    assert!((vx - end.vx).abs() < 1e-10 && (vz - end.vz).abs() < 1e-10);
+                }
+            }
+        }
+    }
+}
