@@ -262,7 +262,8 @@ impl Kind {
             "wall" => self.post = Post::Wall,
             "sides" => {
                 for (side, letter) in self.sides.iter_mut().zip(['n', 'e', 's', 'w', 'd']) {
-                    *side = value.contains(letter);
+                    // The word none has an n and an e in it.
+                    *side = value != "none" && value.contains(letter);
                 }
             }
             "dam" => self.dam = value != "no",

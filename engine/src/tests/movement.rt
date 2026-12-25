@@ -1,4 +1,4 @@
-use super::{advance, hold, IDLE, JUMP, RUN};
+use super::{advance, follow, hold, IDLE, JUMP, RUN};
 use crate::real::Real;
 use crate::{Course, Input, Keys, SPAWN};
 
@@ -130,4 +130,26 @@ fn ice_is_slow_to_start_and_slow_to_stop() {
         p.motion.vz
     };
     assert!(speed(&slick, 10) > 0.03 && speed(&stone, 10) < 0.01);
+}
+
+#[test]
+fn leaves_do_not_drag_a_swimmer_down() {
+    // Falling water pulls down next to a solid side. Leaves fill their block
+    // but have none.
+    let swim = |sides: &str| {
+        let text = format!(
+            "shape leaves 0,16 0,0,0,16,16,16 {sides}\nshape water - water=falling pool\n\
+             start 0 0 0\ngoal 9 0 9\nwater 0 1 0 0 4 0\n\
+             leaves 0 1 -1 0 4 -1\nleaves 1 1 0 1 4 0\n",
+        );
+        let course = Course::parse(&text).unwrap();
+        let input = Input {
+            pitch: 0.0,
+            yaw: 0.0,
+            keys: Keys { ahead: 0, strafe: 0, sprint: false, jump: true, sneak: false },
+        };
+        follow(&course, SPAWN, &[input; 10]).motion.y
+    };
+    assert!(swim("sides=neswd") < swim("sides=none"));
+    assert!(swim("sides=none") == swim("sides=d"));
 }
