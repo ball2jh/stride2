@@ -1823,10 +1823,18 @@ What a tick does among cubes is proved from the code up, in
   [soul sand](evaluation/challenges/jumps/surface/soul-sand.course)
   got slower. Trying the same guesses inside route shortening cost a tick
   on a tunnel, so they run once at the start.
-- **One spare tick simplifies everything.** On one extreme course the fastest
+- **One spare tick can simplify a course.** On one extreme course the fastest
   finishes needed 206 different endings. Allowing one more tick, a single
   ending served every arrival (`scratch:round6/limits`). How much a planner
   must remember depends on how close to optimal it has to be.
+- **One tick near the fastest diagonal.** A checker must accept every climb
+  in a narrow corridor about full diagonal flight. It may also accept
+  other climbs if one extra run suffices.
+  On this exponentially branching family, Θ(√N) states through N rises
+  suffice and are necessary for a finite automaton reading just the
+  gaps. With prescribed landing points, arbitrarily many earlier branches
+  can remain necessary even after any fixed number of identical gaps.
+  [Proofs and checks](evaluation/bound/SPARE.md) use the free horizontal model.
 - **The best arrival for the next stone can lose the route.** Keeping every
   first jump that was best for some second stone still lost all routes to some
   third stones (`scratch:round3/eval`). Keep different arrivals.
