@@ -6,6 +6,7 @@
 //! proposing softer takeoffs, walking or coasting on every step spreads the
 //! budget. It lost more challenge courses than it gained. For tight turns,
 //! `approach` lets the solver choose where to ease off.
+use crate::table::Checked;
 use crate::real::{real, single, Functions, Real};
 use crate::course::Course;
 use crate::movement::{Input, Keys, Player, State};
@@ -250,6 +251,27 @@ fn haul(aims: &mut Vec<Aim>, course: &Course, player: Player, wet: bool) {
     );
 }
 
+// A full-block floor surrounded on all four sides by clear floor at the same height.
+fn interior(world: &World, stand: &Stand) -> bool {
+    if !world.odd.is_empty() {
+        return false;
+    }
+    let (x, y, z) = stand.cell;
+    if !world.contains(x, y, z) || (stand.top - (real(y) + 1.0)).abs() > 1e-6 {
+        return false;
+    }
+    for (dx, dz) in [(-1i32, 0), (1, 0), (0, -1), (0, 1)] {
+        let (nx, nz) = (x.plus(dx), z.plus(dz));
+        if !world.contains(nx, y, nz)
+            || world.contains(nx, y.plus(1), nz)
+            || world.contains(nx, y.plus(2), nz)
+        {
+            return false;
+        }
+    }
+    true
+}
+
 pub(super) fn choices(
     course: &Course,
     world: &World,
@@ -269,19 +291,19 @@ pub(super) fn choices(
     let dx = real(gx) + 0.5 - p.x;
     let dz = real(gz) + 0.5 - p.z;
     let yaw = -dx.atan2(dz).to_degrees();
+    let odd = !world.odd.is_empty();
     if p.grounded {
         const WHOLE: [Real; 2] = [0.7999, 0.7999];
         let feel = world.stood_on(player);
-        let (beta, a, b) = flight(feel, 12);
-        let cx = p.x + beta * p.vx;
-        let cz = p.z + beta * p.vz;
-        let odd = !world.odd.is_empty();
         if odd {
             for stand in course.stands.iter().filter(|s| s.hold == Hold::Floor) {
+                let (half, x, z) = target(stand);
+                if (x - p.x).abs() > 12.0 || (z - p.z).abs() > 12.0 {
+                    continue;
+                }
                 let Some(n) = moves(feel, stand.top - p.y) else {
                     continue;
                 };
-                let (half, x, z) = target(stand);
                 if n < 3 || (x - p.x).hypot(z - p.z) > 12.0 {
                     continue;
                 }
@@ -295,24 +317,54 @@ pub(super) fn choices(
                     b,
                 );
             }
-        } else if course.summit == p.y {
-            landing(
-                &mut aims,
-                real(gx) + 0.5 - cx,
-                real(gz) + 0.5 - cz,
-                WHOLE,
-                a,
-                b,
-            );
-        }
-        aims.push(jump(yaw, yaw + 45.0, true));
-        for &(x, y, z) in &world.blocks {
-            if !odd && real(y) + 1.0 == p.y && (x, y, z) != course.goal {
+            aims.push(jump(yaw, yaw + 45.0, true));
+        } else {
+            if (course.summit - p.y <= 1.26 || feel.bounce > 0.0)
+                && dx.abs() <= 12.0
+                && dz.abs() <= 12.0
+            {
+                if let Some(n) = moves(feel, course.summit - p.y) {
+                    if n >= 3 {
+                        let (beta, a, b) = flight(feel, n);
+                        landing(
+                            &mut aims,
+                            real(gx) + 0.5 - p.x - beta * p.vx,
+                            real(gz) + 0.5 - p.z - beta * p.vz,
+                            WHOLE,
+                            a,
+                            b,
+                        );
+                    }
+                }
+            }
+            aims.push(jump(yaw, yaw + 45.0, true));
+            for stand in course.stands.iter().filter(|s| s.hold == Hold::Floor) {
+                if stand.cell == course.goal {
+                    continue;
+                }
+                let (half, x, z) = target(stand);
+                if (x - p.x).abs() > 12.0 || (z - p.z).abs() > 12.0 {
+                    continue;
+                }
+                let rise = stand.top - p.y;
+                if rise > 1.26 && feel.bounce == 0.0 {
+                    continue;
+                }
+                if interior(world, stand) {
+                    continue;
+                }
+                let Some(n) = moves(feel, rise) else {
+                    continue;
+                };
+                if n < 3 || n > 18 || (x - p.x).hypot(z - p.z) > 12.0 {
+                    continue;
+                }
+                let (beta, a, b) = flight(feel, n);
                 landing(
                     &mut aims,
-                    real(x) + 0.5 - cx,
-                    real(z) + 0.5 - cz,
-                    WHOLE,
+                    x - p.x - beta * p.vx,
+                    z - p.z - beta * p.vz,
+                    half,
                     a,
                     b,
                 );
@@ -321,20 +373,42 @@ pub(super) fn choices(
     }
     // A bounce leaves the ground by itself.
     if !p.grounded || p.vy > 0.0 {
-        for &(x, y, z) in &world.blocks {
-            let (x, z) = (real(x) + 0.5, real(z) + 0.5);
-            if (x - p.x).abs() < 8.0 && (z - p.z).abs() < 8.0 {
-                descent(&mut aims, p, x, real(y) + 1.0, z, [0.7999, 0.7999]);
+        if odd {
+            for &(x, y, z) in &world.blocks {
+                let (x, z) = (real(x) + 0.5, real(z) + 0.5);
+                if (x - p.x).abs() < 8.0 && (z - p.z).abs() < 8.0 {
+                    descent(&mut aims, p, x, real(y) + 1.0, z, [0.7999, 0.7999]);
+                }
             }
-        }
-        for stand in course
-            .stands
-            .iter()
-            .filter(|s| !world.contains(s.cell.0, s.cell.1, s.cell.2))
-        {
-            let (half, x, z) = target(stand);
-            if (x - p.x).abs() < 8.0 && (z - p.z).abs() < 8.0 {
-                descent(&mut aims, p, x, stand.top, z, half);
+            for stand in course
+                .stands
+                .iter()
+                .filter(|s| !world.contains(s.cell.0, s.cell.1, s.cell.2))
+            {
+                let (half, x, z) = target(stand);
+                if (x - p.x).abs() < 8.0 && (z - p.z).abs() < 8.0 {
+                    descent(&mut aims, p, x, stand.top, z, half);
+                }
+            }
+        } else {
+            if dx.abs() < 8.0 && dz.abs() < 8.0 {
+                descent(
+                    &mut aims,
+                    p,
+                    real(gx) + 0.5,
+                    course.summit,
+                    real(gz) + 0.5,
+                    [0.7999, 0.7999],
+                );
+            }
+            for stand in course.stands.iter().filter(|s| s.hold == Hold::Floor) {
+                if stand.cell == course.goal {
+                    continue;
+                }
+                let (half, x, z) = target(stand);
+                if (x - p.x).abs() < 8.0 && (z - p.z).abs() < 8.0 {
+                    descent(&mut aims, p, x, stand.top, z, half);
+                }
             }
         }
     }

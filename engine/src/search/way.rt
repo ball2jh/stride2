@@ -512,17 +512,26 @@ impl Pace {
             if !levels.contains(&stand.top) {
                 levels.push(stand.top);
             }
-            // Ceilings cut flights short. Jumping into an edge gives two ticks.
-            if world.contains(x, y.plus(3), z) {
-                flights.insert(2);
-                flights.insert(3);
-            }
-            if world.contains(x, y.plus(4), z) {
-                flights.insert(11);
+            // Ceilings cut flights short only when open underneath; a wall beside you is no ceiling.
+            for dx in -1..=1 {
+                for dz in -1..=1 {
+                    let (cx, cz) = (x.plus(dx), z.plus(dz));
+                    if world.contains(cx, y.plus(3), cz)
+                        && !world.contains(cx, y.plus(2), cz)
+                        && !world.contains(cx, y.plus(1), cz)
+                    {
+                        flights.extend(2..=11);
+                    }
+                    if world.contains(cx, y.plus(4), cz)
+                        && !world.contains(cx, y.plus(3), cz)
+                        && !world.contains(cx, y.plus(2), cz)
+                    {
+                        flights.extend(7..=11);
+                    }
+                }
             }
         }
         if !flat {
-            flights.insert(2);
             for &a in &levels {
                 for &b in &levels {
                     flights.extend(landing(jump, b - a).filter(|_| b <= a + 1.25));
@@ -530,7 +539,7 @@ impl Pace {
             }
         }
         if !world.odd.is_empty() {
-            flights.extend(3..=11);
+            flights.extend(2..=11);
         }
         let mut mixes = vec![vec![(real(0.0), real(0.0))]];
         for n in 1..=HORIZON {

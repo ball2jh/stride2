@@ -86,6 +86,8 @@ pub(crate) struct Ebb {
     cut: bool,
     /// Whether the directional forward span pass completed for every live room.
     has_fwd: bool,
+    /// Sound lower bound already established by forward/backward passes.
+    lower: usize,
     pub(crate) links: usize,
 }
 
@@ -109,8 +111,8 @@ const CHEAP: u64 = 6;
 pub(super) enum Lack {
     /// Nobody can arrive in time.
     Way,
-    /// It takes too many steps.
-    Room,
+    /// It takes too many steps; carries any sound lower bound already proven.
+    Room(usize),
 }
 
 impl Ebb {
@@ -222,10 +224,21 @@ impl Ebb {
             near,
             cut: false,
             has_fwd: false,
+            lower: 1,
             links: 0,
         };
-        ebb.flow(course, trips.from, last.is_none(), stop, threads, steps)
-            .ok_or(Lack::Room)?;
+        let (flow_done, flow_hit) = ebb.flow(
+            course,
+            trips.from,
+            last.is_none(),
+            stop,
+            threads,
+            steps,
+        );
+        let mut partial = flow_hit.min(ebb.last.plus(1));
+        if !flow_done {
+            return Err(Lack::Room(partial));
+        }
         ebb.join();
         if !ebb.mark_goal(course) {
             return Err(Lack::Way);
@@ -236,11 +249,19 @@ impl Ebb {
             if ebb.has_fwd {
                 // Tighten `soon` and `speed` from the directional forward pass.
                 let [x, z] = AXES;
-                for node in &mut ebb.nodes {
+                let mut fwd_hit = ebb.last.plus(1);
+                for n in 0..ebb.nodes.len() {
+                    let has_pad = ebb.pad(course, n, ebb.nodes[at(n)].cap());
+                    let node = &mut ebb.nodes[at(n)];
                     if let Some((first, _)) = node.went.first() {
                         node.soon = node.soon.max(*first);
                     } else {
                         node.soon = usize::MAX;
+                    }
+                    if let Some(pad) = has_pad {
+                        if let Some((t, _)) = node.went.iter().find(|(_, span)| !span.apart(&pad)) {
+                            fwd_hit = fwd_hit.min(*t);
+                        }
                     }
                     if let Some((_, last_span)) = node.went.last() {
                         node.area = [
@@ -252,29 +273,49 @@ impl Ebb {
                         node.speed = node.speed.min(last_span.top() * 1.03);
                     }
                 }
+                partial = partial.max(fwd_hit);
+                if fwd_hit > ebb.last {
+                    return Err(Lack::Way);
+                }
             }
         }
         let mut grew = ebb.arrive(course);
         if grew.is_empty() {
             return Err(Lack::Way);
         }
+        let p = trips.from.motion;
+        let start_span = ebb.fan.point([p.x, p.z], [p.vx, p.vz]);
+        let start_doors: Vec<u32> = (0..ebb.nodes.len())
+            .filter(|&n| ebb.nodes[at(n)].soon == 0)
+            .filter_map(|n| u32::try_from(n).ok())
+            .collect();
         let begun = *steps;
         while !grew.is_empty() && ebb.ticks < ebb.last {
             let undone;
             (grew, undone) = ebb.undo(grew, threads);
             *steps = (*steps).plus(undone.times(UNDO));
+            let reached_start = start_doors.iter().any(|&d| {
+                ebb.nodes[at(d as usize)]
+                    .grown
+                    .last()
+                    .is_some_and(|(_, span)| !start_span.apart(span))
+            });
+            if !reached_start {
+                partial = partial.max(ebb.ticks.plus(1));
+            }
             // Ticks far from the goal cost about as much as those near it.
             let waves = real((*steps).saturating_sub(begun)) / real(ebb.ticks);
             let hopeless = real(begun) + waves * real(ebb.last) > real(stop) * 2.5;
             if *steps > stop || (ebb.ticks > 10 && ebb.ticks > ebb.last / 4 && hopeless) {
-                return Err(Lack::Room);
+                return Err(Lack::Room(partial));
             }
         }
+        ebb.lower = partial;
         Ok(ebb)
     }
 
     // How soon a player could be in each room, and how fast. Only looks at where
-    // the nearest and furthest are.
+    // the nearest and furthest are. Returns `(finished, sound_first_hit_tick)`.
     fn flow(
         &mut self,
         course: &Course,
@@ -283,7 +324,7 @@ impl Ebb {
         stop: u64,
         threads: usize,
         steps: &mut u64,
-    ) -> Option<()> {
+    ) -> (bool, usize) {
         let way = Pace::new(course, from.motion.y);
         let p = from.motion;
         let start = Stage::of(&Explorer::new(&course.world, from, 4).start());
@@ -313,6 +354,11 @@ impl Ebb {
             }
         }
         let mut waits: Vec<bool> = Vec::new();
+        let mut first_hit = if course.reached(from) {
+            0
+        } else {
+            self.last.plus(1)
+        };
         for t in 1.. {
             if fresh.is_empty() || t > self.last {
                 break;
@@ -334,7 +380,8 @@ impl Ebb {
             let found = self.chart.list(course, t.minus(1), from, &new, threads) as u64;
             *steps = (*steps).plus(found.times(FIND));
             if *steps > stop {
-                return None;
+                // Ticks `0..t-1` finished without any earlier hit.
+                return (false, first_hit.min(t));
             }
             while self.nodes.len() < self.chart.rooms.len() {
                 self.nodes.push(Node::empty());
@@ -387,7 +434,8 @@ impl Ebb {
                 {
                     continue;
                 }
-                let rect = self.chart.rooms[at(to as usize)].rect;
+                let room = &self.chart.rooms[at(to as usize)];
+                let rect = room.rect;
                 if self
                     .near
                     .as_ref()
@@ -397,6 +445,21 @@ impl Ebb {
                     continue;
                 }
                 node.enter(t, area, speed);
+                if t < first_hit && room.stage.grounded && room.stage.y == course.summit {
+                    let na = node.area;
+                    let pad_hit = course.pads.iter().any(|&pad| {
+                        let r = [
+                            na[0].max(pad[0] - HALF - OVERLOOKED),
+                            na[1].min(pad[1] + HALF + OVERLOOKED),
+                            na[2].max(pad[2] - HALF - OVERLOOKED),
+                            na[3].min(pad[3] + HALF + OVERLOOKED),
+                        ];
+                        r[0] <= r[1] && r[2] <= r[3]
+                    });
+                    if pad_hit {
+                        first_hit = t;
+                    }
+                }
                 if !waits[at(to as usize)] {
                     waits[at(to as usize)] = true;
                     next.push(to);
@@ -407,7 +470,7 @@ impl Ebb {
             }
             fresh = next;
         }
-        Some(())
+        (true, first_hit)
     }
 
     // Shortest graph hop count from every room to a goal room. False if no room
@@ -768,6 +831,10 @@ impl Ebb {
 
     pub(super) fn rooms(&self) -> usize {
         self.nodes.len()
+    }
+
+    pub(super) fn lower(&self) -> usize {
+        self.lower
     }
 
     pub(super) fn way(&self, n: u32) -> &Way {

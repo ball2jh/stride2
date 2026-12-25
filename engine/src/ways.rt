@@ -678,7 +678,7 @@ fn edges(near: &Near, set: &Setting, stage: Stage, all: &mut Vec<Way>) {
         && s.hi[1] <= stage.y + HAIR
         && s.hi[1] >= stage.y - STEP - 1e-6);
     let whole = wider(set.from, set.far);
-    if floor.iter().any(|b| holds(*b, whole))
+    if empty(&floor, wider(whole, 1e-4)).is_empty()
         || !(stage.grounded || floor.iter().any(|b| some(meet(*b, set.from))))
     {
         return;
@@ -697,10 +697,22 @@ fn edges(near: &Near, set: &Setting, stage: Stage, all: &mut Vec<Way>) {
             let first = k - k % 2;
             let mut strip = wider(*b, set.far);
             (strip[at(first)], strip[at(first.plus(1))]) = (inner[0] - 1e-6, inner[1] + 1e-6);
-            if some(meet(strip, whole)) {
-                rims.push(([a == Axis::X, a == Axis::Z], strip, None));
-                rims.push(([true, true], strip, None));
+            let covered = meet(strip, whole);
+            if !some(covered) {
+                continue;
             }
+            // Skip interior seams where solid floor continues past this edge.
+            let mut outside = covered;
+            if k % 2 == 0 {
+                (outside[at(first)], outside[at(first.plus(1))]) = (b[at(k)] - 0.06, b[at(k)]);
+            } else {
+                (outside[at(first)], outside[at(first.plus(1))]) = (b[at(k)], b[at(k)] + 0.06);
+            }
+            if empty(&floor, outside).is_empty() {
+                continue;
+            }
+            rims.push(([a == Axis::X, a == Axis::Z], strip, None));
+            rims.push(([true, true], strip, None));
         }
     }
     for r in empty(&floor, set.from) {
@@ -708,10 +720,7 @@ fn edges(near: &Near, set: &Setting, stage: Stage, all: &mut Vec<Way>) {
     }
     let mut held = Vec::new();
     for way in all.iter().filter(|w| w.stops.is_empty()) {
-        let wall = near
-            .walls(way.to.y, set.low)
-            .iter()
-            .any(|b| some(meet(*b, whole)));
+        let walls = near.walls(way.to.y, set.low);
         for &(axes, strip, off) in &rims {
             let after = way.after.map_or(strip, |r| meet(r, strip));
             let before = match (way.before, off) {
@@ -721,8 +730,9 @@ fn edges(near: &Near, set: &Setting, stage: Stage, all: &mut Vec<Way>) {
             if !some(after) || before.is_some_and(|r| !some(meet(r, set.from))) {
                 continue;
             }
+            let near_wall = walls.iter().any(|b| some(meet(*b, wider(after, set.far))));
             for lost in [[false, false], [true, false], [false, true], [true, true]] {
-                if lost == [false, false] || wall {
+                if lost == [false, false] || near_wall {
                     let mut way = way.clone();
                     way.held = Some(Held { axes, lost });
                     way.after = Some(after);

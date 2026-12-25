@@ -584,6 +584,25 @@ recorded route.
   touched, and subdividing only rooms on the traced parent chain took `bound
   --moves 600000` to 133 of 435 proven (81%) and held-out bounds from 6 to 21 of
   101 proven (80% to 91%), with 0 lost across 17,800 random players (1.6M ticks).
+  Targeted velocity splitting from Farkas/IIS witnesses gave no further gain
+  (still 134 / 81%) because single air rooms at fine splits still blew the 600k
+  budget, so it was removed.
+- **Solid walls are not ceilings, and interior seams are not edges.** Checking for
+  air beneath a ceiling in [way.rt](engine/src/search/way.rt), skipping floor
+  seams covered by adjacent floor via `empty` in [ways.rt](engine/src/ways.rt),
+  and falling back to a sound 1D horizontal upper-envelope plus pure-gravity
+  floor in [limit.rt](engine/src/search/limit.rt) when `Ebb::whole` runs out of
+  room lifted `bound --moves 600000` from 81% to 89% (terrain 11% to 70%, maps
+  65% to 76%, mixed 58% to 71%) while cutting CPU 17%.
+- **Squeeze the forward–backward horizon `L`.** Because `Ebb::whole(L)` intersects
+  each backward tick `t` with forward states up to `L - t`, a loose horizon `L`
+  bloats `F(L - t) ∩ B(t)` and lets backward wrapping drop below what the forward
+  pass already ruled out. Keeping the partial lower bound from `flow`,
+  `forward_spans`, and partial `undo` (`Ebb::lower` and `Lack::Room(partial)`),
+  then binary-searching tighter horizons `L < last` when `Ebb::whole(last)` runs
+  out of room or stalls, took `bound --moves 600000` to 92% across 437 courses
+  (maps 85%, mixed 80%, terrain 73%, scatter 84%, hairpin 88%) and 94% on 101
+  held-out courses, with 0 lost across 23,450 random players (2.54M ticks).
 
 ## One loop instead of many parts
 
@@ -736,6 +755,15 @@ What a tick does among cubes is proved from the code up, in
   moves and took one neo from 28 ticks to 72. Tried alone once a route is known,
   it cost nothing. The same went for ducking in the search over sets, which now
   gets the last part of the budget where something hangs low.
+- **Aim for every reachable height on full-block courses, not just flat floors.**
+  On full-block worlds (`odd.is_empty()`), [aim.rt](engine/src/search/aim.rt)
+  previously proposed analytical two-bend landings only at the player's own height
+  and looped over buried `world.blocks` in `descent`. Using `course.stands` for
+  all reachable flights up to 18 ticks while skipping interior flat-floor tiles
+  solved all of `routes/*` at 4M (including `pillars/6` and `scatter/2`), moved
+  4M from 424 to 426/451 (`maps` 10.1% to 7.6%, `heldout` 4.4% to 3.4%), and
+  moved 10M from 431 to 433/451 (`terrain/natural-64` 3.1% to 1.6%, 19 courses
+  beating recorded bests) at unchanged CPU.
 
 Tried on the challenges and left out:
 
@@ -746,6 +774,7 @@ Tried on the challenges and left out:
 | Restarting from landings on the best route | Longer routes than a fresh second pass |
 | Two or three differently biased searches in turn | Four more courses of 418 than the best single one |
 | A learned policy for the first route | Helped only below about 2 ms (`scratch:round3/learning`) |
+| Merging grounded sets from different prefixes into one convex hull (`refine.rt`) | Mixed hulls lost realizability; −1 solved at 4M and 10M and 10–18% slower |
 
 ## Playing live
 

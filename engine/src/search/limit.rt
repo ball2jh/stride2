@@ -15,7 +15,7 @@ use crate::course::Course;
 use crate::kind::Nature;
 use crate::movement::{Input, SPAWN};
 use crate::real::{real, whole, Functions, Real};
-use crate::rules::HALF;
+use crate::rules::{gravity, AIR_DRAG, FLY_RUN, FORWARD, HALF, LAUNCH_DRAG};
 use crate::span::{Fan, Span, OVERLOOKED};
 use crate::table::{at, Checked, AXES};
 use crate::ways::{holds, keep, sides, ways, wider, Near, Rect, Stage};
@@ -124,37 +124,75 @@ impl Course {
             track: Vec::new(),
         };
         let room = (budget as u64).saturating_mul(MAP);
-        let map = match Ebb::whole(self, &trips, last, room, threads) {
-            Ok(map) => map,
-            Err(lack) => {
-                if lack == Lack::Way {
-                    bound.soonest = last.plus(1);
+        let floor = self.sound_floor(last);
+        bound.soonest = floor;
+        let first_room = (room / 3).times(2).max(1);
+        match Ebb::whole(self, &trips, last, first_room, threads) {
+            Ok(map) => {
+                let begin = map.player(SPAWN.motion).unwrap_or(1.0);
+                bound.soonest = bound
+                    .soonest
+                    .max(map.lower())
+                    .max(whole::<usize>((begin - 1e-6).ceil()))
+                    .max(1)
+                    .min(last.plus(1));
+                if bound.soonest >= last {
                     bound.done = true;
+                    return bound;
                 }
+                // If already close to `last`, spend the full budget directly; otherwise
+                // keep half for narrower-horizon F∩B squeezing if refinement stalls.
+                let direct = if bound.soonest.plus(4) >= last {
+                    budget
+                } else {
+                    budget / 2
+                };
+                self.refine_map(&map, last, last, direct, threads, &mut bound);
+                if bound.soonest >= last {
+                    return bound;
+                }
+            }
+            Err(Lack::Way) => {
+                bound.soonest = last.plus(1);
+                bound.done = true;
                 return bound;
             }
-        };
-        let begin = map.player(SPAWN.motion).unwrap_or(1.0);
-        bound.soonest = whole::<usize>((begin - 1e-6).ceil())
-            .max(1)
-            .min(last.plus(1));
-        if bound.soonest >= last {
-            bound.done = true;
-            return bound;
+            Err(Lack::Room(partial)) => {
+                bound.soonest = bound.soonest.max(partial).min(last.plus(1));
+                if bound.soonest >= last {
+                    bound.done = true;
+                    return bound;
+                }
+            }
         }
-        // Refine only the rooms along the shortest spurious witness that reaches the goal.
+        // Narrower horizons shrink the F(L-t) ∩ B(t) tube and refute higher lower bounds.
+        if bound.soonest < last {
+            self.squeeze(&trips, last, budget, room, threads, &mut bound);
+        }
+        bound
+    }
+
+    fn refine_map(
+        &self,
+        map: &Ebb,
+        last: usize,
+        target: usize,
+        limit: usize,
+        threads: usize,
+        bound: &mut Bound,
+    ) {
         let mut levels = vec![0usize; map.rooms()];
         for _ in 0..MAX_ROUNDS {
-            let left = budget.saturating_sub(bound.moves);
+            let left = limit.saturating_sub(bound.moves);
             if left == 0 {
                 break;
             }
-            let (soonest, done, moves, witness) = self.fill(&map, last, &levels, left, threads);
+            let (soonest, done, moves, witness) = self.fill(map, last, &levels, left, threads);
             bound.moves = bound.moves.plus(moves);
             // Even one that ran out covers everyone up to where it stopped.
             bound.soonest = bound.soonest.max(soonest);
             bound.done = done;
-            if !done || bound.soonest >= last || witness.is_empty() {
+            if !done || bound.soonest >= target || witness.is_empty() {
                 break;
             }
             let mut refined = false;
@@ -169,7 +207,268 @@ impl Course {
                 break;
             }
         }
-        bound
+    }
+
+    // Binary-search narrower horizons L < last where F(L-t) ∩ B(t) is thin enough
+    // for Ebb::whole to prove Lack::Way directly or for fill() to refute L cheaply.
+    fn squeeze(
+        &self,
+        trips: &Trips,
+        last: usize,
+        budget: usize,
+        room: u64,
+        threads: usize,
+        bound: &mut Bound,
+    ) {
+        let each_room = (room / 8).max(1);
+        let mut hi = last.minus(1);
+        let mut best_map: Option<(usize, Ebb)> = None;
+        let mut lacks = 0usize;
+        for _ in 0..5 {
+            let lo = bound.soonest;
+            if lo > hi {
+                break;
+            }
+            let probe = lo.plus(hi) / 2;
+            let mut p_trips = trips.clone();
+            p_trips.most = probe;
+            match Ebb::whole(self, &p_trips, probe, each_room, threads) {
+                Err(Lack::Way) => {
+                    bound.soonest = bound.soonest.max(probe.plus(1)).min(last.plus(1));
+                    lacks = 0;
+                    if bound.soonest >= last {
+                        bound.done = true;
+                        return;
+                    }
+                }
+                Err(Lack::Room(partial)) => {
+                    let gained = partial > bound.soonest;
+                    bound.soonest = bound.soonest.max(partial).min(last.plus(1));
+                    if bound.soonest >= last {
+                        bound.done = true;
+                        return;
+                    }
+                    if probe == 0 {
+                        break;
+                    }
+                    hi = probe.minus(1);
+                    if gained {
+                        lacks = 0;
+                    } else {
+                        lacks = lacks.plus(1);
+                        if lacks >= 3 {
+                            break;
+                        }
+                    }
+                }
+                Ok(map) => {
+                    lacks = 0;
+                    let begin = map.player(SPAWN.motion).unwrap_or(1.0);
+                    bound.soonest = bound
+                        .soonest
+                        .max(map.lower())
+                        .max(whole::<usize>((begin - 1e-6).ceil()))
+                        .min(last.plus(1));
+                    if bound.soonest > probe {
+                        if bound.soonest >= last {
+                            bound.done = true;
+                            return;
+                        }
+                        continue;
+                    }
+                    best_map = Some((probe, map));
+                    if probe == 0 {
+                        break;
+                    }
+                    hi = probe.minus(1);
+                }
+            }
+        }
+        // Spend remaining fill moves on the tightest surviving horizon map.
+        if let Some((mut probe, mut map)) = best_map {
+            for step in 0..3 {
+                if bound.soonest > probe || bound.moves >= budget {
+                    break;
+                }
+                let share = if step == 2 {
+                    budget
+                } else {
+                    bound
+                        .moves
+                        .plus(budget.saturating_sub(bound.moves) / 2)
+                        .max(budget.min(bound.moves.plus(60_000)))
+                };
+                self.refine_map(&map, probe, probe.plus(1), share, threads, bound);
+                if bound.soonest >= last {
+                    bound.done = true;
+                    return;
+                }
+                if bound.soonest <= probe || bound.moves >= budget {
+                    break;
+                }
+                // Refuted `probe`; step up one horizon tighter than `last`.
+                probe = bound.soonest.min(last.minus(1));
+                let mut p_trips = trips.clone();
+                p_trips.most = probe;
+                match Ebb::whole(self, &p_trips, probe, each_room, threads) {
+                    Err(Lack::Way) => {
+                        bound.soonest = bound.soonest.max(probe.plus(1)).min(last.plus(1));
+                        if bound.soonest >= last {
+                            bound.done = true;
+                            return;
+                        }
+                        break;
+                    }
+                    Err(Lack::Room(partial)) => {
+                        bound.soonest = bound.soonest.max(partial).min(last.plus(1));
+                        break;
+                    }
+                    Ok(next_map) => {
+                        bound.soonest = bound.soonest.max(next_map.lower()).min(last.plus(1));
+                        map = next_map;
+                    }
+                }
+            }
+        }
+        bound.done = bound.soonest >= last;
+    }
+
+    // Sound 1D horizontal + vertical physics lower bound, used when the full
+    // course is too large for `Ebb::whole` to finish within budget.
+    fn sound_floor(&self, last: usize) -> usize {
+        if self.pads.is_empty() || last <= 1 {
+            return 1;
+        }
+        let p = SPAWN.motion;
+        let mut dist = real(1e9);
+        for pad in &self.pads {
+            let r = wider(*pad, HALF);
+            let dx = (r[0] - p.x).max(p.x - r[1]).max(0.0);
+            let dz = (r[2] - p.z).max(p.z - r[3]).max(0.0);
+            dist = dist.min(dx.hypot(dz));
+        }
+        // Minimum ticks to fall to a lower goal under pure gravity.
+        let mut vert = 1usize;
+        if self.summit < p.y - 1e-6 {
+            let (mut y, mut vy) = (p.y, p.vy);
+            for t in 1..=last {
+                y += vy;
+                vert = t;
+                if y <= self.summit + 1e-6 {
+                    break;
+                }
+                vy = gravity(vy);
+            }
+        }
+        if dist <= 1e-4 {
+            return vert.min(last);
+        }
+        // Upper-bound horizontal push & drag across every feel in the world.
+        let world = &self.world;
+        let mut max_run = real(0.0);
+        let mut max_drag = LAUNCH_DRAG;
+        for feel in &world.feels {
+            max_run = max_run.max(feel.run);
+            max_drag = max_drag.max(feel.drag);
+        }
+        let run_push = max_run * 1.0005;
+        let launch_push = (real(0.2) + FORWARD * max_run) * 1.0005;
+        let air_push = FLY_RUN * 1.0005;
+        let g_drag = max_drag * 1.0002;
+        let a_drag = AIR_DRAG * 1.0002;
+        // Shortest possible jump duration in this world.
+        let mut min_flight = 12usize;
+        if !world.odd.is_empty() {
+            min_flight = 2;
+        } else {
+            // Tops of tall pillars (>= 2 blocks higher) are unreachable without bounce.
+            let bounces = world.feels.iter().any(|f| f.bounce > 0.0);
+            let mut flat = !bounces;
+            for s in self.stands.iter() {
+                if s.top < p.y - 1e-6 || (s.top > p.y + 1e-6 && s.top < p.y + 1.99) {
+                    flat = false;
+                }
+                let (x, y, z) = s.cell;
+                for dx in -2..=2 {
+                    for dz in -2..=2 {
+                        let (cx, cz) = (x.plus(dx), z.plus(dz));
+                        // A ceiling must have room underneath; a solid pillar is no ceiling.
+                        if world.contains(cx, y.plus(3), cz)
+                            && !world.contains(cx, y.plus(2), cz)
+                            && !world.contains(cx, y.plus(1), cz)
+                        {
+                            min_flight = 2;
+                        } else if min_flight > 6
+                            && world.contains(cx, y.plus(4), cz)
+                            && !world.contains(cx, y.plus(3), cz)
+                            && !world.contains(cx, y.plus(2), cz)
+                        {
+                            min_flight = 6;
+                        }
+                    }
+                }
+            }
+            if !flat && min_flight > 9 {
+                min_flight = 9;
+            }
+        }
+        // Upper envelope of `a * v0 + b` horizontal travel over `n` ticks.
+        let mut mixes: Vec<Vec<(Real, Real)>> = vec![vec![(real(0.0), real(0.0))]];
+        let flights: Vec<usize> = (min_flight..=12).collect();
+        for n in 1..=last {
+            let mut all: Vec<(Real, Real)> = Vec::new();
+            for &(a, b) in &mixes[at(n.minus(1))] {
+                all.push((
+                    real(1.0) + g_drag * a,
+                    run_push * (real(1.0) + g_drag * a) + b,
+                ));
+                all.push((
+                    real(1.0) + a_drag * a,
+                    air_push * (real(1.0) + a_drag * a) + b,
+                ));
+            }
+            for &f in &flights {
+                let m = f.min(n);
+                let (mut carry, mut speed, mut a, mut b) = (
+                    real(1.0),
+                    real(0.0),
+                    real(0.0),
+                    real(0.0),
+                );
+                for i in 0..m {
+                    speed += if i == 0 { launch_push } else { air_push };
+                    a += carry;
+                    b += speed;
+                    let drag = if i == 0 { g_drag } else { a_drag };
+                    carry *= drag;
+                    speed *= drag;
+                }
+                for &(pa, pb) in &mixes[at(n - m)] {
+                    all.push((a + carry * pa, b + speed * pa + pb));
+                }
+            }
+            all.sort_by(|x, y| x.0.order(y.0).then(x.1.order(y.1)));
+            let mut hull: Vec<(Real, Real)> = Vec::new();
+            for m in all {
+                while hull.last().is_some_and(|h| h.1 <= m.1) {
+                    hull.pop();
+                }
+                while hull.len() > 1 {
+                    let (a, b) = (hull[at(hull.len().minus(2))], hull[at(hull.len().minus(1))]);
+                    if (b.1 - a.1) * (m.0 - a.0) > (m.1 - a.1) * (b.0 - a.0) {
+                        break;
+                    }
+                    hull.pop();
+                }
+                hull.push(m);
+            }
+            // Starting from rest (`v0 = 0`), max reach in `n` ticks is `hull.first().1`.
+            if hull.first().is_some_and(|&(_, reach)| reach >= dist - 1e-4) {
+                return n.max(vert).min(last);
+            }
+            mixes.push(hull);
+        }
+        last.max(vert).min(last)
     }
 
     // Let all players there could be spread through the course. Each cell of a room
