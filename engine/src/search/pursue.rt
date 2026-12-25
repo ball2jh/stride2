@@ -1,0 +1,241 @@
+//! Follow the first arrival the map permits. Keep the ways in order so
+//! the steering solver can try the whole approach. An empty shape can
+//! exclude a continuation. A failed attempt at steering never can.
+use super::ebb::{Ebb, Lack, Trips};
+use super::plan;
+use crate::course::Course;
+use crate::movement::{Input, SPAWN};
+use crate::real::{real, Functions};
+use crate::rules::HALF;
+use crate::sets::{Explorer, Push};
+use crate::span::{Fan, Span, OVERLOOKED};
+use crate::table::{at, Checked};
+use crate::ways::{keep, wider, Rect};
+use std::collections::HashMap;
+
+/// What remains possible, and what worked in simulation.
+#[derive(Drop)]
+pub struct Pursuit {
+    /// Lower bound before and after following individual histories.
+    pub first: usize,
+    pub lower: usize,
+    /// Ways examined after building the map, and steps spent on steering.
+    pub moves: usize,
+    pub steps: u64,
+    pub attempts: usize,
+    /// Prefixes covered by an earlier exclusion.
+    pub reused: usize,
+    pub route: Option<Vec<Input>>,
+}
+
+#[derive(Clone, Copy)]
+struct Visit {
+    room: u32,
+    via: u32,
+    span: Span,
+    next: usize,
+    /// Number of steering attempts before trying any way out.
+    attempts: usize,
+}
+
+// Prefer free motion towards the goal. The order only affects which
+// histories get a turn before the budget runs out.
+fn ordered(course: &Course, map: &Ebb, room: u32) -> Vec<(u32, u32)> {
+    let mut ways = map.room(room).to.clone().unwrap_or_default();
+    let (x, _, z) = course.goal;
+    let distance = |to: u32| {
+        let r = map.room(to).rect;
+        (r[0] + r[1] - real(x) * 2.0 - 1.0).hypot(r[2] + r[3] - real(z) * 2.0 - 1.0)
+    };
+    ways.sort_by(|&(a, u), &(b, v)| {
+        let left = map.way(u);
+        let right = map.way(v);
+        left.held
+            .is_some()
+            .cmp(&right.held.is_some())
+            .then(right.stops.is_empty().cmp(&left.stops.is_empty()))
+            .then(left.to.low.cmp(&right.to.low))
+            .then(distance(a).order(distance(b)))
+    });
+    ways
+}
+
+impl Course {
+    /// From spawn in a static world. Try finish ticks in increasing order
+    /// until one can't be excluded. Only a simulated route gives an upper bound.
+    pub fn pursue(&self, last: usize, moves: usize, threads: usize, steps: u64) -> Pursuit {
+        let mut result = Pursuit {
+            first: 0,
+            lower: 0,
+            moves: 0,
+            steps: 0,
+            attempts: 0,
+            reused: 0,
+            route: None,
+        };
+        if self.reached(SPAWN) {
+            result.route = Some(Vec::new());
+            return result;
+        }
+        result.first = 1;
+        result.lower = 1;
+        if !self.listed() || !self.later.is_empty() || last == 0 || last > super::MAX_ROUTE {
+            return result;
+        }
+        let trips = Trips {
+            from: SPAWN,
+            most: last,
+            track: Vec::new(),
+        };
+        let budget = (moves as u64).saturating_mul(super::limit::MAP);
+        match Ebb::whole(self, &trips, last, budget, threads) {
+            Ok(map) => {
+                result.first = map.lower().max(1);
+                result.lower = result.first;
+                self.histories(&map, last, moves, steps, &mut result);
+            }
+            Err(lack) => {
+                result.first = match lack {
+                    Lack::Way => last.plus(1),
+                    Lack::Room(partial) => partial.max(1),
+                };
+                result.lower = result.first;
+            }
+        }
+        result
+    }
+
+    fn histories(&self, map: &Ebb, last: usize, moves: usize, steps: u64, result: &mut Pursuit) {
+        let fan = Fan::new();
+        let p = SPAWN.motion;
+        let begin = fan.point([p.x, p.z], [p.vx, p.vz]);
+        let doors = map.doors(self);
+        let mut choices = HashMap::new();
+        let mut dead: HashMap<(u32, usize), Vec<Span>> = HashMap::new();
+        while result.lower <= last {
+            for &room in &doors {
+                let mut path =
+                    vec![Visit { room, via: 0, span: begin, next: 0, attempts: result.attempts }];
+                while !path.is_empty() {
+                    if result.moves >= moves {
+                        return;
+                    }
+                    let tick = path.len().minus(1);
+                    let spare = result.lower.minus(tick);
+                    let here = &mut path[at(tick)];
+                    if spare == 0 {
+                        let start = here.span;
+                        for &pad in &self.pads {
+                            let mut span = start;
+                            if keep(&mut span, wider(pad, HALF - 1e-7), 0.0)
+                                && !(fan.trim(&mut span, true, false) && fan.settle(&mut span))
+                            {
+                                continue;
+                            }
+                            if result.steps >= steps {
+                                return;
+                            }
+                            result.attempts = result.attempts.plus(1);
+                            let (route, work) = self.steer(
+                                map,
+                                &path,
+                                pad,
+                                steps.saturating_sub(result.steps),
+                            );
+                            result.steps = result.steps.plus(work);
+                            if route.is_some() {
+                                result.route = route;
+                                return;
+                            }
+                        }
+                    } else {
+                        let ways = choices
+                            .entry(here.room)
+                            .or_insert_with(|| ordered(self, map, here.room));
+                        if let Some(&(to, via)) = ways.get(here.next) {
+                            here.next = here.next.plus(1);
+                            result.moves = result.moves.plus(1);
+                            let left = spare.minus(1);
+                            let Some(back) = map.within(to, left) else {
+                                continue;
+                            };
+                            let Some(mut span) = map.way(via).go(&fan, &here.span) else {
+                                continue;
+                            };
+                            keep(&mut span, map.room(to).rect, OVERLOOKED);
+                            if span.apart(back) {
+                                continue;
+                            }
+                            span.meet(back, OVERLOOKED);
+                            if !(fan.trim(&mut span, true, true) && fan.settle(&mut span)) {
+                                continue;
+                            }
+                            if dead
+                                .get(&(to, left))
+                                .is_some_and(|old| old.iter().any(|s| span.inside(s, 0.0)))
+                            {
+                                result.reused = result.reused.plus(1);
+                                continue;
+                            }
+                            path.push(Visit {
+                                room: to,
+                                via,
+                                span,
+                                next: 0,
+                                attempts: result.attempts,
+                            });
+                            continue;
+                        }
+                    }
+                    let visit = path.pop().unwrap();
+                    // If any descendant touched the goal, this prefix
+                    // stays open, even when every replay failed. Otherwise
+                    // every way out failed for the whole shape. Another
+                    // prefix inside it with the same time left fails too.
+                    if visit.attempts == result.attempts {
+                        let old = dead.entry((visit.room, spare)).or_insert_with(Vec::new);
+                        old.retain(|s| !s.inside(&visit.span, 0.0));
+                        // Forgetting exclusions only costs more work.
+                        if old.len() < 8 {
+                            old.push(visit.span);
+                        }
+                    }
+                }
+            }
+            if result.attempts > 0 {
+                return;
+            }
+            result.lower = result.lower.plus(1);
+        }
+    }
+
+    // Keep the contact rectangles. Requiring the player to enter each
+    // four-block map cell on exactly the chosen tick can spoil a good fit.
+    fn steer(&self, map: &Ebb, path: &[Visit], pad: Rect, steps: u64) -> (Option<Vec<Input>>, u64) {
+        let explorer = Explorer::new(&self.world, SPAWN, 4);
+        let mut set = explorer.start();
+        for t in 1..path.len() {
+            let stage = map.room(path[at(t - 1)].room).stage;
+            let way = map.way(path[at(t)].via);
+            set.pushes.push(Push {
+                // Only a sprint jump adds the 0.2 kick.
+                jump: stage.grounded && way.effort.push > 0.2,
+                ground: stage.grounded,
+                sprint: true,
+                feel: stage.feel,
+                after: way.to.feel,
+                bounced: way.to.grounded && way.to.vy > 0.0,
+                slow: stage.low,
+            });
+            // Way constrains the center. Set::onto expands a floor by HALF.
+            if let Some(r) = way.before {
+                set.onto(wider(r, -HALF), t - 1, None);
+            }
+            if let Some(r) = way.after {
+                set.onto(wider(r, -HALF), t, None);
+            }
+        }
+        set.onto(pad, set.pushes.len(), None);
+        plan::within(self, SPAWN, &explorer, &set, steps)
+    }
+}

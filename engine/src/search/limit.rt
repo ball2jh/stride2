@@ -61,7 +61,7 @@ const NO_ROOM: u32 = u32::MAX;
 // Speeds are only told apart by direction.
 const PACE: Real = 8.0;
 // Steps the map may take for each move in the budget. It is worth more than the rest.
-const MAP: u64 = 100;
+pub(super) const MAP: u64 = 100;
 
 // A room, a column and row in it, and which way to go.
 type Spot = (u32, [i32; 4]);

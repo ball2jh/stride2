@@ -1,6 +1,6 @@
 # Technique: hole tunnel, 60 blocks
 # Matching holes in the floor and ceiling of a low tunnel. Bumping the ceiling at the right spacing keeps a rhythm.
-# best 122 wrj,war45,wrj0,war45,war,wrj0,war45,war,wrj0,war45,war,wrj0,war45,war,wrj0,war45,war,wrj0,war45,war,wrj0,war45,war,wrj0,war45,war,wrj0,war45,war,wrj0,war45,war,wrj0,war45,war,wrj0,war45,wrj0,war45,war,wrj0,war45,war,wrj0,war45,wrj0,war45,war,wrj0,war45,war,wrj0,war45,wrj0,war45,war,wrj0,war45,war-135,wrj0,war45,wrj0,war45,war,wrj0,war45,war,wrj0,war45,wrj0,war45,war,wrj0,war45,war,wrj0,war45,wrj0,war45,war,wrj0,war45,war,wrj0,war45,wrj0,war45,war,wrj0,war45,war,wrj0,war45,wrj0,war45,war,wrj0,war45,war-135,wrj0,war45,wrj0,war45,war,wrj0,war45,war,wrj0,war45,wrj0,war45,war,wrj0,war45,war,wrj0,war45,wrj0,war45,war,war,war
+# best 121 wrj,war45,wrj0,war45,war,wrj0,war45,war,wrj0,war45,war,wrj0,war45,war,wrj0,war45,war,wrj0,war45,war,wrj0,war45,war,wrj0,war45,war,wrj0,war45,war,wrj0,war45,war,wrj0,war45,war,wrj0,war45,wrj0,war45,war,wrj0,war45,war,wrj0,war45,wrj0,war45,war,wrj0,war45,war,wrj0,war45,wrj0,war45,war,wrj0,war45,war-135,wrj0,war45,wrj0,war45,war,wrj0,war45,war,wrj0,war45,wrj0,war45,war,wrj0,war45,war,wrj0,war45,wrj0,war45,war,wrj0,war45,war,wrj0,war45,wrj0,war45,war,wrj0,war45,war,wrj0,war45,wrj0,war45,war,wrj0,war45,war0,wrj,war45,wrj0,war45,war,wrj0,war45,war,wrj0,war45,wrj0,war45,war,wrj0,war45,war,wrj0,war45,wrj0,war45,war,war
 start 0 0 0
 goal 0 0 60
 fill 0 0 1  0 0 19

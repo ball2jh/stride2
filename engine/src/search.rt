@@ -22,6 +22,7 @@ mod chart;
 pub(crate) mod limit;
 pub(crate) mod crowd;
 mod plan;
+pub(crate) mod pursue;
 mod refine;
 mod relay;
 mod soak;

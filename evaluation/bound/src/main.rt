@@ -7,7 +7,7 @@ use motion::{read_route, real, single, Course, Functions, Input, Keys, SPAWN};
 use std::process::ExitCode;
 
 const USAGE: &str =
-    "Expected COURSE [--ticks LAST] [--moves N] [--threads N], or COURSE --players N [--seed N] [--without MOVES].";
+    "Expected COURSE [--ticks LAST] [--moves N] [--threads N] [--pursue STEPS], or COURSE --players N [--seed N] [--without MOVES].";
 
 #[unconfined]
 fn main() -> ExitCode {
@@ -30,11 +30,13 @@ fn run() -> Result<(), &'static str> {
     let (mut ticks, mut moves, mut threads) = (None, 20000000usize, 8usize);
     let (mut players, mut seed, mut without) = (0u64, 0u64, 0u32);
     let mut map = false;
+    let mut pursue = None;
     let whole = |x: motion::Real| motion::whole::<i64>(x);
     while let Some(name) = words.next() {
         let value: u64 = words.next().and_then(|w| w.parse().ok()).ok_or(USAGE)?;
         let count = usize::try_from(value).unwrap_or(usize::MAX);
         match name {
+            "--pursue" => pursue = Some(value),
             "--map" => map = value > 0,
             "--ticks" => ticks = Some(count),
             "--moves" => moves = count,
@@ -82,6 +84,36 @@ fn run() -> Result<(), &'static str> {
         None if best.is_empty() => return Err("No recorded route. Give --ticks."),
         None => best.len(),
     };
+    if let Some(steps) = pursue {
+        if last > motion::MAX_ROUTE {
+            return Err("The steering horizon exceeds 4096 ticks.");
+        }
+        let result = course.pursue(last, moves, threads, steps);
+        let (first, lower, work) = (result.first, result.lower, result.moves);
+        let (used, tries, reused) = (result.steps, result.attempts, result.reused);
+        let mut upper = best.len();
+        let mut found = 0;
+        if let Some(route) = result.route {
+            found = route.len();
+            if found < lower {
+                return Err("The bound rules out the new route.");
+            }
+            println!("route {found} {}", motion::write_route(&route));
+            if best.is_empty() || found < upper {
+                upper = found;
+            }
+        }
+        if upper == 0 && lower > 0 {
+            println!("lower {lower} moves {work} map {first} steps {used} attempts {tries} reused {reused}");
+            return Ok(());
+        }
+        if lower > upper {
+            return Err("The bound rules out the recorded route.");
+        }
+        let gap = upper.saturating_sub(lower);
+        println!("lower {lower} upper {upper} gap {gap} moves {work} map {first} steps {used} attempts {tries} reused {reused} route {found}");
+        return Ok(());
+    }
     let found = course.soonest(last, moves, threads);
     let (lower, effort) = (found.soonest, found.moves);
     let so = if found.done { "lower" } else { "stopped at" };

@@ -2685,6 +2685,61 @@ recorded route.
   subsets of `(j, k)` corner pairs in `tighten()` left up to 1.0+ block errors
   on wide gaps and were discarded in favor of the exact cyclic stack.
 
+### Following the first arrival
+
+[Following individual histories](engine/BOUNDS.md#try-the-first-arrival)
+from the lower bound found two faster routes on the first steering attempt.
+Both match the resulting bounds under the general map's assumptions. The
+ordinary planner still took 17 and 122 ticks with a 12 million step limit.
+The saved routes simplify what the solver found.
+
+- On the [oak stairs](evaluation/challenges/jumps/shape/stairs.course),
+  start jumping on tick 5 and jump every other tick. Look straight ahead
+  except on tick 13. At 30° the next riser stops forward motion at
+  z = 5.7. At 31° the player stops short of it at 5.69886, keeps 0.34728
+  forward speed and finishes in 16. Every integer angle from 31° through
+  72° works. At 73° the player ends at z = 6.69976, short of the goal.
+- In the [hole tunnel](evaluation/challenges/jumps/technique/tunnel-60.course)
+  the map admitted 120. The search excluded that time and replayed 121,
+  jumping on exactly the same 44 ticks as the old record. It suffices to
+  change the old view on tick 99 from −135° to 0° and restore it on 100.
+  At 12° the player passes z = 56.3 on tick 114 and misses the floor.
+  At 11° the player reaches 56.29945 and stays in rhythm. Integer angles
+  down through −19° win. At −20° the player finishes short at 59.69912.
+  Minecraft 26.4.1 matched the stair sweep from 0° to 90° and the tunnel
+  sweep from −135° to 45°.
+
+Each recorded, listed course got one thread, 100,000 moves and a horizon
+of the previous record. `--pursue 200000` also allowed 200,000 planner
+steps for steering. The table counts courses where following histories
+raised the initial map bound, produced a route, or gave a stronger or
+weaker lower bound than ordinary `bound --moves 100000`. The two methods
+spend their map budgets differently. No lower bound exceeded a record.
+
+| Set | Courses | Raised map bound | Simulated routes | Stronger | Weaker |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Jumps | 175 | 20 | 92 | 2 | 19 |
+| Routes | 102 | 33 | 23 | 15 | 38 |
+| Maps | 51 | 7 | 2 | 11 | 27 |
+| Held out | 105 | 42 | 17 | 11 | 32 |
+
+Minecraft matched all 5,372 ticks of the 134 generated routes. On 14
+courses the search both raised the map bound and reached it. On 71 it
+tried steering without finding a route. On the other 228 the search
+never got as far as steering within the budget. On jumps,
+turning off reuse of excluded shapes in the prototype cut routes from
+92 to 86 and weakened five bounds. In the tunnel it took 19,381 moves
+in place of 8,400.
+
+On real maps only [CCPK Gray 1](evaluation/challenges/maps/ccpk-gray/1.course)
+and [Parkour Spiral 2](evaluation/challenges/maps/parkour-spiral/2.course)
+gave routes, matching 91 and 46 ticks. The map itself ran out on 24 of
+51 sections. On [LC Rank VIII 4](evaluation/challenges/maps/lc-rank-viii/4.course)
+even a million moves with a 40-tick horizon ran out at 33 without getting
+to try any keys. On [the preceding section](evaluation/challenges/maps/lc-rank-viii/3.course)
+300,000 moves and four million steering steps left 39 open after 888
+unsuccessful fits. This is why the method is optional.
+
 ### One price per block
 
 On a [branching climb](evaluation/bound/test_contacts.py) with 515 stones,

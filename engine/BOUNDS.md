@@ -69,6 +69,44 @@ each shortened component is a sequence of rounded nudges towards zero.
 
 The special bounds below have different scopes. The turn check covers sneaking.
 
+## Try the first arrival
+
+```sh
+./stride bound jumps/shape/stairs --ticks 17 --moves 100000 --pursue 200000
+./stride bound jumps/technique/tunnel-60 --ticks 122 --moves 100000 --pursue 200000
+./stride bound jumps maps --moves 100000 --pursue 200000
+```
+
+[`--pursue`](src/search/pursue.rt) uses the same map and movement assumptions
+as the general bound above. Starting at the map's first possible finish,
+it tries the ways out of each room in order, keeping a separate shape for
+each history. On every tick the shape has to meet the map's requirement
+for the time left. The search advances to a later finish only after it
+has ruled out every history at the current one.
+
+If every continuation from a shape fails, save that shape with the room
+and the number of ticks left. This is a reusable exclusion. Another prefix
+inside the shape at that room with that much time left cannot finish on
+the target tick either. This works across different target ticks because
+the blocks stay fixed. Keep up to eight such shapes per room and time.
+
+When a shape touches the goal, pass its sequence of jumps, floor types
+and contact rectangles to the [steering solver](src/search/plan.rt).
+It can choose other room crossings, and may miss a wall stop or an edge
+hold. It has to replay the keys to count a route. A failed fit leaves
+the finish open and prevents caching every ancestor of that attempt.
+The search can still try the other histories at that tick.
+
+`--moves` limits the ways examined after building one map, which gets
+100 times that many map steps. `--pursue` gives an additional budget in
+planner steps for steering. A solve in progress may go over. The horizon
+is `--ticks` or the recorded length, up to 4096. No recorded keys go into
+the search. `map` and `lower` give the initial and final lower bounds,
+`attempts` counts histories tried at goal pads and `reused` counts
+prefixes skipped by the cache. `route` is the simulated length or zero
+when none was found. `upper` includes any earlier record. Running out of
+work leaves the last unresolved tick open.
+
 ## Check a flat gap at any steering angle
 
 ```sh

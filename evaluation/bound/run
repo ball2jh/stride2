@@ -47,10 +47,14 @@ awk -v root="$courses/" '
       if (!(group in total)) order[++groups] = group
       total[group]++; all++
       if ($2 == "declined") next
+      if ($18 == "route") {
+        followed++; improved += $3 > $11; replayed += $19 > 0; reused += $17
+      }
       asked[group]++; share[group] += $3 / $5; proved[group] += $7 == 0
       n++; sum += $3 / $5; sure += $7 == 0 }
     END {
       printf "%-20s %8s %8s %28s\n", "", "courses", "proven", "bound over best known time"
       for (i = 1; i <= groups; i++) { g = order[i]
         printf "%-20s %8d %8d %27s\n", g, total[g], proved[g], asked[g] ? sprintf("%.0f%%", 100 * share[g] / asked[g]) : "" }
-      printf "%-20s %8d %8d %27s\n", "all", all, sure, n ? sprintf("%.0f%%", 100 * sum / n) : "" }' <<<"$results"
+      printf "%-20s %8d %8d %27s\n", "all", all, sure, n ? sprintf("%.0f%%", 100 * sum / n) : ""
+      if (followed) printf "Of %d courses, raised the map bound on %d and found routes on %d. Reused exclusions %d times.\n", followed, improved, replayed, reused }' <<<"$results"

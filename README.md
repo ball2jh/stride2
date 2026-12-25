@@ -95,6 +95,13 @@ This asks the opposite: how soon could anyone possibly arrive? It
 [fills the course](engine/BOUNDS.md) with every player there could be. If the
 answer is the time of the recorded route, nobody can beat it.
 
+`./stride bound jumps/shape/stairs --moves 100000 --pursue 200000` asks
+the [steering solver to try the earliest arrival](engine/BOUNDS.md#try-the-first-arrival).
+On the stairs and in a 60-block tunnel this found
+[faster routes](FINDINGS.md#following-the-first-arrival). A failed replay
+leaves the time open. Ruling out every continuation from a shape lets the
+search skip other arrivals inside it.
+
 For some static layouts, `./stride plan COURSE --verify ROUTE` checks a
 matching lower bound and replays the route without searching. The
 [two-rise check](engine/BOUNDS.md#when-the-turn-costs-a-tick) decides

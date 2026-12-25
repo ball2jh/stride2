@@ -34,6 +34,7 @@ pub use search::{Map, Refuge, Route, MAX_ROUTE};
 pub use kind::Kind;
 pub use search::ebb::Reading;
 pub use search::limit::Bound;
+pub use search::pursue::Pursuit;
 pub use stream::{Fit, Stream};
 pub use world::{Block, World};
 
