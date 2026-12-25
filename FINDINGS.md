@@ -348,7 +348,7 @@ leaving the other inputs fixed. All 4,194,304 words finish on tick 108.
 At each landing keep one prefix for each distinct [player](engine/src/movement.rt),
 including sprint, hard hit and memory. Just 181 nine-tick simulations
 cover the family. Minecraft matched the 181 representative prefixes
-replayed from spawn (11,457 ticks). The default four-million-step search
+replayed from spawn (11,457 ticks). The four-million-step search at `d7dff6e`
 found no route. The general bound at 600,000 moves gives 89, so the
 time is open.
 
@@ -399,6 +399,33 @@ comparisons per stage. [Tests](evaluation/bound/test_walls.py) compare
 against direct tick enumeration including both signs of every normal
 push. The argument also applies to continuous push discs. It gives no
 pruning rule for a finite chest that the player can pass beside.
+
+**Search the strip under the wall.** The map drops a stone if its
+center is covered. When a narrower shape sits on the stone, aim at
+the shape's center, subtracting the drift from incoming velocity up
+to the move before landing. On the landing move push along whatever
+speed survived the hit. The [jump search](engine/src/search/legs.rt)
+ranks these attempts by one jump per remaining rise. Actual ticks
+decide which ledges hold. On the spiral it finds 108 at step 845.
+Ranking by the map's cost from the obstructed center instead missed
+the spiral even at four million steps.
+
+Try 24 random climbs each of 3, 6, 12 and 24 rises. Start with offset
+(±1, ±2) in random axis order. Thereafter choose (±2, ±2) uniformly
+subject to a dot product at most 2 with the last offset and avoiding
+the last three columns. Put a chest, a lantern or an oak fence on every
+intermediate stone, using the same shape throughout a climb. With
+Python Random(7511), keeping just the 261 distinct layouts, completions
+rose from 4 to 170 at 20,000 steps and from 28 to 190 at 100,000.
+One previously found route got longer at the smaller budget and six at
+the larger one.
+
+On 64 fresh climbs each of 4, 8 and 16 rises, choose offsets of squared
+length 4, 5 or 8 uniformly, avoiding the last three columns, and choose
+the shape anew at each intermediate stone (Random(15271)). At 20,000
+steps the old planner finished 3 of 192. The new one finished 60, 31
+and 0 respectively. Minecraft 26.4.1 matched all 503 successful runs
+across the two experiments, counting repeats.
 
 ### Three landings can disagree even when every pair works
 

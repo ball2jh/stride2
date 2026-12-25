@@ -108,6 +108,7 @@ impl Flight {
         (
             Jump {
                 ticks: self.ticks,
+                brake: false,
                 run,
                 take,
                 fly,
@@ -119,10 +120,45 @@ impl Flight {
 
 #[derive(Clone, Copy)]
 struct Jump {
+    brake: bool,
     run: usize,
     ticks: usize,
     take: [Real; 2],
     fly: [Real; 2],
+}
+
+// A box inset from the edge can hide the center of the floor
+// underneath. Aim through its face. Clipping can stop one axis
+// while the other carries the player along the exposed strip.
+fn brake(course: &Course, floor: &Stand, p: State, feel: Feel) -> Option<Jump> {
+    let (bx, by, bz) = floor.cell;
+    let rise = real(by) - p.y;
+    let [a, b, c, d] = floor.rect;
+    if rise <= 0.0
+        || rise > 1.3
+        || (b - a >= 1.0 && d - c >= 1.0)
+        || !course.world.contains(bx, by.minus(1), bz)
+    {
+        return None;
+    }
+    let ticks = aim::moves(feel, rise)?;
+    let (carry, launch, air) = aim::flight(feel, ticks);
+    let ([hx, hz], x, z) = aim::target(floor);
+    let dx = x - p.x - carry * p.vx;
+    let dz = z - p.z - carry * p.vz;
+    let length = dx.hypot(dz);
+    let near = (dx.abs() - hx).max(0.0).hypot((dz.abs() - hz).max(0.0));
+    if length < 1e-6 || near > launch + air {
+        return None;
+    }
+    let take = [dx / length, dz / length];
+    Some(Jump {
+        brake: true,
+        ticks,
+        run: 0,
+        take,
+        fly: take,
+    })
 }
 
 // Rank before turning directions into keys. The parent is an actual
@@ -143,7 +179,21 @@ impl<'a> Frontier<'a> {
     ) {
         let p = node.player.motion;
         let ([hx, hz], x, z) = aim::target(floor);
-        if (x - p.x).abs() > RANGE || (z - p.z).abs() > RANGE || floor.top > p.y + 1.3 {
+        if (x - p.x).abs() > RANGE || (z - p.z).abs() > RANGE {
+            return;
+        }
+        if let Some(jump) = brake(self.course, floor, p, feel) {
+            let total = node.ticks.plus(jump.ticks);
+            if total < ceiling && *steps < limit {
+                *steps = steps.plus(1);
+                // The terrain map sees the top of the obstacle, missing
+                // the ledge. Estimate one jump per remaining rise.
+                let rise = (self.course.summit - real(floor.cell.1)).max(0.0);
+                let key = whole::<i64>((real(total) + rise * real(jump.ticks)) * 10000.0);
+                queue.insert((key, *steps), (parent, jump));
+            }
+        }
+        if floor.top > p.y + 1.3 {
             return;
         }
         let Some(n) = aim::moves(feel, floor.top - p.y) else {
@@ -219,6 +269,11 @@ impl<'a> Frontier<'a> {
                 run
             } else if i == jump.run {
                 take
+            } else if jump.brake && i.plus(1) == jump.ticks {
+                // On landing, steer along the surviving velocity so the
+                // wall does not cancel the next sprint jump.
+                let p = player.motion;
+                aim::sprint(real(45.0) - p.vx.atan2(p.vz).to_degrees(), true, false)
             } else {
                 fly
             };

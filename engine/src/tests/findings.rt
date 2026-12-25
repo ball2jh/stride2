@@ -144,6 +144,10 @@ fn two_perpendicular_brakes_can_erase_a_whole_approach() {
         assert!(players.len() == count);
     }
     assert!(players.iter().all(|p| c.reached(*p)));
+
+    // The planner must find its own approach to the exposed strips.
+    let route = c.plan(SPAWN, 128, 20000, |_, _| ()).unwrap().best.unwrap();
+    assert!(route.len() <= 108 && c.reached(super::follow(&c, SPAWN, &route)));
 }
 
 #[test]
