@@ -30,10 +30,7 @@ const SWIM: Real = 11.0;
 
 #[derive(Clone, Copy)]
 struct Node {
-    // Indices in course.stands. A stand with no way on points to itself.
-    // Keeping its own queue stops a fall from flooding the takeoff queue.
     stand: usize,
-    next: usize,
     top: Real,
     hold: Hold,
     /// How much higher a bounce here can reach than a jump.
@@ -46,6 +43,8 @@ type Spot = (i32, i32, usize);
 
 #[derive(Drop)]
 pub(crate) struct Terrain {
+    // By stand number, the cost and first hop of the cheapest terrain path.
+    pub(super) links: Vec<(Real, Option<usize>)>,
     columns: HashMap<(i32, i32), Vec<Node>>,
     nearest: RefCell<HashMap<Block, Option<(Spot, Real)>>>,
 }
@@ -225,7 +224,9 @@ impl Terrain {
     pub(crate) fn new(course: &Course) -> Self {
         let mut columns: HashMap<(i32, i32), Vec<Node>> = HashMap::new();
         let mut start = None;
+        let mut links = Vec::new();
         for (i, stand) in course.stands.iter().enumerate() {
+            links.push((INFINITY, None));
             let (x, _, z) = stand.cell;
             let column = columns.entry((x, z)).or_insert_with(Vec::new);
             if stand.cell == course.goal
@@ -236,7 +237,6 @@ impl Terrain {
             }
             column.push(Node {
                 stand: i,
-                next: i,
                 top: stand.top,
                 hold: stand.hold,
                 lift: real(5.0) * course.world.feels[at(stand.feel as usize)].bounce,
@@ -267,7 +267,7 @@ impl Terrain {
                         if let Some(step) = course.world.hop((x, z, *node), b) {
                             if cost + step < node.cost {
                                 node.cost = cost + step;
-                                node.next = b.2.stand;
+                                links[at(node.stand)].1 = Some(b.2.stand);
                                 queue.insert((whole::<u64>(real(1000.0) * node.cost), (x, z, n)));
                             }
                         }
@@ -285,9 +285,11 @@ impl Terrain {
                         + PACE * (dx * dx + dz * dz).sqrt()
                         + vertical(node.top, course.summit);
                 }
+                links[at(node.stand)].0 = charge(node.cost);
             }
         }
         Self {
+            links,
             columns,
             nearest: RefCell::new(HashMap::new()),
         }
@@ -403,7 +405,9 @@ impl Terrain {
                     }
                     let near = dx * dx + dz * dz + (p.y - node.top).abs();
                     if near < least {
-                        best = Some((node.stand, node.next, charge(node.cost)));
+                        // Keep stranded landings out of the takeoff queue.
+                        let (cost, next) = self.links[at(node.stand)];
+                        best = Some((node.stand, next.unwrap_or(node.stand), cost));
                         least = near;
                     }
                 }

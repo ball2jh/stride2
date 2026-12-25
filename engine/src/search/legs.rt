@@ -321,6 +321,92 @@ pub(super) fn compose(
     None
 }
 
+// On a long course, aim for an arrival that can make the next jump.
+// Terrain supplies a likely successor, even when the goal is behind us.
+#[derive(Clone, Copy)]
+struct Departure {
+    x: Real,
+    z: Real,
+    half: [Real; 2],
+    carry: Real,
+    reach: Real,
+}
+
+impl Departure {
+    fn new(course: &Course, floor: &Stand, target: &Stand) -> Option<Self> {
+        let feel = course.world.feels[at(floor.feel as usize)];
+        let n = aim::moves(feel, target.top - floor.top)?;
+        let (carry, take, fly) = aim::flight(feel, n);
+        let (half, x, z) = aim::target(target);
+        Some(Self {
+            x,
+            z,
+            half,
+            carry,
+            reach: take + fly,
+        })
+    }
+
+    // Where the footprint would be just before the next landing with
+    // no push. Charge more for the part beyond immediate jump range,
+    // since making up the shortfall may need several ticks of run-up.
+    #[total]
+    fn cost(self, end: State) -> Real {
+        let dx = ((self.x - end.x - self.carry * end.vx).abs() - self.half[0]).max(0.0);
+        let dz = ((self.z - end.z - self.carry * end.vz).abs() - self.half[1]).max(0.0);
+        let distance = (dx * dx + dz * dz).sqrt();
+        distance + (distance - self.reach).max(0.0) * 8.0
+    }
+}
+
+impl Flight {
+    // Try both bends to the corners, edge midpoints and center. Only
+    // the best exit at this timing goes in the queue for simulation.
+    fn through(
+        self,
+        p: State,
+        floor: &Stand,
+        next: Option<Departure>,
+        run: usize,
+        steps: &mut u64,
+        limit: u64,
+    ) -> Option<(Real, Jump)> {
+        let ([hx, hz], x, z) = aim::target(floor);
+        let dx = x - p.x - self.carry * p.vx;
+        let dz = z - p.z - self.carry * p.vz;
+        let far = self.launch + self.air;
+        let mut best = None;
+        for i in 0..9usize {
+            let a = dx + (real(i % 3) - 1.0) * hx;
+            let b = dz + (real(i / 3) - 1.0) * hz;
+            if a * a + b * b < 1e-8 {
+                continue;
+            }
+            for sign in [real(1.0), real(-1.0)] {
+                if *steps >= limit {
+                    return None;
+                }
+                *steps = steps.plus(1);
+                let (jump, end) = self.aim(p, a, b, sign, run);
+                // A point clamped to the ring may miss the floor.
+                // Undo the last horizontal move to test overlap.
+                let mx = end.x - end.vx / AIR_DRAG;
+                let mz = end.z - end.vz / AIR_DRAG;
+                if (mx - x).abs() <= hx + 1e-6 && (mz - z).abs() <= hz + 1e-6 {
+                    let cost = next.map_or(real(0.0), |target| target.cost(end));
+                    if best.is_none_or(|(least, _)| cost < least) {
+                        best = Some((cost, jump));
+                    }
+                }
+                if a * a + b * b >= far * far {
+                    break;
+                }
+            }
+        }
+        best
+    }
+}
+
 // Rank before turning directions into keys. The parent is an actual
 // player and a link into the frontier's shared input trail.
 type Queue = BTreeMap<(i64, u64), (usize, Jump)>;
@@ -331,18 +417,25 @@ impl<'a> Frontier<'a> {
         queue: &mut Queue,
         parent: usize,
         node: &Node,
-        floor: &Stand,
+        index: usize,
+        onward: bool,
         feel: Feel,
         steps: &mut u64,
         limit: u64,
         ceiling: usize,
     ) {
+        let floor = &self.course.stands[at(index)];
         let p = node.player.motion;
         let ([hx, hz], x, z) = aim::target(floor);
         if (x - p.x).abs() > RANGE || (z - p.z).abs() > RANGE {
             return;
         }
-        if let Some(jump) = brake(self.course, floor, p, feel) {
+        let wall = if onward {
+            None
+        } else {
+            brake(self.course, floor, p, feel)
+        };
+        if let Some(jump) = wall {
             let total = node.ticks.plus(jump.ticks);
             if total < ceiling && *steps < limit {
                 *steps = steps.plus(1);
@@ -363,9 +456,11 @@ impl<'a> Frontier<'a> {
             return;
         }
         let mut leg = Flight::new(feel, n);
-        // Use the shortest run-up putting the patch within outer reach.
-        // Whether the ground lasts that long is decided during replay.
-        for run in 0..=3usize {
+        // Normally use the shortest run-up within reach. When setting
+        // up the next jump, try two timings and allow a longer run.
+        let mut tried = false;
+        let runs = if onward { 6usize } else { 3usize };
+        for run in 0..=runs {
             if run > 0 {
                 leg.earlier(feel);
             }
@@ -379,6 +474,23 @@ impl<'a> Frontier<'a> {
             let nz = dz - dz.clamp(-hz, hz);
             let far = leg.launch + leg.air;
             if nx * nx + nz * nz > far * far {
+                continue;
+            }
+            if onward {
+                let (base, link) = self.terrain.links[at(index)];
+                let next = link.and_then(|j| Departure::new(
+                    self.course,
+                    floor,
+                    &self.course.stands[at(j)],
+                ));
+                if let Some((cost, jump)) = leg.through(p, floor, next, run, steps, limit) {
+                    let key = real(total) + base * 1.5 + cost;
+                    queue.insert((whole::<i64>(key * 10000.0), *steps), (parent, jump));
+                    if tried {
+                        break;
+                    }
+                    tried = true;
+                }
                 continue;
             }
             // Center, nearest point, and a point toward the goal.
@@ -454,6 +566,7 @@ impl<'a> Frontier<'a> {
 
     pub(super) fn jumps(
         &mut self,
+        onward: bool,
         ceiling: usize,
         steps: &mut u64,
         limit: u64,
@@ -462,7 +575,7 @@ impl<'a> Frontier<'a> {
         // world should not scan all the floors again at every landing.
         let mut tiles: HashMap<(i32, i32), Vec<usize>> = HashMap::new();
         let tile = |v: Real| whole::<i32>((v / RANGE).floor());
-        // Charge a step to index a stand, examine a target, or enqueue
+        // Charge a step to index a stand, examine a target, or score
         // a turn, in addition to the cost of each simulated tick.
         if self.course.stands.len() as u64 > limit.saturating_sub(*steps) / 2 {
             return None;
@@ -494,7 +607,8 @@ impl<'a> Frontier<'a> {
                             &mut queue,
                             arrivals.len(),
                             &node,
-                            &self.course.stands[at(i)],
+                            i,
+                            onward,
                             feel,
                             steps,
                             limit,
@@ -528,11 +642,32 @@ impl<'a> Frontier<'a> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Flight, Feel};
+    use super::{Flight, Feel, Frontier};
+    use crate::course::Course;
+    use crate::search::terrain::Terrain;
     use crate::real::real;
     use crate::sets::Push;
     use crate::table::Checked;
     use crate::SPAWN;
+
+    // Both bends can land on the first stone. Set up the five-block
+    // turn before touching down and jump again without a run-up.
+    #[test]
+    fn turn_before_landing() {
+        let course = Course::parse("start 0 0 0\nstone 2 0 0\ngoal 2 0 5\n").unwrap();
+        let terrain = Terrain::new(&course);
+        let mut search = Frontier::new(&course, &terrain, None, 1.0, SPAWN);
+        let mut steps = 0;
+        let word = search.jumps(true, 25, &mut steps, 400).unwrap();
+        let mut player = SPAWN;
+        for (t, input) in word.iter().enumerate() {
+            player = course.at(t).tick(player, *input).unwrap();
+            if t == 11 {
+                assert!(player.motion.grounded && player.motion.vz > 0.0);
+            }
+        }
+        assert!(word.len() == 24 && steps <= 400 && course.reached(player));
+    }
 
     // Compare the closed form with every move in the disc model. Try a
     // moving start and both bends, including run-ups and different heights.

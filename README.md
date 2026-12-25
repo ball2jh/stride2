@@ -116,8 +116,10 @@ counts.
    between each pair of ledges, then replay a whole line from the start.
 2. The [guess](engine/src/search.rt) tries single players. On longer trips
    it can first [chain whole jumps](engine/src/search/legs.rt), predicting
-   where each will land and how fast the player will leave. In this search
-   only a replayed landing can start the next jump. The wider search also
+   where each will land and how fast the player will leave. If that fails,
+   it tries [setting up the following jump](FINDINGS.md#what-does-the-following-jump-need)
+   by choosing the landing point and run-up together. Only a replayed
+   landing can start the next jump. The wider search also
    steers at launches, contacts and impacts. Both use
    [jump geometry](engine/src/search/aim.rt) and a
    [terrain map](engine/src/search/terrain.rt) of the cost to the goal.

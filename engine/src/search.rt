@@ -902,7 +902,9 @@ impl Course {
             if hasty && plan.best.is_some() {
                 continue;
             }
-            let share = begin.plus(whole::<u64>(real(limit.saturating_sub(begin)) * pass.share));
+            let mut share = begin.plus(whole::<u64>(
+                real(limit.saturating_sub(begin)) * pass.share,
+            ));
             if pass.chain && share < 12 {
                 continue;
             }
@@ -913,15 +915,36 @@ impl Course {
                 && (plan.best.is_none() || approach::chain_axis(self, from).is_some())
                 && legs::applies(self, from, *ceiling)
             {
-                let stop = share.min(plan.steps.saturating_add(12000));
-                let mut flights = Frontier::new(self, &terrain, guide, pass.greed, from);
-                if let Some(word) = flights.jumps(*ceiling, &mut plan.steps, stop) {
-                    *ceiling = word.len();
-                    publish(plan.steps, &word);
-                    plan.best = Some(word);
-                    continue;
+                // Only on longer trips without a map, spend more of the
+                // chain budget on setting up the jump after each landing.
+                for onward in [false, true] {
+                    if onward
+                        && (plan.best.is_some()
+                            || guide.is_some()
+                            || share.saturating_sub(plan.steps) <= 20_000
+                            || terrain.estimate(self, from.motion) <= 110.0)
+                    {
+                        break;
+                    }
+                    let start = plan.steps;
+                    let cap = if onward { 250_000 } else { 12_000 };
+                    let stop = share.min(plan.steps.saturating_add(cap));
+                    let mut flights = Frontier::new(self, &terrain, guide, pass.greed, from);
+                    if let Some(word) = flights.jumps(onward, *ceiling, &mut plan.steps, stop) {
+                        *ceiling = word.len();
+                        publish(plan.steps, &word);
+                        plan.best = Some(word);
+                        break;
+                    }
+                    // A failed look ahead comes out of the wider search.
+                    // Leave the original chain its time to try other landings.
+                    if onward {
+                        share = share
+                            .saturating_add(plan.steps.saturating_sub(start))
+                            .min(limit);
+                    }
                 }
-                if plan.steps >= share {
+                if plan.best.is_some() || plan.steps >= share {
                     continue;
                 }
             }

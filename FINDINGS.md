@@ -1938,6 +1938,73 @@ from one to two of four. All other courses there finished both times.
 Minecraft 26.4.1 matched all 12,497 ticks of the 71 routes the new
 planner found across both sets of chains and long courses.
 
+### What does the following jump need?
+
+On [Blue Parkour 2](evaluation/challenges/long/blue-parkour-stride-void-26-2/2.course)
+the goal lies more than sixty blocks north of spawn. The 562-tick
+route starts with five running ticks southwest. Keep the first hop
+of the cheapest [terrain](engine/src/search/terrain.rt)
+path from each stand. That gives the [landing search](engine/src/search/legs.rt)
+a guess at which jump the arrival must set up.
+
+For each of nine points on the landing rectangle try both bends. If
+the predicted arrival has position p and velocity v, measure distance d
+from p + A v to the next footprint rectangle. A is the carry of
+that next jump, up to the move before touchdown. With push radius R,
+score d + 8 max(0, d − R). Falling short can cost several running ticks.
+Keep the best bend at each of the first two usable timings, allowing up
+to six running ticks. Only simulated landings start another jump.
+
+After the quick jump search misses on a long trip, the planner can
+spend up to 250,000 steps on this pass. If it fails, pay for it out of
+the wider search.
+Charging it to the ordinary chain search instead lost maps/lc-bonus-5/2
+and routes/pillars/6 at four million steps. They needed 202,341 and
+249,131 steps for the first finish.
+
+On the 69 open chains and six long courses, running this pass alone
+for 250,000 steps gave 25 finishes. Taking the first bend that hit the
+rectangle instead gave 19 and took 400 more ticks on the 18 common
+finishes. Ignoring velocity in the score gave 23 finishes, as did trying
+only the first usable timing. Ignoring velocity saved 74 ticks across
+the 23 courses it still finished. Trying one timing cost 349 ticks on
+its 23.
+
+**How far back?** Give each of the nine points an extra cost from the
+rest of the terrain path. Estimate the last move to each point by a
+straight flight from the preceding center, then price that arrival
+against all nine points on the next stand. Subtract the cheapest cost
+at each stand and work back from the goal. At the same budget, keeping
+these costs or setting them to zero after computing them gave the same
+24 finishes. Carrying them back took 83 more ticks in total. The
+straight flight forgets the choice of bend. We left this approximation
+out. In a second trial we composed carry and push radii for up to eight
+immediate jumps. Scoring the largest shortfall to any of those landings
+gave 23 finishes. These tests do not settle how far an actual landing
+can matter.
+
+Compared with `a3de44b` at four million steps, the full planner went
+from 30 to 36 finishes on the 69 open chains, losing none. It still
+finished two of six long courses. On Blue Parkour 1 the first route
+came at 39,029 steps instead of 216,156. Both searches ended at 556
+ticks. On Blue Parkour 2 the route improved from 740 to 562 ticks.
+
+At one million steps on those 75 open courses the total went from
+24 to 27 finishes. None were lost, but the common 24 took 57 more
+ticks in total. At ten million both planners still finished two of six
+long courses. Blue Parkour 2 finished in 562 ticks at step 66,693
+instead of 541 at step 764,968. Finding a route early can cost time
+on the route.
+
+Across all open courses at four million steps, 426/482 became 432/482
+with no losses. The same 114/130 held-out courses finished. Excess
+over recorded times fell from 5.0% to 4.4% there. The twelve held-out
+chains improved from 15.0% to 9.1%, but the only long finish got worse,
+from 3.7% to 13.6%.
+
+Minecraft 26.4.1 matched all 25 routes from the isolated pass and all
+38 open chain and long finishes at four million steps (10,988 ticks).
+
 ### The cost of losing speed
 
 On [stair reversal](evaluation/challenges/jumps/basic/stair-reversal.course)
