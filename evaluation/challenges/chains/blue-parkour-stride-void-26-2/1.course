@@ -1,0 +1,99 @@
+# Blue Parkour - Stride Void (26.2) chain 1
+# 20 jumps in a real map. The start block is -93 1 35 in "Blue Parkour - Stride Void (26.2)".
+# best 313 wr-3.8140748/0,wr-3.8140905,wr-3.814115,wr-3.814145,wrj-106.97838,war-112.15677,war,war,war45,war,war,war,war,war,war,war,wrj0,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,war45,war,wrj0,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr13.042058,war45,war,wr15.410012,wrj6.028544,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj-65.155716/0,war93.09673,war,war,war,war,war,war,war,war,war,war,warj45,wr-135,wr,war-135.02377,war,war45,war,war,war,war,war,war,war,war135,war,war,war,wrj81.085144,war107.092224,war,war,war,war,war,war,war,war,war,war,wrj-74.81338,war28.85402,war,war,war,war,war,war,war,war,war,war,wrj85.021866,war-16.920893,war,war,war,war,war,war,war,war-90/0,war,wrj-160.17252,wr,wr,wr,wr,wr,wr,wr,wr,wr-175.58151,wrj-167.5649,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,war-135,war,war,war,wrj-180,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,war-135/0,war,war,war,wrj-177.85136,war-132.85136,war,war,war,war,war,war,war,war,war,war,war-135,war,war,wrj-177.55156,war-132.55156,war,war,war,war,war,war,war,war,war,war,war-90,wrj-136.81592,war-140.76546,war,war,war,war,war,war,war,war,war,war,wrj159.0775,war-155.9225,war,war,war,war,war,war,war,war90/0,war,war,war45,war,war90,war45,war90,war45,war90,war,wrj76.532364,war121.532364,war,war,war,war,war,war,war,war135,wrj79.231186,war124.231186,war,war,war,war,war,war,war,war,war,war,war135,war90,war135,war90,wrj82.073074,war127.073074,war,war,war,war,war,war,war,war135/0,war,war,wr45,wrj-162.77615,war-117.77615,war,war,war,war,war,war,war,war-135,wrj,wr-159.09738,wr,wr,wr,wr,wr,wr,wr,wrj-173.895,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,war-79.04949/0,wrj-118.13353,war-67.16277,war-62.157024,war-55.772285,war-47.623642,war-37.41378,war-25.218328,war-25.356453,war-25.542746,wrj-70.80597,war-26.188656,war-26.53285,war-26.998192,war-27.65931,war-28.671436,war-30.38835,war-33.918537,war-45
+start 0 0 0
+goal -5 9 -8
+fill -7 0 -9  -6 0 -6
+fill -8 0 -8  -8 0 -7
+fill -5 0 -8  -5 0 -7
+fill -11 0 -1  -10 0 1
+fill 1 0 -1  1 0 1
+stone -12 0 0
+stone -9 0 0
+stone 2 0 0
+stone 1 0 3
+stone -2 0 5
+stone 2 0 5
+stone -3 0 7
+stone 1 0 8
+stone -3 0 10
+stone 3 0 10
+stone 0 0 11
+stone 0 0 13
+stone -3 0 14
+stone 1 0 15
+stone -2 0 16
+stone 1 0 18
+stone 3 0 18
+stone 2 0 20
+stone -3 0 22
+fill -1 0 22  2 0 22
+fill -1 0 24  -1 0 25
+stone -2 0 25
+fill 0 0 25  1 0 25
+stone 3 0 26
+stone -2 0 27
+fill 0 0 28  3 0 28
+fill -1 0 31  2 0 31
+stone 4 0 31
+fill -7 1 -8  -6 1 -7
+fill -11 1 0  -10 1 0
+stone 1 1 0
+stone 1 1 3
+stone -2 1 5
+stone 1 1 8
+stone -3 1 10
+stone 0 1 13
+stone -2 1 16
+stone 1 1 18
+fill -1 1 22  2 1 22
+fill -2 1 25  1 1 25
+fill 0 1 28  3 1 28
+fill -1 1 31  2 1 31
+fill -7 2 -8  -6 2 -7
+fill -11 2 0  -10 2 0
+fill 1 2 0  4 2 0
+stone 1 2 3
+stone -2 2 5
+stone 1 2 8
+stone -3 2 10
+stone 0 2 13
+stone -2 2 16
+stone 1 2 18
+fill -1 2 22  2 2 22
+fill -7 3 -8  -6 3 -7
+fill 1 3 -3  1 3 0
+fill -11 3 0  -10 3 0
+fill -7 4 -8  -6 4 -7
+fill -11 4 0  -7 4 0
+fill -2 4 0  1 4 0
+fill -7 5 -8  -6 5 -7
+fill -11 5 0  -10 5 0
+fill -11 5 1  -11 5 3
+fill -7 6 -8  -6 6 -7
+fill -14 6 0  -10 6 0
+fill -9 7 -8  -6 7 -7
+fill -10 7 -3  -10 7 0
+stone -11 7 0
+fill -7 8 -10  -6 8 -7
+fill 2 9 -16  3 9 -16
+fill 0 9 -15  0 9 -13
+stone -1 9 -14
+stone 1 9 -14
+fill -3 9 -12  -2 9 -11
+fill -7 9 -8  -6 9 -7
+fill -4 9 -8  -4 9 -7
+stone -5 9 -7
+fill 2 10 -16  3 10 -16
+stone 0 10 -15
+stone -1 10 -14
+stone 1 10 -14
+stone 0 10 -13
+fill -3 10 -12  -2 10 -11
+fill -7 10 -8  -6 10 -5
+fill 2 11 -16  3 11 -16
+fill 0 11 -15  0 11 -13
+stone -1 11 -14
+stone 1 11 -14
+fill -3 11 -12  -2 11 -11
+fill -7 11 -8  -6 11 -7

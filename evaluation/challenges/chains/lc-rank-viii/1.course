@@ -1,0 +1,144 @@
+# LC Rank VIII chain 1
+# 14 jumps in a real map. The start block is -253 59 -1080 in "LC Rank VIII".
+# best 134 wrj-51.9525,war62.19,war-41.715,war-33.12,war132.975,war74.07,war15.165,war23.76,war32.355,wrj76.725,war4.545,war58.14,war179.235,war-37.17,war-51.075,war25.02,war56.115,war109.71,wrj47.9025,war59.4,war90.495,war-58.41,war-27.315,war93.78,war57.375,war65.97,war164.565,wrj-25.92,war69.255,war-57.15,war18.945,war5.04,war-8.865,war-67.77,war-81.675,war129.42,wrj24.0075,war-33.39,war-24.795,war163.8,war104.895,war68.49,war77.085,war18.18,war49.275,wrj51.435,war66.465,war97.56,war106.155,war92.25,war123.345,war64.44,war73.035,war126.63,war67.725,war76.32,war62.415,war71.01,war57.105,wrj21.6,war74.295,war60.39,war68.985,war55.08,war63.675,war72.27,war58.365,war66.96,war53.055,war61.65,war92.745,wrj73.17,war-2.565,war-16.47,war14.625,war113.22,war-58.185,war-4.59,war-18.495,war35.1,wrj-68.1525,war7.29,war15.885,war1.98,war10.575,war19.17,war-152.235,war36.36,war-0.045,wrj-40.725,war-72.855,war-109.26,war-100.665,war-69.57,war-38.475,war37.62,war-66.285,war99.81,wrj20.4525,war-175.5,war-144.405,war21.69,war7.785,war128.88,war-177.525,war-168.93,war64.665,wrj-19.62,war-143.145,war-179.55,war-80.955,war-117.36,war3.735,war147.33,war178.425,war-105.48,wrj41.5575,war1.71,war-12.195,war-3.6,war4.995,war13.59,war157.185,war165.78,war174.375,wrj-66.015,war-168.435,war132.66,war-61.245,war-97.65,war-134.055,war-102.96,war40.635,war-108.27
+shape packed_ice 0,16 0,0,0,16,16,16 grip=0.98
+start 0 0 0
+goal -1 13 25
+stone -3 -8 -6
+fill -1 -8 -6  -1 -8 -2
+stone 1 -8 -6
+fill -2 -8 -5  -2 -8 -2
+fill 0 -8 -5  0 -8 -2
+fill -6 -8 -4  -5 -8 -4
+fill 3 -8 -4  4 -8 -4
+fill -3 -8 -3  -3 -8 -2
+fill 1 -8 -3  1 -8 -2
+fill -3 -7 -5  1 -7 -5
+stone -3 -7 -4
+stone 1 -7 -4
+fill -2 -7 -3  -2 -7 -2
+fill 0 -7 -3  0 -7 -2
+stone -1 -7 -2
+fill -2 -6 -4  0 -6 -3
+stone -1 -5 -3
+stone -17 -5 19
+fill -17 -5 29  -17 -5 31
+stone -1 -4 -2
+fill -17 -4 28  -17 -4 31
+stone -15 -4 31
+stone -1 -3 -1
+stone -17 -3 16
+fill -17 -3 28  -17 -3 31
+fill -16 -3 31  -15 -3 31
+stone -1 -2 -1
+fill -16 -2 17  -15 -2 17
+fill -17 -2 28  -17 -2 31
+stone -15 -2 31
+stone 0 -1 0
+fill -17 -1 29  -17 -1 31
+stone -17 0 24
+stone -11 1 1
+stone 1 1 1
+stone -15 1 22
+stone -11 2 0
+stone -8 2 0
+stone -6 2 1
+stone -11 2 2
+stone -8 2 2
+stone 1 2 2
+stone -16 2 16
+stone -17 2 20
+stone -16 2 21
+stone -11 3 1
+stone 0 3 3
+fill -17 3 18  -16 3 18
+stone -17 3 23
+fill 0 4 4  0 4 5
+stone -1 4 6
+stone -16 5 -5
+stone -14 5 -4
+stone -16 5 -3
+stone -1 5 7
+fill -4 5 11  -4 5 12
+fill -5 5 13  -5 5 14
+stone -17 5 19
+stone 4 6 -6
+stone 7 6 -6
+stone -7 6 -3
+fill -2 6 8  -2 6 9
+stone -3 6 10
+stone -5 6 15
+stone -17 6 28
+stone -7 7 -4
+stone -4 7 -4
+stone -2 7 -3
+stone -7 7 -2
+stone -4 7 -2
+stone -5 7 16
+stone 0 8 -5
+stone -7 8 -3
+fill -4 8 17  -4 8 18
+stone -3 8 19
+stone -17 8 22
+stone -17 8 27
+stone 2 9 -4
+stone -2 9 20
+stone -16 9 22
+fill -2 10 21  -2 10 22
+stone -12 11 -5
+stone -10 11 -5
+stone 4 11 -5
+stone -11 11 23
+stone -2 11 23
+stone -13 11 24
+stone -14 11 26
+stone -9 12 -6
+stone 0 12 -6
+stone 4 12 -6
+stone 7 12 -6
+stone -3 12 -5
+stone 4 12 -4
+stone 7 12 -4
+stone -11 12 -3
+stone -15 12 24
+stone -2 12 24
+stone -9 13 -6
+stone 4 13 -5
+stone -10 13 -3
+stone -9 13 0
+stone -5 14 -3
+stone -10 14 -2
+stone -8 14 -2
+stone -1 14 26
+stone -15 14 27
+stone -14 14 28
+stone -8 15 -6
+stone -13 15 -5
+stone -11 15 0
+stone -8 15 0
+stone -1 15 26
+fill -6 16 -4  -5 16 -4
+stone -9 16 -3
+stone -5 16 -3
+stone -1 16 27
+stone -9 17 -4
+fill 6 17 3  6 17 4
+stone 5 17 8
+stone 0 17 28
+stone -5 18 -3
+stone -6 18 -2
+stone -10 18 0
+stone 0 18 29
+stone -15 18 30
+packed_ice -8 1 1  -7 1 1
+packed_ice -10 2 1  -7 2 1
+packed_ice -8 3 1  -7 3 1
+packed_ice -16 4 -4  -15 4 -4
+packed_ice -17 5 -4  -15 5 -4
+packed_ice -16 6 -4  -15 6 -4
+packed_ice -4 6 -3  -3 6 -3
+packed_ice -6 7 -3  -3 7 -3
+packed_ice -4 8 -3  -3 8 -3
+packed_ice 7 11 -5
+packed_ice 5 12 -5  7 12 -5
+packed_ice 7 13 -5

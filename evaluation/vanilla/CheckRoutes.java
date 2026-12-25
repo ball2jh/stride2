@@ -3,27 +3,31 @@ package com.nettarion.stride.oracle;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Random;
 import java.util.concurrent.Callable;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Pose;
+import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 
 import static com.nettarion.stride.oracle.Check.Stone;
 import static java.lang.Double.doubleToRawLongBits;
 
 // Replay routes in Minecraft and compare every tick's bits with Stride's.
 final class CheckRoutes {
-    record Layout(List<Geometry.Block> blocks, Stone goal, String route) {
+    record Layout(List<Geometry.Block> blocks, List<AABB> goal, String route) {
         static Layout read(Path file) throws Exception {
             var blocks = new ArrayList<Geometry.Block>();
             var shapes = new HashMap<String, BlockState>();
-            Stone goal = null;
+            List<AABB> goal = null;
             String route = null;
             for (String line : Files.readAllLines(file)) {
                 if (line.startsWith("# best ") && !line.equals("# best unknown")) route = line.split(" ")[3];
@@ -37,6 +41,9 @@ final class CheckRoutes {
                     shapes.put(parts[1], state);
                     continue;
                 }
+                boolean goes = parts[0].equals("goal");
+                // The goal may have a shape of its own.
+                if (goes && shapes.containsKey(parts[1])) parts = Arrays.copyOfRange(parts, 1, parts.length);
                 int[] v = new int[parts.length - 1];
                 for (int i = 0; i < v.length; i++) v[i] = Integer.parseInt(parts[i + 1]);
                 int far = v.length - 3;
@@ -48,7 +55,7 @@ final class CheckRoutes {
                         }
                     }
                 }
-                if (parts[0].equals("goal")) goal = new Stone(v[0], v[1], v[2]);
+                if (goes) goal = tops(state, v[0], v[1], v[2]);
             }
             if (goal == null) throw new AssertionError(file);
             return new Layout(blocks, goal, route);
@@ -130,7 +137,7 @@ final class CheckRoutes {
         if (!world.noCollision(world.spawn())) return 0;
         var file = Files.createTempFile("stride", ".course");
         Files.writeString(file, Geometry.course(blocks, goal));
-        int ticks = compare(binary, file, world, goal, wander(world, random), false);
+        int ticks = compare(binary, file, world, tops(goal), wander(world, random), false);
         Files.delete(file);
         return ticks;
     }
@@ -174,11 +181,22 @@ final class CheckRoutes {
         return String.join(",", actions);
     }
 
-    private static boolean reached(LocalPlayer player, Stone goal) {
+    // The highest parts of a block, where a player can arrive.
+    private static List<AABB> tops(BlockState state, int x, int y, int z) {
+        var boxes = state.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).toAabbs();
+        double top = boxes.stream().mapToDouble(b -> b.maxY).max().orElseThrow();
+        return boxes.stream().filter(b -> b.maxY == top).map(b -> b.move(x, y, z)).toList();
+    }
+
+    static List<AABB> tops(Stone goal) {
+        return tops(Blocks.STONE.defaultBlockState(), goal.x(), goal.y(), goal.z());
+    }
+
+    private static boolean reached(LocalPlayer player, List<AABB> goal) {
         var box = player.getBoundingBox();
-        return player.onGround() && player.getY() == goal.y() + 1
-                && box.minX + 1e-7 < goal.x() + 1 && box.maxX - 1e-7 >= goal.x()
-                && box.minZ + 1e-7 < goal.z() + 1 && box.maxZ - 1e-7 >= goal.z();
+        return player.onGround() && goal.stream().anyMatch(top -> player.getY() == top.maxY
+                && box.minX + 1e-7 < top.maxX && box.maxX - 1e-7 >= top.minX
+                && box.minZ + 1e-7 < top.maxZ && box.maxZ - 1e-7 >= top.minZ);
     }
 
     private static boolean wet(LocalPlayer p) {
@@ -192,7 +210,7 @@ final class CheckRoutes {
     }
 
     // A tick without a number keeps the last view angle, initially zero.
-    static int compare(String binary, Path file, JumpWorld world, Stone goal, String route, boolean winner)
+    static int compare(String binary, Path file, JumpWorld world, List<AABB> goal, String route, boolean winner)
             throws Exception {
         var child = new ProcessBuilder(binary, file.toString(), "--replay", route)
                 .redirectError(ProcessBuilder.Redirect.INHERIT).start();

@@ -1,0 +1,72 @@
+# LC Bonus 8 chain 1
+# 9 jumps in a real map. The start block is -231 21 -638 in "LC Bonus 8".
+# best 84 wr-142.12502,wr-90,wr,wrj-124.95126,war160.8076,war,war,war,war,war,war,war,wrj114.334015,war16.54214,war,war,war,war,war,war,war,wrj63.02447,war-32.176334,war,war,war101.75232,war,war,war,war,wrj-180,war-64.100296,war,war,war,war,war,war,war,wrj-91.55135,wr,wr,wr,wr,wr,wr,wr,wr,wrj-180,wr,wr,wr,wr,wr,wr,wr,wr,wrj-154.3532,wr,wr,wr,wr,wr,wr,wr,wr,wrj-90,war135,war,war,war,war,war,war,war,wrj-128.306,war96.694,war,war,war,war,war,war,war
+shape nether_brick_fence[east=false,north=false,south=false,waterlogged=false,west=false] 0,24 6,0,6,10,24,10 fence
+start 0 0 0
+goal 7 9 -9
+stone 3 -8 -15
+stone 9 -8 -15
+stone 1 -8 0
+stone 3 -7 -15
+stone 9 -7 -15
+fill 1 -7 -1  1 -7 0
+stone 3 -6 -15
+stone 9 -6 -15
+fill 1 -6 -2  1 -6 -1
+stone 3 -5 -15
+stone 9 -5 -15
+stone 1 -5 -2
+stone 3 -4 -15
+stone 9 -4 -15
+stone 1 -4 -2
+stone 3 -3 -15
+stone 9 -3 -15
+stone 1 -3 -2
+fill 1 -2 -2  2 -2 -2
+fill 0 -2 -1  1 -2 -1
+stone 2 -1 -2
+stone 0 -1 -1
+stone 2 0 -2
+stone 0 0 -1
+stone -1 0 0
+fill 2 1 -2  3 1 -2
+stone 0 1 -1
+stone -1 1 0
+fill 3 2 -3  3 2 -2
+fill -1 2 -2  0 2 -2
+stone 0 2 -1
+stone -1 2 0
+stone 3 3 -3
+stone -1 3 -2
+fill -1 3 0  -1 3 1
+stone -2 3 1
+fill -2 4 -3  -1 4 -3
+stone 3 4 -3
+stone -1 4 -2
+stone -2 4 1
+fill 3 5 -4  4 5 -4
+stone -2 5 -3
+stone 3 5 -3
+fill -2 5 1  -2 5 2
+stone -3 5 2
+fill 4 6 -6  5 6 -6
+fill 4 6 -5  4 6 -4
+stone -2 6 -3
+fill -3 6 2  -3 6 4
+fill 6 7 -9  6 7 -7
+fill 5 7 -7  5 7 -6
+fill -2 7 -4  -2 7 -3
+fill -4 7 4  -3 7 4
+stone -4 7 5
+fill 6 8 -9  7 8 -9
+stone -2 8 -4
+fill -4 8 5  -4 8 6
+fill -3 9 -5  -3 9 -4
+stone -2 9 -4
+stone -4 9 6
+stone -3 10 -5
+stone -3 11 -5
+nether_brick_fence[east=false,north=false,south=false,waterlogged=false,west=false] 3 -2 -15
+nether_brick_fence[east=false,north=false,south=false,waterlogged=false,west=false] 9 -2 -15
+nether_brick_fence[east=false,north=false,south=false,waterlogged=false,west=false] 3 -1 -15
+nether_brick_fence[east=false,north=false,south=false,waterlogged=false,west=false] 9 -1 -15

@@ -1,0 +1,132 @@
+# Gallopcraft XV chain 2
+# 8 jumps in a real map. The start block is 9471 41 9961 in "Gallopcraft XV".
+# best 115 war0/0,war,war,war,wrj-24.718122,war20.281878,war,war,war,war,war,war,war,war45,war0,wrj-40.985683,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj47.083782,war-164.48299,war,war,war,war,war,war,war,war,war,war,wr-34.216015/0,wr-25.41861,wr-6.601673,wr26.222202,wr55.01708,war113.254,war123.21343,wrj78.21368,war123.2155,war123.21534,war123.215065,war123.21476,war123.2144,war123.21485,war123.21445,war123.21391,war123.214516,war123.21379,war123.21425,war123.21472,war123.210976,war135/0,war,war,war90,wrj60.86929,war135.97604,war,war,war,war,war,war,war,wrj-159.60593,war142.03221,war,war,war,war,war,war,war,war,war,war,war-135/0,war135,war-180,wrj135,war-73.05333,war,war,war,war,war,war,war,wrj137.61223,war-177.38777,war,war,war,war,war,war,war,war,war,war,war-174.68938,war,war,war,war,war
+shape yellow_stained_glass_pane[east=false,north=false,south=false,waterlogged=false,west=false] 0,16 7,0,7,9,16,9
+shape red_stained_glass_pane[east=true,north=false,south=false,waterlogged=false,west=false] 0,16 7,0,7,16,16,9
+shape yellow_stained_glass_pane[east=false,north=true,south=false,waterlogged=false,west=false] 0,16 7,0,0,9,16,9
+shape oak_sign[rotation=5,waterlogged=false] - dry dam
+shape yellow_stained_glass_pane[east=false,north=false,south=false,waterlogged=false,west=true] 0,16 0,0,7,9,16,9
+shape red_stained_glass_pane[east=false,north=false,south=true,waterlogged=false,west=false] 0,16 7,0,7,9,16,16
+shape yellow_stained_glass_pane[east=false,north=true,south=true,waterlogged=false,west=false] 0,16 7,0,0,9,16,16
+shape sandstone_slab[type=bottom,waterlogged=false] 0,8,16 0,0,0,16,8,16
+shape ladder[facing=east,waterlogged=false] 0,16 0,0,0,3,16,16 climb soft ladder=east dam=no
+start 0 0 0
+goal -12 3 2
+fill -18 -5 -19  10 -5 17
+fill -18 -4 -19  10 -4 17
+fill -18 -3 17  10 -3 17
+fill -18 -2 17  10 -2 17
+stone 3 -1 -13
+fill -18 -1 17  10 -1 17
+stone 3 0 -14
+stone 2 0 -13
+stone 4 0 -13
+stone 3 0 -12
+stone 5 0 8
+stone -6 0 11
+fill -18 0 17  10 0 17
+stone 3 1 -13
+stone 0 1 -8
+stone 0 1 -4
+stone 3 1 3
+stone 5 1 7
+stone 4 1 8
+stone 6 1 8
+stone 5 1 9
+stone -1 1 10
+fill -18 1 17  10 1 17
+stone 0 2 -5
+stone -7 2 8
+stone 5 2 8
+stone -6 2 11
+fill -18 2 17  10 2 17
+stone -15 3 -13
+fill -12 3 -8  -8 3 -8
+fill -14 3 -7  -13 3 -7
+fill -7 3 -7  -6 3 -7
+fill -15 3 -6  -15 3 -5
+fill -12 3 -6  -8 3 -6
+fill -5 3 -6  -5 3 -5
+stone -13 3 -5
+stone -7 3 -5
+fill -16 3 -4  -16 3 0
+fill -14 3 -4  -14 3 0
+fill -6 3 -4  -6 3 0
+fill -4 3 -4  -4 3 0
+stone 0 3 -3
+fill -15 3 1  -15 3 2
+stone -13 3 1
+stone -7 3 1
+fill -5 3 1  -5 3 2
+fill -11 3 2  -8 3 2
+fill -14 3 3  -13 3 3
+fill -7 3 3  -6 3 3
+stone 3 3 3
+fill -12 3 4  -8 3 4
+fill -7 3 7  -7 3 8
+stone -6 3 11
+fill -18 3 17  10 3 17
+stone -18 4 -13
+stone -16 4 -13
+fill 0 4 -5  0 4 -4
+stone -7 4 7
+stone -6 4 12
+fill -18 4 17  10 4 17
+stone -10 5 -15
+stone -7 5 8
+stone -6 5 11
+fill -18 5 17  10 5 17
+stone -10 6 -14
+fill -18 6 -13  -17 6 -13
+stone -15 6 -13
+stone -9 6 -11
+fill -11 6 -5  -9 6 -5
+stone -12 6 -4
+stone -8 6 -4
+fill -13 6 -3  -13 6 -1
+fill -11 6 -3  -9 6 -3
+fill -7 6 -3  -7 6 -1
+fill -11 6 -2  -11 6 -1
+fill -9 6 -2  -9 6 -1
+stone -10 6 -1
+stone -12 6 0
+stone -8 6 0
+fill -11 6 1  -9 6 1
+stone -7 6 7
+stone -5 6 11
+fill -18 6 17  10 6 17
+stone -18 7 -13
+stone -16 7 -13
+stone 0 7 -13
+fill -18 7 17  10 7 17
+fill 0 8 -14  0 8 -12
+stone -1 8 -13
+stone 1 8 -13
+stone -9 8 -11
+stone -10 8 -3
+stone -11 8 -2
+stone -9 8 -2
+stone -10 8 -1
+stone -9 8 8
+stone -12 8 12
+fill -18 8 17  10 8 17
+yellow_stained_glass_pane[east=false,north=false,south=false,waterlogged=false,west=false] -2 -3 -14
+yellow_stained_glass_pane[east=false,north=false,south=false,waterlogged=false,west=false] 1 -2 -16
+yellow_stained_glass_pane[east=false,north=false,south=false,waterlogged=false,west=false] 4 -1 -15
+yellow_stained_glass_pane[east=false,north=false,south=false,waterlogged=false,west=false] 1 1 -10
+red_stained_glass_pane[east=true,north=false,south=false,waterlogged=false,west=false] 2 1 3
+red_stained_glass_pane[east=true,north=false,south=false,waterlogged=false,west=false] -2 1 10
+red_stained_glass_pane[east=true,north=false,south=false,waterlogged=false,west=false] -16 3 -13
+red_stained_glass_pane[east=true,north=false,south=false,waterlogged=false,west=false] -8 3 7
+yellow_stained_glass_pane[east=false,north=true,south=false,waterlogged=false,west=false] 3 1 4
+yellow_stained_glass_pane[east=false,north=true,south=false,waterlogged=false,west=false] -7 2 9
+yellow_stained_glass_pane[east=false,north=true,south=false,waterlogged=false,west=false] 0 4 -3
+oak_sign[rotation=5,waterlogged=false] 0 2 -8
+yellow_stained_glass_pane[east=false,north=false,south=false,waterlogged=false,west=true] -5 2 11
+yellow_stained_glass_pane[east=false,north=false,south=false,waterlogged=false,west=true] -15 4 -13
+yellow_stained_glass_pane[east=false,north=false,south=false,waterlogged=false,west=true] -4 6 11
+red_stained_glass_pane[east=false,north=false,south=true,waterlogged=false,west=false] 0 3 -5
+red_stained_glass_pane[east=false,north=false,south=true,waterlogged=false,west=false] -6 4 11
+yellow_stained_glass_pane[east=false,north=true,south=true,waterlogged=false,west=false] 0 3 -4
+sandstone_slab[type=bottom,waterlogged=false] -10 7 -14
+ladder[facing=east,waterlogged=false] -8 8 -11

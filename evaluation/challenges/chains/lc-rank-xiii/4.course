@@ -1,0 +1,190 @@
+# LC Rank XIII chain 4
+# 6 jumps in a real map. The start block is -2280 45 -455 in "LC Rank XIII".
+# best 123 warj133.48756,sa67.358116,war-124.729675,war-120.04115,war-114.1395,war-106.74487,wr-142.72517,wrj-130.57568,war-88.75915,wr-136.77121,wr-143.2832,wrj-152.87294,war-120.0052,wrj-167.06013,war-125.05431,war-127.120605,war-129.5487,war-132.41992,war224.16682,war220.10735,war215.28734,war209.43004,wrj168.55043,war219.59007,war223.54259,war-131.93216,war-126.77284,war-126.572075,war-126.337105,war-126.06013,war-125.73017,war-125.33297,war-124.84748,war-124.24385,wrj-168.4774,war-122.61624,war-121.875626,war-121.01882,war-120.02131,war-118.85251,war-117.47186,war-115.82524,war-113.84318,war-111.42646,war-108.44166,wr-149.67734,wr-144.47142,wrj-138.04811,war-95.17499,war-96.56604,war-98.22549,war-100.22545,war-102.663826,war-105.6744,war-109.442314,war-114.21961,war-120.33623,war-128.1753,war222.23625,wrj177.23645,war222.23712,war222.23732,war222.23755,war222.23781,war222.23811,war222.23846,war222.23888,war222.23936,war222.23994,war222.24055,wr177.24133,wrj177.2422,war222.24434,war222.24533,war222.24634,war222.24753,war222.24893,war222.2506,war222.25256,war222.2548,war222.25752,wr177.26076,wr177.26459,wrj177.2694,war222.27794,war222.28278,war222.28828,war222.2946,war222.30193,war222.31029,wr177.32022,wr177.33148,wr177.34503,wr177.36147,wr177.38184,wrj177.40771,war222.44928,wr177.47444,wr177.50247,wr177.53499,wr177.57289,wr177.6174,wr177.67024,wr177.73343,wr177.81035,wr177.90514,wr178.0239,wrj178.17694,wr178.42181,wr178.57693,wr178.76024,wr178.97914,wr179.24237,wr179.5635,wr179.96016,wr-179.53714,wr-178.88452,wr-178.03448,wr-176.66042,wr-176.66049,sa-41.660786,sa-41.661163,sa-41.66204
+shape oak_leaves[distance=7,persistent=false,waterlogged=false] 0,16 0,0,0,16,16,16 sides=none
+start 0 0 0
+goal 4 -3 -41
+fill 7 -11 -47  8 -11 10
+fill 3 -11 -14  6 -11 4
+fill 7 -10 -47  8 -10 -15
+fill 3 -10 -14  6 -10 -14
+fill 8 -10 -14  8 -10 10
+fill 3 -10 -13  3 -10 -1
+stone 2 -10 0
+fill 3 -10 1  3 -10 4
+fill 4 -10 4  6 -10 4
+fill 7 -10 5  7 -10 10
+fill 7 -9 -47  8 -9 -15
+fill 3 -9 -14  6 -9 -14
+fill 8 -9 -14  8 -9 10
+fill 3 -9 -13  3 -9 -3
+stone 2 -9 -2
+fill 3 -9 -1  3 -9 4
+fill 4 -9 4  6 -9 4
+fill 7 -9 5  7 -9 10
+fill 7 -8 -47  8 -8 -15
+fill 3 -8 -14  6 -8 -14
+fill 8 -8 -14  8 -8 10
+fill 3 -8 -13  3 -8 4
+fill 4 -8 4  6 -8 4
+fill 7 -8 5  7 -8 10
+fill 7 -7 -47  8 -7 -15
+fill 3 -7 -14  6 -7 -14
+fill 8 -7 -14  8 -7 10
+fill 3 -7 -13  3 -7 -3
+stone 2 -7 -2
+stone 3 -7 -1
+stone 2 -7 0
+fill 3 -7 1  3 -7 4
+fill 4 -7 4  6 -7 4
+fill 7 -7 5  7 -7 10
+fill 5 -6 -47  8 -6 -47
+fill 5 -6 -46  6 -6 -15
+fill 8 -6 -46  8 -6 10
+fill 2 -6 -14  4 -6 -14
+fill 2 -6 -13  2 -6 4
+fill 3 -6 4  4 -6 4
+fill 5 -6 5  6 -6 10
+stone 7 -6 10
+fill 5 -5 -47  8 -5 -47
+fill 5 -5 -46  5 -5 -15
+fill 8 -5 -46  8 -5 10
+fill 2 -5 -14  4 -5 -14
+fill 2 -5 -13  2 -5 4
+fill 3 -5 4  4 -5 4
+fill 5 -5 5  5 -5 10
+fill 6 -5 10  7 -5 10
+fill 4 -4 -47  8 -4 -47
+stone 4 -4 -46
+fill 8 -4 -46  8 -4 10
+fill 5 -4 -45  5 -4 -42
+fill 4 -4 -41  4 -4 -40
+fill 5 -4 -39  5 -4 -36
+fill 4 -4 -35  4 -4 -34
+fill 5 -4 -33  5 -4 -30
+fill 4 -4 -29  4 -4 -28
+fill 5 -4 -27  5 -4 -24
+fill 4 -4 -23  4 -4 -22
+fill 5 -4 -21  5 -4 -18
+fill 4 -4 -17  4 -4 -16
+stone 5 -4 -15
+fill 2 -4 -14  4 -4 -14
+fill 2 -4 -13  2 -4 -1
+stone 1 -4 0
+fill 2 -4 1  2 -4 4
+fill 3 -4 4  4 -4 4
+fill 5 -4 5  5 -4 6
+fill 4 -4 7  4 -4 8
+fill 5 -4 9  5 -4 10
+fill 6 -4 10  7 -4 10
+fill 4 -3 -47  8 -3 -47
+stone 4 -3 -46
+fill 8 -3 -46  8 -3 10
+fill 5 -3 -45  5 -3 -42
+stone 4 -3 -40
+fill 5 -3 -39  5 -3 -36
+fill 4 -3 -35  4 -3 -34
+fill 5 -3 -33  5 -3 -30
+fill 4 -3 -29  4 -3 -28
+fill 5 -3 -27  5 -3 -24
+fill 4 -3 -23  4 -3 -22
+fill 5 -3 -21  5 -3 -18
+fill 4 -3 -17  4 -3 -16
+stone 5 -3 -15
+fill 2 -3 -14  4 -3 -14
+fill 2 -3 -13  2 -3 4
+fill 3 -3 4  4 -3 4
+fill 5 -3 5  5 -3 6
+fill 4 -3 7  4 -3 8
+fill 5 -3 9  5 -3 10
+fill 6 -3 10  7 -3 10
+fill 5 -2 -47  8 -2 -47
+fill 5 -2 -46  5 -2 -15
+fill 8 -2 -46  8 -2 10
+fill 2 -2 -14  4 -2 -14
+fill 2 -2 -13  2 -2 0
+stone 1 -2 1
+fill 2 -2 2  2 -2 4
+fill 3 -2 4  4 -2 4
+fill 5 -2 5  5 -2 10
+fill 6 -2 10  7 -2 10
+fill 5 -1 -47  8 -1 -15
+fill 2 -1 -14  4 -1 -14
+fill 8 -1 -14  8 -1 10
+fill 2 -1 -13  2 -1 4
+stone 1 -1 -2
+stone 1 -1 0
+fill 3 -1 4  4 -1 4
+fill 5 -1 5  7 -1 10
+fill 8 0 -47  8 0 10
+fill 3 0 -14  7 0 -14
+fill 3 0 -13  3 0 0
+stone 2 0 1
+fill 3 0 2  3 0 4
+fill 4 0 4  7 0 4
+fill 8 1 -47  8 1 10
+fill 3 1 -14  7 1 -14
+fill 3 1 -13  3 1 4
+fill 4 1 4  7 1 4
+fill 8 2 -47  8 2 10
+fill 3 2 -14  7 2 -14
+fill 3 2 -13  3 2 -2
+stone 2 2 -1
+stone 3 2 0
+stone 2 2 1
+fill 3 2 2  3 2 4
+fill 4 2 4  7 2 4
+fill 8 3 -47  8 3 10
+fill 3 3 -14  7 3 -14
+fill 3 3 -13  3 3 -1
+stone 2 3 0
+fill 3 3 1  3 3 4
+fill 4 3 4  7 3 4
+fill 8 4 -47  8 4 10
+fill 3 4 -14  7 4 -14
+fill 3 4 -13  3 4 -3
+fill 1 4 -3  1 4 -2
+stone 2 4 -2
+stone 3 4 -1
+stone 2 4 0
+fill 3 4 1  3 4 4
+fill 4 4 4  7 4 4
+fill 8 5 -47  8 5 10
+fill 3 5 -14  7 5 4
+stone 2 5 -3
+stone 1 5 -2
+oak_leaves[distance=7,persistent=false,waterlogged=false] 2 -11 0
+oak_leaves[distance=7,persistent=false,waterlogged=false] 2 -10 -1
+oak_leaves[distance=7,persistent=false,waterlogged=false] 2 -10 1
+oak_leaves[distance=7,persistent=false,waterlogged=false] 1 -9 -1  2 -9 -1
+oak_leaves[distance=7,persistent=false,waterlogged=false] 2 -9 0
+oak_leaves[distance=7,persistent=false,waterlogged=false] 2 -8 -3  2 -8 -1
+oak_leaves[distance=7,persistent=false,waterlogged=false] 1 -7 -1  2 -7 -1
+oak_leaves[distance=7,persistent=false,waterlogged=false] 1 -6 -2  1 -6 0
+oak_leaves[distance=7,persistent=false,waterlogged=false] 1 -5 -1  1 -5 1
+oak_leaves[distance=7,persistent=false,waterlogged=false] 1 -4 -1
+oak_leaves[distance=7,persistent=false,waterlogged=false] 1 -3 -1  1 -3 1
+oak_leaves[distance=7,persistent=false,waterlogged=false] 1 -2 -1  1 -2 0
+oak_leaves[distance=7,persistent=false,waterlogged=false] 0 -1 -1  1 -1 -1
+oak_leaves[distance=7,persistent=false,waterlogged=false] 1 -1 1
+oak_leaves[distance=7,persistent=false,waterlogged=false] 0 0 -2  2 0 -1
+oak_leaves[distance=7,persistent=false,waterlogged=false] 1 0 0  2 0 0
+oak_leaves[distance=7,persistent=false,waterlogged=false] 1 1 -2  2 1 1
+oak_leaves[distance=7,persistent=false,waterlogged=false] 0 1 -1
+oak_leaves[distance=7,persistent=false,waterlogged=false] 2 1 2
+oak_leaves[distance=7,persistent=false,waterlogged=false] 2 2 -2
+oak_leaves[distance=7,persistent=false,waterlogged=false] 1 2 -1  1 2 1
+oak_leaves[distance=7,persistent=false,waterlogged=false] 2 2 0
+oak_leaves[distance=7,persistent=false,waterlogged=false] 2 2 2
+oak_leaves[distance=7,persistent=false,waterlogged=false] 2 3 -3  2 3 -1
+oak_leaves[distance=7,persistent=false,waterlogged=false] 1 3 -1  1 3 1
+oak_leaves[distance=7,persistent=false,waterlogged=false] 2 3 1  2 3 2
+oak_leaves[distance=7,persistent=false,waterlogged=false] 2 4 -4  2 4 -3
+oak_leaves[distance=7,persistent=false,waterlogged=false] 0 4 -1  2 4 -1
+oak_leaves[distance=7,persistent=false,waterlogged=false] 1 4 0
+oak_leaves[distance=7,persistent=false,waterlogged=false] 2 4 1
+oak_leaves[distance=7,persistent=false,waterlogged=false] 2 5 -4
+oak_leaves[distance=7,persistent=false,waterlogged=false] 1 5 -3
+oak_leaves[distance=7,persistent=false,waterlogged=false] 0 5 -2  0 5 0
+oak_leaves[distance=7,persistent=false,waterlogged=false] 2 5 -2  2 5 0
+oak_leaves[distance=7,persistent=false,waterlogged=false] 1 5 -1  1 5 0

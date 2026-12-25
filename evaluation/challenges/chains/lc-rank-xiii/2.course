@@ -1,0 +1,149 @@
+# LC Rank XIII chain 2
+# 7 jumps in a real map. The start block is -2420 76 -435 in "LC Rank XIII".
+# best 139 wrj-62.385147/0,war23.360662,war,war,war,war,war,war,war,war,wrj-90,wrj,wrj,wrj,wrj0,wrj,wrj-8.085009,war96.75434,war,war,wrj-49.00604,war117.053566,wrj71.14152,wrj,wrj,wrj,wr65.575645,wr70.072334,wr,war110.90534,war,war,war,wrj160.7846,war162.35948,war,war-170.61319,war-157.08806,war-15.845344,war,war,war,wrj104.74887,war-92.69413,war,war,war,war,war,war,war,wrj165.40674,war30.406736,war,wrj-63.636368,wrj,wrj,wrj,wrj0,wrj,wrj,wrj,wrj-90,war-135,war,war,wrj-36.772125/0,war-131.96281,war,war,war,war,war,war,war,war,war,war,wrj-180,wr,wr,wr,wr,wr,wr,war40.75067,war,wrj-106.06069,wr,wrj-70.32093,war-108.7961,war,wrj-180,wr,wr,wr,wr,wr,wr,wr,wr,wrj-90,wr,wr,wrj,wr,wr,wrj128.17792,war-6.8220754,war,wrj-63.941765,war-73.03453,war,war,war,war,war,war,war,war,war,war,wrj-92.026726/0,war-47.02673,war,war,war,war,war,war,war,wrj-45,wrj,wrj,wrj,wrj-90,war-42.91481,war,war
+shape light_gray_stained_glass_pane[east=true,north=false,south=false,waterlogged=false,west=false] 0,16 7,0,7,16,16,9
+shape iron_bars[east=true,north=false,south=false,waterlogged=false,west=true] 0,16 0,0,7,16,16,9
+shape light_gray_stained_glass_pane[east=false,north=false,south=false,waterlogged=false,west=true] 0,16 0,0,7,9,16,9
+shape ladder[facing=west,waterlogged=false] 0,16 13,0,0,16,16,16 climb soft ladder=west dam=no
+shape ladder[facing=east,waterlogged=false] 0,16 0,0,0,3,16,16 climb soft ladder=east dam=no
+shape slime_block 0,16 0,0,0,16,16,16 grip=0.8 bounce=1.0 slime
+shape brewing_stand[has_bottle_0=false,has_bottle_1=false,has_bottle_2=false] 0,2,14 1,0,1,15,2,15 7,2,7,9,14,9
+shape iron_door[facing=east,half=lower,hinge=left,open=false,powered=true] 0,16 0,0,0,3,16,16
+shape hopper[enabled=true,facing=down] 0,4,10,11,16 6,0,6,10,11,10 4,4,4,6,11,12 6,4,4,12,11,6 6,4,10,12,11,12 10,4,6,12,11,10 0,10,0,4,11,16 4,10,0,16,11,4 4,10,12,16,11,16 12,10,4,16,11,12 0,11,0,2,16,16 2,11,0,16,16,2 2,11,14,16,16,16 14,11,2,16,16,14
+shape oak_sign[rotation=3,waterlogged=false] - dry dam
+shape jungle_door[facing=north,half=upper,hinge=right,open=true,powered=false] 0,16 13,0,0,16,16,16
+shape oak_fence[east=false,north=false,south=false,waterlogged=false,west=false] 0,24 6,0,6,10,24,10 fence
+shape spruce_slab[type=top,waterlogged=false] 0,8,16 0,8,0,16,16,16
+shape daylight_detector[inverted=false,power=0] 0,2,4,6,8,10,12,14,16 0,0,0,16,6,16
+shape cobblestone_wall[east=none,north=tall,south=none,up=true,waterlogged=false,west=none] 0,24 4,0,4,12,24,12 5,0,0,11,24,4 wall
+shape cobblestone_wall[east=none,north=none,south=low,up=true,waterlogged=false,west=none] 0,24 4,0,4,12,24,12 5,0,12,11,24,16 wall
+shape green_stained_glass_pane[east=false,north=true,south=false,waterlogged=false,west=false] 0,16 7,0,0,9,16,9
+shape oak_fence[east=false,north=true,south=false,waterlogged=false,west=false] 0,24 6,0,0,10,24,10 fence
+shape purple_stained_glass_pane[east=true,north=true,south=false,waterlogged=false,west=false] 0,16 7,0,0,9,16,9 9,0,7,16,16,9
+shape ladder[facing=north,waterlogged=false] 0,16 0,0,13,16,16,16 climb soft ladder=north dam=no
+shape birch_fence[east=false,north=false,south=true,waterlogged=false,west=false] 0,24 6,0,6,10,24,16 fence
+shape oak_trapdoor[facing=east,half=bottom,open=false,powered=false,waterlogged=false] 0,3 0,0,0,16,3,16
+shape orange_stained_glass_pane[east=false,north=false,south=false,waterlogged=false,west=false] 0,16 7,0,7,9,16,9
+shape chest[facing=west,type=single,waterlogged=false] 0,14 1,0,1,15,14,15
+shape green_carpet 0,1 0,0,0,16,1,16 washed dam=no
+shape oak_trapdoor[facing=north,half=top,open=false,powered=false,waterlogged=false] 13,16 0,13,0,16,16,16
+shape water[level=0] - water=source pool
+start 0 0 0
+goal green_carpet 13 8 -3
+fill 8 -8 -2  10 -8 1
+fill 1 -8 -1  1 -8 5
+fill 3 -8 -1  3 -8 5
+fill 2 -8 0  2 -8 4
+fill 8 -7 -2  10 -7 -2
+stone 8 -7 -1
+stone 10 -7 -1
+fill 8 -7 1  10 -7 1
+stone 8 -6 -1
+stone 10 -6 -1
+stone 8 -6 1
+stone 10 -6 1
+stone 8 -5 -1
+stone 10 -5 -1
+stone 8 -5 1
+stone 10 -5 1
+stone 1 -4 -3
+fill 8 -4 -1  10 -4 1
+stone 1 -3 -3
+stone 0 -3 -1
+stone 9 -3 0
+stone 1 -2 -3
+stone 9 -2 0
+stone 0 -2 2
+stone 1 -1 -3
+stone 9 -1 -1
+fill 0 -1 0  0 -1 1
+stone 1 0 -3
+stone 9 0 -1
+stone 0 0 1
+stone 2 0 3
+stone 9 1 -2
+stone 2 1 3
+stone 9 2 -2
+stone 2 2 3
+stone 9 3 -3
+stone 2 3 3
+stone 9 4 -3
+fill 2 4 2  2 4 3
+stone 3 4 3
+stone 3 5 -1
+stone 5 6 -3
+stone 8 6 -3
+fill 13 7 -3  14 7 -3
+stone 14 8 -3
+fill 17 8 -2  18 8 -2
+stone 3 8 -1
+stone 5 9 -3
+stone 17 9 -2
+stone 17 10 -2
+stone 17 11 -2
+fill 2 13 9  2 13 10
+stone 1 13 10
+stone 3 13 10
+light_gray_stained_glass_pane[east=true,north=false,south=false,waterlogged=false,west=false] 3 -8 -7
+light_gray_stained_glass_pane[east=true,north=false,south=false,waterlogged=false,west=false] 8 -1 -1
+light_gray_stained_glass_pane[east=true,north=false,south=false,waterlogged=false,west=false] 1 2 3
+iron_bars[east=true,north=false,south=false,waterlogged=false,west=true] 4 -8 -7
+iron_bars[east=true,north=false,south=false,waterlogged=false,west=true] 9 -6 1
+iron_bars[east=true,north=false,south=false,waterlogged=false,west=true] 9 -5 1
+light_gray_stained_glass_pane[east=false,north=false,south=false,waterlogged=false,west=true] 5 -8 -7
+light_gray_stained_glass_pane[east=false,north=false,south=false,waterlogged=false,west=true] 10 -1 -1
+light_gray_stained_glass_pane[east=false,north=false,south=false,waterlogged=false,west=true] 3 0 4
+ladder[facing=west,waterlogged=false] 7 -8 -1
+ladder[facing=west,waterlogged=false] 7 -4 -1
+ladder[facing=west,waterlogged=false] 1 4 2
+ladder[facing=west,waterlogged=false] 12 7 -3
+ladder[facing=east,waterlogged=false] 11 -8 -1
+ladder[facing=east,waterlogged=false] 11 -4 -1
+ladder[facing=east,waterlogged=false] 3 1 3
+ladder[facing=east,waterlogged=false] 3 2 3
+slime_block 4 -7 -7
+brewing_stand[has_bottle_0=false,has_bottle_1=false,has_bottle_2=false] 9 -7 -1
+iron_door[facing=east,half=lower,hinge=left,open=false,powered=true] 8 -7 0
+iron_door[facing=east,half=lower,hinge=left,open=false,powered=true] 10 -7 0
+iron_door[facing=east,half=lower,hinge=left,open=false,powered=true] 8 -6 0
+hopper[enabled=true,facing=down] 9 -6 -4
+oak_sign[rotation=3,waterlogged=false] 7 -6 -1
+oak_sign[rotation=3,waterlogged=false] 11 -6 -1
+oak_sign[rotation=3,waterlogged=false] 9 -4 -2
+oak_sign[rotation=3,waterlogged=false] 8 -2 0
+oak_sign[rotation=3,waterlogged=false] 10 -2 0
+oak_sign[rotation=3,waterlogged=false] 1 0 -4
+oak_sign[rotation=3,waterlogged=false] 13 9 -3
+jungle_door[facing=north,half=upper,hinge=right,open=true,powered=false] 10 -6 0
+oak_fence[east=false,north=false,south=false,waterlogged=false,west=false] 9 -5 -4
+oak_fence[east=false,north=false,south=false,waterlogged=false,west=false] 9 -4 -4
+oak_fence[east=false,north=false,south=false,waterlogged=false,west=false] 9 -3 -4
+oak_fence[east=false,north=false,south=false,waterlogged=false,west=false] 9 -2 -4
+oak_fence[east=false,north=false,south=false,waterlogged=false,west=false] 9 -1 -4
+oak_fence[east=false,north=false,south=false,waterlogged=false,west=false] 9 0 -4
+oak_fence[east=false,north=false,south=false,waterlogged=false,west=false] 9 1 -4
+oak_fence[east=false,north=false,south=false,waterlogged=false,west=false] 9 2 -4
+spruce_slab[type=top,waterlogged=false] 8 -5 0
+spruce_slab[type=top,waterlogged=false] 10 -5 0
+daylight_detector[inverted=false,power=0] 8 -3 -1  10 -3 -1
+daylight_detector[inverted=false,power=0] 14 9 -3
+cobblestone_wall[east=none,north=tall,south=none,up=true,waterlogged=false,west=none] 9 -3 1
+cobblestone_wall[east=none,north=tall,south=none,up=true,waterlogged=false,west=none] 9 -1 0
+cobblestone_wall[east=none,north=tall,south=none,up=true,waterlogged=false,west=none] 9 1 -1
+cobblestone_wall[east=none,north=none,south=low,up=true,waterlogged=false,west=none] 1 -2 -4
+cobblestone_wall[east=none,north=none,south=low,up=true,waterlogged=false,west=none] 9 -2 -1
+cobblestone_wall[east=none,north=none,south=low,up=true,waterlogged=false,west=none] 9 0 -2
+cobblestone_wall[east=none,north=none,south=low,up=true,waterlogged=false,west=none] 9 2 -3
+green_stained_glass_pane[east=false,north=true,south=false,waterlogged=false,west=false] 0 -1 2
+green_stained_glass_pane[east=false,north=true,south=false,waterlogged=false,west=false] 2 1 4
+oak_fence[east=false,north=true,south=false,waterlogged=false,west=false] 9 0 0
+purple_stained_glass_pane[east=true,north=true,south=false,waterlogged=false,west=false] 2 0 4
+ladder[facing=north,waterlogged=false] 2 1 2
+birch_fence[east=false,north=false,south=true,waterlogged=false,west=false] 9 3 -4
+oak_trapdoor[facing=east,half=bottom,open=false,powered=false,waterlogged=false] 9 4 -4
+orange_stained_glass_pane[east=false,north=false,south=false,waterlogged=false,west=false] 3 6 -1
+orange_stained_glass_pane[east=false,north=false,south=false,waterlogged=false,west=false] 5 7 -3
+chest[facing=west,type=single,waterlogged=false] 3 7 -1
+chest[facing=west,type=single,waterlogged=false] 5 8 -3
+oak_trapdoor[facing=north,half=top,open=false,powered=false,waterlogged=false] 19 8 -2
+water[level=0] 0 10 -7

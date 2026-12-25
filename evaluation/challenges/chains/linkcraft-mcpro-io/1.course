@@ -1,0 +1,82 @@
+# linkcraft_mcpro_io chain 1
+# 9 jumps in a real map. The start block is 6993 122 -3228 in "linkcraft_mcpro_io".
+# best 125 wr129.3679,wr132.48953,wr137.802,wr146.23221,wr158.3026,war213.04082,wrj177.929,war-128.52522,war-122.38991,war-115.69919,war-108.610115,war-101.346504,war-94.16874,war-87.32321,war-80.986404,war-75.210144,war-92.025665,war222.24007,war172.65895,wrj131.07758,war181.5098,war186.6742,war194.05199,war204.9021,war220.7394,war-118.46148,war-96.9219,war-79.61575,war-67.23247,war-58.956707,war-53.97826,wrj-106.46994,war202.81813,war202.90607,war203.00745,war203.12509,war203.2621,war203.42302,war203.61366,war203.84158,wr159.11752,wr159.47603,wr159.91628,wr160.46951,wr161.18474,wr162.14426,wr163.49667,wrj165.52466,wr166.99516,wr168.40701,wr170.02768,wr171.89713,wr174.06487,wr176.5902,wr179.54799,wr-176.9774,wr-172.88606,wr-168.0784,wr-162.46255,wrj-155.97264,wr-153.69682,wr-143.46346,wr-134.57886,wr-140.53474,wr-148.06595,wr-157.60976,wr-169.46861,wr176.63327,wr161.93489,wr164.42531,wr167.13095,wr169.96558,war217.94647,wrj173.4376,war218.96564,war219.33908,war219.80856,war220.41182,war221.2134,war222.32431,war223.95709,wr-178.49956,wr-178.50967,wr-178.53331,wr-178.5756,wr-178.64781,wr-178.76543,wr-178.9414,war-134.17244,wrj-179.42432,war-134.65295,war-134.86002,wr179.88647,wr179.56213,wr179.16467,war223.70016,wr178.7673,wr178.90813,wr179.10112,wr179.4132,wr-179.95096,warj-170.72604,wr-179.95012,wr-179.95001,wr-179.9499,wr-179.94977,wr-179.9496,wr-179.9494,wr-179.94916,sa-44.94887,sa-44.94864,sa-44.948338,sa-44.94794,warj-162.46872,sa-44.93769,sa-44.936356,sa-44.93572,sa-44.934155,x-180,sa-44.932823,x-180,sa-44.92527,x0,x,x
+shape oak_slab[type=top,waterlogged=false] 0,8,16 0,8,0,16,16,16
+shape light_blue_stained_glass_pane[east=false,north=false,south=false,waterlogged=false,west=false] 0,16 7,0,7,9,16,9
+shape white_stained_glass_pane[east=true,north=false,south=false,waterlogged=false,west=false] 0,16 7,0,7,16,16,9
+shape green_stained_glass_pane[east=false,north=false,south=false,waterlogged=false,west=true] 0,16 0,0,7,9,16,9
+shape light_blue_stained_glass_pane[east=true,north=false,south=false,waterlogged=false,west=true] 0,16 0,0,7,16,16,9
+shape slime_block 0,16 0,0,0,16,16,16 grip=0.8 bounce=1.0 slime
+shape nether_brick_fence[east=false,north=true,south=false,waterlogged=false,west=false] 0,24 6,0,0,10,24,10 fence
+shape cobblestone_wall[east=none,north=none,south=low,up=true,waterlogged=false,west=none] 0,24 4,0,4,12,24,12 5,0,12,11,24,16 wall
+shape ladder[facing=west,waterlogged=false] 0,16 13,0,0,16,16,16 climb soft ladder=west dam=no
+shape ladder[facing=east,waterlogged=false] 0,16 0,0,0,3,16,16 climb soft ladder=east dam=no
+shape oak_wall_sign[facing=east,waterlogged=false] - dry dam
+shape dark_oak_slab[type=bottom,waterlogged=false] 0,8,16 0,0,0,16,8,16
+shape spruce_fence[east=true,north=false,south=false,waterlogged=false,west=false] 0,24 6,0,6,16,24,10 fence
+shape spruce_fence[east=false,north=false,south=false,waterlogged=false,west=true] 0,24 0,0,6,10,24,10 fence
+start 0 0 0
+goal -1 -1 -37
+stone -2 -3 -15
+stone 0 -3 -15
+stone -1 -2 -19
+stone -2 -2 -15
+stone 0 -2 -15
+stone -1 -2 -11
+stone -2 -2 -9
+fill -2 -1 -33  0 -1 -33
+fill -1 -1 -25  -1 -1 -23
+stone -1 -1 -19
+stone -2 -1 -15
+stone 0 -1 -15
+stone -2 -1 -9
+stone 0 -1 -3
+stone 0 -1 6
+stone -1 0 -19
+stone -2 0 -15
+stone 0 0 -15
+stone -2 0 -9
+stone 0 0 -3
+fill 0 0 1  0 0 2
+stone 0 0 6
+stone 0 0 8
+stone -1 1 -19
+stone -2 1 -9
+stone 0 1 -3
+stone 0 1 6
+stone 0 1 8
+stone 0 2 -3
+stone 0 2 6
+stone 0 2 8
+stone 0 3 8
+oak_slab[type=top,waterlogged=false] -2 -4 -15
+oak_slab[type=top,waterlogged=false] 0 -4 -15
+oak_slab[type=top,waterlogged=false] -1 -3 -37
+oak_slab[type=top,waterlogged=false] -1 -3 -29
+oak_slab[type=top,waterlogged=false] -1 -3 -19
+oak_slab[type=top,waterlogged=false] -2 -3 -9
+oak_slab[type=top,waterlogged=false] 0 -2 -3
+oak_slab[type=top,waterlogged=false] 0 -2 6
+oak_slab[type=top,waterlogged=false] 0 -1 8
+light_blue_stained_glass_pane[east=false,north=false,south=false,waterlogged=false,west=false] -1 -2 -37
+light_blue_stained_glass_pane[east=false,north=false,south=false,waterlogged=false,west=false] -1 -2 -29
+white_stained_glass_pane[east=true,north=false,south=false,waterlogged=false,west=false] -2 -2 -19
+green_stained_glass_pane[east=false,north=false,south=false,waterlogged=false,west=true] 0 -2 -19
+light_blue_stained_glass_pane[east=true,north=false,south=false,waterlogged=false,west=true] -1 -2 -15
+slime_block -1 -1 -29
+nether_brick_fence[east=false,north=true,south=false,waterlogged=false,west=false] -2 -1 -8
+cobblestone_wall[east=none,north=none,south=low,up=true,waterlogged=false,west=none] 0 -1 -4
+ladder[facing=west,waterlogged=false] -1 -1 6
+ladder[facing=west,waterlogged=false] -1 0 6
+ladder[facing=east,waterlogged=false] 1 -1 6
+ladder[facing=east,waterlogged=false] 1 0 6
+oak_wall_sign[facing=east,waterlogged=false] -1 0 -29
+dark_oak_slab[type=bottom,waterlogged=false] -2 1 -15
+dark_oak_slab[type=bottom,waterlogged=false] 0 1 -15
+dark_oak_slab[type=bottom,waterlogged=false] -1 2 -19
+dark_oak_slab[type=bottom,waterlogged=false] -2 2 -9
+dark_oak_slab[type=bottom,waterlogged=false] 0 3 -3
+dark_oak_slab[type=bottom,waterlogged=false] 0 3 6
+dark_oak_slab[type=bottom,waterlogged=false] 0 4 8
+spruce_fence[east=true,north=false,south=false,waterlogged=false,west=false] -1 2 8
+spruce_fence[east=false,north=false,south=false,waterlogged=false,west=true] 1 2 8

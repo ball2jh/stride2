@@ -1,0 +1,126 @@
+# Evil XIV chain 2
+# 7 jumps in a real map. The start block is 415 117 284 in "Evil XIV".
+# best 118 war0/0,war,war,war,war,wrj-90,wr45,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr13.131263,wr12.696667,wrj47.169205,war36.898228,war,war,war,war,war,war,war,wrj-135,war45,war,war,war,war,war,war,war,war,wr19.010363,war45,wrj57.916714,war33.794098,war,war,war,war,war,war,war,war,war,war,war51.357147/0,wrj6.357149,war51.357147,war,war,war,war,war,war,war,war,war,war,war,wrj6.357149,war51.357147,war,war,war,war,war,war,war,war,war,war,war,war,wrj6.357149,war51.357147,war,war,war,war,war,war,war,war,war,war,wrj6.357149,war51.357147,war,war,war,war,war,war,war,war,war,war,wrj14.5784235/0,war59.578423,war,war,war,war,war,war,war
+shape cobweb - soft web
+shape dark_oak_slab[type=top,waterlogged=false] 0,8,16 0,8,0,16,16,16
+shape stone_brick_stairs[facing=north,half=bottom,shape=straight,waterlogged=false] 0,8,16 0,0,0,16,8,16 0,8,0,16,16,8 sides=nd
+shape stone_brick_stairs[facing=south,half=bottom,shape=straight,waterlogged=false] 0,8,16 0,0,0,16,8,16 0,8,8,16,16,16 sides=sd
+shape ice 0,16 0,0,0,16,16,16 grip=0.98 sides=d
+shape packed_ice 0,16 0,0,0,16,16,16 grip=0.98
+shape ladder[facing=north,waterlogged=false] 0,16 0,0,13,16,16,16 climb soft ladder=north dam=no
+shape brown_stained_glass_pane[east=false,north=false,south=true,waterlogged=false,west=false] 0,16 7,0,7,9,16,16
+shape spruce_fence[east=true,north=false,south=false,waterlogged=false,west=false] 0,24 6,0,6,16,24,10 fence
+shape spruce_fence[east=false,north=false,south=false,waterlogged=false,west=true] 0,24 0,0,6,10,24,10 fence
+shape spruce_fence[east=true,north=false,south=false,waterlogged=false,west=true] 0,24 0,0,6,16,24,10 fence
+shape oak_wall_sign[facing=north,waterlogged=false] - dry dam
+shape brown_stained_glass_pane[east=true,north=false,south=false,waterlogged=false,west=false] 0,16 7,0,7,16,16,9
+shape yellow_stained_glass_pane[east=false,north=false,south=false,waterlogged=false,west=true] 0,16 0,0,7,9,16,9
+shape white_stained_glass_pane[east=false,north=false,south=false,waterlogged=false,west=false] 0,16 7,0,7,9,16,9
+shape light_gray_stained_glass_pane[east=false,north=true,south=false,waterlogged=false,west=false] 0,16 7,0,0,9,16,9
+shape smooth_stone_slab[type=bottom,waterlogged=false] 0,8,16 0,0,0,16,8,16
+start 0 0 0
+goal ice -3 -2 32
+fill -1 -3 3  1 -3 3
+stone 0 -3 7
+fill -1 -3 20  1 -3 20
+fill -1 -3 21  -1 -3 23
+fill 1 -3 21  1 -3 23
+fill -2 -3 22  -2 -3 23
+fill 2 -3 22  2 -3 23
+stone 0 -3 23
+stone 0 -2 -5
+stone 0 -2 7
+stone -1 -2 10
+stone 1 -2 10
+stone 0 -2 15
+stone 0 -1 -5
+stone 0 -1 7
+stone -1 -1 10
+stone 1 -1 10
+stone 0 0 -5
+stone -1 0 2
+stone 1 0 2
+stone 0 0 7
+stone -1 0 10
+stone 1 0 10
+stone 0 1 -5
+stone -1 1 2
+stone 1 1 2
+stone 0 2 -5
+fill -1 2 2  1 2 2
+cobweb -1 -10 -6
+cobweb -2 -9 -6  0 -9 -6
+cobweb -1 -8 -6
+cobweb -3 -4 -6  -3 -4 -4
+cobweb -4 -4 -5
+cobweb -2 -4 -5
+cobweb -4 -3 -6  -2 -3 -4
+cobweb -3 -2 -6  -3 -2 -4
+cobweb -4 -2 -5
+cobweb -2 -2 -5
+dark_oak_slab[type=top,waterlogged=false] -1 -4 3  1 -4 3
+dark_oak_slab[type=top,waterlogged=false] 0 -4 7
+dark_oak_slab[type=top,waterlogged=false] -1 -4 20  1 -4 23
+dark_oak_slab[type=top,waterlogged=false] -2 -4 22  -2 -4 23
+dark_oak_slab[type=top,waterlogged=false] 2 -4 22  2 -4 23
+dark_oak_slab[type=top,waterlogged=false] 0 -3 -5
+dark_oak_slab[type=top,waterlogged=false] -1 -3 10
+dark_oak_slab[type=top,waterlogged=false] 1 -3 10
+dark_oak_slab[type=top,waterlogged=false] 0 -3 15
+dark_oak_slab[type=top,waterlogged=false] 0 -1 0
+dark_oak_slab[type=top,waterlogged=false] -1 -1 2
+dark_oak_slab[type=top,waterlogged=false] 1 -1 2
+dark_oak_slab[type=top,waterlogged=false] 0 1 2
+stone_brick_stairs[facing=north,half=bottom,shape=straight,waterlogged=false] 0 -3 21
+stone_brick_stairs[facing=south,half=bottom,shape=straight,waterlogged=false] 0 -3 22
+ice -2 -3 28
+ice 0 -3 28
+ice 2 -3 28
+ice -1 -3 29
+ice 1 -3 29
+ice -1 -2 32
+ice 1 -2 32
+ice 3 -2 32
+ice -2 -2 33
+ice 2 -2 33
+ice -4 -1 36
+ice -2 -1 36
+ice 2 -1 36
+ice 4 -1 36
+ice -3 -1 37
+ice 3 -1 37
+packed_ice -1 -3 28
+packed_ice 1 -3 28
+packed_ice -2 -3 29
+packed_ice 0 -3 29
+packed_ice 2 -3 29
+packed_ice -2 -2 32
+packed_ice 2 -2 32
+packed_ice -3 -2 33
+packed_ice -1 -2 33
+packed_ice 1 -2 33
+packed_ice 3 -2 33
+packed_ice -3 -1 36
+packed_ice 3 -1 36
+packed_ice -4 -1 37
+packed_ice -2 -1 37
+packed_ice 2 -1 37
+packed_ice 4 -1 37
+ladder[facing=north,waterlogged=false] 0 -2 -6
+brown_stained_glass_pane[east=false,north=false,south=true,waterlogged=false,west=false] 0 -2 6
+spruce_fence[east=true,north=false,south=false,waterlogged=false,west=false] -1 -2 7
+spruce_fence[east=false,north=false,south=false,waterlogged=false,west=true] 1 -2 7
+spruce_fence[east=true,north=false,south=false,waterlogged=false,west=true] 0 -2 10
+oak_wall_sign[facing=north,waterlogged=false] 0 -2 23
+brown_stained_glass_pane[east=true,north=false,south=false,waterlogged=false,west=false] -1 -1 -5
+yellow_stained_glass_pane[east=false,north=false,south=false,waterlogged=false,west=true] 1 -1 -5
+white_stained_glass_pane[east=false,north=false,south=false,waterlogged=false,west=false] 0 -1 15
+white_stained_glass_pane[east=false,north=false,south=false,waterlogged=false,west=false] 0 0 15
+white_stained_glass_pane[east=false,north=false,south=false,waterlogged=false,west=false] 0 1 15
+light_gray_stained_glass_pane[east=false,north=true,south=false,waterlogged=false,west=false] 0 0 -4
+smooth_stone_slab[type=bottom,waterlogged=false] 0 1 7
+smooth_stone_slab[type=bottom,waterlogged=false] -1 1 10
+smooth_stone_slab[type=bottom,waterlogged=false] 1 1 10
+smooth_stone_slab[type=bottom,waterlogged=false] 0 2 15
+smooth_stone_slab[type=bottom,waterlogged=false] 0 3 -5
+smooth_stone_slab[type=bottom,waterlogged=false] -1 3 2  1 3 2

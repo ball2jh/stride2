@@ -1,0 +1,805 @@
+# LC Bonus 8 chain 3
+# 7 jumps in a real map. The start block is -188 25 -642 in "LC Bonus 8".
+# best 88 wrj2.0454085,war47.04541,war,war,war,war,war,war,war,war,war,war,war,war,war,war,wrj2.045729,war47.04573,war,war,war,war,war,war,war,war,war,war,wrj-25.413763,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj5.9839587,war50.98396,war,war,war,war,war,war,war,war,wrj0,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj23.988224,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj-13.1989355,war111.64834,war,war,war,war169.52638,war
+shape light_gray_stained_glass_pane[east=false,north=false,south=true,waterlogged=false,west=false] 0,16 7,0,7,9,16,16
+shape cobblestone_wall[east=none,north=none,south=low,up=true,waterlogged=false,west=none] 0,24 4,0,4,12,24,12 5,0,12,11,24,16 wall
+shape iron_bars[east=true,north=false,south=false,waterlogged=false,west=true] 0,16 0,0,7,16,16,9
+shape ladder[facing=north,waterlogged=false] 0,16 0,0,13,16,16,16 climb soft ladder=north dam=no
+shape ladder[facing=south,waterlogged=false] 0,16 0,0,0,16,16,3 climb soft ladder=south dam=no
+shape oak_slab[type=bottom,waterlogged=false] 0,8,16 0,0,0,16,8,16
+shape smooth_stone_slab[type=top,waterlogged=false] 0,8,16 0,8,0,16,16,16
+shape glass_pane[east=false,north=true,south=true,waterlogged=false,west=false] 0,16 7,0,0,9,16,16
+shape glass_pane[east=false,north=true,south=false,waterlogged=false,west=false] 0,16 7,0,0,9,16,9
+shape stone_brick_stairs[facing=west,half=top,shape=straight,waterlogged=false] 0,8,16 0,0,0,8,16,16 8,8,0,16,16,16
+shape glass_pane[east=true,north=false,south=false,waterlogged=false,west=false] 0,16 7,0,7,16,16,9
+shape glass_pane[east=false,north=false,south=false,waterlogged=false,west=true] 0,16 0,0,7,9,16,9
+shape cobblestone_stairs[facing=east,half=top,shape=straight,waterlogged=false] 0,8,16 8,0,0,16,16,16 0,8,0,8,16,16
+shape iron_bars[east=false,north=false,south=false,waterlogged=false,west=false] 0,16 7,0,7,9,16,9
+shape iron_trapdoor[facing=north,half=top,open=true,powered=false,waterlogged=false] 0,16 0,0,13,16,16,16 hatch=north
+shape iron_bars[east=true,north=false,south=true,waterlogged=false,west=true] 0,16 0,0,7,16,16,9 7,0,9,9,16,16
+shape cobblestone_wall[east=low,north=none,south=none,up=true,waterlogged=false,west=none] 0,24 4,0,4,12,24,12 12,0,5,16,24,11 wall
+shape cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=low] 0,24 0,0,5,12,24,11 4,0,4,12,24,5 4,0,11,12,24,12 wall
+shape oak_wall_sign[facing=south,waterlogged=false] - dry dam
+shape stone_brick_stairs[facing=west,half=bottom,shape=straight,waterlogged=false] 0,8,16 0,0,0,16,8,16 0,8,0,8,16,16 sides=wd
+shape cobblestone_stairs[facing=east,half=bottom,shape=straight,waterlogged=false] 0,8,16 0,0,0,16,8,16 8,8,0,16,16,16 sides=ed
+shape stone_brick_stairs[facing=south,half=bottom,shape=straight,waterlogged=false] 0,8,16 0,0,0,16,8,16 0,8,8,16,16,16 sides=sd
+shape water[level=0] - water=source pool
+shape ladder[facing=west,waterlogged=false] 0,16 13,0,0,16,16,16 climb soft ladder=west dam=no
+shape ladder[facing=east,waterlogged=false] 0,16 0,0,0,3,16,16 climb soft ladder=east dam=no
+shape cobweb - soft web
+shape cobblestone_stairs[facing=north,half=top,shape=straight,waterlogged=false] 0,8,16 0,0,0,16,16,8 0,8,8,16,16,16
+shape iron_trapdoor[facing=south,half=bottom,open=false,powered=false,waterlogged=false] 0,3 0,0,0,16,3,16
+shape birch_fence[east=false,north=true,south=false,waterlogged=false,west=false] 0,24 6,0,0,10,24,10 fence
+shape iron_trapdoor[facing=north,half=top,open=false,powered=false,waterlogged=false] 13,16 0,13,0,16,16,16
+shape oak_fence[east=false,north=false,south=true,waterlogged=false,west=false] 0,24 6,0,6,10,24,16 fence
+shape iron_bars[east=true,north=false,south=true,waterlogged=false,west=false] 0,16 7,0,7,9,16,16 9,0,7,16,16,9
+shape cobblestone_stairs[facing=north,half=bottom,shape=straight,waterlogged=false] 0,8,16 0,0,0,16,8,16 0,8,0,16,16,8 sides=nd
+shape cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] 0,24 4,0,4,12,24,12 wall
+shape cobblestone_wall[east=none,north=low,south=none,up=true,waterlogged=false,west=none] 0,24 4,0,4,12,24,12 5,0,0,11,24,4 wall
+shape lime_carpet 0,1 0,0,0,16,1,16 washed dam=no
+shape cobblestone_wall[east=low,north=none,south=none,up=false,waterlogged=false,west=low] 0,24 0,0,5,16,24,11 wall
+start 0 0 0
+goal -1 -6 28
+fill 8 -14 -6  8 -14 28
+fill -15 -14 -3  -15 -14 -1
+fill -5 -14 -3  -3 -14 -1
+fill 5 -14 -3  7 -14 -3
+fill 6 -14 -2  7 -14 -1
+fill -14 -14 -1  -13 -14 -1
+fill -7 -14 -1  -6 -14 -1
+fill -2 -14 -1  -1 -14 -1
+fill 4 -14 -1  5 -14 -1
+fill 4 -14 3  4 -14 4
+stone 4 -14 7
+fill 4 -14 11  4 -14 14
+fill 1 -14 20  1 -14 22
+fill -1 -14 23  -1 -14 25
+fill -15 -14 28  7 -14 28
+fill 9 -14 28  9 -14 34
+stone -3 -14 29
+stone -12 -14 31
+fill 12 -14 32  12 -14 34
+stone -10 -14 34
+fill 8 -13 -6  8 -13 28
+fill -15 -13 -3  -15 -13 -1
+fill -5 -13 -3  -3 -13 -3
+fill 5 -13 -3  7 -13 -3
+fill -5 -13 -2  -5 -13 -1
+fill -3 -13 -2  -3 -13 -1
+fill 6 -13 -2  6 -13 -1
+fill -14 -13 -1  -13 -13 -1
+fill -7 -13 -1  -6 -13 -1
+stone -4 -13 -1
+fill -2 -13 -1  -1 -13 -1
+fill 4 -13 -1  5 -13 -1
+stone 7 -13 -1
+fill 4 -13 3  4 -13 4
+fill 4 -13 12  4 -13 13
+stone 1 -13 18
+fill -15 -13 28  7 -13 28
+fill 9 -13 28  9 -13 34
+fill -3 -13 29  -3 -13 34
+stone -12 -13 31
+stone -10 -13 34
+fill 8 -12 -6  8 -12 28
+fill -15 -12 -3  -15 -12 -1
+fill -5 -12 -3  -3 -12 -3
+fill 5 -12 -3  7 -12 -3
+fill -5 -12 -2  -5 -12 -1
+fill -3 -12 -2  -3 -12 -1
+fill 6 -12 -2  6 -12 -1
+fill -14 -12 -1  -12 -12 -1
+fill -8 -12 -1  -6 -12 -1
+stone -4 -12 -1
+fill -2 -12 -1  -1 -12 -1
+fill 4 -12 -1  5 -12 -1
+stone 7 -12 -1
+stone 1 -12 0
+fill 4 -12 3  4 -12 4
+fill 4 -12 12  4 -12 13
+stone 1 -12 18
+fill -15 -12 28  7 -12 28
+fill 9 -12 28  9 -12 34
+fill -4 -12 29  -3 -12 34
+stone -12 -12 31
+stone -10 -12 34
+fill 8 -11 -6  8 -11 28
+fill -15 -11 -3  -15 -11 -1
+fill -5 -11 -3  -3 -11 -3
+fill 5 -11 -3  7 -11 -3
+fill -5 -11 -2  -5 -11 -1
+fill -3 -11 -2  -3 -11 -1
+fill 6 -11 -2  6 -11 -1
+fill -14 -11 -1  -12 -11 -1
+fill -8 -11 -1  -6 -11 -1
+stone -4 -11 -1
+fill -2 -11 -1  -1 -11 -1
+fill 4 -11 -1  5 -11 -1
+stone 7 -11 -1
+stone 1 -11 0
+fill 4 -11 3  4 -11 4
+stone 4 -11 11
+fill -10 -11 14  -10 -11 25
+stone 4 -11 14
+stone 1 -11 18
+fill -15 -11 28  7 -11 28
+fill 9 -11 28  9 -11 34
+fill -3 -11 29  -3 -11 34
+fill 8 -10 -6  8 -10 28
+fill -15 -10 -3  -15 -10 -1
+fill -5 -10 -3  -3 -10 -3
+fill 5 -10 -3  7 -10 -3
+fill -5 -10 -2  -5 -10 -1
+fill -3 -10 -2  -3 -10 -1
+fill 1 -10 -2  2 -10 -1
+fill 6 -10 -2  6 -10 -1
+fill -14 -10 -1  -12 -10 -1
+fill -8 -10 -1  -6 -10 -1
+stone -4 -10 -1
+fill -2 -10 -1  0 -10 -1
+fill 3 -10 -1  5 -10 -1
+stone 1 -10 0
+stone 7 -10 0
+fill -11 -10 4  -9 -10 4
+stone 4 -10 7
+fill -11 -10 11  -9 -10 11
+fill -10 -10 21  -10 -10 23
+fill -15 -10 28  -11 -10 28
+fill -9 -10 28  7 -10 28
+fill 9 -10 28  9 -10 34
+stone -3 -10 29
+fill 8 -9 -6  8 -9 28
+fill -15 -9 -3  -15 -9 -1
+fill -5 -9 -3  -3 -9 -3
+fill 5 -9 -3  7 -9 -3
+fill -5 -9 -2  -5 -9 -1
+fill -3 -9 -2  -3 -9 -1
+fill 6 -9 -2  6 -9 -1
+fill -14 -9 -1  -12 -9 -1
+fill -8 -9 -1  -6 -9 -1
+stone -4 -9 -1
+fill -2 -9 -1  5 -9 -1
+stone -2 -9 0
+stone 7 -9 0
+fill -11 -9 7  -9 -9 7
+fill -10 -9 21  -10 -9 23
+fill -15 -9 28  -11 -9 28
+fill -9 -9 28  7 -9 28
+fill 9 -9 28  9 -9 34
+stone -3 -9 29
+fill 8 -8 -6  8 -8 28
+fill -15 -8 -3  -15 -8 -1
+fill -5 -8 -3  -3 -8 -3
+fill 5 -8 -3  7 -8 -3
+fill -5 -8 -2  -5 -8 -1
+fill -3 -8 -2  -3 -8 -1
+fill 6 -8 -2  6 -8 -1
+fill -14 -8 -1  -6 -8 -1
+stone -4 -8 -1
+fill -2 -8 -1  5 -8 -1
+fill -11 -8 0  -9 -8 0
+stone -2 -8 0
+stone 7 -8 0
+fill -10 -8 21  -10 -8 23
+fill -15 -8 28  -11 -8 28
+fill -9 -8 28  7 -8 28
+fill 9 -8 28  9 -8 34
+stone -3 -8 29
+stone 3 -8 30
+stone 5 -8 32
+fill 8 -7 -6  8 -7 28
+fill -15 -7 -3  -15 -7 -1
+fill -5 -7 -3  -3 -7 -3
+fill 5 -7 -3  7 -7 -3
+fill -5 -7 -2  -5 -7 -1
+fill -3 -7 -2  -3 -7 -1
+fill 6 -7 -2  6 -7 -1
+fill -14 -7 -1  -6 -7 -1
+stone -4 -7 -1
+fill -2 -7 -1  5 -7 -1
+stone 7 -7 -1
+stone -2 -7 0
+fill 0 -7 26  0 -7 28
+fill -15 -7 28  -1 -7 28
+fill 1 -7 28  7 -7 28
+fill 9 -7 28  9 -7 34
+fill -3 -7 29  -3 -7 34
+stone -6 -7 30
+stone 3 -7 30
+stone 5 -7 32
+fill 8 -6 -6  8 -6 27
+fill -15 -6 -3  -15 -6 -1
+fill -5 -6 -3  -3 -6 -3
+fill 5 -6 -3  7 -6 -3
+fill -14 -6 -2  -6 -6 -1
+fill -2 -6 -2  5 -6 -1
+fill -5 -6 -1  -3 -6 -1
+fill 6 -6 -1  7 -6 -1
+fill -10 -6 21  -10 -6 23
+fill -15 -6 28  -2 -6 28
+fill 0 -6 28  7 -6 28
+fill 9 -6 28  9 -6 34
+stone -3 -6 29
+fill 8 -6 29  8 -6 34
+stone -6 -6 30
+stone 3 -6 30
+fill -11 -6 31  -9 -6 31
+stone 5 -6 32
+fill 8 -5 -6  8 -5 28
+fill -15 -5 -3  -15 -5 -1
+fill -5 -5 -3  -3 -5 -3
+fill 5 -5 -3  7 -5 -3
+fill -14 -5 -2  -6 -5 -1
+fill -2 -5 -2  4 -5 -1
+fill -5 -5 -1  -3 -5 -1
+fill 5 -5 -1  7 -5 -1
+stone 0 -5 3
+stone 0 -5 7
+stone 0 -5 11
+stone 0 -5 15
+stone 0 -5 19
+stone 0 -5 23
+fill -6 -5 27  -6 -5 28
+fill -15 -5 28  -7 -5 28
+fill -5 -5 28  -2 -5 28
+fill 0 -5 28  7 -5 28
+fill 9 -5 28  9 -5 34
+stone -3 -5 29
+stone 7 -5 33
+fill 8 -4 -6  8 -4 28
+fill -15 -4 -3  -15 -4 -1
+fill -5 -4 -3  -3 -4 -3
+fill 5 -4 -3  7 -4 -3
+fill -14 -4 -2  -6 -4 -1
+fill -2 -4 -2  4 -4 -1
+fill -5 -4 -1  -3 -4 -1
+fill 5 -4 -1  7 -4 -1
+stone 3 -4 3
+stone 3 -4 7
+stone 3 -4 11
+stone 3 -4 15
+stone 3 -4 19
+stone 3 -4 23
+fill -6 -4 27  -6 -4 28
+fill -15 -4 28  -7 -4 28
+fill -5 -4 28  -2 -4 28
+fill 0 -4 28  7 -4 28
+fill 9 -4 28  9 -4 34
+fill -12 -4 29  -12 -4 30
+fill -8 -4 29  -8 -4 30
+fill -3 -4 29  -3 -4 34
+stone -6 -4 30
+stone 7 -4 33
+fill 8 -3 -6  8 -3 27
+fill -15 -3 -3  -15 -3 -1
+fill -5 -3 -3  -3 -3 -3
+fill 5 -3 -3  7 -3 -3
+fill -14 -3 -2  -6 -3 -2
+fill -2 -3 -2  4 -3 -1
+stone -14 -3 -1
+fill -12 -3 -1  -11 -3 -1
+fill -9 -3 -1  -8 -3 -1
+fill -6 -3 -1  -3 -3 -1
+fill 5 -3 -1  7 -3 -1
+stone -13 -3 0
+stone -10 -3 0
+stone -7 -3 0
+fill -1 -3 3  0 -3 3
+stone 6 -3 3
+fill -1 -3 7  0 -3 7
+stone 6 -3 7
+fill -1 -3 11  0 -3 11
+stone 6 -3 11
+fill -1 -3 15  0 -3 15
+stone 6 -3 15
+fill -1 -3 19  0 -3 19
+stone 6 -3 19
+fill -1 -3 23  0 -3 23
+stone 6 -3 23
+fill -6 -3 27  -6 -3 28
+fill -15 -3 28  -7 -3 28
+fill -5 -3 28  7 -3 28
+fill 9 -3 28  9 -3 34
+fill -4 -3 29  -4 -3 34
+fill -2 -3 29  8 -3 34
+stone -3 -3 34
+fill 8 -2 -6  8 -2 28
+fill -15 -2 -3  -15 -2 0
+fill -5 -2 -3  -3 -2 -3
+fill 5 -2 -3  7 -2 -3
+fill -14 -2 -2  -6 -2 -2
+fill -2 -2 -2  4 -2 -1
+stone -13 -2 -1
+stone -7 -2 -1
+fill -4 -2 -1  -3 -2 -1
+fill 5 -2 -1  7 -2 -1
+stone -14 -2 0
+fill -12 -2 0  -8 -2 0
+fill -6 -2 0  -5 -2 0
+stone -2 -2 3
+fill 2 -2 3  4 -2 3
+stone -2 -2 7
+fill 2 -2 7  4 -2 7
+stone -2 -2 11
+fill 2 -2 11  4 -2 11
+stone -2 -2 15
+fill 2 -2 15  4 -2 15
+stone -2 -2 19
+fill 2 -2 19  4 -2 19
+stone -2 -2 23
+fill 2 -2 23  4 -2 23
+fill -6 -2 27  -6 -2 28
+fill -15 -2 28  -7 -2 28
+fill -5 -2 28  7 -2 28
+fill 9 -2 28  9 -2 34
+fill -4 -2 29  -3 -2 30
+fill -3 -2 31  -3 -2 34
+fill 8 -1 -6  8 -1 28
+fill -15 -1 -3  -15 -1 -1
+fill -5 -1 -3  -3 -1 -3
+fill 5 -1 -3  7 -1 -3
+fill -14 -1 -2  -6 -1 -2
+fill -2 -1 -2  4 -1 -2
+fill -13 -1 -1  -12 -1 -1
+fill -8 -1 -1  -7 -1 -1
+stone -5 -1 -1
+fill 0 -1 -1  7 -1 -1
+stone -14 -1 0
+fill -11 -1 0  -9 -1 0
+stone -6 -1 0
+fill -4 -1 0  -1 -1 0
+fill -3 -1 1  -1 -1 2
+fill -3 -1 3  -3 -1 27
+fill -1 -1 3  -1 -1 28
+fill 6 -1 3  7 -1 3
+fill -2 -1 4  -2 -1 6
+fill 6 -1 7  7 -1 7
+fill -2 -1 8  -2 -1 10
+fill 6 -1 11  7 -1 11
+fill -2 -1 12  -2 -1 14
+fill 6 -1 15  7 -1 15
+fill -2 -1 16  -2 -1 18
+fill 6 -1 19  7 -1 19
+fill -2 -1 20  -2 -1 22
+fill 6 -1 23  7 -1 23
+fill -2 -1 24  -2 -1 28
+fill -6 -1 27  -6 -1 28
+fill -15 -1 28  -7 -1 28
+fill -5 -1 28  -4 -1 28
+fill 0 -1 28  7 -1 28
+fill 9 -1 28  9 -1 34
+fill -4 -1 29  -3 -1 30
+fill -3 -1 31  -3 -1 34
+fill 8 0 -6  8 0 34
+fill -15 0 -2  7 0 -2
+fill -15 0 -1  -14 0 -1
+fill -12 0 -1  -8 0 -1
+stone -6 0 -1
+stone -4 0 -1
+fill -2 0 -1  -2 0 34
+stone -15 0 0
+stone -13 0 0
+stone -7 0 0
+stone -5 0 0
+fill -3 0 0  -3 0 27
+fill 1 0 0  7 0 0
+fill -1 0 1  -1 0 27
+fill 7 0 1  7 0 27
+fill -13 0 4  -12 0 23
+fill -8 0 4  -7 0 23
+fill -6 0 27  -6 0 28
+fill -15 0 28  -7 0 28
+fill -5 0 28  -4 0 28
+fill 0 0 28  6 0 28
+fill 9 0 28  9 0 34
+fill -4 0 29  -4 0 30
+fill -1 0 29  -1 0 34
+fill 7 0 29  7 0 34
+fill -3 0 31  -3 0 34
+fill 8 1 -6  8 1 -3
+fill -15 1 -1  -3 1 -1
+fill -1 1 -1  7 1 -1
+fill -4 1 0  -3 1 0
+fill -1 1 0  -1 1 34
+fill 7 1 0  7 1 34
+fill -3 1 1  -3 1 34
+fill -6 1 27  -6 1 28
+fill -15 1 28  -7 1 28
+fill -5 1 28  -4 1 28
+fill -12 1 29  -12 1 34
+fill -8 1 29  -8 1 34
+fill -4 1 29  -4 1 30
+fill 8 2 -6  8 2 -3
+fill -15 2 -1  -3 2 -1
+fill -1 2 -1  7 2 -1
+fill -3 2 0  -3 2 34
+fill -1 2 0  -1 2 34
+fill 7 2 0  7 2 34
+fill -15 2 28  -4 2 28
+fill -15 2 29  -13 2 30
+fill -11 2 29  -9 2 30
+fill -7 2 29  -5 2 30
+stone -12 2 30
+stone -8 2 30
+stone -4 2 30
+fill 8 3 -6  8 3 -3
+fill -15 3 -1  -3 3 -1
+fill -1 3 -1  7 3 -1
+fill -3 3 0  -3 3 34
+fill -1 3 0  -1 3 34
+fill 7 3 0  7 3 34
+fill -15 3 28  -4 3 28
+fill -15 3 29  -5 3 30
+stone -4 3 30
+fill 8 4 -6  8 4 -3
+fill -15 4 -1  -3 4 -1
+fill -1 4 -1  7 4 -1
+fill -3 4 0  -3 4 34
+fill -1 4 0  -1 4 34
+fill 7 4 0  7 4 34
+stone 12 4 7
+fill -15 4 28  -4 4 28
+fill -4 4 29  -4 4 30
+fill 8 5 -6  8 5 -3
+fill -15 5 -1  -4 5 -1
+fill 0 5 -1  6 5 -1
+fill -4 5 0  -4 5 34
+fill 0 5 0  0 5 34
+fill 6 5 0  6 5 34
+stone 12 5 1
+fill -13 5 4  -7 5 4
+stone 12 5 7
+fill -13 5 10  -7 5 10
+fill -13 5 17  -7 5 17
+fill -13 5 23  -7 5 23
+fill -15 5 28  -5 5 28
+fill 8 6 -6  8 6 -3
+fill -15 6 -1  -5 6 34
+fill 1 6 -1  5 6 34
+stone 12 6 1
+fill 12 6 7  12 6 8
+fill 8 7 -6  8 7 -3
+stone 12 7 1
+stone 12 7 8
+light_gray_stained_glass_pane[east=false,north=false,south=true,waterlogged=false,west=false] -5 -14 -4
+light_gray_stained_glass_pane[east=false,north=false,south=true,waterlogged=false,west=false] -3 -14 -4
+light_gray_stained_glass_pane[east=false,north=false,south=true,waterlogged=false,west=false] -10 -14 33
+light_gray_stained_glass_pane[east=false,north=false,south=true,waterlogged=false,west=false] -5 -12 -4
+light_gray_stained_glass_pane[east=false,north=false,south=true,waterlogged=false,west=false] -3 -12 -4
+light_gray_stained_glass_pane[east=false,north=false,south=true,waterlogged=false,west=false] -15 -11 27
+light_gray_stained_glass_pane[east=false,north=false,south=true,waterlogged=false,west=false] -5 -11 27
+light_gray_stained_glass_pane[east=false,north=false,south=true,waterlogged=false,west=false] -3 -11 27
+light_gray_stained_glass_pane[east=false,north=false,south=true,waterlogged=false,west=false] -5 -10 -4
+light_gray_stained_glass_pane[east=false,north=false,south=true,waterlogged=false,west=false] -3 -10 -4
+light_gray_stained_glass_pane[east=false,north=false,south=true,waterlogged=false,west=false] -5 -9 -4
+light_gray_stained_glass_pane[east=false,north=false,south=true,waterlogged=false,west=false] -3 -9 -4
+light_gray_stained_glass_pane[east=false,north=false,south=true,waterlogged=false,west=false] -5 -7 -4
+light_gray_stained_glass_pane[east=false,north=false,south=true,waterlogged=false,west=false] -3 -7 -4
+light_gray_stained_glass_pane[east=false,north=false,south=true,waterlogged=false,west=false] -5 -6 -4
+light_gray_stained_glass_pane[east=false,north=false,south=true,waterlogged=false,west=false] -3 -6 -4
+light_gray_stained_glass_pane[east=false,north=false,south=true,waterlogged=false,west=false] -2 -5 27
+light_gray_stained_glass_pane[east=false,north=false,south=true,waterlogged=false,west=false] -15 -4 -4
+light_gray_stained_glass_pane[east=false,north=false,south=true,waterlogged=false,west=false] -5 -4 -4
+light_gray_stained_glass_pane[east=false,north=false,south=true,waterlogged=false,west=false] -3 -4 -4
+light_gray_stained_glass_pane[east=false,north=false,south=true,waterlogged=false,west=false] -2 -4 26
+light_gray_stained_glass_pane[east=false,north=false,south=true,waterlogged=false,west=false] -15 -3 -4
+light_gray_stained_glass_pane[east=false,north=false,south=true,waterlogged=false,west=false] -5 -3 -4
+light_gray_stained_glass_pane[east=false,north=false,south=true,waterlogged=false,west=false] -3 -3 -4
+light_gray_stained_glass_pane[east=false,north=false,south=true,waterlogged=false,west=false] -2 -3 26
+light_gray_stained_glass_pane[east=false,north=false,south=true,waterlogged=false,west=false] -2 -2 27
+light_gray_stained_glass_pane[east=false,north=false,south=true,waterlogged=false,west=false] -15 -1 -4
+light_gray_stained_glass_pane[east=false,north=false,south=true,waterlogged=false,west=false] -5 -1 -4
+light_gray_stained_glass_pane[east=false,north=false,south=true,waterlogged=false,west=false] -3 -1 -4
+cobblestone_wall[east=none,north=none,south=low,up=true,waterlogged=false,west=none] -1 -14 -2
+cobblestone_wall[east=none,north=none,south=low,up=true,waterlogged=false,west=none] 4 -14 -2
+cobblestone_wall[east=none,north=none,south=low,up=true,waterlogged=false,west=none] -1 -13 -2
+cobblestone_wall[east=none,north=none,south=low,up=true,waterlogged=false,west=none] 4 -13 -2
+cobblestone_wall[east=none,north=none,south=low,up=true,waterlogged=false,west=none] -15 -13 27
+cobblestone_wall[east=none,north=none,south=low,up=true,waterlogged=false,west=none] -5 -13 27
+cobblestone_wall[east=none,north=none,south=low,up=true,waterlogged=false,west=none] -3 -13 27
+cobblestone_wall[east=none,north=none,south=low,up=true,waterlogged=false,west=none] -1 -12 -2
+cobblestone_wall[east=none,north=none,south=low,up=true,waterlogged=false,west=none] 4 -12 -2
+cobblestone_wall[east=none,north=none,south=low,up=true,waterlogged=false,west=none] -15 -12 27
+cobblestone_wall[east=none,north=none,south=low,up=true,waterlogged=false,west=none] -5 -12 27
+cobblestone_wall[east=none,north=none,south=low,up=true,waterlogged=false,west=none] -3 -12 27
+cobblestone_wall[east=none,north=none,south=low,up=true,waterlogged=false,west=none] -1 -11 -2
+cobblestone_wall[east=none,north=none,south=low,up=true,waterlogged=false,west=none] 4 -11 -2
+cobblestone_wall[east=none,north=none,south=low,up=true,waterlogged=false,west=none] -15 -10 27
+cobblestone_wall[east=none,north=none,south=low,up=true,waterlogged=false,west=none] -5 -10 27
+cobblestone_wall[east=none,north=none,south=low,up=true,waterlogged=false,west=none] -3 -10 27
+iron_bars[east=true,north=false,south=false,waterlogged=false,west=true] -12 -14 -1  -8 -14 -1
+iron_bars[east=true,north=false,south=false,waterlogged=false,west=true] 0 -14 -1  3 -14 -1
+iron_bars[east=true,north=false,south=false,waterlogged=false,west=true] -10 -13 -1
+iron_bars[east=true,north=false,south=false,waterlogged=false,west=true] 0 -13 -1  3 -13 -1
+iron_bars[east=true,north=false,south=false,waterlogged=false,west=true] 0 -12 -1
+iron_bars[east=true,north=false,south=false,waterlogged=false,west=true] 2 -12 -1  3 -12 -1
+iron_bars[east=true,north=false,south=false,waterlogged=false,west=true] 0 -11 -1
+iron_bars[east=true,north=false,south=false,waterlogged=false,west=true] 2 -11 -1  3 -11 -1
+ladder[facing=north,waterlogged=false] 4 -14 2
+ladder[facing=north,waterlogged=false] -4 -14 27
+ladder[facing=north,waterlogged=false] 4 -13 2
+ladder[facing=north,waterlogged=false] -4 -13 27
+ladder[facing=north,waterlogged=false] -4 -12 27
+ladder[facing=north,waterlogged=false] 0 -7 25
+ladder[facing=north,waterlogged=false] -14 -7 27
+ladder[facing=north,waterlogged=false] -14 -6 27
+ladder[facing=north,waterlogged=false] -8 -3 27
+ladder[facing=north,waterlogged=false] -11 -2 27
+ladder[facing=north,waterlogged=false] -8 -2 27
+ladder[facing=north,waterlogged=false] -11 -1 27
+ladder[facing=north,waterlogged=false] -8 -1 27
+ladder[facing=north,waterlogged=false] -11 0 27
+ladder[facing=south,waterlogged=false] 4 -14 15
+ladder[facing=south,waterlogged=false] -10 -10 24
+ladder[facing=south,waterlogged=false] -10 -9 24
+oak_slab[type=bottom,waterlogged=false] 1 -14 16
+oak_slab[type=bottom,waterlogged=false] -10 -11 -1
+oak_slab[type=bottom,waterlogged=false] 4 -11 12  4 -11 13
+oak_slab[type=bottom,waterlogged=false] 0 -11 18
+oak_slab[type=bottom,waterlogged=false] 2 -11 18
+oak_slab[type=bottom,waterlogged=false] -12 -11 31
+oak_slab[type=bottom,waterlogged=false] -10 -11 34
+oak_slab[type=bottom,waterlogged=false] 4 -10 3  4 -10 4
+oak_slab[type=bottom,waterlogged=false] 1 -10 18
+oak_slab[type=bottom,waterlogged=false] -10 -10 28
+oak_slab[type=bottom,waterlogged=false] 4 -9 7
+oak_slab[type=bottom,waterlogged=false] 7 -7 0
+oak_slab[type=bottom,waterlogged=false] -10 -7 21  -10 -7 23
+oak_slab[type=bottom,waterlogged=false] -2 -6 0
+oak_slab[type=bottom,waterlogged=false] 3 -5 30
+oak_slab[type=bottom,waterlogged=false] 5 -5 32
+oak_slab[type=bottom,waterlogged=false] -1 -2 3  1 -2 3
+oak_slab[type=bottom,waterlogged=false] -1 -2 7  1 -2 7
+oak_slab[type=bottom,waterlogged=false] -1 -2 11  1 -2 11
+oak_slab[type=bottom,waterlogged=false] -1 -2 15  1 -2 15
+oak_slab[type=bottom,waterlogged=false] -1 -2 19  1 -2 19
+oak_slab[type=bottom,waterlogged=false] -1 -2 23  1 -2 23
+oak_slab[type=bottom,waterlogged=false] -13 -1 0
+oak_slab[type=bottom,waterlogged=false] -7 -1 0
+oak_slab[type=bottom,waterlogged=false] 4 -1 3  5 -1 3
+oak_slab[type=bottom,waterlogged=false] 4 -1 7  5 -1 7
+oak_slab[type=bottom,waterlogged=false] 4 -1 11  5 -1 11
+oak_slab[type=bottom,waterlogged=false] 4 -1 15  5 -1 15
+oak_slab[type=bottom,waterlogged=false] 4 -1 19  5 -1 19
+oak_slab[type=bottom,waterlogged=false] 4 -1 23  5 -1 23
+oak_slab[type=bottom,waterlogged=false] -12 0 0
+oak_slab[type=bottom,waterlogged=false] -8 0 0
+oak_slab[type=bottom,waterlogged=false] -6 2 27
+smooth_stone_slab[type=top,waterlogged=false] 1 -14 18
+smooth_stone_slab[type=top,waterlogged=false] 1 -13 0
+smooth_stone_slab[type=top,waterlogged=false] 0 -13 18
+smooth_stone_slab[type=top,waterlogged=false] 2 -13 18
+smooth_stone_slab[type=top,waterlogged=false] 7 -11 0
+smooth_stone_slab[type=top,waterlogged=false] -2 -10 0
+smooth_stone_slab[type=top,waterlogged=false] -10 -9 -1
+smooth_stone_slab[type=top,waterlogged=false] 3 -9 30
+smooth_stone_slab[type=top,waterlogged=false] 5 -9 32
+smooth_stone_slab[type=top,waterlogged=false] -10 -8 28
+smooth_stone_slab[type=top,waterlogged=false] -14 -7 -2  -6 -7 -2
+smooth_stone_slab[type=top,waterlogged=false] -2 -7 -2  5 -7 -2
+smooth_stone_slab[type=top,waterlogged=false] -11 -7 31  -9 -7 31
+smooth_stone_slab[type=top,waterlogged=false] -6 -6 27
+smooth_stone_slab[type=top,waterlogged=false] -11 -3 0
+smooth_stone_slab[type=top,waterlogged=false] -9 -3 0
+smooth_stone_slab[type=top,waterlogged=false] -2 -3 3
+smooth_stone_slab[type=top,waterlogged=false] 1 -3 3  2 -3 3
+smooth_stone_slab[type=top,waterlogged=false] -2 -3 7
+smooth_stone_slab[type=top,waterlogged=false] 1 -3 7  2 -3 7
+smooth_stone_slab[type=top,waterlogged=false] -2 -3 11
+smooth_stone_slab[type=top,waterlogged=false] 1 -3 11  2 -3 11
+smooth_stone_slab[type=top,waterlogged=false] -2 -3 15
+smooth_stone_slab[type=top,waterlogged=false] 1 -3 15  2 -3 15
+smooth_stone_slab[type=top,waterlogged=false] -2 -3 19
+smooth_stone_slab[type=top,waterlogged=false] 1 -3 19  2 -3 19
+smooth_stone_slab[type=top,waterlogged=false] -2 -3 23
+smooth_stone_slab[type=top,waterlogged=false] 1 -3 23  2 -3 23
+smooth_stone_slab[type=top,waterlogged=false] 5 -2 3
+smooth_stone_slab[type=top,waterlogged=false] 5 -2 7
+smooth_stone_slab[type=top,waterlogged=false] 5 -2 11
+smooth_stone_slab[type=top,waterlogged=false] 5 -2 15
+smooth_stone_slab[type=top,waterlogged=false] 5 -2 19
+smooth_stone_slab[type=top,waterlogged=false] 5 -2 23
+smooth_stone_slab[type=top,waterlogged=false] -15 5 4
+smooth_stone_slab[type=top,waterlogged=false] -5 5 4
+smooth_stone_slab[type=top,waterlogged=false] -15 5 10
+smooth_stone_slab[type=top,waterlogged=false] -5 5 10
+smooth_stone_slab[type=top,waterlogged=false] -15 5 17
+smooth_stone_slab[type=top,waterlogged=false] -5 5 17
+smooth_stone_slab[type=top,waterlogged=false] -15 5 23
+smooth_stone_slab[type=top,waterlogged=false] -5 5 23
+glass_pane[east=false,north=true,south=true,waterlogged=false,west=false] -3 -14 30  -3 -14 33
+glass_pane[east=false,north=true,south=true,waterlogged=false,west=false] -3 -10 30  -3 -10 33
+glass_pane[east=false,north=true,south=true,waterlogged=false,west=false] -3 -9 30  -3 -9 33
+glass_pane[east=false,north=true,south=true,waterlogged=false,west=false] -3 -8 30  -3 -8 33
+glass_pane[east=false,north=true,south=true,waterlogged=false,west=false] 5 -8 33
+glass_pane[east=false,north=true,south=true,waterlogged=false,west=false] -3 -6 30  -3 -6 33
+glass_pane[east=false,north=true,south=true,waterlogged=false,west=false] 7 -5 29  7 -5 32
+glass_pane[east=false,north=true,south=true,waterlogged=false,west=false] -3 -5 30  -3 -5 33
+glass_pane[east=false,north=true,south=true,waterlogged=false,west=false] -2 -4 27
+glass_pane[east=false,north=true,south=true,waterlogged=false,west=false] -2 -3 27
+glass_pane[east=false,north=true,south=false,waterlogged=false,west=false] -3 -14 34
+glass_pane[east=false,north=true,south=false,waterlogged=false,west=false] -3 -10 34
+glass_pane[east=false,north=true,south=false,waterlogged=false,west=false] -3 -9 34
+glass_pane[east=false,north=true,south=false,waterlogged=false,west=false] 3 -8 31
+glass_pane[east=false,north=true,south=false,waterlogged=false,west=false] -3 -8 34
+glass_pane[east=false,north=true,south=false,waterlogged=false,west=false] 5 -8 34
+glass_pane[east=false,north=true,south=false,waterlogged=false,west=false] -3 -6 34
+glass_pane[east=false,north=true,south=false,waterlogged=false,west=false] -3 -5 34
+glass_pane[east=false,north=true,south=false,waterlogged=false,west=false] 7 -5 34
+stone_brick_stairs[facing=west,half=top,shape=straight,waterlogged=false] -12 -13 -1
+stone_brick_stairs[facing=west,half=top,shape=straight,waterlogged=false] -11 -12 -1
+stone_brick_stairs[facing=west,half=top,shape=straight,waterlogged=false] -11 -9 -1
+stone_brick_stairs[facing=west,half=top,shape=straight,waterlogged=false] -6 5 4
+stone_brick_stairs[facing=west,half=top,shape=straight,waterlogged=false] -6 5 10
+stone_brick_stairs[facing=west,half=top,shape=straight,waterlogged=false] -6 5 17
+stone_brick_stairs[facing=west,half=top,shape=straight,waterlogged=false] -6 5 23
+glass_pane[east=true,north=false,south=false,waterlogged=false,west=false] -11 -13 -1
+glass_pane[east=true,north=false,south=false,waterlogged=false,west=false] 3 -13 4
+glass_pane[east=true,north=false,south=false,waterlogged=false,west=false] -11 -13 34
+glass_pane[east=true,north=false,south=false,waterlogged=false,west=false] 3 -12 3
+glass_pane[east=true,north=false,south=false,waterlogged=false,west=false] -11 -12 34
+glass_pane[east=true,north=false,south=false,waterlogged=false,west=false] 3 -11 3
+glass_pane[east=false,north=false,south=false,waterlogged=false,west=true] -9 -13 -1
+glass_pane[east=false,north=false,south=false,waterlogged=false,west=true] 5 -13 4
+glass_pane[east=false,north=false,south=false,waterlogged=false,west=true] -9 -13 34
+glass_pane[east=false,north=false,south=false,waterlogged=false,west=true] 5 -12 3
+glass_pane[east=false,north=false,south=false,waterlogged=false,west=true] -9 -12 34
+glass_pane[east=false,north=false,south=false,waterlogged=false,west=true] 5 -11 3
+cobblestone_stairs[facing=east,half=top,shape=straight,waterlogged=false] -8 -13 -1
+cobblestone_stairs[facing=east,half=top,shape=straight,waterlogged=false] -10 -12 -1  -9 -12 -1
+cobblestone_stairs[facing=east,half=top,shape=straight,waterlogged=false] -9 -9 -1
+cobblestone_stairs[facing=east,half=top,shape=straight,waterlogged=false] 7 -6 29  7 -6 34
+cobblestone_stairs[facing=east,half=top,shape=straight,waterlogged=false] -3 -2 3
+cobblestone_stairs[facing=east,half=top,shape=straight,waterlogged=false] -3 -2 7
+cobblestone_stairs[facing=east,half=top,shape=straight,waterlogged=false] -3 -2 11
+cobblestone_stairs[facing=east,half=top,shape=straight,waterlogged=false] -3 -2 15
+cobblestone_stairs[facing=east,half=top,shape=straight,waterlogged=false] -3 -2 19
+cobblestone_stairs[facing=east,half=top,shape=straight,waterlogged=false] -3 -2 23
+cobblestone_stairs[facing=east,half=top,shape=straight,waterlogged=false] -14 5 4
+cobblestone_stairs[facing=east,half=top,shape=straight,waterlogged=false] -14 5 10
+cobblestone_stairs[facing=east,half=top,shape=straight,waterlogged=false] -14 5 17
+cobblestone_stairs[facing=east,half=top,shape=straight,waterlogged=false] -14 5 23
+iron_bars[east=false,north=false,south=false,waterlogged=false,west=false] 4 -13 7
+iron_bars[east=false,north=false,south=false,waterlogged=false,west=false] 4 -12 7
+iron_bars[east=false,north=false,south=false,waterlogged=false,west=false] 4 -11 7
+iron_bars[east=false,north=false,south=false,waterlogged=false,west=false] -15 -5 26
+iron_bars[east=false,north=false,south=false,waterlogged=false,west=false] -15 -4 26
+iron_trapdoor[facing=north,half=top,open=true,powered=false,waterlogged=false] -11 -12 -2  -9 -12 -2
+iron_bars[east=true,north=false,south=true,waterlogged=false,west=true] 1 -12 -1
+iron_bars[east=true,north=false,south=true,waterlogged=false,west=true] 1 -11 -1
+cobblestone_wall[east=low,north=none,south=none,up=true,waterlogged=false,west=none] 0 -12 18
+cobblestone_wall[east=low,north=none,south=none,up=true,waterlogged=false,west=none] -12 -6 31
+cobblestone_wall[east=low,north=none,south=none,up=true,waterlogged=false,west=none] -13 1 4
+cobblestone_wall[east=low,north=none,south=none,up=true,waterlogged=false,west=none] -8 1 4
+cobblestone_wall[east=low,north=none,south=none,up=true,waterlogged=false,west=none] -13 1 10
+cobblestone_wall[east=low,north=none,south=none,up=true,waterlogged=false,west=none] -8 1 10
+cobblestone_wall[east=low,north=none,south=none,up=true,waterlogged=false,west=none] -13 1 17
+cobblestone_wall[east=low,north=none,south=none,up=true,waterlogged=false,west=none] -8 1 17
+cobblestone_wall[east=low,north=none,south=none,up=true,waterlogged=false,west=none] -13 1 23
+cobblestone_wall[east=low,north=none,south=none,up=true,waterlogged=false,west=none] -8 1 23
+cobblestone_wall[east=low,north=none,south=none,up=true,waterlogged=false,west=none] -13 2 4
+cobblestone_wall[east=low,north=none,south=none,up=true,waterlogged=false,west=none] -8 2 4
+cobblestone_wall[east=low,north=none,south=none,up=true,waterlogged=false,west=none] -13 2 10
+cobblestone_wall[east=low,north=none,south=none,up=true,waterlogged=false,west=none] -8 2 10
+cobblestone_wall[east=low,north=none,south=none,up=true,waterlogged=false,west=none] -13 2 17
+cobblestone_wall[east=low,north=none,south=none,up=true,waterlogged=false,west=none] -8 2 17
+cobblestone_wall[east=low,north=none,south=none,up=true,waterlogged=false,west=none] -13 2 23
+cobblestone_wall[east=low,north=none,south=none,up=true,waterlogged=false,west=none] -8 2 23
+cobblestone_wall[east=low,north=none,south=none,up=true,waterlogged=false,west=none] -13 3 4
+cobblestone_wall[east=low,north=none,south=none,up=true,waterlogged=false,west=none] -8 3 4
+cobblestone_wall[east=low,north=none,south=none,up=true,waterlogged=false,west=none] -13 3 10
+cobblestone_wall[east=low,north=none,south=none,up=true,waterlogged=false,west=none] -8 3 10
+cobblestone_wall[east=low,north=none,south=none,up=true,waterlogged=false,west=none] -13 3 17
+cobblestone_wall[east=low,north=none,south=none,up=true,waterlogged=false,west=none] -8 3 17
+cobblestone_wall[east=low,north=none,south=none,up=true,waterlogged=false,west=none] -13 3 23
+cobblestone_wall[east=low,north=none,south=none,up=true,waterlogged=false,west=none] -8 3 23
+cobblestone_wall[east=low,north=none,south=none,up=true,waterlogged=false,west=none] -13 4 4
+cobblestone_wall[east=low,north=none,south=none,up=true,waterlogged=false,west=none] -8 4 4
+cobblestone_wall[east=low,north=none,south=none,up=true,waterlogged=false,west=none] -13 4 10
+cobblestone_wall[east=low,north=none,south=none,up=true,waterlogged=false,west=none] -8 4 10
+cobblestone_wall[east=low,north=none,south=none,up=true,waterlogged=false,west=none] -13 4 17
+cobblestone_wall[east=low,north=none,south=none,up=true,waterlogged=false,west=none] -8 4 17
+cobblestone_wall[east=low,north=none,south=none,up=true,waterlogged=false,west=none] -13 4 23
+cobblestone_wall[east=low,north=none,south=none,up=true,waterlogged=false,west=none] -8 4 23
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=low] 2 -12 18
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=low] -14 -10 -3
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=low] -8 -6 31
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=low] -12 1 4
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=low] -7 1 4
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=low] -12 1 10
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=low] -7 1 10
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=low] -12 1 17
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=low] -7 1 17
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=low] -12 1 23
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=low] -7 1 23
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=low] -12 2 4
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=low] -7 2 4
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=low] -12 2 10
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=low] -7 2 10
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=low] -12 2 17
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=low] -7 2 17
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=low] -12 2 23
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=low] -7 2 23
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=low] -12 3 4
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=low] -7 3 4
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=low] -12 3 10
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=low] -7 3 10
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=low] -12 3 17
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=low] -7 3 17
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=low] -12 3 23
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=low] -7 3 23
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=low] -12 4 4
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=low] -7 4 4
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=low] -12 4 10
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=low] -7 4 10
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=low] -12 4 17
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=low] -7 4 17
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=low] -12 4 23
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=low] -7 4 23
+oak_wall_sign[facing=south,waterlogged=false] -10 -12 27
+oak_wall_sign[facing=south,waterlogged=false] -1 -8 0
+oak_wall_sign[facing=south,waterlogged=false] -4 3 27
+stone_brick_stairs[facing=west,half=bottom,shape=straight,waterlogged=false] -11 -11 -1
+cobblestone_stairs[facing=east,half=bottom,shape=straight,waterlogged=false] -9 -11 -1
+stone_brick_stairs[facing=south,half=bottom,shape=straight,waterlogged=false] 0 -10 -2
+stone_brick_stairs[facing=south,half=bottom,shape=straight,waterlogged=false] 3 -10 -2
+water[level=0] 4 -10 0
+water[level=0] -14 -9 0
+water[level=0] -6 -9 0
+water[level=0] -3 -9 0
+water[level=0] 6 -9 0
+water[level=0] 4 -7 0
+ladder[facing=west,waterlogged=false] -12 -9 0
+ladder[facing=west,waterlogged=false] -12 -8 0
+ladder[facing=east,waterlogged=false] -8 -9 0
+ladder[facing=east,waterlogged=false] -8 -8 0
+ladder[facing=east,waterlogged=false] -5 -6 30
+cobweb -10 -8 29
+cobweb -1 -4 29
+cobblestone_stairs[facing=north,half=top,shape=straight,waterlogged=false] -6 -8 30
+iron_trapdoor[facing=south,half=bottom,open=false,powered=false,waterlogged=false] 0 -7 29
+iron_trapdoor[facing=south,half=bottom,open=false,powered=false,waterlogged=false] -4 -7 30
+iron_trapdoor[facing=south,half=bottom,open=false,powered=false,waterlogged=false] -4 -7 34
+birch_fence[east=false,north=true,south=false,waterlogged=false,west=false] -6 -7 31
+iron_trapdoor[facing=north,half=top,open=false,powered=false,waterlogged=false] -11 -5 27
+iron_trapdoor[facing=north,half=top,open=false,powered=false,waterlogged=false] -3 -5 27
+oak_fence[east=false,north=false,south=true,waterlogged=false,west=false] -9 -5 27
+oak_fence[east=false,north=false,south=true,waterlogged=false,west=false] -9 -4 27
+oak_fence[east=false,north=false,south=true,waterlogged=false,west=false] -9 -3 27
+oak_fence[east=false,north=false,south=true,waterlogged=false,west=false] -9 -2 27
+oak_fence[east=false,north=false,south=true,waterlogged=false,west=false] -9 -1 27
+oak_fence[east=false,north=false,south=true,waterlogged=false,west=false] -9 0 27
+iron_bars[east=true,north=false,south=true,waterlogged=false,west=false] -7 -5 27
+cobblestone_stairs[facing=north,half=bottom,shape=straight,waterlogged=false] -6 -5 30
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] -12 -5 31
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] -8 -5 31
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] 0 -4 3
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] 0 -4 7
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] 0 -4 11
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] 0 -4 15
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] 0 -4 19
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] 0 -4 23
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] 3 -3 3
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] 3 -3 7
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] 3 -3 11
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] 3 -3 15
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] 3 -3 19
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] 3 -3 23
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] -12 -3 31
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] -8 -3 31
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] 6 -2 3
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] 6 -2 7
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] 6 -2 11
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] 6 -2 15
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] 6 -2 19
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] 6 -2 23
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] -12 -2 31
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] -8 -2 31
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] -12 -1 31
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] -8 -1 31
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] -12 0 31
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] -8 0 31
+cobblestone_wall[east=none,north=low,south=none,up=true,waterlogged=false,west=none] -12 -4 31
+cobblestone_wall[east=none,north=low,south=none,up=true,waterlogged=false,west=none] -8 -4 31
+lime_carpet -6 -3 30
+cobblestone_wall[east=low,north=none,south=none,up=false,waterlogged=false,west=low] 0 1 28  6 1 28

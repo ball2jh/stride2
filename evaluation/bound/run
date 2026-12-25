@@ -16,7 +16,7 @@ while (($#)); do
             paths+=("$path"); shift ;;
     esac
 done
-((${#paths[@]})) || paths=("$courses"/{jumps,routes,maps,mixed,terrain})
+((${#paths[@]})) || paths=("$courses"/{jumps,routes,maps,mixed,chains,long,terrain})
 if [[ ${#paths[@]} == 1 && -f ${paths[0]} ]]; then
     exec "$bound" "${paths[0]}" --threads "$(nproc)" "${options[@]}"
 fi
@@ -43,7 +43,7 @@ if $players; then
 fi
 awk -v root="$courses/" '
     { file = $1; sub(root, "", file); split(file, part, "/")
-      group = part[1] ~ /^(maps|mixed|terrain)$/ ? part[1] : part[1] "/" part[2]
+      group = part[1] ~ /^(maps|mixed|chains|long|terrain)$/ ? part[1] : part[1] "/" part[2]
       if (!(group in total)) order[++groups] = group
       total[group]++; all++
       if ($2 == "declined") next

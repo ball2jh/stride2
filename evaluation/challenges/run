@@ -17,7 +17,7 @@ while (($#)); do
     esac
 done
 # The held-out courses are for confirming a finished change, by name only.
-((${#paths[@]})) || paths=("$here"/{jumps,routes,maps,mixed,terrain})
+((${#paths[@]})) || paths=("$here"/{jumps,routes,maps,mixed,chains,long,terrain})
 
 one() {
     local file=$1 best line start
@@ -53,7 +53,7 @@ fi
 
 awk -v root="$here/" '
     { file = $1; sub(root, "", file); split(file, part, "/")
-      group = part[1] == "maps" ? "maps" : part[1] "/" part[2]
+      group = part[1] ~ /^(maps|mixed|chains|long)$/ ? part[1] : part[1] "/" part[2]
       if (!(group in total)) order[++groups] = group
       total[group]++; all++; time[all] = $4
       if ($3) { solved[group]++; wins++ } else if ($2 != "unknown") missed = missed " " file

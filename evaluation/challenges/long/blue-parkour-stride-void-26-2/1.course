@@ -1,0 +1,191 @@
+# Blue Parkour - Stride Void (26.2) long chain 1
+# 37 jumps in a real map. The start block is -93 1 35 in "Blue Parkour - Stride Void (26.2)".
+# best 575 wr-3.8140748/0,wr-3.8140905,wr-3.814115,wr-3.814145,wrj-106.97838,war-112.15677,war,war,war45,war,war,war,war,war,war,war,wrj0,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,war45,war,wrj0,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr13.042058,war45,war,wr15.410012,wrj6.028544,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj-65.155716/0,war93.09673,war,war,war,war,war,war,war,war,war,war,warj45,wr-135,wr,war-135.02377,war,war45,war,war,war,war,war,war,war,war135,war,war,war,wrj81.085144,war107.092224,war,war,war,war,war,war,war,war,war,war,wrj-74.81338,war28.85402,war,war,war,war,war,war,war,war,war,war,wrj85.021866,war-16.920893,war,war,war,war,war,war,war,war-90/0,war,wrj-160.17252,wr,wr,wr,wr,wr,wr,wr,wr,wr-175.58151,wrj-167.5649,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,war-135,war,war,war,wrj-180,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,war-135/0,war,war,war,wrj-177.52196,war-132.52196,war,war,war,war,war,war,war,war,war,war,war-135,war,war,wrj-177.09229,war-132.09229,war,war,war,war,war,war,war,war,war,war,war-90,wrj-137.21397,war-142.9698,war,war,war,war,war,war,war,war,war,war,wr-45,wrj124.14168,war11.4527235,war,war,war,war,war,war,war,wrj76.930244/0,war121.930244,war,war,war,war,war,war,war,wr76.06249,wr75.93937,war135,war,war,war,war,war,war,wrj72.994415,war117.994415,war,war,war,war,war,war,war,war,war,war,wr70.33142,wr70.059204,wr69.88392,wr69.77156,wrj90,war116.27968,war,war,war,war,war,war,war,war135/0,war,war,wr90,wrj-161.22127,war-116.22127,war,war,war,war,war,war,war,warj-135,war-90,war,war,war,war,war,war,war,wrj-176.46916,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,war-90/0,war,war,wrj-124.07936,war6.3282394,war,war,war,war,war,war,war,wrj-90,war-11.126221,war-8.36429,war-6.304937,war134.99649,war,war,war,war,war90,war,war45,wrj0.043321054,wr,wr,wr,wr,wr,wr,wr,wr,wrj-180/0,wr,wr,wr,wr,wr,wr,wr,wr,war-135,wrj-152.76457,war-96.01052,war,war,war,war,war,war,war,war,war,war,wrj-134.53482,war-89.53482,war,war,war,war,war,war,war,war,war,war,war-90,war,war,war,war,wr-125.573425,wr-124.731155,war-45,wr-126.839836,wrj-134.51015/0,war-89.51015,war,war,war,war,war,war,war,war,war,war,wrj143.97597,war-54.862076,war,war,war,war,war,war,war,war,war,war,war-90,war-45,war,wrj-73.58919,war-68.181595,war,war,war,war,war,war,war,war,war,war,war-135,wrj-180,war-135,war,war,war,war,war,war,war,war-45/0,war,war,wrj-87.807816,war-42.80781,war,war,war,war,war,war,war,war0,wr-55.281185,wr-54.95071,war-45,war,wr-53.598797,war0,war,wrj-41.80402,war-1.7856435,war,war,war,war,war,war,war,war,war,war,wr-57.225998,wr-57.686302,wr-57.968258,wr-58.139954,wr-58.24443,wr-58.308144,wr-58.3471,wr-58.371044,wrj-64.80322,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,war45/0,war,war,war,war,war,war0,war45,war,wrj0,wr,wr,wr,wr,wr,wr,wr,wr,war135,war,wrj90,wr,wr,wr,wr,wr,wr,wr,wr,wr-7.3927546,wr-11.365234,wr-13.713547,wrj-15.156056,war29.843943,war,war,war,war,war,war,war,wrj-48.06825/0,war120.7199,war,war,war,war,war,war,war,war,war,war,wrj-29.77479,wr,wr,wr,wr,wr,wr,wr,wr,wrj59.950413,war87.22522,war,war,war,war,war,war,war,war,war,war,wr16.30268,wr15.351907,wr14.763167,wr14.399714,wr14.175124,wrj0.4795195,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,war45/0,war0,war,war,wrj-39.85873,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
+start 0 0 0
+goal 23 17 9
+fill -7 0 -9  -6 0 -6
+fill -8 0 -8  -8 0 -7
+fill -5 0 -8  -5 0 -7
+fill -11 0 -1  -10 0 1
+fill 1 0 -1  1 0 1
+stone -12 0 0
+stone -9 0 0
+stone 2 0 0
+stone 1 0 3
+stone -2 0 5
+stone 2 0 5
+stone -3 0 7
+stone 1 0 8
+stone -3 0 10
+stone 3 0 10
+stone 0 0 11
+stone 0 0 13
+stone -3 0 14
+fill 27 0 14  30 0 18
+stone 1 0 15
+stone -2 0 16
+stone 1 0 18
+stone 3 0 18
+stone 2 0 20
+stone 32 0 21
+stone -3 0 22
+fill -1 0 22  2 0 22
+fill -1 0 24  -1 0 25
+stone 29 0 24
+stone 32 0 24
+stone -2 0 25
+fill 0 0 25  1 0 25
+stone 3 0 26
+stone -2 0 27
+stone 29 0 27
+stone 32 0 27
+fill 0 0 28  3 0 28
+fill -1 0 31  2 0 31
+stone 4 0 31
+fill -7 1 -8  -6 1 -7
+fill -11 1 0  -10 1 0
+stone 1 1 0
+stone 1 1 3
+stone -2 1 5
+stone 1 1 8
+stone -3 1 10
+stone 0 1 13
+stone -2 1 16
+stone 1 1 18
+stone 32 1 21
+fill -1 1 22  2 1 22
+stone 29 1 24
+stone 32 1 24
+fill -2 1 25  1 1 25
+stone 29 1 27
+stone 32 1 27
+fill 0 1 28  3 1 28
+fill -1 1 31  2 1 31
+fill -7 2 -8  -6 2 -7
+fill -11 2 0  -10 2 0
+fill 1 2 0  4 2 0
+stone 1 2 3
+stone -2 2 5
+stone 1 2 8
+stone -3 2 10
+stone 0 2 13
+stone -2 2 16
+stone 1 2 18
+fill -1 2 22  2 2 22
+stone 29 2 24
+stone 32 2 24
+stone 29 2 27
+stone 32 2 27
+fill -7 3 -8  -6 3 -7
+fill 1 3 -3  1 3 0
+fill -11 3 0  -10 3 0
+stone 29 3 27
+stone 32 3 27
+fill -7 4 -8  -6 4 -7
+fill -11 4 0  -7 4 0
+fill -2 4 0  1 4 0
+stone 32 4 27
+fill -7 5 -8  -6 5 -7
+fill -11 5 0  -10 5 0
+fill -11 5 1  -11 5 3
+fill -7 6 -8  -6 6 -7
+fill -14 6 0  -10 6 0
+fill -9 7 -8  -6 7 -7
+fill -10 7 -3  -10 7 0
+stone -11 7 0
+fill -7 8 -10  -6 8 -7
+fill 5 9 -20  5 9 -18
+fill 10 9 -20  11 9 -19
+stone 4 9 -19
+stone 6 9 -19
+fill 2 9 -17  3 9 -16
+fill 0 9 -15  0 9 -13
+stone -1 9 -14
+stone 1 9 -14
+fill -3 9 -12  -2 9 -11
+fill -7 9 -8  -4 9 -7
+fill 10 10 -25  11 10 -24
+stone 5 10 -20
+fill 10 10 -20  11 10 -19
+stone 4 10 -19
+stone 6 10 -19
+stone 5 10 -18
+fill 2 10 -17  3 10 -16
+stone 0 10 -15
+stone -1 10 -14
+stone 1 10 -14
+stone 0 10 -13
+fill -3 10 -12  -2 10 -11
+fill -7 10 -8  -6 10 -5
+fill 14 11 -26  16 11 -24
+fill 10 11 -25  11 11 -24
+fill 5 11 -20  5 11 -18
+fill 10 11 -20  11 11 -19
+stone 4 11 -19
+stone 6 11 -19
+fill 25 11 -18  25 11 -16
+fill 2 11 -17  3 11 -16
+stone 24 11 -17
+stone 26 11 -17
+fill 0 11 -15  0 11 -13
+stone -1 11 -14
+stone 1 11 -14
+fill -3 11 -12  -2 11 -11
+fill -7 11 -8  -6 11 -7
+fill 14 12 -26  16 12 -26
+fill 10 12 -25  11 12 -24
+fill 14 12 -25  14 12 -24
+fill 16 12 -25  16 12 -24
+stone 15 12 -24
+stone 25 12 -18
+stone 24 12 -17
+stone 26 12 -17
+stone 25 12 -16
+fill 14 13 -26  16 13 -24
+fill 20 13 -21  20 13 -19
+stone 19 13 -20
+stone 21 13 -20
+fill 25 13 -18  25 13 -16
+stone 24 13 -17
+stone 26 13 -17
+fill 20 13 -13  20 13 -11
+stone 19 13 -12
+stone 21 13 -12
+stone 20 14 -13
+fill 26 14 -13  26 14 -11
+stone 19 14 -12
+stone 21 14 -12
+stone 25 14 -12
+stone 27 14 -12
+stone 20 14 -11
+fill 20 15 -13  20 15 -11
+stone 19 15 -12
+stone 21 15 -12
+fill 24 15 -4  24 15 -2
+stone 23 15 -3
+stone 25 15 -3
+fill 19 15 5  19 15 7
+stone 18 15 6
+stone 20 15 6
+fill 22 16 -8  22 16 -6
+stone 21 16 -7
+stone 23 16 -7
+stone 24 16 -4
+stone 23 16 -3
+stone 25 16 -3
+stone 24 16 -2
+stone 19 16 5
+stone 18 16 6
+stone 20 16 6
+stone 19 16 7
+fill 24 17 -4  24 17 -2
+stone 23 17 -3
+stone 25 17 -3
+fill 19 17 -1  19 17 1
+stone 18 17 0
+stone 20 17 0
+fill 19 17 5  19 17 7
+stone 18 17 6
+stone 20 17 6
+fill 22 17 10  24 17 10
+stone 23 17 11

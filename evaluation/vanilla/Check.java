@@ -78,7 +78,7 @@ public final class Check {
         var file = Files.createTempFile("stride", ".course");
         try {
             Files.writeString(file, text);
-            CheckRoutes.compare(binary, file, JumpWorld.create(stones), goal, String.join(",", route), false);
+            CheckRoutes.compare(binary, file, JumpWorld.create(stones), CheckRoutes.tops(goal), String.join(",", route), false);
         } finally {
             Files.delete(file);
         }

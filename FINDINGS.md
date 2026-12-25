@@ -135,6 +135,28 @@ Most of these are pinned in [findings.rt](engine/src/tests/findings.rt).
   that fails. Rounding a smooth trajectory to eight directions missed a
   landing it had cleared by 0.17 blocks (`scratch:round6`).
 
+## What the challenges measure
+
+- **A set picked by the planner cannot fail it.** Map sections were cut between
+  random platforms in a clear straight line, which left out every neo, and
+  sections nobody solved were mostly dropped. At four million steps 133 of 149
+  were solved. Of those sections, 38 routes fell more than six blocks at once, past
+  the jumps, and 17 had fewer than four jumps. All but one of those are gone.
+- **What cannot be avoided was meant to be jumped.** Scenery offers many ways on
+  and a course few. In a generous graph of jumps, platforms that every way must
+  cross trace the course without knowing where it begins. Difficulty alone found
+  roofs instead. [chains.py](evaluation/challenges/make/chains.py) cuts sections
+  this way.
+- **The planner lacks stepping stones, not jumps.** With forty million steps it
+  solved 66 of 106 such sections. Told which platforms come next, it solved 104,
+  98 of them within forty million steps, 7.3 million at the median. Each plan ran
+  from the last landing to a platform up to three ahead. If none worked, the
+  player stopped by sneaking and tried again. Two were never solved. The
+  platforms came from the graph, whose cost is not counted here, so this is no
+  planner yet. Try finding them in the search.
+- **Distance makes it worse.** Of 16 stretches with 18 or more jumps, each with a
+  known route, the planner solved 3 at four million steps and the same 3 at forty.
+
 ## Sets of players
 
 Once you fix when to jump and which side of each wall to pass, every tick is

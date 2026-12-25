@@ -1,0 +1,41 @@
+# LC Rank I chain 4
+# 8 jumps in a real map. The start block is 974 4 -1049 in "LC Rank I".
+# best 105 war45/0,war,war,war,wrj0,war45,war,war,war,war,war,war,war,wrj70.94105/0,wr,wr90,wrj-5.978526,war-41.66167,war,war,war,war,war,war,war,war-90,war,war,war,war-45,wrj-69.514595,war-152.57932,war,war,war,war,war,war,war,wrj161.20314,war111.644135,war,war,war,war,war,war,war,wrj0.63089/0,war45.63089,war,war,war,war,war,war,war,wrj0,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj9.341409/0,war7.217993,war,war,war,war,war-45,war,war134.9968,war,war,war,wrj15.791772,war4.001605,war,war,war,war,war,war,war,war,war,war,wrj-50.895382,war121.77536,war,war,war,war,war,war,war,war,war,war
+shape yellow_stained_glass_pane[east=false,north=false,south=false,waterlogged=false,west=true] 0,16 0,0,7,9,16,9
+shape iron_bars[east=false,north=false,south=true,waterlogged=false,west=false] 0,16 7,0,7,9,16,16
+shape ladder[facing=west,waterlogged=false] 0,16 13,0,0,16,16,16 climb soft ladder=west dam=no
+shape ladder[facing=south,waterlogged=false] 0,16 0,0,0,16,16,3 climb soft ladder=south dam=no
+start 0 0 0
+goal iron_bars[east=false,north=false,south=true,waterlogged=false,west=false] 0 5 17
+fill -6 -4 -6  7 -4 26
+fill -6 -3 -6  7 -3 -6
+fill -6 -3 -5  -6 -3 26
+fill 7 -3 -5  7 -3 26
+fill -5 -3 26  6 -3 26
+fill -6 -2 -6  7 -2 -6
+fill -6 -2 -5  -6 -2 26
+fill 7 -2 -5  7 -2 26
+fill -5 -2 26  6 -2 26
+fill -6 -1 -6  7 -1 -1
+fill -6 -1 0  -1 -1 26
+fill 1 -1 0  7 -1 26
+fill 0 -1 1  0 -1 26
+fill 0 1 4  0 1 5
+fill 0 2 5  0 2 6
+stone 0 3 5
+stone 0 4 5
+stone 0 5 5
+fill 0 5 10  0 5 14
+fill 0 5 18  0 5 19
+stone 0 6 11
+stone 0 6 13
+fill 0 6 18  0 6 19
+stone 0 7 11
+stone 0 7 13
+fill 0 7 18  0 7 19
+stone 0 8 22
+stone 0 8 24
+yellow_stained_glass_pane[east=false,north=false,south=false,waterlogged=false,west=true] 1 3 5
+iron_bars[east=false,north=false,south=true,waterlogged=false,west=false] 0 4 4
+ladder[facing=west,waterlogged=false] -1 5 19
+ladder[facing=south,waterlogged=false] 0 7 20

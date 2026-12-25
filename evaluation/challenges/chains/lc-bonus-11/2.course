@@ -1,0 +1,121 @@
+# LC Bonus 11 chain 2
+# 9 jumps in a real map. The start block is -2215 58 1939 in "LC Bonus 11".
+# best 197 war90/0,war,war,war,wr-90,war-135,war,war-180,war,war,wrj135,war-159.69635,war,war,war,war,war,war,war,war,war,war,war,war,wrj173.31071,war-141.68929,war,war-135,wrj-180,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wrj177.90967/0,war-137.09033,war,wrj-22.225761,war151.53343,war,wrj62.37175,war-99.3911,war,wrj179.41267,war-135.58733,war,wrj0,war-135,war,wrj-102.96503,war122.03497,war,wrj178.46507,war-136.53493,war,wrj177.65384,war-137.34616,war,war,war,war,war,war,war,war,war,war,wrj176.31593,war-138.68407,war,wrj139.42166,war-69.99535,war,war,war,war,war,war,war,war,war,war,wrj123.1285,war35.882717,war,wrj176.02571,war-138.97429,war,wrj178.34937,war-136.65063,war,war,war,war,war,war,war,wrj93.798134/0,war138.79814,war,wrj65.9408,war169.61313,war,war,war,war,war,war,war,war,war,war,wrj91.93578,war136.93579,war,war135,wrj123.78585,war84.2116,war,war,war,war,war,war,war,war,war,war,wrj90/0,war,war,war135,wrj90,war135,war,war,war,war,war,war,war,war,war,rc0,rc,rc,wrj15.66482,wrj135,wrj90,rj0,rj,rj,rj,wrj15.703965,wr15.703958,wr,wr,wr15.703897,wrj-38.18076,war104.460396,war,war,war,war,war,war,war,war,war,war,wrj6.077376/0,war51.077377,war,wrj-180,wr,wr,wrj1.7215341,war46.721535,war,wrj0.75421333,war45.75421,war,war,war,war,war,war,war,war,war,war
+shape cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] 0,24 4,0,4,12,24,12 wall
+shape ladder[facing=east,waterlogged=false] 0,16 0,0,0,3,16,16 climb soft ladder=east dam=no
+shape ladder[facing=west,waterlogged=false] 0,16 13,0,0,16,16,16 climb soft ladder=west dam=no
+start 0 0 0
+goal -20 1 -14
+fill 5 -9 -22  6 -9 -21
+fill 6 -9 -20  6 -9 6
+fill 5 -9 5  5 -9 6
+fill 5 -8 -29  5 -8 -20
+fill 6 -8 -22  6 -8 6
+fill 5 -8 5  5 -8 6
+fill 5 -7 -21  6 -7 -20
+fill 6 -7 -19  6 -7 6
+fill 5 -7 5  5 -7 6
+fill 5 -6 -21  6 -6 -20
+fill 6 -6 -19  6 -6 6
+fill 5 -6 5  5 -6 6
+fill 5 -5 -21  6 -5 -20
+fill 6 -5 -19  6 -5 6
+fill 5 -5 5  5 -5 6
+fill 5 -4 -21  6 -4 -20
+fill 6 -4 -19  6 -4 6
+fill 5 -4 5  5 -4 6
+fill 5 -3 -21  6 -3 -19
+fill 6 -3 -18  6 -3 6
+fill 5 -3 5  5 -3 6
+fill 5 -2 -20  6 -2 -19
+fill 6 -2 -18  6 -2 6
+fill 5 -2 5  5 -2 6
+fill 5 -1 -20  6 -1 -19
+stone -4 -1 -19
+fill 6 -1 -18  6 -1 6
+stone -4 -1 -14
+stone -4 -1 -9
+stone -4 -1 -4
+fill 5 -1 5  5 -1 6
+stone -14 0 -23
+stone -9 0 -23
+stone -4 0 -23
+fill 5 0 -20  6 0 -19
+fill 6 0 -18  6 0 6
+stone 3 0 0
+fill 5 0 5  5 0 6
+stone -20 1 -23
+fill 5 1 -20  6 1 -19
+stone -20 1 -19
+fill 6 1 -18  6 1 6
+stone -20 1 -9
+stone -20 1 -4
+stone -15 1 -4
+stone -10 1 -4
+fill 5 1 5  5 1 6
+fill 5 2 -20  6 2 -19
+stone -4 2 -19
+fill 6 2 -18  6 2 6
+stone -4 2 -14
+stone -4 2 -9
+stone -4 2 -4
+fill 5 2 5  5 2 6
+stone -14 3 -23
+stone -9 3 -23
+stone -4 3 -23
+fill 5 3 -20  6 3 -19
+fill 6 3 -18  6 3 6
+fill 5 3 5  5 3 6
+stone -20 4 -23
+fill 5 4 -20  6 4 -19
+stone -20 4 -19
+fill 6 4 -18  6 4 6
+stone -20 4 -14
+stone -20 4 -9
+stone -20 4 -4
+stone -15 4 -4
+stone -10 4 -4
+fill 5 4 5  5 4 6
+fill 5 5 -20  6 5 -18
+stone -4 5 -19
+fill 6 5 -17  6 5 6
+stone -4 5 -14
+stone -4 5 -9
+stone -4 5 -4
+fill 5 5 5  5 5 6
+stone -14 6 -23
+stone -9 6 -23
+stone -4 6 -23
+fill 5 6 -19  6 6 -18
+fill 6 6 -17  6 6 6
+fill 5 6 5  5 6 6
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] -4 0 -14
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] -4 0 -4
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] -4 1 -23
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] -4 1 -14
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] -4 1 -4
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] -20 2 -23
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] -4 2 -23
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] -20 2 -14
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] -20 2 -4
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] -20 3 -23
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] -20 3 -14
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] -4 3 -14
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] -20 3 -4
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] -4 3 -4
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] -4 4 -23
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] -4 4 -14
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] -4 4 -4
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] -20 5 -23
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] -4 5 -23
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] -20 5 -14
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] -20 5 -4
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] -20 6 -23
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] -20 6 -14
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] -4 6 -14
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] -20 6 -4
+cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none] -4 6 -4
+ladder[facing=east,waterlogged=false] -19 1 -23
+ladder[facing=east,waterlogged=false] -19 4 -23
+ladder[facing=west,waterlogged=false] -5 2 -4
+ladder[facing=west,waterlogged=false] -5 5 -4

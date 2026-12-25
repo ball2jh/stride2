@@ -20,6 +20,11 @@ does not make it impossible.
   coordinates. They were found automatically and may skip the intended path.
 - `mixed` holds sections of real maps with every kind of block they had. Goals
   that no search reached were left out, often because they sat inside a house.
+- `chains` holds long sections of real maps where few platforms can be left out.
+  Every one has a known route, found by going from platform to platform. The
+  planner is not told of the platforms and often finds none, so these show what
+  it cannot do yet. The other sets mostly show how fast it is.
+- `long` holds stretches of 18 to 37 jumps, found the same way.
 - `terrain` has patches of generated Minecraft worlds and long journeys.
 - `changing` courses gain or lose blocks once the player is within five blocks, or
   another distance that `sight` gives. In `under` the floor goes from under the
@@ -29,18 +34,22 @@ does not make it impossible.
   long search from where it saw the change. `later stone X Y Z`,
   `later air X Y Z` or `later` with the name of a shape says what changes.
 - `heldout` mirrors `routes` with other seeds. Run it by name to confirm a
-  finished change, never to tune one.
+  finished change, never to tune one. `heldout/chains` and `heldout/long` are
+  from maps that `chains` and `long` leave out.
 
 The table compares route length with the best known. `./stride check` replays
 every recorded route, `./stride vanilla` replays them in Minecraft's player code
 and `./stride live` plays them in the whole game.
-Except for the constructed routes and jumps, courses our planners could not
-solve were mostly left out, so the sets understate what is hard. Fall
+In `mixed` and `terrain`, courses our planners could not solve were mostly left
+out, so those sets understate what is hard. Fall
 damage is ignored. Some terrain and drops would hurt a survival player.
 
 [make/routes.py](make/routes.py) generates a fresh routing set from a seed.
 Replace `heldout` with one whenever it has influenced a design.
 [make/maps.py](make/maps.py) cuts new sections out of Minecraft saves. With
 `--all` it asks Minecraft what every block is.
+[make/chains.py](make/chains.py) finds the `chains`, and `long` with
+`--long`. Look at what it cuts, since some of it is scenery. Sections cut by it should
+replace those in `maps` and `mixed`, not add to them.
 [make/changing.py](make/changing.py) makes courses that change on the way, and
 [make/floods.py](make/floods.py) those with water.

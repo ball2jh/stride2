@@ -6,6 +6,7 @@ import java.io.PrintWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.HashSet;
@@ -20,12 +21,14 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.commands.arguments.blocks.BlockStateParser;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Difficulty;
+import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.LevelSettings;
 import net.minecraft.world.level.WorldDataConfiguration;
@@ -288,9 +291,12 @@ public final class Live implements ClientModInitializer {
 
     private static boolean arrived(LocalPlayer player) {
         var g = course.goal;
-        return player.onGround() && Math.abs(player.getY() - g.getY() - 1) < 1e-6
-                && player.getX() > g.getX() - 0.3 && player.getX() < g.getX() + 1.3
-                && player.getZ() > g.getZ() - 0.3 && player.getZ() < g.getZ() + 1.3;
+        // The goal may be a slab or a pane. Only its highest part counts.
+        var shape = course.blocks.get(g).getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
+        return player.onGround() && shape.toAabbs().stream().filter(b -> b.maxY == shape.max(Direction.Axis.Y))
+                .map(b -> b.move(g)).anyMatch(b -> Math.abs(player.getY() - b.maxY) < 1e-6
+                        && player.getX() > b.minX - 0.3 && player.getX() < b.maxX + 0.3
+                        && player.getZ() > b.minZ - 0.3 && player.getZ() < b.maxZ + 0.3);
     }
 
     private static void hire() {
@@ -444,6 +450,9 @@ public final class Live implements ClientModInitializer {
                 shapes.put(parts[1], BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK, parts[1], false).blockState());
                 continue;
             }
+            boolean goes = parts[0].equals("goal");
+            // The goal may have a shape of its own.
+            if (goes && shapes.containsKey(parts[1])) parts = Arrays.copyOfRange(parts, 1, parts.length);
             int[] v = new int[parts.length - 1];
             for (int i = 0; i < v.length; i++) v[i] = Integer.parseInt(parts[i + 1]);
             int far = v.length - 3;
@@ -451,7 +460,7 @@ public final class Live implements ClientModInitializer {
             for (var p : BlockPos.betweenClosed(v[0], v[1], v[2], v[far], v[far + 1], v[far + 2])) {
                 blocks.put(p.immutable(), state);
             }
-            if (parts[0].equals("goal")) goal = new BlockPos(v[0], v[1], v[2]);
+            if (goes) goal = new BlockPos(v[0], v[1], v[2]);
         }
         // A course that changes has none.
         if (route == null) return new Course(file.toString(), blocks, goal, List.of(), later, sight);

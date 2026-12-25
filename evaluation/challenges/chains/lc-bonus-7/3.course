@@ -1,0 +1,99 @@
+# LC Bonus 7 chain 3
+# 6 jumps in a real map. The start block is 320 26 -412 in "LC Bonus 7".
+# best 78 war-90/0,war,wrj-111.70001,wr,wr,wr,wr,wr,wr,wr,wr,wrj-98.01558,war-32.463745,war,war,war,war,war,war,war,war,war,war,wrj-101.86393/0,war59.958324,war,war,wr-79.85675,wr-79.60771,wr-79.34942,wr-79.08113,wr,wr,wr,wr,wrj-90,war-45,war,war,war,war,war,war,war,rc0,wrj,wrj,wr-72.03828,wr,wr,war-45,war,war,war,wr-70.25053,wr-69.56526,wr-69.13492,wrj-82.78939,wr,wr,wr,wr,wr,wr,wr,wr,wrj-109.635956/0,war59.257496,war,war,war55.647594,war54.269352,war53.187363,war52.351067,war51.720848,war,war,war
+shape oak_slab[type=top,waterlogged=false] 0,8,16 0,8,0,16,16,16
+shape oak_fence[east=false,north=false,south=false,waterlogged=false,west=false] 0,24 6,0,6,10,24,10 fence
+shape smooth_stone_slab[type=bottom,waterlogged=false] 0,8,16 0,0,0,16,8,16
+shape oak_sign[rotation=8,waterlogged=false] - dry dam
+shape ladder[facing=west,waterlogged=false] 0,16 13,0,0,16,16,16 climb soft ladder=west dam=no
+start 0 0 0
+goal 20 3 0
+stone -2 -8 -8
+fill 2 -8 -8  2 -8 -5
+fill 26 -8 -8  26 -8 -3
+fill -6 -8 -5  1 -8 -5
+fill -3 -8 -4  -3 -8 4
+fill -2 -8 -3  -2 -8 2
+fill -6 -8 4  -4 -8 4
+fill -2 -8 4  2 -8 4
+fill 2 -8 5  2 -8 6
+fill 2 -7 -8  2 -7 -5
+fill 26 -7 -8  26 -7 -3
+fill -6 -7 -5  1 -7 -5
+fill -3 -7 -4  -3 -7 4
+fill -2 -7 -3  -2 -7 2
+fill -6 -7 4  -4 -7 4
+fill -2 -7 4  2 -7 4
+fill 2 -7 5  2 -7 6
+fill -6 -6 -8  2 -6 -6
+fill 26 -6 -8  26 -6 -3
+fill -6 -6 -5  -4 -6 -5
+fill -2 -6 -5  2 -6 -5
+fill -3 -6 -4  -3 -6 3
+fill -6 -6 4  -4 -6 6
+fill -2 -6 4  2 -6 6
+fill -3 -6 5  -3 -6 6
+fill 26 -5 -8  26 -5 -3
+fill -6 -5 -5  -3 -5 -5
+fill -3 -5 -4  -3 -5 4
+fill -6 -5 -3  -6 -5 2
+fill -6 -5 4  -4 -5 4
+fill 26 -4 -8  26 -4 -3
+fill -6 -4 -5  -3 -4 -5
+fill -3 -4 -4  -3 -4 4
+fill -6 -4 4  -4 -4 4
+fill 26 -3 -8  26 -3 -3
+fill -6 -3 -5  -3 -3 -5
+fill -3 -3 -4  -3 -3 4
+fill -6 -3 4  -4 -3 4
+fill 26 -2 -8  26 -2 -3
+fill -6 -2 -5  -3 -2 4
+fill 26 -1 -8  26 -1 -3
+fill -6 -1 -5  -3 -1 4
+fill 26 0 -8  26 0 -3
+fill 26 1 -8  26 1 -3
+stone 3 1 -2
+fill 7 1 -1  9 1 -1
+fill 25 2 -8  26 2 -2
+stone 14 2 -2
+stone 8 2 -1
+fill 25 2 6  26 2 6
+fill 26 3 -2  26 3 6
+stone 8 3 -1
+fill 18 3 0  19 3 0
+fill 25 4 -3  26 4 6
+stone 19 4 0
+fill 25 5 -3  26 5 6
+stone 19 5 0
+fill 26 6 -2  26 6 6
+oak_slab[type=top,waterlogged=false] 25 -8 -8  25 -8 -2
+oak_slab[type=top,waterlogged=false] 26 -8 -2  26 -8 6
+oak_slab[type=top,waterlogged=false] 25 -8 6
+oak_slab[type=top,waterlogged=false] 3 -7 -8  3 -7 -4
+oak_slab[type=top,waterlogged=false] -2 -7 -4  2 -7 -4
+oak_slab[type=top,waterlogged=false] -2 -7 3  3 -7 3
+oak_slab[type=top,waterlogged=false] 3 -7 4  3 -7 6
+oak_slab[type=top,waterlogged=false] -6 -2 -6  -2 -2 -6
+oak_slab[type=top,waterlogged=false] -2 -2 -5  -2 -2 5
+oak_slab[type=top,waterlogged=false] -6 -2 5  -3 -2 5
+oak_fence[east=false,north=false,south=false,waterlogged=false,west=false] -2 -7 -8
+oak_fence[east=false,north=false,south=false,waterlogged=false,west=false] -6 -4 -3
+oak_fence[east=false,north=false,south=false,waterlogged=false,west=false] -6 -4 2
+oak_fence[east=false,north=false,south=false,waterlogged=false,west=false] -6 -3 -3
+oak_fence[east=false,north=false,south=false,waterlogged=false,west=false] -6 -3 2
+smooth_stone_slab[type=bottom,waterlogged=false] 25 -7 -8  25 -7 -2
+smooth_stone_slab[type=bottom,waterlogged=false] 26 -7 -2  26 -7 6
+smooth_stone_slab[type=bottom,waterlogged=false] 25 -7 6
+smooth_stone_slab[type=bottom,waterlogged=false] 3 -6 -8  3 -6 -4
+smooth_stone_slab[type=bottom,waterlogged=false] -2 -6 -4  2 -6 -4
+smooth_stone_slab[type=bottom,waterlogged=false] -2 -6 3  3 -6 3
+smooth_stone_slab[type=bottom,waterlogged=false] 3 -6 4  3 -6 6
+smooth_stone_slab[type=bottom,waterlogged=false] -6 -1 -6  -2 -1 -6
+smooth_stone_slab[type=bottom,waterlogged=false] -2 -1 -5  -2 -1 5
+smooth_stone_slab[type=bottom,waterlogged=false] -6 -1 5  -3 -1 5
+smooth_stone_slab[type=bottom,waterlogged=false] 8 4 -1
+smooth_stone_slab[type=bottom,waterlogged=false] 19 6 0
+oak_sign[rotation=8,waterlogged=false] -4 0 -2
+ladder[facing=west,waterlogged=false] 13 2 -2
+ladder[facing=west,waterlogged=false] 24 4 1
+ladder[facing=west,waterlogged=false] 24 4 3

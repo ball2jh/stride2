@@ -1,0 +1,361 @@
+# LC Rank VIII chain 3
+# 7 jumps in a real map. The start block is -280 8 -1114 in "LC Rank VIII".
+# best 82 wr-166.60765,wrj-166.53886,war-121.743286,war-121.70954,wr-166.6685,wr-166.54774,war-121.41408,wr-166.3506,wr-166.18549,wr-166.00336,wr-165.80362,war-120.586296,wr-165.42064,wr-165.13574,wr-164.807,wr-164.39641,war-118.91441,war-117.90626,war-117.1214,war-117.07472,war-117.34472,war-117.55525,wrj-162.66711,war-117.933586,wrj-162.78784,war-117.61657,war-114.39942,wrj-155.31491,war-105.01817,war-101.20066,war-96.91457,war-92.1465,war-86.91282,war-81.26781,war-75.30802,war-69.16379,war-62.971336,war-57.110302,wrj-99.250656,war-47.689323,war-37.834896,war-10.094093,war52.691048,war85.01869,war96.19478,war100.55625,war104.05849,j-180,war-80.300575,war-71.20405,war-59.437252,war-45.146328,war-29.671986,war-15.142642,war-3.0383666,war6.3087387,wrj-41.502068,war-0.11518335,war-2.4192982,war-4.8526177,war-4.8786845,war-4.9106193,war-4.950495,war-5.001351,wrj-50.068142,war-5.1506305,war-5.2200246,war-5.3040414,war-5.4065967,war-5.5346103,war-5.6972046,war-5.9101143,war-6.1986156,wrj-51.609512,war-7.21169,war-7.758056,war-8.508583,war-9.595466,war-11.292947,war-14.301776,war-20.958242,war-45
+shape water[level=0] - water=source pool
+shape cobblestone_stairs[facing=west,half=bottom,shape=straight,waterlogged=false] 0,8,16 0,0,0,16,8,16 0,8,0,8,16,16 sides=wd
+shape stone_brick_slab[type=bottom,waterlogged=false] 0,8,16 0,0,0,16,8,16
+shape chest[facing=west,type=single,waterlogged=false] 0,14 1,0,1,15,14,15
+shape sandstone_slab[type=top,waterlogged=false] 0,8,16 0,8,0,16,16,16
+shape ladder[facing=west,waterlogged=false] 0,16 13,0,0,16,16,16 climb soft ladder=west dam=no
+shape ladder[facing=north,waterlogged=false] 0,16 0,0,13,16,16,16 climb soft ladder=north dam=no
+start 0 0 0
+goal 14 4 -6
+fill -7 -8 -19  20 -8 6
+fill -7 -7 -19  20 -7 -19
+fill -7 -7 -18  -7 -7 6
+fill 20 -7 -18  20 -7 6
+fill -6 -7 6  19 -7 6
+fill -7 -6 -19  20 -6 -19
+fill -7 -6 -18  -7 -6 6
+fill 20 -6 -18  20 -6 6
+fill -6 -6 6  19 -6 6
+fill -7 -5 -19  20 -5 6
+fill -7 -3 -19  20 -3 6
+fill -7 -2 -19  20 -2 -19
+fill -7 -2 -18  -7 -2 6
+fill 20 -2 -18  20 -2 6
+fill 6 -2 -16  7 -2 -14
+fill 5 -2 -15  5 -2 -8
+fill 8 -2 -15  8 -2 -14
+fill 9 -2 -14  9 -2 3
+fill 4 -2 -13  4 -2 -11
+fill 6 -2 -12  8 -2 6
+fill 10 -2 -12  10 -2 0
+fill 11 -2 -10  11 -2 -3
+fill 12 -2 -8  12 -2 -5
+fill 5 -2 -3  5 -2 6
+fill 4 -2 -2  4 -2 6
+fill 3 -2 0  3 -2 6
+fill 2 -2 1  2 -2 6
+fill 1 -2 5  1 -2 6
+fill -6 -2 6  0 -2 6
+fill 9 -2 6  19 -2 6
+fill -7 -1 -19  20 -1 -19
+fill -7 -1 -18  -7 -1 6
+fill -1 -1 -18  12 -1 -18
+fill 20 -1 -18  20 -1 6
+fill 0 -1 -17  13 -1 -17
+fill -2 -1 -16  5 -1 -16
+fill 8 -1 -16  14 -1 -16
+fill -1 -1 -15  4 -1 -14
+fill 9 -1 -15  13 -1 -15
+fill 10 -1 -14  14 -1 -13
+fill -2 -1 -13  3 -1 -11
+fill 6 -1 -13  8 -1 -13
+stone 15 -1 -13
+fill 11 -1 -12  14 -1 -11
+fill -1 -1 -10  4 -1 -10
+fill 12 -1 -10  15 -1 -9
+fill 0 -1 -9  4 -1 -9
+fill 16 -1 -9  16 -1 -5
+fill 0 -1 -8  0 -1 -3
+fill 2 -1 -8  4 -1 -3
+fill 13 -1 -8  15 -1 0
+fill -1 -1 -7  -1 -1 -6
+fill 1 -1 -7  1 -1 4
+fill 5 -1 -7  5 -1 -4
+fill 17 -1 -7  17 -1 -6
+fill 12 -1 -4  12 -1 6
+stone 16 -1 -3
+fill 2 -1 -2  3 -1 -1
+fill 11 -1 -2  11 -1 6
+stone 0 -1 -1
+stone 2 -1 0
+fill 10 -1 1  10 -1 6
+fill 13 -1 1  14 -1 1
+fill 13 -1 2  13 -1 4
+stone 14 -1 3
+fill 9 -1 4  9 -1 6
+stone 0 -1 5
+fill -6 -1 6  -1 -1 6
+stone 8 -1 6
+fill 13 -1 6  19 -1 6
+fill -7 0 -19  -1 0 -19
+fill 13 0 -19  20 0 -19
+fill -7 0 -18  -7 0 6
+fill -2 0 -18  -2 0 -17
+fill 13 0 -18  14 0 -18
+fill 20 0 -18  20 0 6
+stone -1 0 -17
+stone 14 0 -17
+stone -3 0 -16
+stone 15 0 -16
+fill -2 0 -15  -2 0 -14
+stone 14 0 -15
+stone 15 0 -14
+fill -3 0 -13  -3 0 -11
+stone 7 0 -13
+stone 16 0 -13
+fill 15 0 -12  15 0 -11
+stone -2 0 -10
+stone 16 0 -10
+fill -1 0 -9  -1 0 -8
+fill 17 0 -9  17 0 -8
+stone 1 0 -8
+fill -2 0 -7  -2 0 -6
+fill 18 0 -7  18 0 -6
+fill -1 0 -5  -1 0 -3
+stone 17 0 -5
+stone 16 0 -4
+stone 17 0 -3
+stone 0 0 -2
+fill 16 0 -2  16 0 0
+stone -1 0 -1
+stone 0 0 1
+stone 15 0 1
+stone 1 0 2
+stone 14 0 2
+fill 0 0 3  0 0 4
+stone 15 0 3
+stone 14 0 4
+stone -1 0 5
+stone 13 0 5
+fill -6 0 6  -2 0 6
+stone 10 0 6
+fill 14 0 6  19 0 6
+fill -7 1 -19  -2 1 -19
+fill 14 1 -19  20 1 -19
+fill -7 1 -18  -7 1 6
+fill -2 1 -18  -2 1 -17
+fill 15 1 -18  15 1 -15
+fill 20 1 -18  20 1 6
+stone -3 1 -16
+stone -2 1 -15
+fill -3 1 -14  -3 1 -10
+fill 16 1 -14  16 1 -11
+fill 17 1 -10  17 1 -9
+stone -2 1 -9
+fill 1 1 -9  1 1 -8
+stone -1 1 -8
+fill 18 1 -8  18 1 -5
+fill -2 1 -7  -2 1 -5
+fill -1 1 -4  -1 1 0
+fill 17 1 -4  17 1 -3
+stone 16 1 -2
+stone 17 1 -1
+fill 16 1 0  16 1 1
+fill 0 1 1  0 1 3
+fill 15 1 2  15 1 3
+fill -1 1 4  -1 1 5
+fill 14 1 4  14 1 6
+fill -6 1 6  -2 1 6
+stone 10 1 6
+fill 15 1 6  19 1 6
+fill -7 2 -19  -2 2 -19
+fill 14 2 -19  20 2 -19
+fill -7 2 -18  -7 2 6
+fill -2 2 -18  -2 2 -17
+fill 15 2 -18  15 2 -15
+fill 20 2 -18  20 2 6
+fill -3 2 -16  -3 2 -10
+fill 16 2 -14  16 2 -11
+stone 9 2 -11
+fill 17 2 -10  17 2 -9
+fill -2 2 -9  -2 2 -5
+fill 1 2 -8  1 2 -7
+fill 18 2 -8  18 2 -5
+fill -1 2 -4  -1 2 0
+fill 17 2 -4  17 2 -1
+fill 16 2 0  16 2 1
+fill 0 2 1  0 2 3
+fill 15 2 2  15 2 4
+fill -1 2 4  -1 2 5
+fill 14 2 5  14 2 6
+fill -6 2 6  -2 2 6
+stone 10 2 6
+fill 15 2 6  19 2 6
+fill -7 3 -19  -2 3 -19
+fill 14 3 -19  20 3 -19
+fill -7 3 -18  -7 3 6
+fill -2 3 -18  -2 3 -17
+fill 15 3 -18  15 3 -15
+fill 20 3 -18  20 3 6
+fill -3 3 -16  -3 3 -10
+fill 16 3 -14  16 3 -11
+fill 17 3 -10  17 3 -9
+fill -2 3 -9  -2 3 -5
+stone 2 3 -9
+stone 12 3 -9
+stone 1 3 -8
+fill 18 3 -8  18 3 -5
+fill -1 3 -4  -1 3 0
+fill 17 3 -4  17 3 -1
+fill 16 3 0  16 3 1
+fill 0 3 1  0 3 3
+fill 15 3 2  15 3 4
+fill -1 3 4  -1 3 5
+stone 9 3 5
+fill 14 3 5  14 3 6
+fill -6 3 6  -2 3 6
+stone 10 3 6
+fill 15 3 6  19 3 6
+fill -7 4 -19  -2 4 -19
+fill 14 4 -19  20 4 -19
+fill -7 4 -18  -7 4 6
+fill -2 4 -18  -2 4 -17
+fill 15 4 -18  15 4 -15
+fill 20 4 -18  20 4 6
+fill -3 4 -16  -3 4 -10
+fill 16 4 -14  16 4 -11
+fill 17 4 -10  17 4 -9
+fill -2 4 -9  -2 4 -5
+stone 2 4 -9
+fill 18 4 -8  18 4 -5
+fill -1 4 -4  -1 4 0
+fill 17 4 -4  17 4 -1
+fill 16 4 0  16 4 1
+fill 0 4 1  0 4 3
+fill 15 4 2  15 4 4
+fill -1 4 4  -1 4 5
+stone 9 4 5
+fill 14 4 5  14 4 6
+fill -6 4 6  -2 4 6
+fill 15 4 6  19 4 6
+fill -7 5 -19  -2 5 -19
+fill 14 5 -19  20 5 -19
+fill -7 5 -18  -7 5 6
+fill -2 5 -18  -2 5 -17
+fill 15 5 -18  15 5 -15
+fill 20 5 -18  20 5 6
+fill -3 5 -16  -3 5 -10
+fill 16 5 -14  16 5 -11
+stone 3 5 -10
+fill 17 5 -10  17 5 -9
+fill -2 5 -9  -2 5 -5
+stone 2 5 -9
+fill 18 5 -8  18 5 -5
+fill -1 5 -4  -1 5 0
+fill 17 5 -4  17 5 -1
+fill 16 5 0  16 5 1
+fill 0 5 1  0 5 3
+fill 15 5 2  15 5 4
+fill -1 5 4  -1 5 5
+fill 9 5 4  10 5 4
+stone 9 5 5
+fill 14 5 5  14 5 6
+fill -6 5 6  -2 5 6
+fill 15 5 6  19 5 6
+fill -7 6 -19  -2 6 -19
+fill 14 6 -19  20 6 -19
+fill -7 6 -18  -7 6 6
+fill -2 6 -18  -2 6 -17
+fill 15 6 -18  15 6 -15
+fill 20 6 -18  20 6 6
+fill -3 6 -16  -3 6 -10
+fill 16 6 -14  16 6 -11
+stone 4 6 -11
+fill 17 6 -10  17 6 -9
+fill -2 6 -9  -2 6 -5
+stone 2 6 -9
+fill 18 6 -8  18 6 -5
+fill -1 6 -4  -1 6 0
+fill 17 6 -4  17 6 -1
+fill 16 6 0  16 6 1
+fill 0 6 1  0 6 3
+fill 15 6 2  15 6 4
+stone 11 6 3
+fill -1 6 4  -1 6 5
+stone 9 6 5
+fill 14 6 5  14 6 6
+fill -6 6 6  -2 6 6
+fill 15 6 6  19 6 6
+fill -7 7 -19  -2 7 -19
+fill 14 7 -19  20 7 -19
+fill -7 7 -18  -7 7 6
+fill -2 7 -18  -2 7 -17
+fill 15 7 -18  15 7 -15
+fill 20 7 -18  20 7 6
+fill -3 7 -16  -3 7 -10
+fill 16 7 -14  16 7 -11
+fill 17 7 -10  17 7 -9
+fill -2 7 -9  -2 7 -5
+stone 2 7 -9
+stone 1 7 -8
+fill 18 7 -8  18 7 -5
+fill -1 7 -4  -1 7 0
+fill 17 7 -4  17 7 -1
+fill 16 7 0  16 7 1
+fill 0 7 1  0 7 3
+fill 11 7 2  11 7 3
+fill 15 7 2  15 7 4
+fill -1 7 4  -1 7 5
+fill 8 7 5  9 7 5
+fill 14 7 5  14 7 6
+fill -6 7 6  -2 7 6
+fill 15 7 6  19 7 6
+fill -7 8 -19  -2 8 -19
+fill 14 8 -19  20 8 -19
+fill -7 8 -18  -7 8 6
+fill -2 8 -18  -2 8 -17
+fill 15 8 -18  15 8 -15
+fill 20 8 -18  20 8 6
+fill -3 8 -16  -3 8 -10
+fill 16 8 -14  16 8 -11
+fill 17 8 -10  17 8 -9
+fill -2 8 -9  -2 8 -5
+stone 1 8 -8
+fill 18 8 -8  18 8 -5
+fill -1 8 -4  -1 8 0
+fill 17 8 -4  17 8 -1
+fill 16 8 0  16 8 1
+fill 0 8 1  0 8 3
+stone 14 8 1
+fill 15 8 2  15 8 4
+stone 11 8 3
+fill -1 8 4  -1 8 5
+fill 8 8 4  8 8 5
+fill 14 8 5  14 8 6
+fill -6 8 6  -2 8 6
+fill 15 8 6  19 8 6
+fill -7 9 -19  -2 9 -17
+fill 14 9 -19  20 9 -19
+fill 15 9 -18  20 9 -15
+fill -7 9 -16  -3 9 6
+fill 16 9 -14  20 9 -11
+fill 17 9 -10  20 9 -9
+fill -2 9 -9  -2 9 6
+stone 1 9 -8
+fill 18 9 -8  20 9 6
+stone 0 9 -7
+fill -1 9 -4  -1 9 5
+fill 17 9 -4  17 9 6
+fill 16 9 0  16 9 6
+fill 0 9 1  0 9 3
+fill 15 9 2  15 9 6
+fill 11 9 3  12 9 3
+fill 7 9 5  8 9 5
+fill 14 9 5  14 9 6
+water[level=0] 6 -1 -16  7 -1 -14
+water[level=0] 5 -1 -15  5 -1 -8
+water[level=0] 8 -1 -15  8 -1 -14
+water[level=0] 9 -1 -14  9 -1 3
+water[level=0] 4 -1 -13  4 -1 -11
+water[level=0] 6 -1 -12  8 -1 5
+water[level=0] 10 -1 -12  10 -1 0
+water[level=0] 11 -1 -10  11 -1 -3
+water[level=0] 12 -1 -8  12 -1 -5
+water[level=0] 5 -1 -3  5 -1 6
+water[level=0] 4 -1 -2  4 -1 6
+water[level=0] 3 -1 0  3 -1 6
+water[level=0] 2 -1 1  2 -1 6
+water[level=0] 1 -1 5  1 -1 6
+water[level=0] 0 -1 6
+water[level=0] 6 -1 6  7 -1 6
+cobblestone_stairs[facing=west,half=bottom,shape=straight,waterlogged=false] 8 0 -16
+stone_brick_slab[type=bottom,waterlogged=false] 6 0 -13
+stone_brick_slab[type=bottom,waterlogged=false] 8 0 -13
+chest[facing=west,type=single,waterlogged=false] 7 1 -13
+sandstone_slab[type=top,waterlogged=false] 14 3 -6
+ladder[facing=west,waterlogged=false] 16 5 -4
+ladder[facing=west,waterlogged=false] 15 8 0
+ladder[facing=north,waterlogged=false] 16 7 -1

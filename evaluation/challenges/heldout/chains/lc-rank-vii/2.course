@@ -1,0 +1,78 @@
+# LC Rank VII chain 2
+# 13 jumps in a real map. The start block is 1076 28 -517 in "LC Rank VII".
+# best 155 wrj-147.69753,war-101.99412,war-101.51035,war-100.937996,war-100.25362,war-99.424576,war-98.40698,war-97.13744,war-95.5152,war-93.383064,war-90.479126,war-86.55293,wrj-131.64632,war-86.79052,war-86.88307,war-86.99147,war-87.11978,war-87.27285,war-87.45794,war-87.68539,war-87.9697,war-88.333916,war-88.81419,war-89.473526,war-90.42943,wrj-136.95871,war-93.493484,war-94.54833,war-95.81394,war-97.35169,war-99.24624,war-101.61989,war-104.65329,war-108.61424,war-113.918175,war-121.18889,war-130.74986,wrj-175.94423,wr-175.54196,wr-175.94406,wr-176.42018,wr-176.99782,wr-177.7172,wr-178.65015,wr-179.9404,wr178.06946,sa309.304,wr-178.57518,sa281.30652,warj181.89636,sa-15.864307,sa-18.594185,sa-21.935276,sa-25.672905,sa-29.456108,sa-34.910698,x-180,sa311.53497,x180,sa-24.828384,wr99.347244,saj-42.826786,wr-177.5772,wr-177.71684,wr-177.88097,wr-178.07417,wr-178.30418,wr-178.57956,wr-178.91301,wr-179.3181,wr-179.81184,sa314.59354,sa313.75037,sa312.60132,wr130.67242,warj174.97653,war-37.558968,war-37.850647,war-38.19841,war-38.61977,war-39.13744,war-39.786327,war-40.618885,war-41.72059,war-43.23556,war-45.43755,war-48.902218,war-55.049934,war-67.9627,wr-129.31648,war-97.851746,wrj-145.50206,war-100.42279,war-100.364365,war-100.29605,war-100.216125,war-100.12121,war-100.00746,war-99.86963,war-99.69971,wrj-144.48613,war-99.20463,war-99.00062,war-98.76628,war-98.4966,war-98.18335,war-97.81708,war-97.386375,war-96.87181,war-96.254105,war-95.494194,war-94.59139,wrj-139.06491,war-93.347885,war-92.81267,war-92.17936,war-91.42237,war-90.50715,war-89.384224,war-87.97855,war-86.1812,war-83.81654,war-80.59978,war-76.01401,war-69.10742,war-63.325714,war-52.29604,war-52.37955,war-52.50963,war-52.696594,war-52.93431,wrj-98.19017,war-53.356018,war-53.52774,war-53.739567,war-54.004513,war-54.344166,war-54.791046,war-55.402054,war-56.276764,war-57.62806,war-59.966465,war-64.853065,wrj-109.66187,war-64.60875,war-64.36773,war-64.06157,war-63.660393,war-63.114307,war-62.330456,war-61.116806,war-58.99976,wr-99.38974,wr-96.00238,wr-0.0000000000000035083546
+shape spruce_leaves[distance=7,persistent=false,waterlogged=false] 0,16 0,0,0,16,16,16 sides=none
+shape brick_slab[type=bottom,waterlogged=false] 0,8,16 0,0,0,16,8,16
+shape jungle_slab[type=top,waterlogged=false] 0,8,16 0,8,0,16,16,16
+shape ladder[facing=north,waterlogged=false] 0,16 0,0,13,16,16,16 climb soft ladder=north dam=no
+shape ladder[facing=south,waterlogged=false] 0,16 0,0,0,16,16,3 climb soft ladder=south dam=no
+shape ladder[facing=east,waterlogged=false] 0,16 0,0,0,3,16,16 climb soft ladder=east dam=no
+start 0 0 0
+goal 27 0 -34
+fill -1 -9 -23  0 -9 -22
+fill 3 -9 1  4 -9 2
+fill -1 -8 -23  0 -8 -22
+stone 0 -6 -17
+stone 0 -6 -12
+stone 0 -6 -4
+stone 0 -5 -8
+stone 0 -5 0
+fill -1 -4 0  0 -4 0
+stone 0 -3 0
+stone 0 -2 0
+fill 9 -1 -21  9 -1 -19
+stone 0 -1 0
+stone 18 0 -32
+stone 23 0 -32
+stone 16 0 -31
+stone 13 0 -28
+stone 12 0 -24
+stone 9 0 -20
+fill 9 0 -15  9 0 -13
+stone 8 0 -9
+stone 4 0 -5
+stone 2 0 -3
+stone 9 1 -20
+stone 9 1 -14
+stone 9 2 -14
+stone 21 5 3
+stone 24 5 4
+spruce_leaves[distance=7,persistent=false,waterlogged=false] 0 -9 -24
+spruce_leaves[distance=7,persistent=false,waterlogged=false] -2 -9 -23  -2 -9 -22
+spruce_leaves[distance=7,persistent=false,waterlogged=false] 1 -9 -22
+spruce_leaves[distance=7,persistent=false,waterlogged=false] -1 -9 -21  0 -9 -21
+spruce_leaves[distance=7,persistent=false,waterlogged=false] 3 -9 0
+spruce_leaves[distance=7,persistent=false,waterlogged=false] 2 -9 1
+spruce_leaves[distance=7,persistent=false,waterlogged=false] 5 -9 1
+spruce_leaves[distance=7,persistent=false,waterlogged=false] 4 -9 3
+spruce_leaves[distance=7,persistent=false,waterlogged=false] -1 -8 -24  0 -8 -24
+spruce_leaves[distance=7,persistent=false,waterlogged=false] -2 -8 -23  -2 -8 -22
+spruce_leaves[distance=7,persistent=false,waterlogged=false] 1 -8 -23  1 -8 -21
+spruce_leaves[distance=7,persistent=false,waterlogged=false] 0 -8 -21
+spruce_leaves[distance=7,persistent=false,waterlogged=false] 2 -8 0  4 -8 2
+spruce_leaves[distance=7,persistent=false,waterlogged=false] 5 -8 1  5 -8 2
+spruce_leaves[distance=7,persistent=false,waterlogged=false] 3 -8 3  4 -8 3
+spruce_leaves[distance=7,persistent=false,waterlogged=false] -1 -7 -23  0 -7 -22
+spruce_leaves[distance=7,persistent=false,waterlogged=false] 1 -7 -22
+spruce_leaves[distance=7,persistent=false,waterlogged=false] 4 -7 0  4 -7 2
+spruce_leaves[distance=7,persistent=false,waterlogged=false] 3 -7 1  3 -7 2
+spruce_leaves[distance=7,persistent=false,waterlogged=false] 5 -7 1
+spruce_leaves[distance=7,persistent=false,waterlogged=false] 0 -6 -22
+spruce_leaves[distance=7,persistent=false,waterlogged=false] 3 -6 1  4 -6 1
+spruce_leaves[distance=7,persistent=false,waterlogged=false] 4 -6 2
+brick_slab[type=bottom,waterlogged=false] 0 -9 -14
+brick_slab[type=bottom,waterlogged=false] 0 -9 -11
+brick_slab[type=bottom,waterlogged=false] 9 2 -20
+brick_slab[type=bottom,waterlogged=false] 9 3 -14
+jungle_slab[type=top,waterlogged=false] 0 -7 -17
+jungle_slab[type=top,waterlogged=false] 0 -7 -12
+jungle_slab[type=top,waterlogged=false] 0 -7 -4
+jungle_slab[type=top,waterlogged=false] 0 -6 -8
+jungle_slab[type=top,waterlogged=false] 0 -6 0
+jungle_slab[type=top,waterlogged=false] 8 -1 -9
+jungle_slab[type=top,waterlogged=false] 4 -1 -5
+jungle_slab[type=top,waterlogged=false] 2 -1 -3
+jungle_slab[type=top,waterlogged=false] 21 4 3
+ladder[facing=north,waterlogged=false] 0 -5 -1
+ladder[facing=south,waterlogged=false] 0 -2 1
+ladder[facing=east,waterlogged=false] 1 0 0

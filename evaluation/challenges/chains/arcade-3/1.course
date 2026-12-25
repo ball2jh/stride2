@@ -1,0 +1,205 @@
+# Arcade 3 chain 1
+# 10 jumps in a real map. The start block is -524 12 -431 in "Arcade 3".
+# best 168 war149.03624/0,war,war,war,wrj96.25785,war141.25784,war,war,war,war,war,war,war,wrj105.92175,war150.92175,war,war,war,war,war,war,war,war,war,war,wrj114.3148,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,war177.56778/0,war,war,war,wrj132.56778,war177.56778,war,war,war,war,war,war,war,war,war,war,wrj132.56778,war177.56778,war,war,war,war,war,war,war,war-122.630196/0,war,war,war,wr-163.79262,wrj-135.6225,war-125.03799,war,war,war,war,war,war,war,war,wrj45,wrj,wrj,wrj,wrj,wrj,wrj,wrj,wrj-180,wrj,wrj,wrj,wrj,wrj135,wrj,war-138.9379,war,wrj-138.31696,war-156.28302,war,war,war,war,war,war,war,war,war,war,war,war,wrj-17.281265/0,war-80.93901,war,war,war,war,war,war,war,war,war,war,wrj-129.64738,wr,wr,wr,wr,wr,wr,wr,wr,wrj-93.82957,war-48.829563,war,war,war,war,war,war,war,war,war,war,wrj-90,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,war-73.23486/0,wrj-117.19227,war-71.21094,war-70.40258,war-69.38603,war-68.07396,war-66.32773,war-63.903717,war-60.359806,war-54.776318,war-45,war,war
+shape lava[level=6] - lava=2
+shape lava[level=4] - lava=4
+shape lava[level=2] - lava=6
+shape lava[level=10] - lava=falling
+shape ladder[facing=north,waterlogged=false] 0,16 0,0,13,16,16,16 climb soft ladder=north dam=no
+shape oak_sign[rotation=15,waterlogged=false] - dry dam
+shape stone_brick_slab[type=top,waterlogged=false] 0,8,16 0,8,0,16,16,16
+shape iron_bars[east=false,north=false,south=true,waterlogged=false,west=false] 0,16 7,0,7,9,16,16
+shape light_gray_stained_glass_pane[east=true,north=false,south=false,waterlogged=false,west=false] 0,16 7,0,7,16,16,9
+shape ladder[facing=east,waterlogged=false] 0,16 0,0,0,3,16,16 climb soft ladder=east dam=no
+shape yellow_stained_glass_pane[east=false,north=false,south=false,waterlogged=false,west=true] 0,16 0,0,7,9,16,9
+shape iron_bars[east=false,north=true,south=false,waterlogged=false,west=false] 0,16 7,0,0,9,16,9
+shape stone_brick_slab[type=bottom,waterlogged=false] 0,8,16 0,0,0,16,8,16
+shape light_gray_stained_glass_pane[east=false,north=false,south=false,waterlogged=false,west=false] 0,16 7,0,7,9,16,9
+shape lava[level=0] - lava=source
+shape iron_trapdoor[facing=north,half=top,open=true,powered=false,waterlogged=false] 0,16 0,0,13,16,16,16 hatch=north
+shape oak_trapdoor[facing=west,half=bottom,open=true,powered=false,waterlogged=false] 0,16 13,0,0,16,16,16 hatch=west
+shape oak_trapdoor[facing=east,half=bottom,open=true,powered=false,waterlogged=false] 0,16 0,0,0,3,16,16 hatch=east
+shape iron_trapdoor[facing=south,half=top,open=true,powered=false,waterlogged=false] 0,16 0,0,0,16,16,3 hatch=south
+start 0 0 0
+goal iron_bars[east=false,north=false,south=true,waterlogged=false,west=false] 0 3 -22
+fill -24 -8 -28  6 -8 6
+stone 5 -6 -17
+stone 5 -5 -17
+stone 5 -4 -17
+fill -8 -3 -11  -6 -3 -9
+fill -8 -2 -11  -6 -2 -11
+fill -8 -2 -10  -8 -2 -9
+fill -6 -2 -10  -6 -2 -9
+stone -7 -2 -9
+fill -8 -1 -11  -6 -1 -11
+fill -8 -1 -10  -8 -1 -9
+fill -6 -1 -10  -6 -1 -9
+stone -7 -1 -9
+fill -8 0 -11  -6 0 -11
+fill -8 0 -10  -8 0 -9
+fill -6 0 -10  -6 0 -9
+stone -7 0 -9
+stone 4 0 -1
+fill -8 1 -11  -6 1 -11
+fill -8 1 -10  -8 1 -9
+fill -6 1 -10  -6 1 -9
+stone -7 1 -9
+stone -16 1 -6
+stone -12 1 -3
+stone -7 1 -1
+stone -3 1 -1
+fill -8 2 -11  -6 2 -11
+fill -8 2 -10  -8 2 -9
+fill -6 2 -10  -6 2 -9
+stone -18 2 -9
+stone -7 2 -9
+stone 0 3 -21
+stone -4 3 -20
+stone -16 3 -17
+stone -18 3 -13
+fill -8 3 -11  -6 3 -11
+fill -8 3 -10  -8 3 -9
+fill -6 3 -10  -6 3 -9
+stone -7 3 -9
+fill -24 4 -28  -23 4 -28
+stone -9 4 -21
+stone 0 4 -21
+stone -13 4 -20
+stone -18 4 -13
+fill -8 4 -11  -6 4 -11
+fill -8 4 -10  -8 4 -9
+fill -6 4 -10  -6 4 -9
+stone -7 4 -9
+fill -24 5 -28  -23 5 -28
+stone -24 5 -27
+stone 0 5 -21
+fill -8 5 -11  -6 5 -11
+fill -8 5 -10  -8 5 -9
+fill -6 5 -10  -6 5 -9
+stone -7 5 -9
+fill -24 6 -28  -22 6 -28
+fill -24 6 -27  -23 6 -27
+stone -24 6 -26
+stone 0 6 -21
+fill -8 6 -11  -6 6 -11
+fill -8 6 -10  -8 6 -9
+fill -6 6 -10  -6 6 -9
+stone -7 6 -9
+fill -24 7 -28  -20 7 -28
+fill -24 7 -27  -24 7 -25
+fill -22 7 -27  -20 7 -27
+fill -23 7 -26  -23 7 -25
+fill -13 7 -16  -12 7 -15
+stone -7 7 -15
+fill -8 7 -11  -6 7 -11
+fill -8 7 -10  -8 7 -9
+fill -6 7 -10  -6 7 -9
+stone -7 7 -9
+fill -13 7 -5  -12 7 -4
+fill -2 7 -5  -1 7 -4
+fill -24 8 -28  -19 8 -28
+fill -24 8 -27  -24 8 -23
+fill -19 8 -27  -19 8 -26
+fill -22 8 -26  -20 8 -26
+fill -23 8 -25  -23 8 -24
+fill -13 8 -16  -12 8 -15
+stone -7 8 -15
+fill -8 8 -11  -6 8 -11
+fill -8 8 -10  -8 8 -9
+fill -6 8 -10  -6 8 -9
+stone -7 8 -9
+fill -13 8 -5  -12 8 -4
+fill -2 8 -5  -1 8 -4
+fill -24 8 5  -22 8 6
+fill -24 9 -28  -18 9 -27
+fill -24 9 -26  -19 9 -26
+fill -24 9 -25  -20 9 -25
+fill -24 9 -24  -22 9 -23
+stone -24 9 -22
+fill -13 9 -16  -12 9 -15
+stone -7 9 -15
+fill -8 9 -11  -6 9 -9
+fill -13 9 -5  -12 9 -4
+fill -2 9 -5  -1 9 -4
+fill -24 9 4  -21 9 6
+lava[level=6] -1 -7 -21
+lava[level=6] -2 -7 -20
+lava[level=6] 0 -7 -20
+lava[level=6] -3 -7 -19
+lava[level=6] 1 -7 -19
+lava[level=6] -4 -7 -18  -4 -7 -16
+lava[level=6] 2 -7 -18
+lava[level=6] 3 -7 -17
+lava[level=6] 2 -7 -16
+lava[level=6] -3 -7 -15
+lava[level=6] 1 -7 -15
+lava[level=6] -2 -7 -14
+lava[level=6] 0 -7 -14
+lava[level=6] -1 -7 -13
+lava[level=4] -1 -7 -20
+lava[level=4] -2 -7 -19
+lava[level=4] 0 -7 -19
+lava[level=4] -3 -7 -18  -3 -7 -16
+lava[level=4] 1 -7 -18
+lava[level=4] 2 -7 -17
+lava[level=4] 1 -7 -16
+lava[level=4] -2 -7 -15
+lava[level=4] 0 -7 -15
+lava[level=4] -1 -7 -14
+lava[level=2] -1 -7 -19
+lava[level=2] -2 -7 -18  -2 -7 -16
+lava[level=2] 0 -7 -18
+lava[level=2] 1 -7 -17
+lava[level=2] 0 -7 -16
+lava[level=2] -1 -7 -15
+lava[level=2] -1 8 -18
+lava[level=2] 0 8 -17
+lava[level=2] -1 8 -16
+lava[level=10] -1 -7 -18  -1 -7 -16
+lava[level=10] 0 -7 -17
+lava[level=10] -1 -6 -18  -1 -6 -16
+lava[level=10] 0 -6 -17
+lava[level=10] -1 -5 -18  -1 -5 -16
+lava[level=10] 0 -5 -17
+lava[level=10] -1 -4 -18  -1 -4 -16
+lava[level=10] 0 -4 -17
+lava[level=10] -1 -3 -18  -1 -3 -16
+lava[level=10] 0 -3 -17
+lava[level=10] -1 -2 -18  -1 -2 -16
+lava[level=10] 0 -2 -17
+lava[level=10] -1 -1 -18  -1 -1 -16
+lava[level=10] 0 -1 -17
+lava[level=10] -1 0 -18  -1 0 -16
+lava[level=10] 0 0 -17
+lava[level=10] -1 1 -18  -1 1 -16
+lava[level=10] 0 1 -17
+lava[level=10] -1 2 -18  -1 2 -16
+lava[level=10] 0 2 -17
+lava[level=10] -1 3 -18  -1 3 -16
+lava[level=10] 0 3 -17
+lava[level=10] -1 4 -18  -1 4 -16
+lava[level=10] 0 4 -17
+lava[level=10] -1 5 -18  -1 5 -16
+lava[level=10] 0 5 -17
+lava[level=10] -1 6 -18  -1 6 -16
+lava[level=10] 0 6 -17
+lava[level=10] -1 7 -18  -1 7 -16
+lava[level=10] 0 7 -17
+ladder[facing=north,waterlogged=false] 5 -6 -18
+ladder[facing=north,waterlogged=false] 5 -5 -18
+ladder[facing=north,waterlogged=false] 5 -4 -18
+oak_sign[rotation=15,waterlogged=false] 5 -3 -17
+stone_brick_slab[type=top,waterlogged=false] 0 2 -21
+light_gray_stained_glass_pane[east=true,north=false,south=false,waterlogged=false,west=false] -1 3 -21
+ladder[facing=east,waterlogged=false] -17 3 -13
+ladder[facing=east,waterlogged=false] -17 4 -13
+yellow_stained_glass_pane[east=false,north=false,south=false,waterlogged=false,west=true] 1 4 -21
+iron_bars[east=false,north=true,south=false,waterlogged=false,west=false] 0 5 -20
+stone_brick_slab[type=bottom,waterlogged=false] -18 5 -13
+light_gray_stained_glass_pane[east=false,north=false,south=false,waterlogged=false,west=false] -2 8 -17
+light_gray_stained_glass_pane[east=false,north=false,south=false,waterlogged=false,west=false] -3 9 -16
+lava[level=0] -1 8 -17
+iron_trapdoor[facing=north,half=top,open=true,powered=false,waterlogged=false] -7 8 -16
+oak_trapdoor[facing=west,half=bottom,open=true,powered=false,waterlogged=false] -8 8 -15
+oak_trapdoor[facing=east,half=bottom,open=true,powered=false,waterlogged=false] -6 8 -15
+iron_trapdoor[facing=south,half=top,open=true,powered=false,waterlogged=false] -7 8 -14
