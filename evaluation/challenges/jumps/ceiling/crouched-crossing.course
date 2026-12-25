@@ -1,0 +1,5 @@
+# Catch the edge on the first landing, then hit the ceiling crouched.
+# best 10 war-39,wrj-84,war-39,warc,wrj-84,war-39,war,war,war,war
+start 0 0 0
+goal 3 0 1
+fill -2 3 -2 5 3 3

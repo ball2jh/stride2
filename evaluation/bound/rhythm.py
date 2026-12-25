@@ -30,7 +30,7 @@ def successors(x, v, durations, rim):
         yield ticks, end, speed
 
 
-def earliest(gaps, durations=(1, 3, 6), rim=RIM):
+def frontier(goal, moves, horizon=None):
     """First tick whose optimistic frontier reaches the goal.
 
     The two coordinates are independent upper bounds. Moving either
@@ -38,9 +38,10 @@ def earliest(gaps, durations=(1, 3, 6), rim=RIM):
     position order we therefore keep only new speed records.
     """
     pending = {0: {(0, 0)}}
-    goal = PERIOD * gaps - rim
     while pending:
         t = min(pending)
+        if horizon is not None and t >= horizon:
+            return horizon
         fastest = -1
         for x, v in sorted(pending.pop(t), reverse=True):
             if v <= fastest:
@@ -48,8 +49,14 @@ def earliest(gaps, durations=(1, 3, 6), rim=RIM):
             if x >= goal:
                 return t
             fastest = v
-            for dt, end, speed in successors(x, v, durations, rim):
+            for dt, end, speed in moves(x, v, t == 0):
                 pending.setdefault(t + dt, set()).add((end, speed))
+
+
+def earliest(gaps, durations=(1, 3, 6), rim=RIM):
+    return frontier(
+        PERIOD * gaps - rim, lambda x, v, first: successors(x, v, durations, rim)
+    )
 
 
 if __name__ == "__main__":

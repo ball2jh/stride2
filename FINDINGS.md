@@ -1136,6 +1136,88 @@ including the three rows, the 64 fresh chains, the original 36
 chains, all eight orientations, nine improved endings and the 33
 offline finishes. The bound is conditional on the projection.
 
+### What two numbers can carry around a bend
+
+On a level chain under a two-block roof, progress and speed suffice
+to [bound the time](engine/BOUNDS.md#turning-the-progress-axis) even
+when one global direction would lose half the route. Give each stone
+its own progress axis and offset. Check that no pair of contacts earns
+more progress than the distance between them. This lets the straight
+calculation work on the union of the resulting intervals. Two arms of
+64 gaps meeting at a right angle need at least 548 ticks under the
+projection. The planner took 573 at 100,000 steps.
+
+**Equal progress and speed can hide a lost finish.** On the
+[crouched crossing](evaluation/challenges/jumps/ceiling/crouched-crossing.course),
+run once, jump, then press sneak on landing. The landing move would
+leave the stone. Sneak clips it at the edge without clipping speed.
+Jump at once. The head now hits on the second move, the player stays
+crouched through move five and lands on move six. The whole crossing
+takes ten ticks, matching the conditional lower bound. Through tick ten
+the projection also admits jumping first, running once and then
+crouch-jumping. Requiring the held move to end over the start stone
+leaves only the run-first timing.
+
+[Reflect the first four inputs](evaluation/bound/test_folded.py)
+about the forward axis. On tick four both players have exactly the
+same x and x velocity bits. Relative to spawn the good player is at
+z = 0.10654 with sideways speed 0.02355. The other has both signs
+reversed. Even giving the second player the full speed along x, the
+only remaining timing that could finish by ten is a six-tick jump.
+In free horizontal flight project onto (0.90, 0.43), of length less
+than one. The second player's projected speed is below 0.191600.
+Even aiming every push perfectly, the first five moves cover at most
+1.358129 along that direction. The nearest edge of the required
+footprint is over 1.420 away in projection. This exclusion assumes
+the same push and drag allowances and no edge holds during those
+five moves. Both replays use the same last six inputs.
+
+**Spend the two numbers on timing.** The
+[planner](engine/src/search/approach/shadow/rhythm.rt) smooths a
+line through the inner half of the footprints. It tries running and
+jumping along that line, then fits headings using the original
+two-dimensional squares. A three-block center spacing needs 1.52
+between the inset edges used for these timings. A short jump at
+steady speed covers only 1.465. The planner arranges a crouched
+jump instead, allowing for the weaker pushes and asking for the
+launch footprint as well. Giving up position for free can overstate
+speed there. Reserving some speed and distance for steering made long
+chains much more reliable.
+
+At a right angle the neighbors of the corner can be close enough to
+skip the corner itself. First try short jumps across the diagonal,
+starting the fit with the launch aimed outside the turn and the air
+pushes back inside. Choosing the sign by alternating alone lost one
+of the two families below. If this fails, restore the corners. Simply
+charging the shorter chord often scheduled the next support too soon.
+All of these choices are guesses. Only a replay counts.
+
+Both planners had 100,000 steps per course. Each layout has 128 gaps
+between level stones under a continuous roof at y = 3. The earlier
+planner is 588e838.
+
+| Layout | Earlier finishes | New finishes |
+|---|---:|---:|
+| Regular zigzags, spacing 2, seeds 0–67 | 68/68 | 68/68 |
+| Spacing chosen from 1, 2, 2, seeds 7000–7031 | 26/32 | 32/32 |
+| Unequal gaps, seeds 0–19 and 8800–8831 | 0/52 | 52/52 |
+| Unequal gaps, fresh seeds 30000–30127 | 0/128 | 126/128 |
+| Right-angle turns | 6/10 | 10/10 |
+
+Use [irregular](evaluation/bound/test_folded.py) for unequal gaps.
+The regular zigzags use [chain](evaluation/bound/test_sequences.py).
+Their mean first finish fell from 579 to 564.03 ticks. On right-angle
+courses walk two blocks per gap, changing direction every 4, 8, 16,
+32 or 64 gaps. Repeat east, south, east, north or east, south, west,
+south. With turns every eight gaps both took 510 ticks. The two
+unresolved fresh seeds were 30046 and 30060. Both begin with a wide
+crossing followed by another turn. A failed fit leaves the timing open.
+
+Minecraft 26.4.1 matched 265,535 ticks of 508 winning replays including
+all eight orientations of the opening, plus the ten-tick mirrored miss.
+The [unequal gaps](evaluation/challenges/jumps/ceiling/unequal.course)
+took 88 ticks on the first route and 78 after refinement.
+
 ### Steering between wall corners
 
 On the [slalom](evaluation/challenges/jumps/wall/slalom.course), going

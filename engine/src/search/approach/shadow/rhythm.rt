@@ -1,16 +1,224 @@
-//! Project a row of stones onto the line to the goal. In this relaxation
-//! a player can give up distance without losing speed. That makes both
-//! transitions monotone, so discard every slower arrival behind a faster
-//! one. Then try to realize the surviving timing by turning real pushes.
-use super::{aim, sprint};
+//! Unroll a chain under a low roof. Search just distance and speed for
+//! the timing, then fit every heading against the original footprints.
+//! Discarding slower arrivals behind faster ones is exact for the
+//! straight relaxation. On bends and at ducked launches it is a guess.
+use super::{aim, fly, solve, sprint, Move, Pair, Target, INSET};
 use crate::course::Course;
 use crate::movement::{Input, Player};
 use crate::real::{real, Functions, Real, INFINITY};
-use crate::rules::{LAUNCH_DRAG, AIR_DRAG};
-use crate::table::{at, Checked};
+use crate::rules::{AIR_DRAG, HALF, LAUNCH_DRAG};
+use crate::table::{at, Axis, Checked};
 
-// Leave a little room for rounding when the angles are replayed.
-const RIM: Real = 0.795;
+#[derive(Drop)]
+struct Row {
+    points: Vec<Pair>,
+    guide: Vec<Pair>,
+    pads: Vec<Real>,
+    straight: bool,
+    cut: bool,
+    wide: bool,
+    rim: Real,
+}
+
+#[total]
+fn gap([x, z]: Pair, [u, v]: Pair) -> Real {
+    (x - u).abs().max((z - v).abs())
+}
+
+impl Row {
+    fn new(course: &Course, from: Player, steps: &mut u64, limit: u64) -> Option<Self> {
+        let p = from.motion;
+        let start = [p.x, p.z];
+        let goal = [real(course.goal.0) + 0.5, real(course.goal.2) + 0.5];
+        let length = gap(start, goal);
+        if p.y != course.summit || length < 2.0 || p.vx != 0.0 || p.vz != 0.0 {
+            return None;
+        }
+        let work = course.stands.len() as u64;
+        if work >= limit.saturating_sub(*steps) {
+            return None;
+        }
+        *steps = steps.plus(work);
+        let axis = if (goal[0] - p.x).abs() == length {
+            Axis::X
+        } else {
+            Axis::Z
+        };
+        let sign = (goal[axis] - start[axis]) / length;
+        let along = |q: Pair| (q[axis] - start[axis]) * sign;
+        let mut points: Vec<Pair> = course
+            .stands
+            .iter()
+            .filter(|a| a.top == p.y)
+            .map(|a| [real(a.cell.0) + 0.5, real(a.cell.2) + 0.5])
+            .collect();
+        points.sort_by(|a, b| along(*a).order(along(*b)));
+        // A complete straight row can ignore extra stones to the side.
+        if start[axis.other()] == goal[axis.other()] {
+            let line: Vec<Pair> = points
+                .iter()
+                .copied()
+                .filter(|&q| q[axis.other()] == start[axis.other()]
+                    && along(q) >= 0.0
+                    && along(q) <= length)
+                .collect();
+            if line.first().copied() == Some(start)
+                && line.last().copied() == Some(goal)
+                && line
+                    .windows(2)
+                    .all(|pair| gap(pair[at(0)], pair[at(1)]) <= 3.0)
+            {
+                points = line;
+            }
+        }
+        // When a row folds back, follow the nearest stone instead.
+        // Leave large or branching floors to the general search.
+        if points
+            .windows(2)
+            .any(|pair| along(pair[at(1)]) == along(pair[at(0)]))
+        {
+            let n = points.len() as u64;
+            let work = n.saturating_mul(n) / 2;
+            if work >= limit.saturating_sub(*steps) {
+                return None;
+            }
+            let mut here = start;
+            for i in 0..points.len() {
+                let row = points.get(i..)?;
+                let distance = |[x, z]: Pair| (x - here[0]).abs() + (z - here[1]).abs();
+                let (idx, &next) = row
+                    .iter()
+                    .enumerate()
+                    .min_by(|(_, a), (_, b)| distance(**a).order(distance(**b)))?;
+                points.swap(i, i.plus(idx));
+                here = next;
+            }
+            *steps = steps.plus(work);
+        }
+        if points.first().copied() != Some(start) || points.last().copied() != Some(goal) {
+            return None;
+        }
+        let mut straight = true;
+        for pair in points.windows(2) {
+            let a = pair[at(0)];
+            let b = pair[at(1)];
+            if gap(a, b) > 3.0 || (a[0] - b[0]).abs().min((a[1] - b[1]).abs()) > 1.0 {
+                return None;
+            }
+            straight &= along(b) > along(a) && a[axis.other()] == b[axis.other()];
+        }
+        Self::unroll(points, straight, false, steps, limit)
+    }
+
+    fn unroll(
+        points: Vec<Pair>,
+        straight: bool,
+        cut: bool,
+        steps: &mut u64,
+        limit: u64,
+    ) -> Option<Self> {
+        let wide = points.windows(2).any(|p| gap(p[at(0)], p[at(1)]) == 3.0);
+        // Relax a string through the middle half of each footprint.
+        // Weight each chord by the gap along its longer axis.
+        let mut guide = points.clone();
+        if !straight {
+            *steps = steps.plus((points.len() as u64).times(5));
+            if *steps >= limit {
+                return None;
+            }
+            for _ in 0..5 {
+                for j in 1..points.len().minus(1) {
+                    let prev = j.minus(1);
+                    let next = j.plus(1);
+                    let a = guide[at(prev)];
+                    let b = guide[at(next)];
+                    let c = points[at(j)];
+                    let left = gap(points[at(prev)], c);
+                    let t = left / (left + gap(c, points[at(next)]));
+                    for k in 0..2 {
+                        guide[at(j)][k] = (a[k] + t * (b[k] - a[k])).clamp(c[k] - 0.4, c[k] + 0.4);
+                    }
+                }
+            }
+        }
+        let mut pads = vec![real(0.0)];
+        let mut distance = real(0.0);
+        for (i, pair) in guide.windows(2).enumerate() {
+            let [x, z] = pair[at(0)];
+            let [u, v] = pair[at(1)];
+            let chord = (u - x).hypot(v - z);
+            let width = gap(points[at(i)], points[at(i.plus(1))]);
+            // Cutting inside a corner shortens the chord but costs
+            // speed. Charge an 8% turn allowance on shortened spans.
+            distance += if cut {
+                width
+            } else if chord < width {
+                width * 1.08
+            } else {
+                chord.min(3.0)
+            };
+            pads.push(distance);
+        }
+        // Three apart leaves 1.52 between these inset rims. Even
+        // a full-speed short stride cannot span that much, so the
+        // timing must arrange a crouched launch at each such gap.
+        let rim = if wide {
+            real(0.74)
+        } else if straight {
+            real(0.795)
+        } else {
+            real(0.765)
+        };
+        Some(Self {
+            points,
+            guide,
+            pads,
+            straight,
+            cut,
+            wide,
+            rim,
+        })
+    }
+
+    // On a square bend the two neighbors of the corner are just
+    // 0.4 apart on each axis at their closest edges. Try crossing
+    // directly on short jumps. Keep the full row for a second fit.
+    fn corners(&self, steps: &mut u64, limit: u64) -> Option<Self> {
+        if self.wide || self.straight {
+            return None;
+        }
+        let mut points = vec![self.points[at(0)]];
+        for three in self.points.windows(3) {
+            let [a, b] = three[at(0)];
+            let [c, d] = three[at(1)];
+            let [e, f] = three[at(2)];
+            let corner = ((a == c && d == f) || (b == d && c == e))
+                && (a - e).abs() == 2.0
+                && (b - f).abs() == 2.0;
+            if !corner {
+                points.push([c, d]);
+            }
+        }
+        points.push(*self.points.last()?);
+        if points.len() == self.points.len()
+            || points
+                .windows(2)
+                .any(|pair| gap(pair[at(0)], pair[at(1)]) > 2.0)
+        {
+            return None;
+        }
+        Self::unroll(points, false, true, steps, limit)
+    }
+
+    // Furthest supported point at or before x and its stone.
+    fn cap(&self, x: Real) -> (Real, usize) {
+        let i = self
+            .pads
+            .partition_point(|&p| p <= x + self.rim)
+            .saturating_sub(1);
+        (x.min(self.pads[at(i)] + self.rim), i)
+    }
+}
 
 #[derive(Clone, Copy)]
 struct Arrival {
@@ -18,20 +226,25 @@ struct Arrival {
     v: Real,
     parent: usize,
     jump: bool,
-    // Required center of a support and the tick which needs it.
-    pad: Real,
+    // A six-tick jump also needs the launch stone on the preceding move.
+    duck: Option<usize>,
+    pad: usize,
     when: usize,
 }
 
-// Furthest supported position at or before x.
-fn cap(pads: &[Real], x: Real) -> (Real, Real) {
-    let i = pads.partition_point(|&p| p <= x + RIM);
-    let p = pads[at(i.saturating_sub(1))];
-    (x.min(p + RIM), p)
+#[derive(Clone, Copy)]
+struct Pushes {
+    run: Real,
+    launch: Real,
+    air: Real,
+    low: Real,
+    slow: Real,
 }
 
 #[derive(Clone, Copy)]
 struct Tick {
+    pad: Option<usize>,
+    sneak: bool,
     jump: bool,
     drag: Real,
     strength: Real,
@@ -117,39 +330,53 @@ fn steer(
     None
 }
 
-// Recover the tick of each contact, leaving a little more room
-// for the fit than we gave the timing search.
+// Recover the contacts in reverse. A crouched launch hits the ceiling
+// on move two and cannot stand up until after move five.
 fn timing(
+    row: &Row,
     arena: &[Arrival],
     mut link: Arrival,
     t: usize,
-    run: Real,
-    launch: Real,
-    air: Real,
+    p: Pushes,
 ) -> Option<Vec<Tick>> {
     let walk = Tick {
+        pad: None,
+        sneak: false,
         jump: false,
         drag: LAUNCH_DRAG,
-        strength: run,
-        push: run,
+        strength: p.run,
+        push: p.run,
         lo: -INFINITY,
         hi: INFINITY,
         x: 0.0,
     };
-    let mut line = vec![walk; t];
+    let mut line = vec![walk;t];
     let mut end = t;
     while end > 0 {
         if link.when > 0 {
             let tick = &mut line[at(link.when.minus(1))];
-            tick.lo = tick.lo.max(link.pad - 0.797);
-            tick.hi = tick.hi.min(link.pad + 0.797);
+            tick.pad = Some(link.pad);
+            let x = row.pads[at(link.pad)];
+            tick.lo = tick.lo.max(x - 0.797);
+            tick.hi = tick.hi.min(x + 0.797);
         }
         if link.jump {
-            end = end.minus(3);
-            for k in 0..3 {
+            let n = if link.duck.is_some() { 6 } else { 3 };
+            end = end.minus(n);
+            if let Some(i) = link.duck {
+                let takeoff = &mut line[at(end.minus(1))];
+                takeoff.pad = Some(i);
+                takeoff.sneak = true;
+            }
+            for k in 0..n {
                 let tick = &mut line[at(end.plus(k))];
                 tick.jump = k == 0;
-                tick.strength = if k == 0 { launch } else { air };
+                tick.strength = match (link.duck.is_some(), k) {
+                    (true, 0) => p.low,
+                    (true, 1..=4) => p.slow,
+                    (_, 0) => p.launch,
+                    _ => p.air,
+                };
                 tick.push = tick.strength;
                 tick.drag = if k == 0 { LAUNCH_DRAG } else { AIR_DRAG };
             }
@@ -161,6 +388,109 @@ fn timing(
     Some(line)
 }
 
+// Seed the fit along the local tangent. Only the original two-dimensional
+// footprints constrain the fit, so a player can cut across the guide.
+fn bend(
+    course: &Course,
+    from: Player,
+    row: &Row,
+    line: &[Tick],
+    steps: &mut u64,
+    limit: u64,
+) -> Option<Vec<Input>> {
+    let p = from.motion;
+    let start = [p.x, p.z, p.vx, p.vz];
+    let mut state = start;
+    let mut moves = Vec::new();
+    let mut angle = real(0.0);
+    let mut sign = real(1.0);
+    let last = row.points.len().minus(1);
+    for (i, tick) in line.iter().enumerate() {
+        if tick.drag == LAUNCH_DRAG {
+            let j = line.get(i..)?.iter().find_map(|w| w.pad).unwrap_or(last);
+            let [x, z] = row.guide[at(j.saturating_sub(1))];
+            let [u, v] = row.guide[at(j.plus(1).min(last))];
+            angle = (v - z).atan2(u - x);
+            sign = -sign;
+            if row.cut {
+                // Start the launch outside the turn, leaving the
+                // smaller pushes in the air to turn back inside.
+                let [a, b] = row.guide[at(j)];
+                let curve = (a - x) * (v - b) - (b - z) * (u - a);
+                if curve.abs() > 0.001 {
+                    sign = if curve > 0.0 { real(-1.0) } else { real(1.0) };
+                }
+            }
+        }
+        let pad = if i.plus(1) == line.len() {
+            Some(last)
+        } else {
+            tick.pad
+        };
+        let target = if let Some(j) = pad {
+            let [x, z] = row.points[at(j)];
+            let r = real(0.5) + HALF - INSET;
+            Target::Land([x - r, x + r, z - r, z + r])
+        } else {
+            Target::Free
+        };
+        let drag = tick.drag;
+        let radius = tick.strength;
+        let turn = match (row.cut, tick.jump) {
+            (true, true) => real(0.65),
+            (true, false) => real(-0.65),
+            (false, true) => real(0.23),
+            (false, false) => real(-0.36),
+        };
+        let yaw = angle + sign * turn;
+        let push = [radius * yaw.cos(), radius * yaw.sin()];
+        state = fly(state, push, drag);
+        moves.push(Move {
+            launch: tick.jump,
+            sneak: tick.sneak,
+            sprint: true,
+            radius,
+            drag,
+            push,
+            target,
+            after: state,
+            offset: 0.0,
+            gain: [0.0; 4],
+            weight: 0.0,
+        });
+    }
+    solve(course, from, &mut moves, start, steps, limit)
+}
+
+// Run once, bump standing, then bump crouched. Sneaking on landing
+// clips the forward move at the rim but preserves speed. From rest
+// this reaches 2.218 before landing. Aim just inside the near corner.
+fn opening(course: &Course, player: &mut Player, row: &Row) -> Option<Vec<Input>> {
+    let [x, z] = row.points[at(0)];
+    let [a, b] = row.points[at(1)];
+    // If either side works, favor the following stone.
+    let [u, v] = row.points.get(2).copied().unwrap_or([a, b]);
+    let near = |d: Real, next: Real| if d == 0.0 {
+        next.clamp(-1.0, 1.0) * 0.22
+    } else {
+        d - d.clamp(-0.78, 0.78)
+    };
+    let yaw = (-near(a - x, u - a)).atan2(near(b - z, v - b)).to_degrees();
+    let mut word = Vec::new();
+    for k in 0..10 {
+        let jump = k == 1 || k == 4;
+        let mut input = aim::sprint(if jump { yaw } else { yaw + 45.0 }, !jump, jump);
+        input.keys.sneak = k == 3;
+        *player = course.world.tick(*player, input)?;
+        word.push(input);
+    }
+    if player.motion.grounded {
+        Some(word)
+    } else {
+        None
+    }
+}
+
 pub(in crate::search) fn row(
     course: &Course,
     from: Player,
@@ -168,57 +498,64 @@ pub(in crate::search) fn row(
     steps: &mut u64,
     limit: u64,
 ) -> Option<Vec<Input>> {
-    let p = from.motion;
-    let dx = real(course.goal.0) + 0.5 - p.x;
-    let dz = real(course.goal.2) + 0.5 - p.z;
-    let goal = dx.hypot(dz);
-    if p.y != course.summit
-        || goal < 2.0
-        || (dx != 0.0 && dz != 0.0)
-        || p.vx != 0.0
-        || p.vz != 0.0
-    {
-        return None;
-    }
-    let work = course.stands.len() as u64;
-    if work >= limit.saturating_sub(*steps) {
-        return None;
-    }
-    *steps = steps.plus(work);
-    let (x, z) = (dx / goal, dz / goal);
-    let mut pads = Vec::new();
-    for &a in course.stands.iter() {
-        if a.top != p.y {
-            continue;
-        }
-        let u = real(a.cell.0) + 0.5 - p.x;
-        let v = real(a.cell.2) + 0.5 - p.z;
-        let far = x * u + z * v;
-        if far >= 0.0 && far <= goal && u * z == v * x {
-            pads.push(far);
+    let row = Row::new(course, from, steps, limit)?;
+
+    if let Some(short) = row.corners(steps, limit) {
+        if let Some(word) = crossing(course, from, &short, ceiling, steps, limit) {
+            return Some(word);
         }
     }
-    pads.sort_by(|a, b| a.order(*b));
-    if pads.first().copied() != Some(real(0.0)) || pads.last().copied() != Some(goal) {
-        return None;
+    crossing(course, from, &row, ceiling, steps, limit)
+}
+
+fn crossing(
+    course: &Course,
+    mut from: Player,
+    row: &Row,
+    ceiling: usize,
+    steps: &mut u64,
+    limit: u64,
+) -> Option<Vec<Input>> {
+    let goal = *row.pads.last()?;
+    let mut prefix = Vec::new();
+    let mut x = real(0.0);
+    let mut v = real(0.0);
+    if gap(row.points[at(0)], row.points[at(1)]) == 3.0 {
+        if ceiling <= 10 || limit.saturating_sub(*steps) < 10 {
+            return None;
+        }
+        *steps = steps.plus(10);
+        prefix = opening(course, &mut from, row)?;
+        if course.reached(from) {
+            return Some(prefix);
+        }
+        let [a, b] = row.points[at(0)];
+        let p = from.motion;
+        x = gap([a, b], [p.x, p.z]);
+        v = p.vx.abs().max(p.vz.abs());
     }
-    // Even at steady speed a short jump cannot bridge four blocks
-    // between centers. Leave detours to the full support graph.
-    if pads.windows(2).any(|pair| pair[at(1)] - pair[at(0)] > 3.0) {
-        return None;
-    }
+    let ceiling = ceiling.minus(prefix.len());
     let feels = &course.world.feels;
-    let run = sprint(true, false).strength(feels);
-    let launch = sprint(true, true).strength(feels);
-    let air = sprint(false, false).strength(feels);
+    let mut low = sprint(true, true);
+    low.slow = true;
+    let mut slow = sprint(false, false);
+    slow.slow = true;
+    let p = Pushes {
+        run: sprint(true, false).strength(feels),
+        launch: sprint(true, true).strength(feels),
+        air: sprint(false, false).strength(feels),
+        low: real(0.2) + low.each(feels),
+        slow: slow.strength(feels),
+    };
     let mut arena = Vec::new();
-    let mut rows: Vec<Vec<Arrival>> = vec![Vec::new(); ceiling];
+    let mut rows: Vec<Vec<Arrival>> = vec![Vec::new();ceiling];
     rows.get_mut(0)?.push(Arrival {
-        x: 0.0,
-        v: 0.0,
+        x,
+        v,
         parent: 0,
         jump: false,
-        pad: 0.0,
+        duck: None,
+        pad: 0,
         when: 0,
     });
     for t in 0..ceiling {
@@ -234,46 +571,92 @@ pub(in crate::search) fn row(
             if *steps >= limit {
                 return None;
             }
-            if a.x >= goal - RIM {
-                let work = (t as u64).times(3);
+            if a.x >= goal - row.rim {
+                // Recover the timing and set up steering. The bent fit
+                // charges its own replay.
+                let work = (t as u64).times(if row.straight && !row.wide { 3 } else { 2 });
                 if work > limit.saturating_sub(*steps) {
                     return None;
                 }
                 *steps = steps.plus(work);
-                let line = timing(&arena, a, t, run, launch, air)?;
-                return steer(course, from, line, (-dx).atan2(dz).to_degrees());
+                let line = timing(row, &arena, a, t, p)?;
+                if row.straight && !row.wide {
+                    let [x, z] = row.points[at(0)];
+                    let [u, v] = *row.points.last()?;
+                    return steer(course, from, line, (x - u).atan2(v - z).to_degrees());
+                }
+                prefix.extend(bend(course, from, row, &line, steps, limit)?);
+                return Some(prefix);
             }
             let parent = arena.len();
             arena.push(a);
+            let (before, b) = row.cap(a.x);
             // Running can use either end of the move for support.
-            if let Some(next) = rows.get_mut(t.plus(1)) {
-                let u = a.v + run;
-                let (before, b) = cap(&pads, a.x);
-                let (after, c) = cap(&pads, a.x + u);
-                let (x, pad, when) = if before + u > after {
-                    (before + u, b, t)
-                } else {
-                    (after, c, t.plus(1))
-                };
-                next.push(Arrival {
-                    x,
-                    v: u * LAUNCH_DRAG,
-                    parent,
-                    jump: false,
-                    pad,
-                    when,
-                });
+            if !row.cut {
+                if let Some(next) = rows.get_mut(t.plus(1)) {
+                    let u = a.v + p.run;
+                    let (after, c) = row.cap(a.x + u);
+                    let (x, pad, when) = if before + u > after {
+                        (before + u, b, t)
+                    } else {
+                        (after, c, t.plus(1))
+                    };
+                    next.push(Arrival {
+                        x,
+                        v: u * LAUNCH_DRAG,
+                        parent,
+                        jump: false,
+                        duck: None,
+                        pad,
+                        when,
+                    });
+                }
             }
-            // Jumping under a low roof needs support after move two.
+            // Duck on landing for a wide crossing. The earlier clamp
+            // can overstate launch speed. Budget about the speed after
+            // a short jump following a crouched one, reserving another
+            // 0.07 blocks for steering. Both margins are empirical.
+            if row.wide
+                && a.jump
+                && row
+                    .pads
+                    .get(b.plus(1))
+                    .is_some_and(|&d| d - row.pads[at(b)] > 2.75)
+            {
+                if let Some(next) = rows.get_mut(t.plus(6)) {
+                    *steps = steps.plus(1);
+                    let mut u = a.v.min(0.29) + p.low;
+                    let mut left = before + u;
+                    u *= LAUNCH_DRAG;
+                    for _ in 0..4 {
+                        u += p.slow;
+                        left += u;
+                        u *= AIR_DRAG;
+                    }
+                    let (here, pad) = row.cap(left - 0.07);
+                    if pad > b {
+                        next.push(Arrival {
+                            x: here + u + p.air,
+                            v: (u + p.air) * AIR_DRAG,
+                            parent,
+                            duck: Some(b),
+                            jump: true,
+                            pad,
+                            when: t.plus(5),
+                        });
+                    }
+                }
+            }
             if let Some(next) = rows.get_mut(t.plus(3)) {
-                let u = a.v + launch;
-                let v = u * LAUNCH_DRAG + air;
-                let w = v * AIR_DRAG + air;
-                let (here, pad) = cap(&pads, a.x + u + v);
+                let u = a.v + p.launch;
+                let v = u * LAUNCH_DRAG + p.air;
+                let w = v * AIR_DRAG + p.air;
+                let (here, pad) = row.cap(a.x + u + v);
                 next.push(Arrival {
                     x: here + w,
                     v: w * AIR_DRAG,
                     parent,
+                    duck: None,
                     jump: true,
                     pad,
                     when: t.plus(2),

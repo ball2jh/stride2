@@ -355,6 +355,7 @@ fn fit(
                 Target::Free
             };
             line.push(Move {
+                sneak: false,
                 launch,
                 sprint,
                 drag,

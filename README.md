@@ -134,8 +134,10 @@ counts.
    and fit all the turns together, running or sprint-jumping.
    On static stone it can [choose a sequence of supports](FINDINGS.md#choosing-where-to-land)
    by fitting a sideways shift to each whole flight. Under a low ceiling
-   it can mix runs with short jumps. On a [row of stones](engine/BOUNDS.md#a-row-under-a-low-ceiling)
-   it only has to compare position and speed along the row.
+   it can [mix runs, short jumps and crouched jumps](FINDINGS.md#what-two-numbers-can-carry-around-a-bend).
+   It chooses timings by comparing progress and speed, then fits the
+   turns in two dimensions. A [lower bound](engine/BOUNDS.md#turning-the-progress-axis)
+   can also change the progress axis from stone to stone.
    On sparse chains it can [fit a whole line of jumps](FINDINGS.md#fitting-the-headings-of-a-whole-chain)
    and correct two headings per jump during replay.
    On long climbs it can [carry up to four turns](FINDINGS.md#how-many-arrivals-need-to-survive)

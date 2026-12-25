@@ -872,3 +872,63 @@ the contact timings, footprint tolerance and speed allowances above.
 It does not cover leaving the roof, a different collision sequence or
 arbitrary terrain. The planner uses smaller landing margins to seek a
 route and checks its actual keys separately.
+
+## Turning the progress axis
+
+The [folded projection](../evaluation/bound/folded.py) keeps the same
+two numbers at each tick even if the route doubles back. It needs
+every possible support on a level floor under a continuous low roof.
+The stone order is arbitrary except for spawn and goal. No waypoint
+is mandatory. The result is conditional on the following assumptions.
+
+Use the row's contact rules, footprint radius and allowances, with speed
+and travel measured by horizontal length. Start standing at rest. A
+six-tick jump needs a previous move to crouch. Give it 0.2414 at
+launch, 0.0109 for each of the next four pushes and the usual air
+allowance on the last move. These round up the crouched sprint kick
+with two keys, then two crouched air keys until the player can stand.
+Allow the full speed even if sneak shortens the move. As above, assume
+these timings and allowances cover the play being bounded.
+
+**Give each stone its own ruler.** At point p on the footprint of stone
+i with center cᵢ, measure progress by
+
+    fᵢ(p) = bᵢ + uᵢ · (p − cᵢ).
+
+Choose uᵢ from the four signed axes or zero. The essential condition
+is fⱼ(q) − fᵢ(p) ≤ |q − p| between successive required footprints.
+It need only hold for pairs that can actually follow one another.
+The speed cap 0.353131 is preserved by each entire action. At that
+cap take the longest tail after a required footprint and the longest
+head before the next. A run may contribute its whole length to either.
+Their sum is 2.310853. Check **every ordered pair** of squares within
+this distance, including across the inside of a bend. The final overlap
+is covered too, since it follows the last required footprint by at most
+the tail.
+
+For a direction h of length at most one, it suffices to impose
+
+    bⱼ − bᵢ ≤ h · (cⱼ − cᵢ) − R (‖h − uᵢ‖₁ + ‖h − uⱼ‖₁).
+
+Indeed, substitute p and q in the two rulers. Each coordinate of either
+offset is bounded by R = 0.800001, so the difference is at most
+h · (q − p). The same-stone inequality is automatic. Choose the largest
+right side among the axes, zero and the four (±0.7, ±0.7) diagonals,
+rounding down to millionths. Shortest paths from spawn solve these
+difference constraints. Reject a negative cycle or disconnected graph.
+
+**Unroll the intervals.** Each ruler covers [bᵢ − R,bᵢ + R], or just
+bᵢ for a zero axis. Use their union for C in the row recurrence. At an
+action boundary x bounds the previous contact's progress plus the
+remaining travel allowance since that contact. The pair inequality
+therefore bounds progress at the next contact by x plus the head.
+Apply C there and add the tail. This proves the same monotone update
+even when no ruler is defined between contacts. Check the lower edge
+of the goal interval against x.
+
+For [two arms](../evaluation/bound/test_folded.py) of 64 gaps each,
+going east then south at spacing two, give the corner zero and each
+arm its own axis. This gives 548 ticks. Either global axis alone sees
+only half the trip. Choosing more directions for h can strengthen the
+bound. The planner's smoothed distances and turn penalties play no
+part in this calculation.

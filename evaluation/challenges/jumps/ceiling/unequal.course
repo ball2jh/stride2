@@ -1,0 +1,20 @@
+# Vary the length of a ceiling jump to cross unequal gaps.
+# best 78 war-39.34052,wrj-84.340515,war-39.34052,warc,wrj-84.340515,war-39.34052,war,war,war,war,war-6.05896,wrj-67.39563,war-93.66394,warc-77.76672,wrj-111.571655,war-34.123535,war-28.536987,war-21.137695,war-11.37085,war1.3018799,warj-72.52132,x0,wr-90,wrj,war-45,war,wrj-90,war-45,war,wrj-90,sa45,war135,wrj-145.18295,war-81.747635,war-70.98461,wrj-106.70556,war-53.474537,war-49.863293,wrj-91.96324,war-44.348656,war-42.746937,wrj-84.343834,war-28.110764,war18.842478,wrj-72.56,war-36.107147,war-36.646908,wrj-80.60576,war-38.4606,war-39.538647,wrj-85.608055,war-42.87173,war-42.906258,war-42.961735,wrj-88.06434,war-43.176643,war-43.283688,wrj-88.44145,war-43.698536,war-43.936913,wrj-89.289635,war-44.822113,war-45.39662,wrj-90.39598,war-45.39507,war-45.394028,wrj-90.39244,war-45.390995,war-45.38856,wrj-90.38468,war-45.378304,war-45.371555,wrj-90.36044,war-45.334618,war-45.309765,war-45.259556,war-45.100803,war-44.556995
+start 0 0 0
+stone 3 0 1
+stone 6 0 1
+stone 8 0 0
+stone 11 0 1
+stone 13 0 0
+stone 16 0 0
+stone 18 0 -1
+stone 19 0 0
+stone 22 0 0
+stone 24 0 1
+stone 25 0 2
+stone 26 0 1
+stone 27 0 0
+stone 29 0 1
+stone 30 0 1
+goal 32 0 1
+fill -2 3 -3 34 3 4

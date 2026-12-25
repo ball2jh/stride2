@@ -56,7 +56,10 @@ impl Target {
     fn shift(self, [x, z, _, _]: State) -> Pair {
         match self {
             Self::Free => [0.0; 2],
-            Self::Land([a, b, c, d]) | Self::Pass([a, b, c, d]) => [x.max(a).min(b) - x, z.max(c).min(d) - z],
+            Self::Land([a, b, c, d]) | Self::Pass([a, b, c, d]) => [
+                x.max(a).min(b) - x,
+                z.max(c).min(d) - z,
+            ],
             Self::Clear(axis, sign, bound) => {
                 let mut correction = [real(0.0); 2];
                 correction[axis] = sign * (bound - sign * [x, z][axis]).min(0.0);
@@ -68,6 +71,7 @@ impl Target {
 
 #[derive(Clone, Copy)]
 struct Move {
+    sneak: bool,
     launch: bool,
     sprint: bool,
     drag: Real,
@@ -247,6 +251,7 @@ fn replay(course: &Course, mut player: Player, line: &[Move], start: State) -> O
         let step = real(360.0) / 65536.0;
         let mut input = aim::sprint((view / step).round() * step, diagonal, tick.launch);
         input.keys.sprint = tick.sprint;
+        input.keys.sneak = tick.sneak;
         player = course.at(i).tick(player, input)?;
         word.push(input);
         if course.reached(player) {
@@ -325,6 +330,7 @@ pub(super) fn chain(
             };
             vy = gravity(vy);
             line.push(Move {
+                sneak: false,
                 launch,
                 sprint: true,
                 radius,

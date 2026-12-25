@@ -544,7 +544,8 @@ impl Course {
             || !self.world.odd.is_empty()
             || !self.later.is_empty()
             || limit.saturating_sub(plan.steps) < 8000
-            || *ceiling <= 24
+            || *ceiling <= 10
+            || (!early && *ceiling <= 24)
         {
             return;
         }
@@ -572,6 +573,7 @@ impl Course {
         };
         let found = match row {
             Some(word) => Some(word),
+            None if *ceiling <= 24 => None,
             None => approach::sequence(self, from, *ceiling, &mut plan.steps, stop),
         };
         if let Some(word) = found {
