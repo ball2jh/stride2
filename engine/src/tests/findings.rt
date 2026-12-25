@@ -68,6 +68,85 @@ fn moving_the_world_one_block_can_fix_a_jump() {
 }
 
 #[test]
+fn a_chest_brakes_a_turn_without_losing_the_next_jump() {
+    let stones = "start 0 0 0\nstone 2 1 2\ngoal 4 2 -1";
+    let chest = "shape chest 0,14 1,0,1,15,14,15\nchest 2 2 2";
+    let c = Course::parse(&format!("{stones}\n{chest}")).unwrap();
+    let opening = "wrj-45,war0,war,war,war,war";
+    let jump = "wrj-142,wr,wr,wr,wr,wr,wr,wr,wr";
+    let p = run(&c, SPAWN, opening);
+    let coast = run(&c, p, "x");
+    let rush = run(&c, p, "wr0");
+    assert!(rush.motion.z > coast.motion.z && rush.motion.vz > coast.motion.vz);
+    let hit = run(&c, coast, "war-45");
+    assert!(hit.same(run(&c, rush, "war-45")));
+    assert!(hit.hard_wall && hit.motion.vz == 0.0 && hit.motion.vx > 0.14);
+    let landing = run(&c, hit, "war-65");
+    assert!(landing.motion.grounded && !landing.hard_wall);
+    assert!(c.reached(run(&c, landing, jump)));
+
+    // Braking by hand delays the hit until landing. Only a glancing
+    // blow will now let us sprint on the next tick.
+    let late = run(&c, p, "s0,war-45");
+    assert!(late.motion.vz > 0.1);
+    let hard = run(&c, late, "war-65");
+    let soft = run(&c, late, "war-45");
+    assert!(hard.hard_wall && !soft.hard_wall);
+    assert!(!c.reached(run(&c, hard, jump)) && c.reached(run(&c, soft, jump)));
+
+    let bare = Course::parse(stones).unwrap();
+    let word = [opening, ",x,war-45,war-65,", jump].concat();
+    assert!(!bare.reached(run(&bare, SPAWN, &word)));
+}
+
+#[test]
+fn two_perpendicular_brakes_can_erase_a_whole_approach() {
+    let mut layout = String::from("start 0 0 0\nshape chest 0,14 1,0,1,15,14,15\n");
+    let corners = [(-1, 0), (1, 2), (3, 0), (1, -2)];
+    for y in 1usize..12 {
+        let (x, z) = corners[y % 4];
+        let above = y.plus(1);
+        layout.push_str(&format!("stone {x} {y} {z}\nchest {x} {above} {z}\n"));
+    }
+    layout.push_str("goal -1 12 0");
+    let c = Course::parse(&layout).unwrap();
+    let mut players = vec![run(&c, SPAWN, "wrj-25,war20,war,war,war,war,war,war-45,war")];
+    // Four independent launch angles per rise. A single representative
+    // suffices for all prefixes with the very same Player.
+    for i in 1usize..12 {
+        let (launch, fly, land) = [(-50i32, 0, -45), (-140, -90, -135), (130, -180, 135), (40, 90, 45)][i % 4];
+        let mut next: Vec<crate::Player> = Vec::new();
+        for delta in [-1, 0, 1, 2] {
+            let yaw = launch.plus(delta);
+            let word = format!("wrj{yaw},war{fly},war,war,war,war,war,war,war{land}");
+            let mut first = None;
+            for &p in &players {
+                let q = run(&c, p, &word);
+                assert!(q.motion.grounded && q.motion.y == real(i.plus(2)));
+                if let Some(other) = first {
+                    if i >= 3 && i <= 10 {
+                        assert!(q.same(other));
+                    }
+                } else {
+                    first = Some(q);
+                }
+                if !next.iter().any(|other| q.same(*other)) {
+                    next.push(q);
+                }
+            }
+        }
+        players = next;
+        let count = match i {
+            2 => 8,
+            11 => 16,
+            _ => 4,
+        };
+        assert!(players.len() == count);
+    }
+    assert!(players.iter().all(|p| c.reached(*p)));
+}
+
+#[test]
 fn a_blocked_velocity_keeps_its_zero_sign() {
     // Jump straight along Z just after a wall stopped X.
     let layout =

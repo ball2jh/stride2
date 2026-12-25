@@ -172,11 +172,12 @@ sets. The prototypes are on the local branch `study/sets`.
   for exact extraction. At 10M steps this cut excess on the 449 open courses from
   2.1% to 1.7% (427 solved, 2× faster wall time) and on the 101 held-out courses
   from 2.3% to 0.4%.
-- **Touching walls has yet to matter.** Sets leave out ticks that end held back
+- **Wall hits were hard to judge.** Sets leave out ticks that end held back
   by a wall, and speed resets. 65 of 437 best routes have one. On the six of
   those we could search to the end, sets did as well or better without. Most of
   the others are real maps and towers that ran out of time, so this is weak
-  evidence.
+  evidence. The [chest turn](#when-a-wall-saves-a-tick) now gives a reason
+  to search for wall hits.
 
 The parts have prior work: convex single jumps in ParkourCalculatorMod, and
 search over convex sets with containment pruning in robotics (GCS\*). We have
@@ -310,6 +311,87 @@ gives 19 under its projection. On the [fork](evaluation/challenges/jumps/basic/s
 the solver finds a different inequality for each side. The straight route
 between them lands in thin air. Combining the landing options into one
 convex set would admit it.
+
+### When a wall saves a tick
+
+Put a [chest](evaluation/challenges/jumps/shape/stair-brake.course)
+on the middle stone of the [turn](evaluation/challenges/jumps/basic/stair-turn.course).
+The 19-tick turn now takes 18. The chest is inset by 1/16, so a player
+stopped at Z ≈ 1.7625 still overlaps the floor. On tick 8 the face
+kills Z speed but leaves X speed above 0.14. The hard hit costs sprint
+on tick 9, the landing, so the player can sprint again for takeoff on
+tick 10. The general bound gives 18 with the chest. The 19 without it
+uses the [conditional turn bound](engine/BOUNDS.md#when-the-turn-costs-a-tick),
+which excludes sneaking. Even a free reset of **both** speeds cannot
+explain this improvement in that projection.
+
+- Change tick 7 from coasting to sprinting south. Z and Z speed differ,
+  yet the entire player agrees bit for bit after tick 8. Any identical
+  future inputs now work equally well in this static world.
+- Press back instead. Contact comes a tick later. Now turning to −65°
+  on tick 9 loses the sprint jump and −45° keeps it, as the game counts
+  that hit as minor. Minecraft matched all four traces with the chest
+  and all four without. The [test](engine/src/tests/findings.rt) checks
+  the merge and the failure.
+
+**Two walls can erase a whole approach.** On the [spiral](evaluation/challenges/jumps/shape/brake-spiral.course)
+alternate X and Z brakes. Keep the recorded first jump. On each of
+the next eleven independently change launch yaw by −1°, 0°, 1° or 2°,
+leaving the other inputs fixed. All 4,194,304 words finish on tick 108.
+At each landing keep one prefix for each distinct [player](engine/src/movement.rt),
+including sprint, hard hit and memory. Just 181 nine-tick simulations
+cover the family. Minecraft matched the 181 representative prefixes
+replayed from spawn (11,457 ticks). The default four-million-step search
+found no route. The general bound at 600,000 moves gives 89, so the
+time is open.
+
+The first chest fixes one coordinate and its speed. On the next rise
+those are the initial conditions **along** the next chest. If that
+motion is independent of the approach and the next impact fixes the
+other axis, nothing horizontal remains from before the two hits.
+On rises 4 through 11 the current launch choice alone determines the
+full landing state. Without a chest on rise 12 there are sixteen states.
+
+**Why eight states on rise 3?** Change just the second launch from −140°
+to −139° and keep the third at 130°. On tick 22 both hit the next
+chest. Every bit of motion agrees. Only the −140° approach counts as a
+hard hit. That player loses sprint on tick 23 and lands at X ≈ 1.216
+instead of 1.199. The fourth landing erases the difference again.
+
+**In a projection two arrivals per wall suffice.** Start at rest. Fix
+the ticks, nonnegative drags and push limits of every leg. Choose one
+wall per leg. It extends forever and stops the player on contact, even
+at equality, zeroing just normal speed. Early hits are allowed. Require
+contact within an interval along that wall at the end of the leg.
+The next wall is perpendicular, with the entire interval on its approach
+side. No other obstacles, rounding, speed cutoffs or changes to sprint.
+Each normal push can be reflected independently without changing its
+tangent component.
+
+Write p,v for place and speed along the old wall. They now point along
+the new normal. Orient this axis towards the new wall at c. In free
+flight the end coordinate is
+
+    p + A v + Σ aᵢ uᵢ,
+
+where A is the displacement from one unit of incoming speed and aᵢ ≥ 0
+are the [displacement coefficients](#only-two-turns-feel-each-push).
+For fixed tangent pushes, reflect all normal pushes towards the wall.
+This can only increase free displacement. Clipping cannot increase it
+since a hit removes speed towards the wall and never extends the move.
+Conversely, if the reflected free endpoint reaches c, the player hits
+by the deadline and stays there.
+Tangent motion starts at the old face with zero speed and is unchanged.
+
+Thus every feasible choice of tangent pushes survives replacing the
+arrival by one maximizing p + A v. Keep the minimum too for walls on
+the other side. These are actual histories, even for a disconnected set
+of arrivals. With b walls per stage and m precomputed local words per
+leg, [the rational search](evaluation/bound/walls.py) takes O(b²m)
+comparisons per stage. [Tests](evaluation/bound/test_walls.py) compare
+against direct tick enumeration including both signs of every normal
+push. The argument also applies to continuous push discs. It gives no
+pruning rule for a finite chest that the player can pass beside.
 
 ### Three landings can disagree even when every pair works
 

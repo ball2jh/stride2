@@ -1,0 +1,8 @@
+# Shape: stair brake
+# Add a chest to stair-turn. Its inset face stops Z but leaves a strip to land on.
+# best 18 wrj-45,war0,war,war,war,war,x,war-45,war-65,wrj-142,wr,wr,wr,wr,wr,wr,wr,wr
+start 0 0 0
+stone 2 1 2
+shape chest 0,14 1,0,1,15,14,15
+chest 2 2 2
+goal 4 2 -1
