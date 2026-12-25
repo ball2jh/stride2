@@ -337,3 +337,70 @@ thresholds with the cutoff, and keep the directions covering the most
 remaining failures. The [result](../FINDINGS.md#a-complete-test-for-a-local-turn)
 depends only on the final checked directions and witnesses. There may
 be a shorter list.
+
+## One potential for every ground contact
+
+```sh
+python evaluation/bound/test_contacts.py > scratch/braid.course
+python evaluation/bound/contacts.py scratch/braid.course
+./stride plan scratch/braid.course --replay "$(awk '/^# best / {print $4}' scratch/braid.course)" | tail -1
+```
+
+The [offline checker](../evaluation/bound/contacts.py) accepts static
+`start`, `stone`, `fill` and `goal` courses. It ignores the recorded route.
+It prints a **conditional** lower bound, capped at 4096. Only the last
+command uses a route. Check the goal flag in column 11.
+
+Count every grounded tick, including consecutive ones. Give the spawn
+price zero and each block b one integer price P(b). Whenever a contact
+at a can lead to one at b after n ticks, require
+
+    P(b) − P(a) ≤ n.
+
+Price visits to the start block separately from spawn. Include every
+block that could support a win, even if it is beside the goal. Summing
+along any play leaves just its last price, so the smallest winning price
+is a lower bound. This is the usual shortest path dual. Dijkstra finds
+the strongest prices on this graph up to the cap. Checking supplied
+prices takes one pass over the edges, even if the graph has cycles.
+There is no time horizon in the graph.
+
+**Which edges count?** The projection assumes the following on stone.
+
+- At a grounded tick the feet finish at an integer height. A block at
+  that height is within 0.801 per axis of the center before the landing
+  move, or at some point within the move on a one-tick step. Even if
+  the player ends off the edge, the final center is within 1.327 per axis
+  of the block center. This allows 0.526 for the last move, enough for
+  0.395 carried speed plus the ground push. Use only 0.801 for the goal
+  footprint and the exact center for spawn.
+- Between contacts the player walks off or jumps. Use the integer floor
+  crossings of gravity from −0.0784 or 0.42, with vertical drag 0.98.
+  Also allow a launch retried at height zero, or a head hit 0.2, 0.5
+  or 1.2 above takeoff on tick 1, 2 or 5 respectively. All four reset
+  vertical velocity before gravity. The retry and first two hits require
+  some cube three levels above the source within three blocks on each
+  horizontal axis. The last hit requires one four levels up within five.
+  These guards allow the two footprint margins plus a move of 0.723 and
+  up to three more of 0.422 before contact. A low ceiling can turn a
+  nine-tick rise into seven.
+- Use speed zero at spawn and 0.395 at every other source. Add 0.32751
+  for a jump or 0.13011 for a ground move, then 0.02611 in air. Charge
+  that speed plus a millionth for distance. Multiply speed by 0.546001
+  on the first move and 0.910001 after it, rounding up to millionths.
+  Clipping, edge holds and resets may shorten displacement or reduce
+  speed independently. All headings and keys, including sneak, can use
+  the full allowance.
+
+For a flight of n ticks, compare the distance between the two horizontal
+boxes with the sum for **n − 1** moves. Landing is decided before the
+last horizontal move. For a one-tick ground step allow the whole move.
+Take the cheapest surviving edge per ordered pair. A repeated contact
+on the same block costs no change in price.
+
+The [tests](../evaluation/bound/test_contacts.py) compare the six vertical
+arcs with binary64 gravity at every starting height. The ground contact
+and retry assumptions, completeness of the arcs and rounding margins
+have no end-to-end proof against the simulator. The result is exact for
+the graph. It does not certify that a surviving edge, let alone a path,
+has compatible positions and velocities. See the [64-rise example](../FINDINGS.md#one-price-per-block).

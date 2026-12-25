@@ -1703,6 +1703,55 @@ recorded route.
   velocity magnitude at fine levels (0.25 / 0.125) gave no further gain (+7%
   CPU, same 140/92%) and was removed.
 
+### One price per block
+
+On a [branching climb](evaluation/bound/test_contacts.py) with 515 stones,
+one [potential](engine/BOUNDS.md#one-potential-for-every-ground-contact)
+rules out every finish before tick 2,840 under the stone projection.
+It takes 516 integers and 3,074 edge inequalities, including the ways
+back down. It needs no choice of route, jump times or contacts.
+
+Start at the origin. Price a return to the start at 1, (3,1,0) at 10
+and (7,0,0) at 24. From rest the first eight moves of a jump cover at
+most 1.901 blocks, short of the 2.199 needed for the first rise. From
+there a walk off the edge can reach a block one lower only up to 3.586
+blocks away between centers. The next gap is four.
+
+Repeat the following group 64 times. From (x,y,0) at price t, put the
+next stones at these offsets, adding the indicated prices to t.
+
+| X | Y | Z | Price increase |
+| ---: | ---: | ---: | ---: |
+| 4 | 1 | ±1 | 9 |
+| 4 | 0 | 0 | 12 |
+| 8 | 1 | ±1 | 21 |
+| 8 | 0 | 0 | 23 |
+| 12 | 0 | 0 | 35 |
+| 15 | 1 | 0 | 44 |
+
+Take the last stone as the next origin. Rising first and staying high
+costs 9 + 12 ticks to the second fork. Taking the lower middle stone
+first and rising next costs 12 + 9. Either can drop in 14 and rise in
+9 more. Just these alternatives give 2⁶⁴ jump schedules in the graph.
+The inequalities also check all possible skips. The last price is
+24 + 64 × 44. The general `bound` at 600,000 moves stopped at 2,837.
+
+Minecraft 26.4.1 matched 64 distinct schedules to the last bit, 181,760
+ticks in all. In [the generator](evaluation/bound/test_contacts.py) use
+all early rises, all late, both alternating orders, then 60 lists from
+Python `Random(312).choices((0,1), k=64)` on one stream. Alternate sides
++1 and −1 between routes. The other schedules are untested.
+
+On recorded static stone courses the same check matched 20/154 jumps
+and 2/102 routes. Both 153-tick branching staircases closed. It matched
+none of 68 maps or 101 held-out routes. No bound
+exceeded the record. Across 5,264 grounded ticks of those 425 replays
+each prefix had a walk through the graph consistent with its grounded
+positions and elapsed times. A wide floor exposes the weakness. Every
+new block lets the projected player start at its far edge at full speed.
+Forgetting the landing position costs little when the next gap forces
+a whole flight, and can cost almost every running tick otherwise.
+
 ## One loop instead of many parts
 
 A look at the whole design on the local branch `study/foundations`. Nothing here
