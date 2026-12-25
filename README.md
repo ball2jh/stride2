@@ -125,7 +125,9 @@ counts.
    [terrain map](engine/src/search/terrain.rt) of the cost to the goal.
    If neither finds a route, the planner can [aim one stand ahead](engine/src/search/stages.rt).
    It keeps a queue at each stand and gives different approaches a turn
-   when the way onward proves difficult.
+   when the way onward proves difficult. On shaped blocks it keeps
+   [exposed rims](FINDINGS.md#an-occupied-center-need-not-hide-the-floor)
+   as targets and can retry with a smaller penalty for crossing walls.
 3. The [relay](engine/src/search/relay.rt) shortens a long route in stretches,
    each starting from where the last one left the player.
 4. The [refinement](engine/src/search/refine.rt) moves whole

@@ -146,7 +146,22 @@ pub(super) fn rescue<F: FnMut(u64, &[Input]) + Drop + Unconditional>(
     let stop = plan
         .after(limit, 0.7)
         .min(plan.steps.saturating_add(2_000_000));
-    if let Some(word) = search(course, terrain, from, *ceiling, &mut plan.steps, stop) {
+    let mut found = search(course, terrain, from, *ceiling, &mut plan.steps, stop);
+    // A blocked center line normally sends us around the wall. On a
+    // shaped course that can mean a long detour down into a pit. Try
+    // pricing a crossing like a few jumps instead. Pay for the second
+    // map from the remaining budget, skipping it on very dense courses.
+    let price = (course.stands.len() as u64).saturating_mul(32);
+    if found.is_none()
+        && !course.world.odd.is_empty()
+        && limit.saturating_sub(plan.steps) > price.saturating_add(20_000)
+    {
+        plan.steps = plan.steps.plus(price);
+        let direct = Terrain::map(course, true);
+        let end = limit.min(plan.steps.saturating_add(2_000_000));
+        found = search(course, &direct, from, *ceiling, &mut plan.steps, end);
+    }
+    if let Some(word) = found {
         *ceiling = word.len();
         publish(plan.steps, &word);
         plan.best = Some(word);

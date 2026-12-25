@@ -120,7 +120,7 @@ impl World {
     }
 
     // A generous move from one standing place to another.
-    fn hop(&self, a: (i32, i32, Node), b: (i32, i32, Node)) -> Option<Real> {
+    fn hop(&self, a: (i32, i32, Node), b: (i32, i32, Node), direct: bool) -> Option<Real> {
         let dx = real(a.0.minus(b.0));
         let dz = real(a.1.minus(b.1));
         let lift = a.2.lift;
@@ -165,13 +165,25 @@ impl World {
         } else {
             real(4.3) + real(0.4) * -rise
         };
-        if rise > real(1.25) + lift || gap > limit {
+        let high = (rise - 1.25 - lift).max(0.0);
+        let far = (gap - limit).max(0.0);
+        let slack = if direct { real(1.0) } else { real(0.0) };
+        if high > slack || far > slack {
             return None;
         }
         let stretch = (length - 4.2 + real(0.4) * rise).max(0.0);
         let mut cost = PACE * length + vertical(a.2, b.2);
         if gap > 0.0 {
             cost += real(2.0) + real(14.0) * stretch * stretch;
+        }
+        if direct {
+            // The center line can clip a corner that a curved jump clears.
+            // Allow a missing step, but prefer ordinary jumps to long shots,
+            // deep drops and climbs that would need a bounce.
+            if high > 0.0 || far > 0.0 {
+                cost += real(50.0) + real(120.0) * high + real(42.0) * far;
+            }
+            cost += real(30.0) * (rise - 1.25).max(0.0) + PACE * (-rise - 2.0).max(0.0);
         }
         let center = |v: i32| real(v) + 0.5;
         let way = if full && rise < 0.0 {
@@ -212,7 +224,7 @@ impl World {
             )
         };
         match way {
-            None => cost += WALL,
+            None => cost += if direct { real(40.0) } else { WALL },
             // PACE counts every tick about twice.
             Some(lost) => cost += real(2.0) * lost,
         }
@@ -222,6 +234,10 @@ impl World {
 
 impl Terrain {
     pub(crate) fn new(course: &Course) -> Self {
+        Self::map(course, false)
+    }
+
+    pub(super) fn map(course: &Course, direct: bool) -> Self {
         let mut columns: HashMap<(i32, i32), Vec<Node>> = HashMap::new();
         let mut start = None;
         let mut links = Vec::new();
@@ -264,7 +280,7 @@ impl Terrain {
                         if (x, z, n) == spot || cost >= node.cost {
                             continue;
                         }
-                        if let Some(step) = course.world.hop((x, z, *node), b) {
+                        if let Some(step) = course.world.hop((x, z, *node), b, direct) {
                             if cost + step < node.cost {
                                 node.cost = cost + step;
                                 links[at(node.stand)].1 = Some(b.2.stand);

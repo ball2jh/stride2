@@ -315,3 +315,19 @@ fn run_then_skip_a_stone() {
         }
     }
 }
+
+#[test]
+fn a_pane_leaves_a_rim_but_stacked_walls_cover_each_other() {
+    let course = Course::parse(
+        "start 0 0 0\nshape pane 0,16 7,0,7,9,16,9\nstone 0 0 4\npane 0 1 4 0 3 4\ngoal 0 0 8",
+    ).unwrap();
+    assert!(course.stands.iter().any(|s| s.cell == (0, 0, 4)));
+    let route = course.plan(SPAWN, 64, 5000, |_, _| ()).unwrap().best.unwrap();
+    assert!(course.reached(follow(&course, SPAWN, &route)));
+
+    let stack = Course::parse(
+        "start 0 0 0\nshape post 0,24 4,0,4,12,24,12 5,0,0,11,24,4 wall\npost 0 0 4 0 2 4\ngoal 0 0 8",
+    ).unwrap();
+    assert!(!stack.stands.iter().any(|s| s.cell == (0, 0, 4) || s.cell == (0, 1, 4)));
+    assert!(stack.stands.iter().any(|s| s.cell == (0, 2, 4)));
+}

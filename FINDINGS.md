@@ -1938,6 +1938,80 @@ from one to two of four. All other courses there finished both times.
 Minecraft 26.4.1 matched all 12,497 ticks of the 71 routes the new
 planner found across both sets of chains and long courses.
 
+### An occupied center need not hide the floor
+
+On [Evil XIV](evaluation/challenges/chains/evil-xiv/2.course), replay
+tick 71 lands at approximately (−0.01, −1, 15.25). The stone at
+(0,−2,15) has a glass pane running up its middle. The player's feet
+overlap the stone but miss the pane. Sampling the center erased the
+whole landing from the [scene](engine/src/scene.rt).
+
+For a floor rectangle R and horizontal player footprint B, the set
+of centers that overlap the floor is R expanded by B. If an overhead
+obstacle covers R, expanding both by B preserves containment. Every
+center overlapping the floor then also overlaps that obstacle. Test
+this separately for each part at the same height. A stack of identical
+L-shaped walls covers each part below it, even when no single box
+covers the L's bounding rectangle. Checking just that rectangle gave
+[LC Rank I](evaluation/challenges/chains/lc-rank-i/2.course) a fictitious
+staircase up the inside of the wall at (3,−11) and lost the finish.
+
+This is a cheap test for dropping targets from the map. Several
+obstacles together can still cover a retained target. A jump can also
+hit a block on the way in. Only simulation establishes a landing.
+On [one pane](evaluation/challenges/jumps/shape/pane-rim.course), the
+old planner took 31 ticks at four million steps. With the rim present,
+5,000 steps suffice to find a 26-tick route.
+
+### How much of a detour is a wall worth?
+
+A blocked line between centers used to outweigh any plausible detour
+on the terrain map. That still helps in a maze. On
+[Arcade 3](evaluation/challenges/chains/arcade-3/3.course) it sent
+the landing queues down to slime at (−16,−8,13) to try for a slab six
+blocks higher. On the recorded route, every grounded position was
+over five blocks from the slime’s top center on at least one axis.
+
+On a static map with special blocks, after the ordinary landing queues
+fail, try a second ranking. Charge 40 for a blocked line and more for
+a deep drop or a climb that needs a bounce. Let a proposed link miss
+the usual height or gap estimate by up to one block at a premium.
+This can point the player toward a useful intermediate landing even
+when the proposed jump itself is impossible. Every input still goes
+through the same simulator. Charge an estimated 32 steps per stand for
+the new map and give the queues at most two million remaining steps.
+
+Starting this retry sooner, at five eighths of the remaining budget,
+lost the 443-tick [LC Rank III](evaluation/challenges/long/lc-rank-iii/1.course)
+finish at 400,000 steps. Its first route needed 332,087 steps. Leave
+the first search its full 70% share.
+
+Of 24 misses on the 75 open chains and long courses at `e8fdea7`, ten
+had no first link on the terrain map. Just letting the landing queues
+aim back at their own stand solved none of the ten in 1.4 million
+steps. With the rim check, the full planner at four million went
+from 51 to 60 of 75. The second ranking brought it to 64, including
+[LC Rank XIII](evaluation/challenges/chains/lc-rank-xiii/3.course)
+where the queues previously could not start. On the original 483
+open courses the total went from 447 to 461, before adding the pane
+challenge. The extra finish outside chains and long took 60 ticks
+on [LC Rank XV](evaluation/challenges/mixed/lc-rank-xv/4.course).
+
+On the same 75 at 400,000 steps the count rose from 34 to 38. The
+34 common finishes took nine more ticks in total. At four million,
+alternating which binary ran first, total child CPU time including
+startup went from 230 to 240 seconds. In a separate run at 3.6 million,
+the new planner finished the same 64 in 223 CPU seconds. Timings on
+this busy machine are approximate.
+
+Heldout went from 121 to 125 of 130 at four million, all four gains
+on chains. Across both sets of chains and long courses, the planner
+kept all 71 previous finishes and added 17. Seven common routes were
+shorter and five longer, 12,176 ticks down to 12,100 overall. Ten of
+the new routes beat the recorded times, though in total the 17 took
+3,258 ticks against 3,177 recorded. Minecraft 26.4.1 matched all
+15,358 ticks of the 88 routes.
+
 ### What does the following jump need?
 
 On [Blue Parkour 2](evaluation/challenges/long/blue-parkour-stride-void-26-2/2.course)

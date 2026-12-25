@@ -103,10 +103,12 @@ impl World {
         }
     }
 
-    // Whether a body with its feet at this height would hit something above
-    // this spot.
-    fn roofed(&self, x: Real, z: Real, feet: Real) -> bool {
-        let (i, k) = (whole::<i32>(x.floor()), whole::<i32>(z.floor()));
+    // A pane through the center can leave room to stand on the rim.
+    // Discard a top only if one obstacle covers its entire footprint.
+    // Check the actual parts separately: a stack of identical walls
+    // covers every part even when none covers their bounding box.
+    fn covered(&self, cell: Block, feet: Real, rect: [Real; 4]) -> bool {
+        let (i, _, k) = cell;
         let mut near = Vec::new();
         for j in whole::<i32>(feet.floor()).saturating_sub(1)..=whole::<i32>(
             (feet + HEIGHT).floor(),
@@ -117,10 +119,10 @@ impl World {
             !s.murky
                 && s.lo[1] < feet + HEIGHT - 1e-6
                 && s.hi[1] > feet + 1e-6
-                && s.lo[0] <= x
-                && x <= s.hi[0]
-                && s.lo[2] <= z
-                && z <= s.hi[2]
+                && s.lo[0] <= rect[0]
+                && rect[1] <= s.hi[0]
+                && s.lo[2] <= rect[2]
+                && rect[3] <= s.hi[2]
         })
     }
 
@@ -128,16 +130,17 @@ impl World {
     pub(crate) fn stands(&self) -> Vec<Stand> {
         let mut found = Vec::new();
         for &(x, y, z) in &self.blocks {
+            let rect = [real(x), real(x) + 1.0, real(z), real(z) + 1.0];
             let clear = if self.odd.is_empty() {
                 !self.contains(x, y.saturating_add(1), z)
                     && !self.contains(x, y.saturating_add(2), z)
             } else {
-                !self.roofed(real(x) + 0.5, real(z) + 0.5, real(y) + 1.0)
+                !self.covered((x, y, z), real(y) + 1.0, rect)
             };
             if clear {
                 found.push(Stand {
                     cell: (x, y, z),
-                    rect: [real(x), real(x) + 1.0, real(z), real(z) + 1.0],
+                    rect,
                     top: real(y) + 1.0,
                     feel: 0,
                     hold: Hold::Floor,
@@ -159,7 +162,12 @@ impl World {
                     continue;
                 }
                 let mut rect = [slab.lo[0], slab.hi[0], slab.lo[2], slab.hi[2]];
-                for s in near.iter().filter(|s| !s.murky && s.hi[1] == slab.hi[1]) {
+                let top = slab.hi[1];
+                let mut clear = false;
+                for s in near.iter().filter(|s| !s.murky && s.hi[1] == top) {
+                    if !clear && !self.covered(cell, top, [s.lo[0], s.hi[0], s.lo[2], s.hi[2]]) {
+                        clear = true;
+                    }
                     rect = [
                         rect[0].min(s.lo[0]),
                         rect[1].max(s.hi[0]),
@@ -167,12 +175,7 @@ impl World {
                         rect[3].max(s.hi[2]),
                     ];
                 }
-                let top = slab.hi[1];
-                let (x, z) = (
-                    (slab.lo[0] + slab.hi[0]) / 2.0,
-                    (slab.lo[2] + slab.hi[2]) / 2.0,
-                );
-                if !self.roofed(x, z, top) {
+                if clear {
                     found.push(Stand {
                         cell,
                         rect,
