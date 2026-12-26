@@ -132,7 +132,7 @@ impl Row {
     #[total]
     pub(super) fn leap(self, course: &Course, a: Stand, m: Stand, b: Stand) -> bool {
         let d = whole::<i32>(self.along(b) - self.along(a));
-        if d > 5 || b.top > a.top || b.top < a.top - 1.0 || m.top > a.top {
+        if d > 5 || b.top < a.top - 1.0 || (b.top > a.top && d > 4) || m.top > a.top {
             return false;
         }
         for j in 0..d {

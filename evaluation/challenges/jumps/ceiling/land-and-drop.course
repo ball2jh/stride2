@@ -1,0 +1,16 @@
+# Touch down and leave the stone at x = 14 in one tick on the 64-tick schedule.
+# best 60 wrj-80.533806,wr,wr,wr,wr,war-45,war,war,wrj-131.65887,war11.57596,war,war,war,war,war,war,war,wrj-102.549416,war-57.54942,war,war,war,wr-103.93206,wr,wrj-112.61858,war-67.29314,war,war,war,wr-104.02873,wr,wr-103.83973,wr-103.74761,wrj-111.012085,wr,wr,wr,wr,wr,wrj-116.11704,wr,wr,wr,wr,wr-96.94731,wr,wr,wr,wr,wr,wr,wr,wr,wr-79.04211,wr-74.37276,wr-70.29135,wr,wr,wr,wr
+start 0 0 0
+stone 2 1 1
+stone 4 2 0
+stone 6 3 0
+stone 9 4 -1
+stone 11 3 -2
+stone 14 2 -3
+stone 16 1 -4
+goal 18 0 -3
+fill 0 4 -8 1 4 3
+fill 4 6 -8 5 6 3
+fill 6 7 -8 8 7 3
+fill 9 8 -8 10 8 3
+fill 11 7 -8 13 7 3

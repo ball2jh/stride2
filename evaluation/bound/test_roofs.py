@@ -116,15 +116,28 @@ class Roofs(unittest.TestCase):
 
     def test_skip_two(self):
         # The original full schedule is too long for this horizon.
-        trace = self.check_finish(DROP.with_name("skip-two.course"), 78)
-        landings = [number(row[1]) for row in trace if row[7] == "1"]
-        for x in (5, 12):
-            self.assertTrue(all(abs(p - (x + 0.5)) > 0.8 for p in landings))
+        for horizon in (78, 79):
+            # One spare tick still isn't enough for the proposed run-up.
+            trace = self.check_finish(DROP.with_name("skip-two.course"), horizon)
+            landings = [number(row[1]) for row in trace if row[7] == "1"]
+            for x in (5, 12):
+                self.assertTrue(all(abs(p - (x + 0.5)) > 0.8 for p in landings))
+
+    def test_land_and_drop(self):
+        trace = self.check_finish(DROP.with_name("land-and-drop.course"), 64)
+        # The old footprint catches x = 14. The new one has already
+        # passed it, so the very next move can start the descent.
+        self.assertTrue(any(
+            before[7] == "0" and land[7] == "1" and after[7] == "0"
+            and 13.7 < number(before[1]) < 15.3 < number(land[1])
+            and number(land[2]) == 3.0 > number(after[2])
+            for before, land, after in zip(trace, trace[1:], trace[2:])
+        ))
 
     def test_shortcuts(self):
         with TemporaryDirectory() as directory:
             path = Path(directory) / "row.course"
-            for seed, roof, target in ((205, "gap", 1134), (201, "vary", 1095)):
+            for seed, roof, target in ((205, "gap", 1124), (201, "vary", 1055)):
                 with self.subTest(seed=seed):
                     row = course(128, seed, roof, "two", seed & 7)
                     path.write_text("\n".join(row) + "\n")

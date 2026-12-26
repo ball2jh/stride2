@@ -2,6 +2,7 @@
 //! depends only on the start and the fall only on the end. For a
 //! changing roof also fit the position of the head hit.
 mod roof;
+mod speed;
 mod skips;
 
 pub(in crate::search) use skips::Chain;
@@ -102,28 +103,55 @@ pub(super) fn cross(
     } else {
         Vec::new()
     };
-    let mut spans = Vec::new();
-    for pass in 0..if fast { 3 } else { 1 } {
+    let room = ceiling.minus(word.len());
+    let make = |choices: &[skips::Choice], steps: &mut u64, spans: &mut Vec<(usize, usize)>| {
         spans.clear();
-        let mut line = row.line(
+        row.line(
+            course, floors, low, start, opening, room, steps, limit, choices, spans,
+        )
+    };
+    let mut spans = Vec::new();
+    let mut line = make(&choices, steps, &mut spans)?;
+    let mut repair = fast;
+    if fast
+        && line.len().plus(1) < room
+        && speed::adjust(
             course,
             floors,
-            low,
             start,
-            opening,
-            ceiling.minus(word.len()),
+            axis,
+            &line,
+            &spans,
+            &mut choices,
             steps,
             limit,
-            &choices,
-            &mut spans,
-        )?;
+        )?
+    {
+        // Allowance for turns may cost more ticks than we have.
+        // Still try the original schedule against the real horizon.
+        if let Some(next) = make(&choices, steps, &mut spans) {
+            line = next;
+        } else {
+            repair = false;
+        }
+    }
+    for pass in 0..=2 {
         // Opposite faces on a tight drop can take many small turns to
         // clear together. Once the broad turns have settled, aim beyond
         // the nearest boundary on misses. The replay still has to fit.
         let relax = if low.is_none() { real(1.6) } else { real(1.0) };
-        let budget = if fast && pass < 2 {
-            // Leave room to change several landings and fit again.
-            limit.min(steps.saturating_add((line.len() as u64).times(12)))
+        let budget = if repair && pass < 2 {
+            // Save a longer fit for the final schedule. When the
+            // remaining passes won't all fit, shorten the early ones.
+            let n = line.len() as u64;
+            // Allow 12 sweeps plus two for each rebuild, then 18 at the end.
+            let need = if pass == 0 { 46 } else { 32 };
+            let rounds = if limit.saturating_sub(*steps) < n.times(need) {
+                10
+            } else {
+                12
+            };
+            limit.min(steps.saturating_add(n.times(rounds)))
         } else {
             limit
         };
@@ -131,9 +159,16 @@ pub(super) fn cross(
             word.extend(end);
             return Some(word);
         }
-        if !fast || pass == 2 || !skips::repair(&mut choices, &spans, &line, pass)? {
+        if !repair || pass == 2 {
             break;
         }
+        // Small misses alone can still spoil the entire route.
+        if !(pass == 0 && skips::repair(&mut choices, &spans, &line, 0)?)
+            && !skips::repair(&mut choices, &spans, &line, 1)?
+        {
+            break;
+        }
+        line = make(&choices, steps, &mut spans)?;
     }
     None
 }
@@ -194,8 +229,12 @@ impl Row {
                 }
                 let mut h = self.profile(course, prev, a, b, i == 0, line.is_empty())?;
                 if cut && i > 0 {
-                    let build = after.is_some_and(|c| c.skip);
-                    self.hurry(course, a, b, build, &mut h);
+                    self.hurry(course, a, b, &mut h);
+                    // A fixed opening has already played the landing tick.
+                    if h.fall && line.is_empty() {
+                        h.runs = 1;
+                    }
+                    h.runs = h.runs.plus(choices[at(i)].extra);
                 }
                 h
             };
@@ -232,6 +271,10 @@ impl Row {
                         m.sneak = crossing && duck;
                     }
                 }
+                // The landing itself may carry us off the edge.
+                if crossing && fall && runs == 0 {
+                    line.last_mut()?.target = self.past(a);
+                }
                 // On move three the feet cross the high surface in
                 // either direction. A drop needs the old footprint
                 // already past the edge. A climb can now cross it.
@@ -242,8 +285,15 @@ impl Row {
                 } else {
                     Target::Free
                 };
-                let end = if run && fall {
+                let last_run = run && j.plus(1) == runs;
+                let end = if last_run && fall {
                     self.past(a)
+                } else if last_run
+                    && choices.get(i).is_some_and(|c| !c.keep && c.extra > 0)
+                    && !self.low_roof(course, a)
+                {
+                    // One grounded tick can leave the support before launch.
+                    Target::Free
                 } else if run || land.cell == course.goal || (!crossing && low.is_none()) {
                     over(land)
                 } else {

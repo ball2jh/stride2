@@ -1409,6 +1409,74 @@ regressions from eight to 28.
 Minecraft 26.4.1 matched 1,458,828 ticks on the final routes from
 the table and the 77- and 78-tick routes on the new challenge.
 
+### How much speed can a landing preserve?
+
+On one axis, the fastest arrival depends on **where** the player
+lands. Consider free motion with prescribed positive drag k and any
+push in [−r,r] each tick. At each old position x let the reachable
+speeds be [G(x),F(x)]. The next position y is possible exactly when
+
+    x + G(x) − r ≤ y ≤ x + F(x) + r.
+
+The new speed is k(y − x). So take the leftmost feasible x for
+maximum speed and the rightmost for minimum speed. Starting from a
+point, both bounding curves stay increasing and piecewise linear.
+On the upper curve map each vertex (x,v) to (x + v + r, k(v + r)).
+At the left edge, decreasing the push traces the remaining straight
+segment. Reflect both axes for the lower curve. Clip both to the next
+position window. Convexity survives the linear update, projection and
+clip, so all speeds between the curves remain possible.
+
+The [planner](engine/src/search/approach/shadow/levels/speed.rt)
+tries up to four extra running ticks where this calculation runs out
+of room. It reserves 3.5% of the push for turning and can restart with
+a guessed speed range after restoring an ordinary jump. Only the
+one-axis calculation for fixed gates is exact in real arithmetic.
+The other axis shares the push, speed can reset, and the player can
+hit a wall. Only replay accepts the result.
+
+On [land and drop](evaluation/challenges/jumps/ceiling/land-and-drop.course)
+the 64-tick route catches the stone at x = 14 from x = 15.068 on
+tick 51. It lands at x = 15.346, already off the stone, and falls on
+tick 53. Change only tick 52 to `war105` and the player lands at
+x = 15.2995. That overlap of 0.00049 blocks keeps the feet
+at height 3 for another tick. With a 64-tick horizon and 100,000 steps,
+ccd8dbd found no route. The new planner takes 1,391 steps to find
+64 ticks and reaches 62 at step 61,524. Both find 60 with four
+million steps and the default horizon.
+
+In a separate rational arithmetic check, 14,400 curve updates agreed
+with taking the convex hull of all vertices pushed to both extremes,
+then clipping it. Keeping independent position and speed intervals
+instead lost 7,884 ticks on the 288 long development rows in a paired
+prototype comparison. Reusing the previous steering angles after a
+schedule change also hurt. The new run-ups change the entry speeds.
+
+Compare with ccd8dbd at 100,000 steps on the changing-roof generator.
+Seeds 400–407 use the same transformations as 200–207 and were set
+aside until the changes were finished. All 1,440 first finishes kept
+their tick and work counts.
+
+| Gaps and seeds | Faster | Tied | Slower | Total ticks before | After |
+|---|---:|---:|---:|---:|---:|
+| 16, 0–7 | 168 | 93 | 27 | 41,769 | 39,628 |
+| 128, 0–7 | 224 | 56 | 8 | 354,054 | 327,245 |
+| 128, 200–207 | 227 | 56 | 5 | 356,573 | 325,942 |
+| 16, 400–407 | 166 | 110 | 12 | 42,920 | 40,693 |
+| 128, 400–407 | 226 | 58 | 4 | 355,617 | 327,964 |
+
+Gap seed 7 on the short wave fell from 179 ticks to 136. At four
+million steps the long two-height rows tied at 1,105 on gap seed 205
+and improved from 1,079 to 1,051 on vary seed 201. Three losses
+exceeded 30 ticks at the smaller budget. Each time the whole fit
+failed and the first route stood. The largest was 221 ticks on vary
+seed 404 with a wave floor. The last fit missed a single constraint
+by 0.056 blocks against a tolerance of 0.0398.
+
+Minecraft Java 26.4.1 matched 1,064,095 ticks on 1,448 winning routes
+including all 1,440 final routes above. It also matched the 64 ticks
+of the altered landing.
+
 ### Steering between wall corners
 
 On the [slalom](evaluation/challenges/jumps/wall/slalom.course), going

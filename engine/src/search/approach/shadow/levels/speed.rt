@@ -1,0 +1,219 @@
+//! Carry the range of possible speeds at each position through a fixed
+//! sequence of gates. This is one axis of free motion, with a continuous
+//! push interval and no speed reset. Use it only to choose run-ups.
+use super::skips::Choice;
+use super::{over, sprint, Move, State, Target};
+use crate::course::Course;
+use crate::real::{Real, INFINITY};
+use crate::scene::Stand;
+use crate::table::{at, Axis, Checked};
+
+type Point = (Real, Real);
+
+#[derive(Clone, Drop)]
+struct Speeds {
+    // Upper speed as a function of position, from right to left.
+    // Negate both coordinates to store the lower curve the same way.
+    high: Vec<Point>,
+    low: Vec<Point>,
+}
+
+#[total]
+fn window(t: Target, axis: Axis) -> (Real, Real) {
+    match t {
+        Target::Land([a, b, c, d]) | Target::Pass([a, b, c, d]) => {
+            if matches!(axis, Axis::X) {
+                (a, b)
+            } else {
+                (c, d)
+            }
+        }
+        Target::Clear(i, s, b) if i.number() == axis.number() => {
+            if s > 0.0 {
+                (-INFINITY, b)
+            } else {
+                (-b, INFINITY)
+            }
+        }
+        _ => (-INFINITY, INFINITY),
+    }
+}
+
+#[total]
+fn cut((x, v): Point, (y, w): Point, t: Real) -> Point {
+    (t, v + (t - x) / (y - x) * (w - v))
+}
+
+// At new position y, outgoing speed is k(y-x). Maximize it by
+// finding the leftmost old x that can reach y. If F is the upper
+// speed curve, x + F(x) + r is increasing. Follow that graph until
+// x reaches the left edge, then hold x fixed down to the lowest
+// reachable y. Both pieces are increasing again.
+#[total]
+fn grow(curve: &mut Vec<Point>, end: Point, k: Real, r: Real, l: Real, h: Real) -> Option<()> {
+    for (x, v) in curve.iter_mut() {
+        *x += *v + r;
+        *v = k * (*v + r);
+    }
+    curve.push(end);
+    // Clip in place. A narrow window can cut both ends of one edge.
+    let mut kept = 0usize;
+    let mut prev = *curve.first()?;
+    for j in 0..curve.len() {
+        let p = *curve.get(j)?;
+        let q = if p.0 > h {
+            curve
+                .get(j.checked_add(1)?)
+                .filter(|next| next.0 < h)
+                .map(|&next| cut(p, next, h))
+        } else if p.0 < l {
+            if prev.0 > l {
+                Some(cut(prev, p, l))
+            } else {
+                None
+            }
+        } else {
+            Some(p)
+        };
+        if let Some(vertex) = q {
+            *curve.get_mut(kept)? = vertex;
+            kept = kept.checked_add(1)?;
+        }
+        prev = p;
+    }
+    curve.truncate(kept);
+    curve.first()?;
+    Some(())
+}
+
+impl Speeds {
+    #[total]
+    fn start(x: Real, v: Real) -> Self {
+        Self {
+            high: vec![(x,v)],
+            low: vec![(-x,-v)],
+        }
+    }
+
+    #[total]
+    fn advance(&mut self, k: Real, r: Real, (l, h): (Real, Real)) -> Option<()> {
+        if l > h {
+            return None;
+        }
+        let opposite = |(x, v): Point| (-(x + (v + r)), -k * (v + r));
+        let a = opposite(*self.high.first()?);
+        let b = opposite(*self.low.first()?);
+        grow(&mut self.high, b, k, r, l, h)?;
+        grow(&mut self.low, a, k, r, -h, -l)
+    }
+
+    // The footprint before touchdown already decided the landing.
+    // With extra steps, stay over the stone until the last run, which
+    // inherits the original departure gate (possibly past the edge).
+    fn crossing(
+        mut self,
+        part: &[Move],
+        axis: Axis,
+        extra: usize,
+        land: Target,
+        run: Point,
+    ) -> Option<Self> {
+        // Leave a little push for turns. This fraction is empirical.
+        let mut step = |k: Real, r: Real, t: Target| self.advance(k, r * 0.965, window(t, axis));
+        let mut moves = part.iter();
+        if extra > 0 {
+            let m = moves.next()?;
+            step(m.drag, m.radius, land)?;
+            for _ in 1..extra {
+                step(run.0, run.1, land)?;
+            }
+            step(run.0, run.1, m.target)?;
+        }
+        for m in moves {
+            step(m.drag, m.radius, m.target)?;
+        }
+        Some(self)
+    }
+}
+
+pub(super) fn adjust(
+    course: &Course,
+    floors: &[Stand],
+    start: State,
+    axis: Axis,
+    line: &[Move],
+    spans: &[(usize, usize)],
+    choices: &mut [Choice],
+    steps: &mut u64,
+    limit: u64,
+) -> Option<bool> {
+    let key = sprint(true, false);
+    let feels = &course.world.feels;
+    let run = (key.drag(feels), key.strength(feels));
+    let mut prior = Speeds::start([start[0], start[1]][axis], [start[2], start[3]][axis]);
+    let mut begin = 0;
+    let mut changed = false;
+    for &(i, end) in spans {
+        // Group by pre-landing footprints. The last tick of a jump
+        // belongs to the following departure, except at the goal.
+        let stop = if end == line.len() { end } else { end.minus(1) };
+        let part = line.get(begin..stop)?;
+        let land = over(floors[at(i)]);
+        let choice = choices.get_mut(i)?;
+        let mut found = None;
+        let most = if begin == 0 { 0 } else { 4 };
+        for n in 0..=most {
+            let work = part.len().plus(n) as u64;
+            if work > limit.saturating_sub(*steps) {
+                return None;
+            }
+            *steps = steps.plus(work);
+            if let Some(next) = prior.clone().crossing(part, axis, n, land, run) {
+                choice.extra = n;
+                changed |= n > 0;
+                found = Some(next);
+                break;
+            }
+        }
+        if let Some(next) = found {
+            prior = next;
+        } else {
+            // Restore ordinary timing here. Start a fresh estimate at
+            // the destination so one failure doesn't cancel later skips.
+            choice.keep = true;
+            changed = true;
+            let b = i.plus(if choice.skip { 2 } else { 1 });
+            let (l, h) = window(over(*floors.get(b)?), axis);
+            prior = Speeds {
+                high: vec![(h,0.32),(l,0.32)],
+                low: vec![(-l,0.32),(-h,0.32)],
+            };
+        }
+        begin = stop;
+    }
+    Some(changed)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Point, Speeds, INFINITY};
+
+    #[test]
+    fn fastest_speed_depends_on_where_we_land() {
+        let mut s = Speeds::start(0.0, 0.0);
+        s.advance(1.0, 1.0, (-INFINITY, INFINITY)).unwrap();
+        // With pushes a and b in [-1,1], y = 2a+b and v = a+b.
+        // Both ends cut a single edge. At y in [1/4,3/4] the speed
+        // lies between (y-1)/2 and (y+1)/2.
+        s.advance(1.0, 1.0, (0.25, 0.75)).unwrap();
+        let high: Vec<Point> = vec![(0.75,0.875),(0.25,0.625)];
+        assert!(s.high == high);
+        let low: Vec<Point> = vec![(-0.25,0.375),(-0.75,0.125)];
+        assert!(s.low == low);
+        let mut miss = s.clone();
+        assert!(miss.advance(0.5,0.125,(1.751,INFINITY)).is_none());
+        s.advance(0.5, 0.125, (1.75, 1.75)).unwrap();
+        assert!(s.high.first().copied() == Some((1.75,0.5)));
+        assert!(s.low.first().copied() == Some((-1.75,-0.5)));
+    }
+}

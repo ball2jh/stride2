@@ -43,6 +43,7 @@ impl Chain {
 #[derive(Clone, Copy)]
 pub(super) struct Choice {
     pub(super) skip: bool,
+    pub(super) extra: usize,
     pub(super) keep: bool,
 }
 
@@ -94,7 +95,7 @@ impl Row {
                 score[at(i)] = value;
             }
         }
-        let mut choices = vec![Choice { skip: false, keep: false };floors.len()];
+        let mut choices = vec![Choice { skip: false, keep: false, extra: 0 };floors.len()];
         let mut next = 1;
         for (i, &n) in stride.iter().enumerate() {
             if i == next {
@@ -106,10 +107,10 @@ impl Row {
     }
 
     // Try to spend the speed we arrived with. Keep the extra bump
-    // for crouched launches. Running off a close drop is quick but
-    // leaves little speed for an immediate long jump.
+    // for crouched launches. Start with an immediate drop, even
+    // before a long jump. The speed pass can add a run-up.
     #[total]
-    pub(super) fn hurry(self, course: &Course, a: Stand, b: Stand, build: bool, h: &mut Roof) {
+    pub(super) fn hurry(self, course: &Course, a: Stand, b: Stand, h: &mut Roof) {
         if h.bump {
             if !h.duck {
                 h.bump = false;
@@ -117,10 +118,9 @@ impl Row {
             }
         } else if b.top < a.top
             && self.along(b) - self.along(a) == 2.0
-            && !build
             && !self.low_roof(course, b)
         {
-            h.runs = 1;
+            h.runs = 0;
             h.fall = true;
             h.ticks = 5;
             h.clearance = roof::Clearance::Free;
