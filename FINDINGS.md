@@ -2272,6 +2272,169 @@ some 33 moves long counting a flight with its departure as one move.
 It found 973 too. The deadline calculation can share a failure across
 different strings whenever they reach the same excluded region.
 
+### The last obstacle can decide the first move
+
+Give every stone in [Row](#choosing-a-schedule-by-what-can-finish-it)
+either height 0 or height 1, with centers three blocks apart.
+**An exact schedule for any length takes one backwards scan and one
+forward walk.** After compilation each gap costs a table lookup and
+an integer addition. The decision can still depend on a stone
+arbitrarily far ahead.
+
+Write the heights from spawn to goal. The two courses below differ
+only on the penultimate stone. Insert n copies of 1010 just after
+the first two zeros. Each copy adds 37 ticks to **every** entry.
+
+| Heights before insertion | Jump immediately | Run first |
+| --- | ---: | ---: |
+| [001010101](evaluation/challenges/jumps/chain/penultimate-low.course) | 81 | **75** |
+| [001010111](evaluation/challenges/jumps/chain/penultimate-high.course) | **82** | 83 |
+
+Three runs before launch work on the low version. From rest the
+direct jump loses six ticks. Raising the penultimate stone makes
+the direct opening win by one. No fixed lookahead can always choose
+the optimum, even given the course length and goal. This is about
+the projected model. Both winning schedules also work in Minecraft.
+The comparison between openings is unproved there.
+
+**How can a bounded table see that far?** The [compiler](evaluation/bound/transducer.py)
+reads from the goal towards spawn. Keep the exact polygon and time
+of each surviving ending as in the suffix solver. Put each polygon
+in coordinates relative to its own stone. Retain the front stone
+and every stone close enough to be reached from the next stone that
+could be prepended. A flight in Row spans at most six blocks.
+Remember heights and whether the goal is among them. Subtract the
+least time at the front from *all* retained times, including those
+of possible skips. If the front has no labels, subtract zero.
+That common offset is paid on the transition.
+
+To prepend a stone, pull the labels through the local landing,
+run and flight edges. At each node process them in increasing time.
+A cheaper or equal ending whose polygon contains another works
+for every approach to it. The sixteen-run product above ensures
+that running the loop eventually adds nothing. Each surviving
+label stores the target stone, jump or fall, number of runs and
+target label index on the transition. When two normalized tables
+coincide, every earlier extension has the same choices and costs
+up to the offset. The stored links can still lead to completely
+different endings. Start from the goal at each allowed height and
+enumerate every extension of every new table, including the
+separate opening from rest. **Closure is an executable induction
+over all course lengths.** There is no rounding or correction walk.
+
+For time alone, normalize each state by the exact cost of one
+reference opening. Add the destination's reference cost and
+subtract the source's on each transition. Pay the initial state's
+reference cost once. These terms telescope. Partition by the other
+opening costs and by the pairs of edge cost and destination class,
+refining until stable. Any two states split at a finite round have
+some prefix distinguishing their relative prices, by induction
+on rounds. In one final class every prefix gives identical relative
+prices. This is weighted automaton minimization. It forgets the
+links needed to reconstruct a schedule.
+
+| Allowed centers and heights | Tables with links | Time states |
+| --- | ---: | ---: |
+| Spacings 2 or 4, all level | 21 | 2 |
+| Spacing 4, either height | 18 | 4 |
+| Spacing 3, either height | 1,402 | 184 |
+
+Each row is a separate alphabet. The time scan uses constant working
+space beyond the input and a counter. Recovering a schedule saves
+one transition per stone and follows the chosen links from spawn.
+Costs count word operations with a counter wide enough for the total.
+The [test](evaluation/bound/test_transducer.py) checks the two short
+courses with the deadline solver, forcing each opening separately.
+Prepending 1010 to either seven-stone tail returns to exactly its
+own table with offset 37. This proves the formulas even with the
+opening fixed, since the earlier two stones see the very same
+normalized endings.
+
+**Scale and limits.** Run `python evaluation/bound/test_transducer.py`
+with gmpy2. On one run compilation and minimization for spacing
+three took 141 seconds. With `Random(202).getrandbits(1)` once per
+stone after spawn, a million gaps span three million blocks.
+The time scan took 0.235 seconds for 9,371,729 ticks. Recovering
+the schedule separately took 1.16 seconds for 822,838 legs,
+including 42,789 falls and 132,250 total running steps. This
+excludes generating the row and fitting inputs. We checked the
+chain of legs and its total duration. We did not simulate those
+nine million ticks.
+
+Closure need not be cheap or even happen on other alphabets.
+For example, a preliminary enumeration with spacings 3 or 4 and
+both heights had already seen over 1,200 tables after expanding
+just 500, with no closure yet. This says nothing about impossibility.
+A different trial rounded every position to a mesh of step h.
+The push is a second difference with coefficients 1, −(1+k), k
+for preceding drag k, so adding 1.91h to each radius suffices
+to cover every original route with lattice-aligned gates. At the
+original radii any grid route is real in Row. Even at h = 1/5000
+the two times on 32 gaps of seed 202 from the roof generator
+were 249 and 250. Exact compilation avoids that uncertainty
+where it closes.
+
+**Getting actual inputs.** At four million steps the live planner
+took 81 and 82 ticks on the short pair without records. Fit the
+chosen schedules with the [heading solver](evaluation/bound/contact_fit.py)
+and both 75 and 82 work. On the 32-gap rows of seeds 0–63
+the same whole-course fit gave all 64 times. With seeds 0–3 at
+128 gaps it found three, and at 256 gaps none, trying margins
+.005, .001 and .0001. The fit starts straight with alternating
+perturbations, using the scheduled gates and .76 of sideways room
+at each two-sided gate.
+
+Instead [fit 160 ticks and keep 80](evaluation/bound/row_keys.py).
+The actual position and velocity from replay translate the next
+gates by the coasting displacement. This leaves the heading
+derivatives unchanged. Replay also carries the flags and memory.
+Require the intended ground timing through the overlap. Use a .012
+margin. The full schedule still comes from the backwards scan.
+Only the heading fit is local. There is no guarantee it will work.
+
+Minecraft 26.4.1 matched **87 routes, 130,241 ticks** with this
+method. These were both versions with 0, 1 and 3 insertions, all
+64 short random rows, seeds 0–3 at 128, 256, 512 and 1,024 gaps,
+and seed 0 at 4,096 gaps. The longest took 38,280 ticks over
+12,288 blocks. Give the test script a fresh directory argument
+to write the random replays with SciPy and `//evaluation/plan`.
+For long traces we passed the route by file to avoid the shell
+argument limit, replaying Stride in chunks of 2,048 with the full
+state and memory. Minecraft ran continuously. These are legal
+witnesses. Neither the fitted times nor the 184 states are bounds
+for unrestricted Minecraft. The live planner is unchanged.
+
+### Three other ways to avoid enumerating arrivals
+
+- **Exclude a whole family of bad approaches.** In the
+  [two-axis flight model](evaluation/bound/FRAGMENTS.md), a failed
+  steering inequality with zero initial velocity price rules out
+  a piece of a route even after translation or a different approach.
+  Seven exclusions leave just one of 2¹⁶⁹ schedules on a fork course.
+  With ε extra push strength, O(1/ε) consecutive flights suffice
+  to expose any failure beyond that allowance, even with continuous
+  landing windows. The number of possible strings can still be
+  exponential in that length.
+- **Pull a fixed motion back through walls.** In the
+  [rational sweep](evaluation/bound/pullback.py), both surviving
+  velocities share a drag coefficient. Deciding which axis moves
+  first tests only the sum or difference of incoming speeds. A
+  wall overwrites position even on an impact too small to erase
+  speed. A prescribed tape of T ticks through full cubes needs
+  O(T⁶) incoming regions under the stated bounds, O(T²) with fixed
+  incoming speeds. On the [corner](evaluation/bound/test_pullback.py)
+  all 17 sampled approaches missed at launch yaw −141.8°. The
+  surviving region suggested changing the sixth yaw. At −84.74°
+  the approach wins, at −84.75° it misses. Minecraft 26.4.1
+  matched all 240 traces over 4,560 ticks.
+- **Search the controls in order.** On [two cubes](evaluation/bound/STAIRCASE.md)
+  at least 11,801 convex pieces are necessary to represent the
+  one-tick winners, even restricted to reachable states at a
+  single tick. On the same square at rest, fourteen comparisons
+  along Z and one along X suffice to choose an optimal ending.
+  A large explicit winning set alone tells us little about how
+  expensive one decision must be.
+
 ### Can every choice of fork be optimal?
 
 Start with level stones at 0, 3 and 6. From 6 onward put a pair
