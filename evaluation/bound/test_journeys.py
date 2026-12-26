@@ -57,12 +57,51 @@ def folds(size):
     return stones, stones[-1], 12 * (len(stones) - 1)
 
 
+def crossed(signs, both=False):
+    """Four rises through a fork, then drop back to the starting height."""
+    x = z = 0
+    yield (x, 0, z)
+    for sign in signs:
+        yield (x + 2, 1, z)
+        yield (x + 5, 2, z - 2)
+        yield (x + 5, 2, z + 2)
+        yield (x + 7, 3, z)
+        for side in (-1, 1) if both else (sign,):
+            yield (x + 9, 4, z + 4 * side)
+        z += 4 * sign
+        x += 13
+        yield (x, 0, z)
+
+
+def crossings(size):
+    # A fourth rise asks for the opposite branch two jumps earlier.
+    # See test_arrival_forks.py for the fixed-schedule calculation.
+    rng = Random(303)
+    n = (size + 5) // 6
+    stones = list(crossed(rng.choice((-1, 1)) for _ in range(n)))
+    return stones, stones[-1], 54 * n
+
+
 def write(file, stones, goal):
     Random(41).shuffle(stones)
     with file.open("w") as out:
         for p in stones:
             kind = "start" if p == (0, 0, 0) else "goal" if p == goal else "stone"
             print(kind, *p, file=out)
+
+
+def finish(plan, file, limit, horizon):
+    args = [plan, file, "--limit", str(limit), "--horizon", str(horizon)]
+    routes = [s for s in check_output(args).splitlines() if s.startswith(b"route ")]
+    if not routes:
+        return 0
+    _, ticks, _, paid, _, word = routes[-1].split()
+    assert int(ticks) <= int(paid) <= limit
+    route = file.with_suffix(".route")
+    route.write_bytes(word)
+    trace = check_output([plan, file, "--replay", f"@{route}"]).splitlines()
+    assert len(trace) == int(ticks) and trace[-1].split()[10] == b"1"
+    return int(ticks)
 
 
 def journey(file, course, size, restart=None, delay=0):
@@ -115,9 +154,37 @@ def journey(file, course, size, restart=None, delay=0):
 class Journeys(unittest.TestCase):
     def test_long_routes(self):
         with TemporaryDirectory() as folder:
-            for course in (forks, wide, crags, folds):
+            for course in (forks, wide, crags, folds, crossings):
                 with self.subTest(course=course.__name__):
                     journey(Path(folder) / "long.course", course, 1200)
+
+    def test_corners(self):
+        # A direct (3,3) jump can cut each of 63 corners, even those
+        # where the old heading would have left too little momentum.
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "corners.course"
+            blocks, ticks, _, _ = journey(path, folds, 1200)
+            self.assertLessEqual(ticks, 12 * (blocks - 1 - 63))
+
+    def test_sustained_skips(self):
+        # Two (2,1) legs make a (4,2) jump. Repeating this at every
+        # opportunity exhausts the available landing width. Interleave
+        # slightly shorter jumps too, which don't fully recover it.
+        for offsets in [(1,), (1, 1, 0, 1), (0,)]:
+
+            def course(n, offsets=offsets):
+                stones = [(0, 0, 0)]
+                for i in range(n + 8):
+                    x, _, z = stones[-1]
+                    if 4 <= i < n + 4:
+                        stones.append((x + 2, 0, z + offsets[(i - 4) % len(offsets)]))
+                    else:
+                        stones.append((x + 3, 0, z))
+                # Require at least one skip for every three interior gaps.
+                return stones, stones[-1], 12 * (n + 8 - n // 3)
+
+            with self.subTest(offsets=offsets), TemporaryDirectory() as folder:
+                journey(Path(folder) / "skips.course", course, 1000)
 
     def test_restart(self):
         # The center can land outside a stone (12), or move so far the
@@ -173,7 +240,7 @@ class Journeys(unittest.TestCase):
 if __name__ == "__main__":
     size = max(1200, int(sys.argv[1])) if len(sys.argv) > 1 else 1200
     with TemporaryDirectory() as folder:
-        for course in (forks, wide, crags, folds):
+        for course in (forks, wide, crags, folds, crossings):
             path = Path(folder) / f"{course.__name__}.course"
             blocks, ticks, steps, seconds = journey(path, course, size)
             print(

@@ -2814,6 +2814,118 @@ separately matched 237 smaller replays over 3,409,797 ticks, including
 the 128 mixed courses, 64 staircases, 16 stretched openings, four
 small and four 100,000-block layouts, and 21 joined routes.
 
+### Can the next jump choose the approach to a fork?
+
+**One landing time is enough to propose a route. One velocity is not.**
+Give [north](evaluation/challenges/jumps/chain/crossed-north.course)
+and [south](evaluation/challenges/jumps/chain/crossed-south.course)
+the same seven cubes. Only the goal flag changes. Rise one block at a
+time through (2,0), either (5,±2), then (7,0) at tick 27. The last rise
+goes to (9,4s), where s is ±1. Both goals take 36 ticks on this schedule.
+At the merge even the *sign* of the required sideways velocity differs.
+
+**Exactly one of 2ⁿ choices.** Drop four blocks to (13,4s) and repeat
+with independent signs, translating the coordinates. Fix four nine-tick
+rises and an eighteen-tick drop per section. In the horizontal projection
+the fork must go to (5,−2s) every time. This holds regardless of how the
+previous section ended. The [rational checks](evaluation/bound/test_arrival_forks.py)
+use .546 and .91 drag, push discs of radii .32751 and .02611, a speed
+cutoff of .003 and footprints just before touchdown. No walls, rounding
+or alternate timings enter this result.
+
+Measure sideways toward the exit. At tick 26 the center can be at most
+.80001 beyond the merge. If the landing retains velocity v, it moves by
+v/.91. Even with full pushes on the following eight moves, v ≤ .099
+leaves the footprint short at tick 35. Resetting to zero on the landing
+also falls short. For the wrong fork, eliminate the incoming speed
+[between footprints](evaluation/bound/bends.py). A displacement d gives
+exit speed D d/A + q·u for carry A and drag D. Enlarge every push by
+.003 to cover cutoffs. From tick 8 to 17 the player must travel at least
+2 − 2×.80001 toward that fork. This bounds how fast they can turn back.
+Apply the same calculation from launch to the merge. Even using the whole
+landing move and the next eight pushes leaves the center short of 3.19999.
+For the opposite fork a rational word returns exactly to rest at the next
+center. Translate and reflect it to concatenate any signs. This witness
+uses continuous pushes. The planner has to find real inputs separately.
+
+**Choosing a stone without enumerating arrivals.** For equal flight times
+let g be the drag product and d each successive horizontal chord. In the
+linear equations for passing through centers the demand at a turn is
+proportional to d_next − g d. For a path A,B,P,D,E complete the square
+in the sum of the three squared demands. The preferred P is
+
+    (B + D)/2 + g ((B − A) − (E − D)) / (2 (1 + g + g²)).
+
+The ordinary midpoint ties the two branches. The correction points to
+the opposite branch from the exit. The [planner](engine/src/search/approach/shadow/free.rt)
+looks for an actual stone closer to that point at the same height. A pass
+costs linear work in the itinerary with constant-time block queries. The
+search keeps one graph time per stone, postponing this choice until it
+knows the departure. A third graph pass permits longer rises when the
+first two cannot connect the goal. Turning these edges on everywhere
+lost previously solved climbs.
+
+The center price can still favor the wrong branch. On
+[forked approach](evaluation/challenges/jumps/chain/forked-approach.course)
+the first and fourth jumps both pull the preferred point toward the
+wrong side. If the heading fit fails, try another stone in the direction
+of the actual miss and refit the approach and departure together. Neither
+price nor miss is a reason to exclude a game route.
+
+**When can a landing be skipped?** At a fixed cadence one jump sends
+(p,v) to (p + A v + b, D v + c). The advance of p + A v/(1−D) depends
+only on the pushes. On repeated level jumps the steady aligned distance
+is [4.32259 blocks](evaluation/bound/test_freepaths.py) in the free
+model. A (4,2) jump spends about .14954 more. Fifteen in succession
+would need more than the full width of the landing windows from a level
+start at rest. For a proposal allow two such skips, counting a full
+recovery on a short jump. Giving partial credit for (4,1) repeatedly
+made the fit too expensive. The original itinerary remains available
+when a shorter fit fails. The allowance is a heuristic, especially
+around turns.
+
+**A stronger test in the free model.** Sometimes one arrival can take
+over *every* continuation of another through a specified next gate.
+The [replacement rule](evaluation/bound/DOMINANCE.md) matches all four
+endpoint coordinates by shrinking or reversing push components. The two
+extreme costs of the correction come from spending the required movement
+as early or as late as possible. On 505 sampled arrivals the rule keeps
+101 of 449 candidates for a three-block jump and 21 of 204 for a
+four-block jump. Fixed key strengths and collisions can invalidate it.
+This rule is not used to discard Minecraft arrivals.
+
+**What changed in play?** Compare with `798dafa` on the same inputs and
+step limits. The [fork benchmark](evaluation/bound/arrival_forks.py)
+uses 4, 32, 100 or 1,000 sections, seeds 0–7, and either one exit or
+both with only one leading onward. At 256 steps per block with a 10,000
+minimum, the earlier planner finished none of 64. The new one finished
+all 64 in 54 ticks per section. Also try 18 asymmetric forks chosen for
+difficulty in all eight orientations at 100,000 steps. Finishes within
+72 ticks rose from 116 to 144 of 144. Append 500 level jumps and give
+each another 12 ticks. Finishes within 6,072 rose from 72 to 144.
+
+In [crossings](evaluation/bound/test_journeys.py) at size 2,000,000,
+seed 303 gives 333,334 forks on 2,000,005 shuffled blocks. Stride
+spent 251,157,259 of 256,000,640 steps. One uninterrupted replay reached
+the goal at tick 18,000,036 with the predicted branch and velocity sign
+at every fork. Minecraft 26.4.1 independently matched 651 smaller routes
+over 2,964,186 ticks. The largest run used only Stride.
+
+Both versions finished all 1,376 distinct [level rows](evaluation/bound/skip_rows.py)
+at 128 steps per input block. Skips saved ticks on 1,340 and tied on
+36, cutting the total from 7,597,848 to 4,893,588. On the 1,217-block
+switchback the route cut all 63 corners, taking 13,836 ticks instead of
+14,592. A fresh start protects the first two jumps and can miss a skip.
+Of 1,577 landing restarts with over 4,096 ticks left on the four earlier
+fixtures, 1,410 matched the finish and 167 took longer, all on the
+switchback. All 996 moving starts above still finished.
+
+On the expanded challenge set both versions solved 495 of 503 open
+courses and 127 of 130 held out. At 100,000 steps the counts stayed
+at 404 and 106. The gains here concern specific geometries. Neither
+the choice of itinerary nor the time of the first finish is guaranteed
+optimal in the game.
+
 ### Can every choice of fork be optimal?
 
 Start with level stones at 0, 3 and 6. From 6 onward put a pair

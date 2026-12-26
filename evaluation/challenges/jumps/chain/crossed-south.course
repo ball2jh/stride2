@@ -1,0 +1,10 @@
+# Chain: crossed fork south
+# Take the north branch to carry southward speed through the shared landing.
+# best 36 wrj-115.83081,war-70.07291,war-69.36075,war-68.54285,war-67.49354,war-66.152985,war-64.43539,war-62.210804,war-59.269733,wrj-97.43282,war-43.04522,war-35.95341,war-27.949377,war-19.226723,war-10.187967,war-1.3069024,war6.965654,war14.36652,wrj-30.953165,war13.689072,war13.416655,war13.172705,war12.896453,war12.60788,war12.301044,war11.94877,war11.535593,wrj-33.974987,war10.340476,war9.792991,war9.107464,war8.20815,war6.884827,war4.6381326,war-0.30717012,war-21.038462
+start 0 0 0
+stone 2 1 0
+stone 5 2 2
+stone 5 2 -2
+stone 7 3 0
+stone 9 4 -4
+goal 9 4 4

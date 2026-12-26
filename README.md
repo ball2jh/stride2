@@ -100,7 +100,10 @@ the last route to a file so it can exceed the shell's argument limit.
 Course files can list up to 2,097,152 blocks including expanded fills.
 The long search starts on the ground. It proposes a path between platforms
 and fits overlapping sections, carrying the actual player state across each
-join. It stops at the first verified finish. If this fails, the local
+join. At a fork it can [choose the approach from the departure](FINDINGS.md#can-the-next-jump-choose-the-approach-to-a-fork)
+or change a landing when the steering misses. It tries to skip level
+stones while leaving room to recover speed. It stops at the first
+verified finish. If this fails, the local
 search can still try runs, collisions and other movement up to 4,096 ticks
 with the remaining budget. To try the [large generated courses](evaluation/bound/test_journeys.py),
 build `//evaluation/plan` and run `python evaluation/bound/test_journeys.py 100000`.

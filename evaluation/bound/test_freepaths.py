@@ -156,6 +156,25 @@ def excludes(steps, weights):
 
 
 class FreePaths(unittest.TestCase):
+    def test_steady_range(self):
+        # In free level jumps from rest the pre-touchdown speed stays
+        # below the fixed point for aligned pushes. Skipping every other
+        # stone on a (2,1) diagonal eventually costs too much landing room.
+        first = flight(12, True)
+        leg = flight(12, False)
+        speed = (leg.drag * sum(leg.here) + sum(leg.following)) / (1 - leg.drag)
+        self.assertLess(first.drag * sum(first.here) + sum(first.following), speed)
+        distance = leg.carry * (speed + sum(leg.here))
+        self.assertLess(Q("4.3225"), distance)
+        self.assertLess(distance, Q("4.3226"))
+        # In the running hull only (4,2) costs more than this.
+        # Two such jumps cost less than .30 extra, three cost more.
+        self.assertTrue(16 <= (distance - Q(".30")) ** 2 < 17)
+        self.assertTrue(18 < distance**2 < 20)
+        self.assertTrue((distance + Q(".10")) ** 2 < 20 < (distance + Q(".15")) ** 2)
+        room = Q("1.60")
+        self.assertGreater((60 - room) ** 2 + (30 - room) ** 2, (15 * distance) ** 2)
+
     def test_alphabet(self):
         self.assertEqual(set(TIMES.values()), set(VERTICES))
         self.assertEqual(len(set(transitions())), 2316)

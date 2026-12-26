@@ -8,7 +8,7 @@ use crate::movement::{Input, Player};
 use crate::real::{real, Functions, Real};
 use crate::scene::{Hold, Stand};
 use crate::sets::Patch;
-use crate::table::{Axis, Checked};
+use crate::table::{at, Axis, Checked};
 use crate::ways::wider;
 use crate::rules::{gravity, resets, HALF};
 
@@ -451,6 +451,7 @@ fn journey(
     course: &Course,
     mut player: Player,
     mut floors: &[Stand],
+    stretch: bool,
     ceiling: usize,
     steps: &mut u64,
     limit: u64,
@@ -458,14 +459,38 @@ fn journey(
     const LOOK: usize = 8;
     let mut word = approach(course, &mut player, floors.get(1)?, ceiling, steps, limit)?;
     let mut backup = None;
+    let mut opening = true;
     while floors.len() > 1 {
         let p = player.motion;
         let start = [p.x, p.z, p.vx, p.vz];
         let n = WINDOW.min(floors.len().minus(1));
         let part = floors.get(..=n)?;
         let origin = contacts::center(*part.first()?);
-        let mut line = jumps(course, part, start, origin, ceiling.minus(word.len()), steps, limit)?;
-        if prepare(&mut line, start, steps, limit, 1.0, 32).is_none() {
+        if limit.saturating_sub(*steps) < n as u64 {
+            return None;
+        }
+        *steps = steps.plus(n as u64);
+        let mut keep = free::shorten(part, opening);
+        let mut alt: Vec<Stand> = keep.iter().map(|&i| part[at(i)]).collect();
+        let room = ceiling.minus(word.len());
+        let mut line = jumps(course, &alt, start, origin, room, steps, limit)?;
+        let shorter = alt.len() < part.len();
+        // On stretched rises, aim past a missed face once the
+        // broad turns have settled. Only replay accepts the result.
+        let relax = if stretch { real(1.5) } else { real(1.0) };
+        let rounds = if shorter { 8 } else { 32 };
+        let mut ready = prepare(&mut line, start, steps, limit, relax, rounds).is_some();
+        if !ready {
+            if shorter {
+                keep = (0..part.len()).collect();
+                alt = part.to_vec();
+            }
+            if shorter || free::divert(course, &mut alt, &line, steps, limit) {
+                line = jumps(course, &alt, start, origin, room, steps, limit)?;
+                ready = prepare(&mut line, start, steps, limit, relax, 24).is_some();
+            }
+        }
+        if !ready {
             // A near-edge arrival may be good enough in the previous
             // fit but leave too little room when we solve afresh.
             // Give the fitter control of that landing too, once.
@@ -475,15 +500,17 @@ fn journey(
             floors = earlier;
             continue;
         }
-        let count = if n.plus(1) == floors.len() { n } else { n.minus(LOOK) };
+        let last = alt.len().minus(1);
+        let count = if n.plus(1) == floors.len() { last } else { last.minus(LOOK) };
         let end = line.iter().enumerate().filter(|(_, m)| m.launch)
             .nth(count).map_or(line.len(), |(i, _)| i);
         let (before, size) = track(course, &mut player, line.get(..end)?, start, &mut word)?;
-        backup = Some((before, size, floors.get(count.minus(1)..)?));
         if course.reached(player) {
             return Some(word);
         }
-        floors = floors.get(count..)?;
+        opening = false;
+        backup = Some((before, size, floors.get(keep[at(count.minus(1))]..)?));
+        floors = floors.get(keep[at(count)]..)?;
         if !player.motion.grounded || player.motion.y != floors.first()?.top {
             return None;
         }
