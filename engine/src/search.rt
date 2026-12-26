@@ -560,7 +560,8 @@ impl Course {
         // Seek a row under either roof height. Keep the dense contact
         // search for later unless head bumps or a climb favor it.
         let early_sequence = high || (roof && self.summit > p.y);
-        if (early && !roof) || (!early && early_sequence) {
+        // A chain can also start in the open and enter a roof later.
+        if (early && !roof && plan.best.is_some()) || (!early && early_sequence) {
             return;
         }
         let stop = plan
@@ -1053,12 +1054,10 @@ impl Course {
                 continue;
             }
             let before = *ceiling;
-            // A continuous fit visits every stand. Give the jump search
-            // its usual chance to skip one even if that fit succeeded.
-            if pass.chain
-                && (plan.best.is_none() || approach::chain_axis(self, from).is_some())
-                && legs::applies(self, from, *ceiling)
-            {
+            // A fit through the row may visit every stone. Give
+            // the jump search its chance to skip some. Counting
+            // all stands to detect a chain also counts the roof.
+            if pass.chain && legs::applies(self, from, *ceiling) {
                 // Only on longer trips without a map, spend more of the
                 // chain budget on setting up the jump after each landing.
                 for onward in [false, true] {

@@ -1,0 +1,289 @@
+//! Choose the contact at the apex by constraining the approach to it.
+//! Sample the ceiling along the row. Only replay checks its full width.
+use super::{center, Row};
+use super::super::{contacts, Move, Target, INSET};
+use crate::course::Course;
+use crate::movement::Player;
+use crate::real::{real, whole, Functions, Real, INFINITY};
+use crate::rules::{HALF, HEIGHT};
+use crate::scene::Stand;
+use crate::table::{Axis, Checked};
+
+const OVER: Real = HALF + 0.5 - INSET;
+const CLEAR: Real = HALF + 0.5 + INSET;
+
+#[derive(Clone, Copy)]
+pub(super) struct Roof {
+    pub(super) runs: usize,
+    pub(super) bump: bool,
+    pub(super) fall: bool,
+    pub(super) duck: bool,
+    pub(super) slide: bool,
+    pub(super) ticks: usize,
+    pub(super) clearance: Clearance,
+}
+
+#[derive(Clone, Copy)]
+pub(super) enum Clearance {
+    Free,
+    Before(usize),
+    Peak {
+        hit: bool,
+        peak: Target,
+        left: Real,
+        right: Real,
+        until: usize,
+    },
+}
+
+// Try the lowest stone in each column along the main axis. Take only
+// single steps up or down. A gap or a change in the overhead plane
+// needs the local timing instead of the uniform row.
+pub(in crate::search::approach::shadow) fn changing(
+    course: &Course,
+    from: Player,
+    axis: Axis,
+    sign: Real,
+    length: Real,
+    low: Real,
+    ceiling: usize,
+) -> Option<Vec<Stand>> {
+    if length > real(ceiling) * 3.0 || length > real(course.stands.len()) * 3.0 {
+        return None;
+    }
+    let row = Row { axis, sign };
+    let p = from.motion;
+    let mut cols: Vec<Option<Stand>> = vec![None;whole::<usize>(length).plus(1)];
+    for &a in course.stands.iter() {
+        let x = row.along(a) - [p.x, p.z][axis] * sign;
+        if x >= 0.0 && x <= length {
+            let cell = cols.get_mut(whole::<usize>(x))?;
+            if cell.is_none_or(|b| a.top < b.top) {
+                *cell = Some(a);
+            }
+        }
+    }
+    let mut a = (*cols.first()?)?;
+    let mut floors = vec![a];
+    let mut changed = false;
+    let mut varied = false;
+    let mut short = false;
+    for &b in cols.iter().skip(1).flatten() {
+        let d = row.along(b) - row.along(a);
+        if (b.top - a.top).abs() > 1.0 {
+            continue;
+        }
+        if (d != 2.0 && d != 3.0)
+            || (center(a)[axis.other()] - center(b)[axis.other()]).abs() > 1.0
+        {
+            return None;
+        }
+        varied |= a.top != b.top;
+        short |= row.low_roof(course, a);
+        let h = whole::<i32>(low + 3.0 - real(a.cell.1));
+        for k in 0..whole::<i32>(d) {
+            changed |= !row.has(course, a, k, h) || a.top < low || a.top > low + 1.0;
+        }
+        floors.push(b);
+        a = b;
+        if a.cell == course.goal {
+            break;
+        }
+    }
+    changed |= !row.has(course, a, 0, whole::<i32>(low + 3.0 - real(a.cell.1)));
+    // On level ground with no short jumps the ordinary search
+    // can save time by skipping stones.
+    if changed && (varied || short) && a.cell == course.goal {
+        Some(floors)
+    } else {
+        None
+    }
+}
+
+impl Row {
+    #[total]
+    fn has(self, course: &Course, a: Stand, k: i32, h: i32) -> bool {
+        let (x, y, z) = a.cell;
+        let mut q = [x, z];
+        q[self.axis] = q[self.axis].saturating_add(whole::<i32>(real(k) * self.sign));
+        course.world.contains(q[0], y.saturating_add(h), q[1])
+    }
+
+    #[total]
+    pub(super) fn low_roof(self, course: &Course, a: Stand) -> bool {
+        self.has(course, a, 0, 3)
+    }
+
+    #[total]
+    fn zone(self, a: Stand, lo: Real, hi: Real) -> Target {
+        let base = self.along(a);
+        let (l, h) = if self.sign > 0.0 {
+            (base + lo, base + hi)
+        } else {
+            (-base - hi, -base - lo)
+        };
+        if matches!(self.axis, Axis::X) {
+            Target::Pass([l, h, -INFINITY, INFINITY])
+        } else {
+            Target::Pass([-INFINITY, INFINITY, l, h])
+        }
+    }
+
+    pub(super) fn profile(
+        self,
+        course: &Course,
+        prev: Stand,
+        a: Stand,
+        b: Stand,
+        first: bool,
+        rest: bool,
+    ) -> Option<Roof> {
+        let d = whole::<i32>(self.along(b) - self.along(a));
+        let has = |k: i32, h: i32| self.has(course, a, k, h);
+        if has(0, 3) {
+            if b.top > a.top {
+                return None;
+            }
+            let duck = d == 3 && b.top == a.top;
+            let ticks = if duck {
+                6
+            } else if b.top == a.top {
+                3
+            } else {
+                7
+            };
+            let runs = if duck || rest || prev.top < a.top {
+                1
+            } else {
+                0
+            };
+            let slide = d == 2 && has(d, 2) && ticks == 7;
+            let clearance = if ticks == 7 && has(d, 2) {
+                Clearance::Before(if slide { 4 } else { 5 })
+            } else {
+                Clearance::Free
+            };
+            return Some(Roof {
+                runs,
+                bump: true,
+                fall: false,
+                duck,
+                slide,
+                ticks,
+                clearance,
+            });
+        }
+
+        // With three blocks of room only move five can hit the
+        // ceiling. Aim under a block near the middle of the gap.
+        // On a close drop a late departure can use the start block.
+        let mut left = real(-1.0);
+        let mut right = real(d) + 1.0;
+        let mut near = INFINITY;
+        let mut far = -INFINITY;
+        for j in -1..=d.plus(1) {
+            let q = real(j);
+            if has(j, 4) {
+                if (j > 0 && j <= 2) || (j == 0 && b.top < a.top && d == 2) {
+                    // Merge only touching head-contact intervals.
+                    if near <= far && q - OVER > far {
+                        continue;
+                    }
+                    near = near.min(q - OVER);
+                    far = far.max(q + OVER);
+                } else if j <= 0 {
+                    left = q + CLEAR;
+                } else {
+                    right = right.min(q - CLEAR);
+                }
+            }
+        }
+        let hit = near <= far;
+        let (lo, hi) = if hit { (near, far) } else { (left, right) };
+        let height = if hit { a.top + 3.0 - HEIGHT } else { INFINITY };
+        let heights = contacts::arc(a, b, height)?;
+        let ticks = heights.len();
+        // Leave the previous lip and reach a distant contact on
+        // move four. A full-width climb needs a longer run-up.
+        let runs = if first {
+            d.count()
+        } else if b.top > a.top && d == 3 {
+            4
+        } else if has(-1, 3) || (hit && near > 1.0) {
+            2
+        } else {
+            0
+        };
+        let left = if has(-1, 3) { CLEAR - 1.0 } else { -INFINITY };
+        let right = if has(d, 3) || has(d, 2) {
+            real(d) - CLEAR
+        } else if has(d.plus(1), 3) {
+            real(d) + 1.0 - CLEAR
+        } else {
+            INFINITY
+        };
+        // The opening at the apex never grants passage through
+        // a lower lip. Both constraints apply on the same moves.
+        let peak = self.zone(a, lo.max(left), hi.min(right));
+        let head = if has(d, 2) { a.top + 1.0 } else { a.top + 2.0 };
+        let until = heights.iter().take_while(|&&y| y + HEIGHT > head).count();
+        let clearance = Clearance::Peak {
+            hit,
+            peak,
+            left,
+            right,
+            until,
+        };
+        Some(Roof {
+            runs,
+            bump: false,
+            duck: false,
+            fall: false,
+            slide: false,
+            ticks,
+            clearance,
+        })
+    }
+}
+
+impl Roof {
+    pub(super) fn constrain(
+        self,
+        row: Row,
+        a: Stand,
+        b: Stand,
+        line: &mut [Move],
+        start: usize,
+    ) -> Option<()> {
+        let (hit, peak, left, right, until) = match self.clearance {
+            Clearance::Free => return Some(()),
+            Clearance::Before(t) => {
+                line.get_mut(start.plus(t).minus(1))?.target = row.before(b);
+                return Some(());
+            }
+            Clearance::Peak {
+                hit,
+                peak,
+                left,
+                right,
+                until,
+            } => (hit, peak, left, right, until),
+        };
+        if left > -INFINITY && start > 0 {
+            line.get_mut(start.minus(1))?.target = row.zone(a, left, INFINITY);
+        }
+        // Height resolves over the old footprint. For a hit, overlap
+        // after move four. To miss, stay in the same opening through
+        // moves five and six until the head descends below the roof.
+        let moves = line.get_mut(start..)?;
+        for m in moves.get_mut(3..if hit { 4 } else { 6 })? {
+            m.target = peak;
+        }
+        for m in moves.iter_mut().take(until) {
+            if matches!(m.target,Target::Free) {
+                m.target = row.zone(a, left, right);
+            }
+        }
+        Some(())
+    }
+}

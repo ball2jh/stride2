@@ -1,9 +1,12 @@
-//! Two floor heights below one roof. Each standing jump hits the same
-//! ceiling, erasing vertical speed. The time to hit it depends only on
-//! the start, and the time to fall only on the end. Try one schedule
-//! along the row and fit the headings together, as on a level chain.
+//! A head hit erases vertical speed. Under a common roof, the rise
+//! depends only on the start and the fall only on the end. For a
+//! changing roof also fit the position of the head hit.
+mod roof;
+
 use super::contacts::center;
-use super::{fly, rhythm, solve, sprint, Move, Pair, State, Target, INSET};
+use roof::Roof;
+pub(super) use roof::changing;
+use super::{fly, rhythm, solve_with, sprint, Move, Pair, State, Target, INSET};
 use crate::course::Course;
 use crate::movement::{Input, Player};
 use crate::real::{real, Functions, Real};
@@ -52,13 +55,14 @@ pub(super) fn cross(
     course: &Course,
     mut from: Player,
     floors: &[Stand],
-    low: Real,
+    low: Option<Real>,
     axis: Axis,
     sign: Real,
     ceiling: usize,
     steps: &mut u64,
     limit: u64,
 ) -> Option<Vec<Input>> {
+    // A shared roof gives the lower of the two possible floor heights.
     let row = Row { axis, sign };
     let first = *floors.first()?;
     let second = *floors.get(1)?;
@@ -74,8 +78,8 @@ pub(super) fn cross(
         }
     }
     let mut word = Vec::new();
-    let opening = first.top > low
-        && second.top > low
+    let opening = first.top == second.top
+        && row.low_roof(course, first)
         && row.along(second) - row.along(first) == 3.0;
     if opening {
         if ceiling <= 10 || limit.saturating_sub(*steps) < 10 {
@@ -104,57 +108,34 @@ pub(super) fn cross(
         let mut b = pair[at(1)];
         let next = floors.get(i.plus(2)).copied();
         let prev = floors.get(i.saturating_sub(1)).copied()?;
-        let high = a.top > low;
-        let ends_high = b.top > low;
-        let wide = row.along(b) - row.along(a) == 3.0;
-        let after_wide = row.along(a) - row.along(prev) == 3.0;
-
-        // At speed an eleven-tick jump covers about four blocks.
-        // Fly over a low stone on the way to the next low one.
-        if i > 0 && !high && !ends_high {
-            if let Some(c) = next {
-                if c.top == low && row.along(c) - row.along(a) == 4.0 {
-                    b = c;
-                    skip = true;
+        let roof = if let Some(low) = low {
+            let high = a.top > low;
+            // At speed an eleven-tick jump covers about four blocks.
+            if i > 0 && !high && b.top == low {
+                if let Some(c) = next {
+                    if c.top == low && row.along(c) - row.along(a) == 4.0 {
+                        b = c;
+                        skip = true;
+                    }
                 }
             }
-        }
-        // Run off a high stone and fall in five moves. On a tight
-        // alternating row this saves a tick. Restore speed with a
-        // normal drop before trying it again.
-        let fall = high
-            && !ends_high
-            && !wide
-            && !after_wide
-            && prev.top == low
-            && can_fall
-            && next.is_some_and(|c| c.top > low && row.along(c) - row.along(b) == 2.0);
-        if high {
-            can_fall = !fall;
-        }
-        // Build speed on the high stone for another short jump or
-        // between two wide gaps. After a wide arrival a couple of
-        // ground moves can also get us clear for a short drop.
-        let bump = high && (i == 0 || ends_high || (wide && after_wide));
-        let runs: usize = if i == 0 && !high {
-            if wide { 3 } else { 2 }
-        } else if fall || (high && ends_high && line.is_empty()) {
-            1
-        } else if high && !bump && after_wide {
-            2
+            let timing = row.level(prev, a, b, next, low, i == 0, line.is_empty(), can_fall);
+            if high {
+                can_fall = !timing.fall;
+            }
+            timing
         } else {
-            0
+            *steps = steps.plus(6);
+            row.profile(course, prev, a, b, i == 0, line.is_empty())?
         };
-        let duck = high && ends_high && wide;
-        let ticks = if fall {
-            5
-        } else if duck {
-            6
-        } else {
-            let rise = if high { 1 } else { 5 };
-            let drop = if ends_high { 2 } else { 6 };
-            rise + drop
-        };
+        let Roof {
+            runs,
+            bump,
+            fall,
+            duck,
+            ticks,
+            ..
+        } = roof;
         let [x, z] = center(a);
         let [u, v] = center(b);
         let angle = (v - z).atan2(u - x);
@@ -176,7 +157,7 @@ pub(super) fn cross(
             }
             *steps = steps.plus(n as u64);
             let land = if crossing { b } else { a };
-            if (run && j == 0) || (crossing && duck) {
+            if (j == 0 && (run || (low.is_none() && bump))) || (crossing && duck) {
                 if let Some(m) = line.last_mut() {
                     m.target = over(a);
                     m.sneak = crossing && duck;
@@ -185,36 +166,48 @@ pub(super) fn cross(
             // On move three the feet cross the high surface in
             // either direction. A drop needs the old footprint
             // already past the edge. A climb can now cross it.
-            let gate = if crossing && !fall && high != ends_high {
-                if high { row.past(a) } else { row.before(b) }
+            let gate = if crossing && !fall && b.top > a.top {
+                row.before(b)
+            } else if crossing && !fall && b.top < a.top && (bump || low.is_some()) {
+                row.past(a)
             } else {
                 Target::Free
             };
             let end = if run && fall {
                 row.past(a)
-            } else if run || land.cell == course.goal {
+            } else if run || land.cell == course.goal || (!crossing && low.is_none()) {
                 over(land)
             } else {
                 Target::Free
             };
             let arc = Arc {
                 ticks: n,
+                slide: crossing && roof.slide,
                 launch: !run && !(crossing && fall),
                 duck: crossing && duck,
                 gate,
                 land: over(land),
                 end,
             };
+            let start = line.len();
             arc.append(course, angle, side, &mut state, &mut line);
+            if crossing {
+                roof.constrain(row, a, b, &mut line, start)?;
+            }
             side = -side;
         }
     }
-    word.extend(solve(course, from, &mut line, start, steps, limit)?);
+    // Opposite faces on a tight drop can take many small turns to
+    // clear together. Once the broad turns have settled, aim beyond
+    // the nearest boundary on misses. The replay still has to fit.
+    let relax = if low.is_none() { real(1.6) } else { real(1.0) };
+    word.extend(solve_with(course, from, &mut line, start, steps, limit, relax)?);
     Some(word)
 }
 
 #[derive(Clone, Copy)]
 struct Arc {
+    slide: bool,
     ticks: usize,
     launch: bool,
     duck: bool,
@@ -235,7 +228,9 @@ impl Arc {
         for k in 0..self.ticks {
             let launch = k == 0 && self.launch;
             let mut key = sprint(k == 0, launch);
-            key.slow = self.duck && k < 5;
+            // Sneak takes effect on the following tick. On a short drop
+            // get under the next roof on move five, stand after six.
+            key.slow = (self.duck && k < 5) || (self.slide && (k == 4 || k == 5));
             let feels = &course.world.feels;
             let radius = if key.slow && launch {
                 real(0.2) + key.each(feels)
@@ -256,7 +251,7 @@ impl Arc {
                 Target::Free
             };
             line.push(Move {
-                sneak: false,
+                sneak: self.slide && (k == 3 || k == 4),
                 launch,
                 sprint: true,
                 drag,
@@ -268,6 +263,69 @@ impl Arc {
                 offset: 0.0,
                 gain: [0.0; 4],
             });
+        }
+    }
+}
+
+impl Row {
+    fn level(
+        self,
+        prev: Stand,
+        a: Stand,
+        b: Stand,
+        next: Option<Stand>,
+        low: Real,
+        first: bool,
+        rest: bool,
+        can_fall: bool,
+    ) -> Roof {
+        let high = a.top > low;
+        let ends_high = b.top > low;
+        let wide = self.along(b) - self.along(a) == 3.0;
+        let after_wide = self.along(a) - self.along(prev) == 3.0;
+
+        // Run off a high stone and fall in five moves. On a tight
+        // alternating row this saves a tick. Restore speed with a
+        // normal drop before trying it again.
+        let fall = high
+            && !ends_high
+            && !wide
+            && !after_wide
+            && prev.top == low
+            && can_fall
+            && next.is_some_and(|c| c.top > low && self.along(c) - self.along(b) == 2.0);
+
+        // Build speed on the high stone for another short jump or
+        // between two wide gaps. After a wide arrival a couple of
+        // ground moves can also get us clear for a short drop.
+        let bump = high && (first || ends_high || (wide && after_wide));
+        let runs: usize = if first && !high {
+            if wide { 3 } else { 2 }
+        } else if fall || (high && ends_high && rest) {
+            1
+        } else if high && !bump && after_wide {
+            2
+        } else {
+            0
+        };
+        let duck = high && ends_high && wide;
+        let ticks = if fall {
+            5
+        } else if duck {
+            6
+        } else {
+            let rise = if high { 1 } else { 5 };
+            let drop = if ends_high { 2 } else { 6 };
+            rise + drop
+        };
+        Roof {
+            runs,
+            bump,
+            fall,
+            duck,
+            ticks,
+            slide: false,
+            clearance: roof::Clearance::Free,
         }
     }
 }

@@ -1,0 +1,7 @@
+# Sneak on move eight to clear the lower roof on move nine.
+# best 21 war46.851196,wrj-111.26953,war59.139404,war52.18506,wrj-8.4210205,war-58.584595,war-52.097168,warc-48.707886,warc-47.785034,war-50.795288,war-60.17212,war-106.847534,wrj-92.58179,war-89.02771,warc-78.50281,wrj-111.934204,war-65.33569,war-64.72595,war-62.594604,war-57.79358,war-41.19873
+start 0 0 0
+stone 2 -1 1
+goal 5 -1 0
+fill 0 3 -1 1 3 2
+fill 2 2 -1 4 2 2

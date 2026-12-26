@@ -1287,6 +1287,65 @@ the first finishes above, the [new challenge](evaluation/challenges/jumps/ceilin
 and the successful flat rows from seeds 15000–15063, 30000–30127
 and 40000–40255.
 
+### Choosing where to hit a changing roof
+
+For a standing jump from stone, a roof three blocks above takeoff
+can stop the rise only on move five. In free flight the feet are
+1.166, 1.249, 1.252 and 1.177 blocks up after moves four through
+seven. The head has 1.2 blocks of room. Minecraft resolves height
+before moving sideways, so **the footprint after move four decides
+the hit**. To pass through an opening, keep the footprint inside it
+on moves four, five and six. Otherwise the player may hit the side
+of a block even after missing its underside.
+
+The [planner](engine/src/search/approach/shadow/levels/roof.rt) tries
+one sequence of hits and misses along a row. Each becomes an interval
+on the same positions used to fit the landings. Intersect the opening
+with the space between any lower lips. On the forward pass, apply
+Minecraft's horizontal speed cutoff even when the steering calculation
+treats velocity as continuous. Omitting either detail cost a finish
+in the diagnostic sample. The intervals sample a single line of blocks
+over each gap. Only replay checks the whole footprint.
+
+A lower roof can also make it worth **crouching on the way down**.
+On [this drop](evaluation/challenges/jumps/ceiling/duck-on-descent.course),
+remove just the sneak key on tick eight. Position and velocity still
+match at the end of that tick. The feet are 0.7358, 0.4315 and
+0.0549 above the landing on ticks eight through ten. Under a two-block
+roof, a crouching player fits on tick nine and a standing player has
+to wait until tick ten. The crouching player enters on tick nine and
+keeps 0.1342 forward speed. The standing player clips the edge at
+x = 1.7 and loses all forward speed. Both land on tick eleven.
+Only the early crouch reaches the goal on tick 21.
+
+The [generator](evaluation/bound/test_roofs.py) combines nine roof
+patterns with level ground, two heights, a random walk or flights
+of eight stairs up and down. From rest, advance two or three blocks
+along the row and at most one sideways per gap. Use seeds 0–7 for
+development, 100–107 for diagnosis and 200–207 for a fresh test.
+In the latter two sets use the three low seed bits to negate x,
+negate z and swap axes in that order. Each search had 100,000 steps.
+
+| Changing roof | 78748ae | With local timing |
+|---|---:|---:|
+| 16 gaps, development | 205/288 | 288/288 |
+| 128 gaps, development | 48/288 | 288/288 |
+| 128 gaps, diagnosis | 49/288 | 288/288 |
+| 128 gaps, fresh | 50/288 | 288/288 |
+
+On the fresh set the 238 new finishes took a median 17,729 steps.
+Of the 50 shared finishes, 48 tied. On two rows with two floor
+heights the new routes took 390 and 426 extra ticks (gap seed 205
+and vary seed 201). A single schedule can take unnecessary jumps.
+Letting the jump search try shortcuts even when the roof makes
+the stand count high helped on the 205 shared short rows. Final
+routes averaged 148.65 ticks, down from 156.23 without that search
+but still above the earlier planner's 146.97.
+
+Minecraft 26.4.1 matched 1,521,926 ticks on 1,473 winning routes.
+These were the first finishes above, 320 older flat and two-height
+cases and the new drop. It also matched all 21 ticks of the miss.
+
 ### Steering between wall corners
 
 On the [slalom](evaluation/challenges/jumps/wall/slalom.course), going

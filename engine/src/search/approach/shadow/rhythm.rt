@@ -504,6 +504,11 @@ pub(in crate::search) fn row(
     };
     let sign = (goal[axis] - start[axis]) / length;
     let along = |q: Pair| (q[axis] - start[axis]) * sign;
+    if let Some(floors) = levels::changing(course, from, axis, sign, length, low, ceiling) {
+        return levels::cross(
+            course, from, &floors, None, axis, sign, ceiling, steps, limit,
+        );
+    }
     let mut floors: Vec<Stand> = course
         .stands
         .iter()
@@ -513,7 +518,15 @@ pub(in crate::search) fn row(
     floors.sort_by(|a, b| along(center(*a)).order(along(center(*b))));
     if floors.iter().any(|a| a.top != p.y) {
         if let Some(word) = levels::cross(
-            course, from, &floors, low, axis, sign, ceiling, steps, limit,
+            course,
+            from,
+            &floors,
+            Some(low),
+            axis,
+            sign,
+            ceiling,
+            steps,
+            limit,
         ) {
             return Some(word);
         }

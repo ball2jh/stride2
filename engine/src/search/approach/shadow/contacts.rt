@@ -36,7 +36,7 @@ fn roof(world: &World, a: Stand) -> Real {
 }
 
 // Height after each move, up to and including the landing.
-fn arc(a: Stand, b: Stand, cap: Real) -> Option<Vec<Real>> {
+pub(super) fn arc(a: Stand, b: Stand, cap: Real) -> Option<Vec<Real>> {
     let mut heights = Vec::new();
     let (mut y, mut v) = (a.top, Feel::STONE.jump);
     for _ in 0..40 {
