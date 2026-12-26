@@ -615,6 +615,87 @@ completions rose from 349 to 351 of 465 at 20,000 steps and from 440
 to 441 at four million. Both gains at the lower budget were on the two
 chest courses. At four million only the spiral was new.
 
+### Around two faces of one cube
+
+A single cube can erase **both** horizontal coordinates and speeds in
+two moves and still send the player forward at 0.155 blocks per tick.
+Put floor at (0,0,0) and (1,0,0), a cube at (2,1,0) and the goal at
+(4,0,1). Start on the first stone. Replace a with 42, 43, 44, 45 or 46.
+
+    wr-a,wr,wr,wr,wr-85,wr,wr-62,wrj-120,wr-90,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr
+
+On tick 7 height resolves while the player is still over floor. X
+goes first and stops at 1.7. Z then slides past 1.3, clear of the
+same cube. The player is grounded over air. The clipped move points
+within 8° of the keys, so the jump on tick 8 keeps its sprint push.
+
+Now **X must go first again**. Write e for the distance past the
+corner and v for the speed along Z. The launch adds (u, −w). Aim for
+
+    e < w − v < u.
+
+Leave margin for the hit tolerance. X enters the span of the cube,
+then Z hits the other face. This fixes Z at 1.3 and its speed at
+zero. X started from the first face with zero speed and gets the
+whole u. At −120° the two pushes are about 0.284 and 0.164. All five
+[replays](evaluation/bound/test_corners.py) agree bit for bit after
+launch, including the hard hit on the second face, and finish on 19.
+At −141° all five still merge and finish. At −142° Z goes first, X
+hits the original face again and all five miss. Change a to 41 and
+the player has left the floor too early. At 47 the first hit is hard.
+
+To find such a move, work back from the corner. For a chosen facing
+on landing, aim to stop on the first face with the clipped displacement
+along that facing. Try two constant headings in flight, varying the
+switch tick. Keep some room on both sides of the inequality above
+and check that the first move into the wall wins the axis order too.
+
+**Two paths can meet after a turn.** Put three-high posts on the even,
+even squares of a grid and floor stones wherever just one coordinate
+is odd. Leave the origin free for the start. Name an opening by the
+odd, odd square c in its center. On launch around the post at
+c − f − s, remember just the cardinal direction f of the surviving
+speed and the perpendicular direction s pointing out past the corner.
+The [two flights](evaluation/bound/corners.py) take twelve ticks each,
+including the next launch. Straight goes to (c + 2f, f, −s) and a
+turn goes to (c + 2s, s, f). Each needs a post at the new corner and
+a floor stone immediately before it along the new forward direction.
+
+From (3,1) facing east with south to the side, go straight twice and
+turn twice, or turn twice and go straight twice. On tick 55 the two
+approaches slide off the same post. Vary the last steering angle of
+each flight independently by any integer from −5° to 5°. There are
+22 distinct landings on tick 55 and **one departure on tick 56**.
+All 2 × 11⁴ words reach (9,3) on tick 67. Just 22 replays suffice.
+Hold each offset fixed throughout each path and check that every
+launch on that path gives the same full player for all offsets.
+That permits a fresh choice at the next landing in this static world.
+
+**Missing posts and floors.** The offline search tries all eight
+orientations from spawn and searches this graph in order of time.
+Each post gives at most eight departures with two exits each. Only
+a full replay accepts a route. A missing path says nothing about
+other jumps. In [garden](evaluation/bound/test_corners.py) drop each
+post and floor independently with probability 0.10 or 0.15. Aim at
+(23,23) or (47,47). Use seeds 0–31 for development and 100–131 for
+each of the four fresh sets.
+
+On those 128 fresh layouts the graph finished 96. The regular planner
+at `f52d385` with 100,000 steps finished 124, including 93 in common.
+On those 93 the graph took 40,851 ticks against 21,442. The graph
+uses separate Python work and a replay, with no step calibration.
+This is a way to get repeatable departures. The ordinary search can
+skip many of the stops.
+
+On all 96 routes, vary the yaw of every intermediate landing after
+the run-up as above. All 3,368 launches after those landings agreed
+across all eleven offsets, so even on the longest route all 11⁵⁸
+choices give the same finish. These are sampled angles and layouts,
+without a claim about arbitrary translations, other contacts or
+changes to the launch itself. Minecraft 26.4.1 matched the 21 single
+cube replays, 22 paths around the grid and 1,056 routes with missing
+posts and floors, 466,513 ticks in all.
+
 ### Three landings can disagree even when every pair works
 
 On the [weave](evaluation/challenges/jumps/basic/stair-weave.course), try
@@ -674,7 +755,8 @@ these same launch times, a single checkpoint excluded 20 schedules,
 a pair excluded 50 more and a triple another 24. For 18 of the triples
 we also found rational pushes meeting each pair. Constant fractions of
 the available push in each stretch sufficed for all three on 264 layouts.
-The remaining 26 were undecided.
+The remaining 26 were
+[resolved later](#can-every-direction-fit-and-the-turn-still-fail).
 
 **There is no fixed window for arbitrary rectangles.** Here is a construction
 in the disc model from rest, with positive drags and push radii. Pick any
@@ -1720,6 +1802,110 @@ each box gives an additive error bound independent of the number of boxes
 when those coefficients stay bounded. The grid algorithm is a consequence
 of the construction. The code tests the repair and implements the cheaper
 single-bend dynamic program.
+
+### Can every direction fit and the turn still fail?
+
+**Yes, even with the same landing points in every projection.** Jump on
+ticks 1 and 10. Use the [horizontal model](evaluation/bound/separate.py)
+from rest, with drag .546 and push radius .32751 on launch and .91 and
+.02611 in air. The windows at ticks 8 and 17 are squares of half-width
+.80001 centered at (2, 1) and (0, 5). On any one axis through the origin
+we can hit the projections of (1.201, 1.463) and (.799, 4.201) with less
+than .997 of each available push. Yet the windows require
+
+    3 x₈ − x₁₇ + 2 z₁₇ ≥ 11.19994.
+
+Even allowing speed to reset at will, the score is below 11.103.
+With no resets the minimum peak fraction of the available push lies
+between 1.019639 and 1.019641. One window alone cannot do this. Its
+reachable set is a disc, so a missed box has a separating axis.
+
+**On the [384 three-rise layouts](#three-landings-can-disagree-even-when-every-pair-works),
+testing every fixed axis rejects only 20 schedules.** Those same 20
+already miss a single checkpoint. Sharing the horizontal push
+rejects 94 of the 384. All other 290 fit, including the 26 previously undecided.
+Keep the launches fixed on ticks 1, 10 and 19 throughout.
+
+To check infinitely many axes, send a full scalar impulse from tick j
+and record the positions at all checkpoints as column Cⱼ. On a given
+horizontal axis the reachable tuples are sums of segments [−Cⱼ,Cⱼ].
+For boxes add the projected half-widths as independent segments along
+the coordinate axes of this tuple space. The projected centers must lie
+in this polytope. Its facet normals p are perpendicular to enough
+independent generating segments to span the facet. Take a perpendicular
+to each column for two points, or cross each pair for three boxes.
+The latter gives 101 distinct lines.
+
+Each normal allows Σ |p·Cⱼ| for the pushes. Combine the prescribed
+horizontal points with weights p and take the length to find the worst
+projection. For boxes, combine the centers instead and take the distance
+to a square about zero of half-width .80001 Σ |pᵢ|. This is equivalent
+by separation, since the combined vector has to fit in that square plus
+the allowed disc. The [tests](evaluation/bound/test_coupled.py) check
+these comparisons by squaring, with no sampled directions or resets.
+
+**Two prices per landing solve the shared problem.** Use the
+[bends above](#only-two-turns-feel-each-push). Give bend i a vector price
+pᵢ, with zero prices past the end. A push in leg i earns according to
+h pᵢ + q pᵢ₊₁. A displacement earns according to
+dᵢ = (pᵢ − Bᵢ pᵢ₊₁)/Aᵢ, so a position earns wᵢ = dᵢ − dᵢ₊₁.
+From rest at the origin, for centers cᵢ and half-width vectors rᵢ,
+strength ρ suffices exactly when every such choice satisfies
+
+    Σ (wᵢ·cᵢ − |wᵢ|·rᵢ) ≤ ρ Σ ‖h pᵢ + q pᵢ₊₁‖.
+
+Here |w| takes absolute values coordinate by coordinate. The left side
+minimizes over all window positions and the right maximizes over all
+pushes. These are compact convex sets in bend space. If disjoint they
+have a strict separating price. Each first push affects just its own
+bend, so every nonzero price has positive total push value.
+
+**How wrong can all axes be?** For fixed common points, if every
+projection fits at strength L then 4L/π suffices jointly. Take any
+vector prices above. In the projected problem along unit e, price each
+bend by pᵢ·e. Average the resulting inequalities over the unit circle.
+Each dot product on the left gets a factor 1/2, while each push price
+on the right gets the mean absolute cosine 2/π. Apply the joint test.
+This uses the same points in all projections. With windows the chosen
+points can depend on e. Combining the x and z solutions then gives
+the weaker bound √2 L for axis-aligned boxes.
+
+The [offline solver](evaluation/bound/coupled.py) minimizes ρ with
+a log barrier on each disc and each window coordinate. Each Newton
+step eliminates each push and each coordinate separately. A push
+couples neighboring bends and a position couples three consecutive
+bends, only on its own axis. With x and z interleaved, the resulting
+symmetric matrix has just four subdiagonals. One shared unknown ρ
+adds a row and column, handled by solving twice with the same matrix.
+Thus a step costs linear work in ticks and windows. The number of steps
+to reach a given accuracy is separate.
+
+Check both sides with rationals. Any price gives a lower bound by
+rounding lengths up in the denominator. Clip the proposed positions
+into the boxes, repair each bend exactly with its first push, then
+round the largest push fraction up for an upper bound. On the
+[six-step slalom](#how-far-can-a-landing-matter) this gives
+1.000527 < ρ < 1.000529. These bounds fix all drags. The 94 grid misses
+also have independent integer exclusions with arbitrary resets.
+
+**From discs to keys.** Hold strength at one and maximize a linear
+reward for following the first solution's pushes. A nonzero price
+including the reward sends a push to the rim. Try alternating transverse
+rewards and then random rewards if necessary. Take nearby rational
+points on the unit circle and check the entire trajectory again.
+This step can fail. Even a single push cannot both have full strength
+and stay at the origin from rest.
+
+The [generator](evaluation/bound/test_coupled.py) includes a window to
+stay outside one face two moves into each jump, and checks the goal
+both before and after the landing move. All 290 witnesses use fixed
+push lengths .3274 and .026, with .001 blocks to spare at the landing
+windows. The same procedure fits the [256-rise rod slalom](#four-headings-on-a-staircase)
+in 2,304 ticks. Round the headings to six decimal places in degrees
+and use `wrj` then eight `war` per rise, without feedback. Minecraft
+26.4.1 matched Stride on all 10,134 ticks of the 291 routes. The
+exclusions concern free horizontal schedules. They do not rule out
+wall clips, edge holds or different timings in the game.
 
 ### How many arrivals need to survive?
 
