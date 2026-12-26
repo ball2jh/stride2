@@ -2737,6 +2737,21 @@ These 175-rise words meet at (118,118) on rise 51 and (316,316) on
 rise 136, then finish at (406,406). At least one of those two meetings
 requires **at least 24 states**.
 
+### When waiting cannot recover the lead
+
+On [alternating rises and drops](evaluation/bound/SPARE.md#when-no-amount-of-waiting-helps)
+in the disc model, a one-pass checker needs Ω(N) states at one shared
+post on rows of N posts **even with unlimited extra time**. Moving just
+one earlier post limits the lead a player can carry. A later post
+tests that lead. Running can take the player past the edge, but the
+lost launch speed costs more than the room still available. Even a
+return jump cannot repair the deficit. The [rational examples](evaluation/bound/test_posts.py)
+distinguish 143 histories at one post on a row of 1,284 jumps.
+The model uses sixteenth-wide posts, a fixed grid and prescribed
+flight durations. This is a bound on recognizing rows as they arrive.
+It does not force an offline planner to keep 143 players or establish
+the same bound for Minecraft.
+
 ### Choosing the next landing
 
 How much does the direction of a bend matter? Put a stone at (2,0,0)

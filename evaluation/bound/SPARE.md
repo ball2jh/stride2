@@ -236,3 +236,166 @@ The [tests](test_spare.py) check the numerical inequalities rationally
 and propagate all monitor states through 128 rises. The asymptotic and
 smoothness arguments above are mathematical arguments, outside the
 machine-checked movement proofs.
+
+## When no amount of waiting helps
+
+Now require support for running. There are diagonal rows of N posts on
+**just two heights** where Ω(N) states are needed at one shared post,
+even with unlimited extra time. The posts have a fixed positive size
+and lie on a fixed grid. Each row moves just two posts of a common
+template.
+
+Read the posts once in order. Accept every row admitting consecutive
+forward jumps from rest without runs. Reject any row nobody can finish,
+however long they take. The checker may guess nondeterministically and
+know its index, post, goal and total length. This concerns the number
+of states, hence only Ω(log N) bits. An offline solver with the whole
+row, or even a checker storing a real number, is outside this bound.
+
+**Rules.** Keep the disc pushes, drags and optional resets from the top
+of this page. A post centered at (p,p) supports both coordinates within
+R = .33126 of p, modeling a sixteenth-wide post with the same padding
+as the earlier stone boxes. Centers are multiples of h = 1/16 relative
+to the start. Heights alternate 0, 1, 0, … . Check support just before
+touchdown and also after moving on the final touchdown. Start grounded
+at the origin. Allow the following moves.
+
+* A jump up, level or down takes 9, 12 or 14 moves, including the air
+  move on touchdown. One may immediately launch again, even over void.
+  Allow jumps to any post, including the same or earlier posts.
+* Allow any number of ground runs. A run needs at least one endpoint
+  over the supporting post. It may be the last move before launch.
+  Also allow running off a high post to a low one with up to five air
+  moves before the next support check.
+
+As in the [schedule model](schedules.py), ignore clipping, steps,
+rounding and other timings. These are abstract contacts. The argument
+does not show that Minecraft permits or forbids the same crossings.
+
+**Why a run loses ground.** Measure speed along the unit diagonal,
+but position by the average of the two coordinates. For a low-to-high
+leg count the air move on the low post, launch, then seven air moves.
+The high-to-low leg similarly has twelve air moves after launch. At
+full power the pair sends incoming speed v to W + Bv with B < .042.
+Start it at V = W/(1−B). The steady speeds just before touchdown are
+.2889229… low and .3008702… high. The corresponding gains in position
+are β = 2.363917… up and α−β down, where α = 5.910173537792… .
+
+These speeds also bound the speed **norm** at each kind of checkpoint.
+Here and below the [rational test](test_posts.py) checks the constants.
+
+* Touchdown leaves at most .30. A run then moves less than .431 and
+  leaves less than .235. Further runs preserve these caps. Launches
+  between opposite heights thus respect the steady caps by monotonicity.
+  A fall after a run leaves less than .25 before touchdown.
+* A launch can be at most .431 outside the footprint. A jump back to
+  the same post thus has displacement of norm below
+  2√2 R + .431 < 1.4 from launch to checkpoint. For a backward jump
+  the **forward component** is also below 1.4. The [bend
+  identity](bends.py) gives exit velocity equal to displacement times
+  drag divided by carry, plus the sum of the remaining weighted pushes.
+  Inserting 1.4 and maximizing each term gives less than .19 in all
+  three timings. A reset after launch leaves less than .19 even with
+  all remaining air pushes.
+* No jump can skip even one post. In the rows below, centers two
+  apart differ by at least 4.4375 on each axis. Even 13 moves from
+  launch to checkpoint cover less than 4.8 along the diagonal.
+  Adding 1.4 still falls short.
+  A fall covers less than 1.4 after the run, too little even for one
+  forward drop, whose centers differ by over 3 per axis.
+
+This proves the caps inductively, starting from rest. In particular
+there is no jump to a different post at the same height.
+
+Compare immediate launch from a steady checkpoint with **any positive
+number of runs** there. Let t, u be the maximum touchdown displacement
+and outgoing speed along the unit diagonal. Put y = u + .13010. The
+last run can end at most y ahead of the far support edge, with speed
+at most .546 y. If C is the displacement per unit incoming speed
+from launch to the next checkpoint, the loss against immediate launch
+from that edge, in average position, is at least
+
+    (t − y + C (u − .546 y)) / √2 > .092.
+
+This holds for either height. Arriving by a backward or same-post
+jump, or by falling, also loses more than .092 on the next forward
+jump even without running, by substituting .25 for the steady speed.
+A run can help from farther back on the post. The key is how little
+room the construction leaves ahead of the required trajectory.
+
+**Two movable posts.** Number each pair by its ending low post i.
+Use reference positions
+
+    low i      ℓᵢ = α i − 1.53
+    high i     ℓᵢ₋₁ + β.
+
+Put the first four centers at (20, 71, 108, 165) / 16 respectively.
+Thereafter at reference x use center ceilₕ(x + .029 − R), rounding
+up to the grid. Its far edge is between x + .029 and x + .0915.
+Use ceilₕ(x + .10) instead at the final low post.
+
+Choose a span L, a meeting low post M and finish at M + L. For each
+chosen index i with 9 ≤ i < M < i + L, move two low posts.
+
+1. At i put the center at pᵢ = ceilₕ(ℓᵢ − R). Its far edge is
+   ℓᵢ + sᵢ. Use only phases 0 ≤ sᵢ < .028.
+2. At i + L put the center at pᵢ + floorₕ(2R + αL). Its near edge
+   is ℓᵢ₊ₗ + sᵢ − g, where g is the remainder of 2R + αL modulo h.
+
+Choose phases separated by more than g. **A prefix of smaller phase
+cannot pass a test of larger phase.** At the first moved post the
+position is at most reference plus its phase. Take the last visit
+there before first reaching the test post. Each subsequent forward
+jump preserves that bound by the steady speed caps. If there were
+runs, measure instead from the far edge. Its advantage is under .0915
+and the run loses over .092. Returning to an intermediate post might
+also put the player that far ahead, but the low return speed again
+erases the advantage by the next forward checkpoint. Equivalently,
+induct over the last visits to successive posts before the test.
+The higher test's near edge is out of reach.
+
+**All equal or easier tests fit.** Use full diagonal pushes except on the very
+first launch. Changing that fraction from .89 to .93 varies the limiting
+intercept of low positions from below −1.54 to above −1.50. Indeed, if
+the pair moves D + Av along the unit diagonal, the excess of low
+position over its asymptote at pair two is
+
+    A (V − v₂) / ((1−B) √2),
+
+where v₂ is the speed there. This positive error is below .003 and
+shrinks by B per pair. From the third high post on the error at either
+height is below .0009. The first four footprints fit throughout.
+Choose intercept −1.53 + sᵢ − g/2 for small positive g and take i
+large enough that the error at i is below g/2. This passes the test
+for **any** phase no larger than sᵢ. The near edge is at most sᵢ − g
+ahead of reference and the far edge is at least 2R − g ahead.
+Both the earlier moved post and all ordinary posts fit, and the last
+footprint still fits after the touchdown move. All such routes take
+23(M+L) ticks, the minimum since no forward skip or run-off works.
+
+If two accepting paths share a state at M, combining the smaller
+phase prefix and larger phase suffix accepts an impossible row.
+Thus every phase needs a distinct state there. Conversely on this
+family, carrying just the rank of the first phase and comparing it
+with the second decides feasibility exactly. The number of states at
+the meeting is sharp. The lower bound holds even with a long common
+neighborhood around M.
+
+**Scaling.** α is a nonzero rational divided by √2. The [diagonal
+spacing argument](../../FINDINGS.md#even-an-extra-tick-and-the-exact-block-do-not-bound-memory)
+applied to α/h gives minimum separation Ω(1/k) and largest gap O(1/k)
+for any k consecutive residues. Take L between k and 2k with
+0 < g = O(1/k) by approaching zero from above. Also g = Ω(1/k)
+by clearing the fixed rational denominator of 2R/h. Set M = 2L
+and use indices between 5L/4 and 7L/4. There are Ω(k) phases in
+[0,.028). Keep every mth phase in sorted order for a sufficiently large
+constant m to get the required separation. The transient is exponentially
+smaller than g and both changed posts are at least L/4 pairs from M.
+
+For finite examples [test_posts.py](test_posts.py) uses M = L + 8
+and rounds 1/√2 down to 15 decimal places for placing posts. It
+bounds the accumulated slope error, checks separation and flies each
+matching row with rational pushes, enclosing drag truncation at
+every checkpoint. L = 102 gives 47 states on 424 jumps. L = 317
+gives **143 states on 1,284 jumps**, meeting after jump 650. The
+smallest excluded splice misses by over .00005 per axis on average.
