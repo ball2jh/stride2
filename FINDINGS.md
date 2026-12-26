@@ -3425,6 +3425,64 @@ curves was 7, 6 and 3 ms respectively, rising to 78, 160 and 163 ms with
 turns. These are separate Python costs. A dense maze can take seconds
 just to propagate the curves.
 
+### How far along the bank can the fast arrivals be?
+
+At a landing, bound **where** the player can be at each speed. Keep eight
+position limits, along the axes and diagonals. A fast landing near the
+back of a bank need not cover a slower one near the front. Intersect with
+the bank before the landing move, add the move, and keep both if neither
+covers the other. [The check](engine/BOUNDS.md#where-can-a-player-with-that-speed-be)
+uses every possible next contact, including a return, a step across a gap,
+a launch retry or a ceiling hit. It grants any loss of speed or travel
+on a side impact. It can turn the remaining speed for free.
+
+On [64 banks](evaluation/bound/test_windows.py), 1,424 blocks from spawn
+to goal, the lower bound and replay meet at **4,081 ticks**. Each section
+adds 22 blocks. From the previous stone the bank occupies offsets 5…12,
+then there are single stones at 17 and 22. A two-high pillar stands four
+blocks to the side at offset 3. The replay touches just three places on
+each bank, leaving from beyond its far edge. It runs four ticks before
+the first bank and three before every later one. At 1, 2, 4, 8, 16, 32
+and 64 sections the lower bound is 49 plus 63 per section. Moving all
+pillars one block closer lowers the four-section bound from 301 to 294.
+That does not establish a faster route.
+
+On the longest course the earlier momentum curves give 2,589, or 2,601
+with the default history budget. Remove the pillars and the new check
+still gives 4,081. On that flat version, replacing each landing window
+with the entire supporting square expanded by the last move gives 2,589.
+Keeping the windows but restoring 0.395 speed at every contact gives
+3,248. Even restoring only 0.230 after a run and 0.291 after a jump
+gives 4,013. Both are upper bounds by the [flat bank calculation](#how-far-can-a-run-up-go).
+Three runs buy distance at the cost of a slower next jump.
+
+On the 145 recorded single-level full stone courses, compare the earlier
+curves with `--turns` and the new windows with the default horizon. Entries
+are matches to the record and mean bound divided by record.
+
+| Set | Courses | Curves with turns | Windows |
+| --- | ---: | ---: | ---: |
+| Jumps | 48 | 25 / 87.8% | 36 / 99.1% |
+| Routes | 49 | 11 / 85.5% | 18 / 97.4% |
+| Held-out routing | 48 | 13 / 90.1% | 21 / 97.6% |
+
+Windows raised 75 bounds and lowered 19. None exceeded the record.
+On [this turn](evaluation/challenges/jumps/basic/turn.course) directional
+pricing still wins 26 to 25. Where both sets of assumptions hold, take
+the larger bound. That matches 83 records out of 145 (39 jumps, 20
+routes and 24 held-out), compared with 75 for windows alone and 49
+for curves with turns. These are separate offline calculations.
+Median Python CPU time was 8 ms for windows and 125 ms for curves with
+turns. Dense floors can take much longer.
+
+Across all 370 recorded full stone courses in those sets, including
+mixed heights, all 4,674 grounded ticks in 23,936 moves admitted a chain
+of witnesses in Stride replays. This checked each transition from the
+actual position and speed. Separately, Minecraft Java 26.4.1 matched
+134,176 ticks on the generated winning routes for 1…64 banks. Replay
+checks the routes. The lower bound uses the tick contracts, a written
+argument and executable checks.
+
 ## One loop instead of many parts
 
 A look at the whole design on the local branch `study/foundations`. Nothing here

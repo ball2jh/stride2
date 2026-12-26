@@ -698,6 +698,108 @@ exponentially. Neither limit affects the all-time test.
 [Tests](../evaluation/bound/test_momentum.py) check the price calculation against all hold and reset masks on short
 flights and deliberately break contact certificates.
 
+## Where can a player with that speed be?
+
+```sh
+python evaluation/bound/test_windows.py > scratch/banks.course
+python evaluation/bound/windows.py scratch/banks.course
+./stride plan scratch/banks.course --replay "$(awk '/^# best / {print $4}' scratch/banks.course)" | tail -1
+```
+
+The [offline checker](../evaluation/bound/windows.py) takes the same
+static full stone courses as [contacts](#one-potential-for-every-ground-contact).
+It ignores route comments. The result is a conditional lower bound capped at 4096
+ticks. A result of 4096 leaves that tick and all later times open. This
+is an integer calculation with binary64 vertical checks and a written
+argument against Stride's stone tick. The complete argument has no
+machine-checked proof.
+
+### Waiting for a faster arrival
+
+At a ground contact keep the tick, the block witnessing the contact, an
+upper bound on horizontal speed and eight upper bounds on the center's
+position. Use both signs of X, Z, X+Z and X−Z, measured from spawn in
+millionths. The player may already have left the block. Start with all
+nine bounds zero. Test for a win after the last move against the goal
+footprint on **every** contact at its height.
+
+For travel of at most d increase each axis bound by d and each diagonal
+by ⌈1.414214 d⌉. This follows by Cauchy–Schwarz in any direction, including
+after an impact. Intersect with a footprint by taking the lesser of each
+pair of bounds. Tighten X with the sum of the X+Z and −Z bounds, and so
+on. Discard only on a contradictory pair. Taking maxima instead encloses
+a union. Accuracy can be lost in these operations.
+
+Process arrivals in time order. Round each proposed speed up to a
+thousandth and enclose the union for the same tick, witness and rounded
+speed. Discard a window if one already processed at that witness has
+at least its speed allowance and contains it. The earlier window covers
+every continuation at an equal or earlier time. Indeed each move's
+distance and speed allowances increase with the incoming cap. Even the
+difference between two cumulative distances used below is a sum of
+individual move allowances. The world is static and the calculation
+grants every key choice independently of memory. An earlier covering
+window need never be reachable itself. Induct over contacts to cover
+every real finish by that time. Dropping an old window from the dominance
+test after processing its successors removes no successor.
+
+### Which contacts must survive?
+
+Use [the stone tick and push bounds](#why-the-only-spare-move-is-a-ground-step)
+and the same `travel` calculation as [contacts](#one-potential-for-every-ground-contact).
+The extra 0.00001 in each push covers drag rounding. The speed cap 0.395
+survives every move, including rounding a contact speed up to thousandths.
+Every attempted move is shorter than one block. Through the horizon
+both horizontal coordinates stay within ±4097. A shortened component
+remains in the requested sweep up to EPS for a clip just behind the
+player. A step retry uses the same horizontal request. One millionth
+of travel slack covers both components' errors including binary64
+addition. Resets and arbitrary losses of speed and displacement are free.
+
+From feet at integer h the [vertical calculation](../evaluation/bound/windows.py)
+follows a walk off or a jump from the tick's actual initial speeds. It
+uses the same binary64 operations for position and gravity. On ascent
+try each pose on every move. The speed is below one, so only the first
+integer face from head height minus EPS can clip. Also keep free ascent.
+A clip resets vertical speed before gravity. Require the initial footprint
+of that tick within 0.801 per axis of a cube at that face. Expand the
+old window up to that tick, intersect with the possible ceilings and
+continue from their union. On descent allow every crossed top, including
+one directly under the starting feet. The checks reject a small velocity
+reset, a nonzero vertical move small enough to be suppressed, or an
+uncertain landing sum. A zero clip requires no vertical movement. After
+falling below the lowest top by more than EPS no contact is possible.
+
+A downward clip is against a cube under the footprint **before** the
+last move. A retry after landing starts on that integer top. The only
+cube grid height within a 0.6 step is then zero relative to the feet.
+The correction for the shifted box gives back the clip. Intersect with
+the footprint before allowing the last move. Without a downward clip a
+retry can occur only from ground. Again only relative height zero fits.
+
+* On launch this gives a fall from rest after one move. The initial
+  horizontal slide must have changed some component or the simulator
+  returns immediately. Its cube scan cannot be empty. The swept box
+  starts at h and ends below h+3, so require a cube at base h through
+  h+2 within the launch sweep. Grant the retry even if it would lose.
+* On a walk this can give a grounded step across a gap. A cube in the
+  retry sweep must offer its top **or bottom** at h. Admit both as step
+  witnesses. Only a real top can introduce a new grounded height. Each
+  coordinate of some footprint point in the sweep differs from the
+  initial and final center by at most that attempted component in
+  magnitude, plus rounding. Thus both centers are within the step's
+  distance allowance of that footprint. Check that the expanded initial
+  window meets it and clip the final window against the expanded footprint.
+  This also covers an ordinary one-tick floor hit.
+
+For indexing, the center after a contact is within 0.801 + 0.526 per
+axis of its witness. The last move was at most 0.395 plus the ground or
+air push and travel slack. A launch cannot ground on the same tick.
+Add the travel to the next required footprint and its own 0.801 margin,
+then take the integer part to find all possible block centers on either
+axis. This test uses the universal speed cap. No comparison assumes
+consecutive stones, forward motion or a prescribed set of landings.
+
 ## A platform price checked two rises at a time
 
 ```sh
