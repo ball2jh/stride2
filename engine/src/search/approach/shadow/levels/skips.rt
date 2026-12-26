@@ -1,0 +1,159 @@
+//! Select compatible shortcuts along a row, then put back the
+//! landings and run-ups near the places that missed in the fit.
+use super::{cross, roof, Move, Roof, Row};
+use super::super::{aim, TOLERANCE};
+use crate::course::Course;
+use crate::kind::Feel;
+use crate::movement::{Input, Player};
+use crate::real::{real, Functions, Real};
+use crate::scene::Stand;
+use crate::table::{at, Axis, Checked};
+
+#[derive(Drop)]
+pub(in crate::search) struct Chain {
+    pub(in crate::search::approach::shadow) floors: Vec<Stand>,
+    pub(in crate::search::approach::shadow) axis: Axis,
+    pub(in crate::search::approach::shadow) sign: Real,
+}
+
+impl Chain {
+    pub(in crate::search) fn shorten(
+        self,
+        course: &Course,
+        from: Player,
+        ceiling: usize,
+        steps: &mut u64,
+        limit: u64,
+    ) -> Option<Vec<Input>> {
+        cross(
+            course,
+            from,
+            &self.floors,
+            None,
+            self.axis,
+            self.sign,
+            ceiling,
+            steps,
+            limit,
+            true,
+        )
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct Choice {
+    pub(super) skip: bool,
+    pub(super) keep: bool,
+}
+
+impl Row {
+    // Price skips backwards. A skip that uses the edges of both
+    // stones needs a normal jump to recover before the next one.
+    // This solves the spacing problem for these guessed prices only.
+    pub(super) fn shortcuts(
+        self,
+        course: &Course,
+        floors: &[Stand],
+        steps: &mut u64,
+        limit: u64,
+    ) -> Option<Vec<Choice>> {
+        let work = (floors.len() as u64).times(8);
+        if work > limit.saturating_sub(*steps) {
+            return None;
+        }
+        *steps = steps.plus(work);
+        let mut score = vec![real(0.0);floors.len().plus(1)];
+        let mut stride = vec![1usize;floors.len()];
+        for i in (1..floors.len().saturating_sub(2)).rev() {
+            let a = floors[at(i)];
+            let m = floors[at(i.plus(1))];
+            let b = floors[at(i.plus(2))];
+            score[at(i)] = score[at(i.plus(1))];
+            if !self.leap(course, a, m, b) {
+                continue;
+            }
+            let Some(flight) = self.profile(course, a, a, b, false, false) else {
+                continue
+            };
+            // flight() stops before touchdown. Include the last push
+            // to estimate the distance between consecutive takeoffs.
+            // Assume a fast arrival and charge four ticks per block
+            // borrowed from the two landing squares.
+            let (carry, launch, air) = aim::flight(Feel::STONE, flight.ticks.plus(1));
+            let reach = carry * 0.32 + launch + air;
+            let debt = (self.along(b) - self.along(a) - reach).max(0.0);
+            let pair = debt < 0.35
+                && floors
+                    .get(i.plus(4))
+                    .is_some_and(|d| self.along(*d) - self.along(b) == 4.0);
+            let n = if pair { 2 } else { 3 };
+            let price = real(12.0) - debt * 4.0;
+            let value = price + score[at(i.plus(n))];
+            if value > score[at(i)] {
+                stride[at(i)] = n;
+                score[at(i)] = value;
+            }
+        }
+        let mut choices = vec![Choice { skip: false, keep: false };floors.len()];
+        let mut next = 1;
+        for (i, &n) in stride.iter().enumerate() {
+            if i == next {
+                choices[at(i)].skip = n > 1;
+                next = i.plus(n);
+            }
+        }
+        Some(choices)
+    }
+
+    // Try to spend the speed we arrived with. Keep the extra bump
+    // for crouched launches. Running off a close drop is quick but
+    // leaves little speed for an immediate long jump.
+    #[total]
+    pub(super) fn hurry(self, course: &Course, a: Stand, b: Stand, build: bool, h: &mut Roof) {
+        if h.bump {
+            if !h.duck {
+                h.bump = false;
+                h.runs = if b.top == a.top { 2 } else { 1 };
+            }
+        } else if b.top < a.top
+            && self.along(b) - self.along(a) == 2.0
+            && !build
+            && !self.low_roof(course, b)
+        {
+            h.runs = 1;
+            h.fall = true;
+            h.ticks = 5;
+            h.clearance = roof::Clearance::Free;
+        } else {
+            h.runs = 0;
+        }
+    }
+}
+
+// First undo large misses on their own spans. If that fails, restore
+// the neighboring launches too. Neither pass rules a shortcut out.
+pub(super) fn repair(
+    choices: &mut [Choice],
+    spans: &[(usize, usize)],
+    line: &[Move],
+    pass: usize,
+) -> Option<bool> {
+    let mut last = 0;
+    let mut changed = false;
+    let threshold = if pass == 0 { real(0.075) } else { TOLERANCE };
+    for &(i, end) in spans.iter() {
+        let missed = line.get(last..end)?.iter().any(|m| {
+            let [x, z] = m.target.shift(m.after);
+            x.abs().max(z.abs()) > threshold
+        });
+        if missed {
+            for k in i.saturating_sub(pass)..=i.plus(pass) {
+                let choice = choices.get_mut(k)?;
+                changed |= !choice.keep;
+                choice.keep = true;
+            }
+        }
+        last = end;
+    }
+    Some(changed)
+}

@@ -1,0 +1,16 @@
+# Skip the stones at x = 5 and x = 12 between changes of roof height.
+# best 77 wr-112.34108,wrj-90.02269,war-45.022865,war-45.022778,war-45.02266,war-45.02251,war-45.022312,war-45.022057,war-45.02173,war-45.021305,war-45.020763,war-45.02006,wrj-90.01915,war-45.023262,war-45.02259,war-45.021564,war-45.019955,war-45.017307,war-45.015766,war-45.01265,war-45.011356,war-45,war,wrj-108.31345,war-63.226997,war-63.153416,war-63.066296,war-62.964016,war-62.843826,war-62.69971,war-62.521587,war-62.27392,wrj-106.49023,war-60.473778,war-59.710464,war-58.822906,war-57.78527,war-56.56108,war-55.100624,war-53.344173,war-51.20742,war-48.571148,war-45.262863,war-45.261383,war-45.259377,wrj-105.53399,war-60.533985,war,war,war,war,war,war,war,war,war,wrj-32.99344,war-115.85454,war,war,war,war,war,war,war,war,war,war,wrj-38.773106,war-85.21449,war,war,war,war,war,war,war
+start 0 0 0
+stone 2 0 0
+stone 5 0 0
+stone 7 0 -1
+stone 10 1 0
+stone 12 1 -1
+stone 15 0 -2
+stone 18 0 -3
+stone 21 0 -3
+goal 23 1 -3
+fill 2 4 -5 4 4 2
+fill 10 5 -5 11 5 2
+fill 12 5 -5 14 5 2
+fill 15 4 -5 17 4 2

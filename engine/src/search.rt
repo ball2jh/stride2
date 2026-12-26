@@ -520,9 +520,9 @@ impl Course {
                 plan.best = Some(word);
             }
         }
-        self.contacts(from, &mut ceiling, limit, true, &mut plan, &mut publish);
+        let fitted = self.contacts(from, &mut ceiling, limit, true, &mut plan, &mut publish);
         if limit < AMPLE {
-            self.brief(from, ceiling, limit, &mut plan, &mut publish);
+            self.brief(from, ceiling, limit, fitted, &mut plan, &mut publish);
         } else {
             self.attempt(from, ceiling, limit, true, &mut plan, &mut publish);
         }
@@ -531,6 +531,7 @@ impl Course {
 
     // Under a ceiling the choice of contacts often fixes the whole timing.
     // Elsewhere give the usual guess its first chance to skip supports.
+    // Return true when the shortcut fit produced a route.
     fn contacts<F: FnMut(u64, &[Input]) + Drop + Unconditional>(
         &self,
         from: Player,
@@ -539,7 +540,7 @@ impl Course {
         early: bool,
         plan: &mut Route,
         publish: &mut F,
-    ) {
+    ) -> bool {
         if !from.motion.grounded
             || !self.world.odd.is_empty()
             || !self.later.is_empty()
@@ -547,7 +548,7 @@ impl Course {
             || *ceiling <= 10
             || (!early && *ceiling <= 24)
         {
-            return;
+            return false;
         }
         let p = from.motion;
         let (x, y, z) = (
@@ -562,30 +563,45 @@ impl Course {
         let early_sequence = high || (roof && self.summit > p.y);
         // A chain can also start in the open and enter a roof later.
         if (early && !roof && plan.best.is_some()) || (!early && early_sequence) {
-            return;
+            return false;
         }
         let stop = plan
             .after(limit, if early { real(0.4) } else { real(0.2) })
             .min(plan.steps.saturating_add(150_000));
         if !early && self.stands.len() > 1024 {
-            return;
+            return false;
         }
-        let row = if early {
+        if early {
             let low = if high { p.y - 1.0 } else { p.y };
-            approach::row(self, from, low, *ceiling, &mut plan.steps, stop)
-        } else {
-            None
-        };
-        let found = match row {
-            Some(word) => Some(word),
-            None if *ceiling <= 24 || (early && !early_sequence) => None,
-            None => approach::sequence(self, from, *ceiling, &mut plan.steps, stop),
-        };
-        if let Some(word) = found {
+            let mut chain = None;
+            let row = approach::row(self, from, low, *ceiling, &mut plan.steps, stop, &mut chain);
+            let found = row.is_some();
+            if let Some(word) = row {
+                *ceiling = word.len();
+                publish(plan.steps, &word);
+                plan.best = Some(word);
+            }
+            // A tight horizon can rule out the full schedule. Still
+            // try the shortcuts when there is no first route.
+            if let Some(chain) = chain {
+                let cap = plan.after(limit, 0.9).min(plan.steps.saturating_add(150_000));
+                if let Some(word) = chain.shorten(self, from, *ceiling, &mut plan.steps, cap) {
+                    *ceiling = word.len();
+                    publish(plan.steps, &word);
+                    plan.best = Some(word);
+                    return true;
+                }
+            }
+            if found || !early_sequence || *ceiling <= 24 {
+                return false;
+            }
+        }
+        if let Some(word) = approach::sequence(self, from, *ceiling, &mut plan.steps, stop) {
             *ceiling = word.len();
             publish(plan.steps, &word);
             plan.best = Some(word);
         }
+        false
     }
 
     /// Work out the time left all over the course, for anyone from here who is
@@ -756,6 +772,7 @@ impl Course {
         from: Player,
         mut ceiling: usize,
         limit: u64,
+        fitted: bool,
         plan: &mut Route,
         publish: &mut F,
     ) {
@@ -769,7 +786,24 @@ impl Course {
             half = (limit / 4).max(limit.saturating_sub(2_000_000)).min(half);
         }
         let half = QUICK.max(half).min(limit);
-        let terrain = self.guess(from, &mut ceiling, half, &PASSES, None, plan, publish);
+        // The fit has tried whole jumps and skips. If there is
+        // less than one turn per tick left, spend it on a single
+        // search that can also run and change direction in midair.
+        let greedy = [Pass {
+            chain: false,
+            greed: 1.0,
+            share: 1.0,
+            sneaks: false,
+            first: false,
+        }];
+        let passes: &[Pass] = if fitted
+            && half.saturating_sub(plan.steps) < (TURN as u64).times(ceiling as u64)
+        {
+            &greedy
+        } else {
+            &PASSES
+        };
+        let terrain = self.guess(from, &mut ceiling, half, passes, None, plan, publish);
         self.contacts(from, &mut ceiling, limit, false, plan, publish);
         stages::rescue(self, &terrain, from, &mut ceiling, limit, plan, publish);
         drop(terrain);

@@ -1346,6 +1346,69 @@ Minecraft 26.4.1 matched 1,521,926 ticks on 1,473 winning routes.
 These were the first finishes above, 320 older flat and two-height
 cases and the new drop. It also matched all 21 ticks of the miss.
 
+### Which landings can a long jump skip?
+
+Two five-block jumps can each work in isolation yet fail together.
+The first may need to land near the back of the shared stone and
+the second to leave from the front. A useful price for a jump is how
+much of that stone it uses up. Take the full forward distance in
+free motion between launches, including the landing tick, and
+subtract it from the distance between centers. A positive difference
+must come from starting ahead of center or landing behind it, or both.
+
+The [shortcut search](engine/src/search/approach/shadow/levels/skips.rt)
+guesses an incoming speed of 0.32 and a saving of twelve ticks per
+skipped landing, less four ticks per block of shortfall. Work backwards,
+comparing the next ordinary jump with a skip plus the best remaining
+savings. Leave one ordinary jump to recover unless the shortfall is
+under 0.35 and the next pair spans only four blocks. This takes linear
+time for the chosen prices. Neither the speed nor the spacing rule
+is a bound on the player.
+
+Fit the selected jumps together, trying fewer run-up moves and
+running off close drops. On a drop past an intermediate stone,
+the old footprint must already have cleared that stone when the
+feet cross its top. Use the same vertical arc as for landing there.
+Restore the original timing near large misses and fit again, widening
+the repair to neighbors on a second failure. Keep only simulated
+finishes. A tight horizon can still use the shorter schedule even
+if the original route never fit.
+
+On [two skips](evaluation/challenges/jumps/ceiling/skip-two.course)
+a 78-tick horizon rules out the 105-tick schedule. The planner skips
+the stones at x = 5 and x = 12 and finishes at step 1,075. At four
+million steps it reaches 77 ticks. The previous planner found no route
+at that horizon even with the larger budget.
+
+Compare with 6fe444f at 100,000 steps using the changing-roof
+generator above. Seeds 300–307 use the same transformations as
+200–207 and were set aside until the changes were finished.
+All 1,440 first finishes kept their tick and work counts.
+
+| Gaps and seeds | Faster | Tied | Slower | Total ticks before | After |
+|---|---:|---:|---:|---:|---:|
+| 16, 0–7 | 154 | 126 | 8 | 44,138 | 41,769 |
+| 128, 0–7 | 225 | 63 | 0 | 397,292 | 354,054 |
+| 128, 100–107 | 220 | 68 | 0 | 397,188 | 353,772 |
+| 128, 200–207 | 216 | 72 | 0 | 397,258 | 356,573 |
+| 128, 300–307 | 220 | 68 | 0 | 397,017 | 352,505 |
+
+On gap seed 205 the fit took 1,524 ticks down to 1,171. Splitting
+the remaining work among three searches missed a further shortcut.
+After a successful refit, when fewer than 90 steps per tick remain
+for guessing, give one greedy search the whole share. It got to
+1,124 ticks at step 96,141. On vary seed 201 the fit alone took
+1,521 down to 1,084. Both beat the earlier times under the same
+budget. Spending more time can change which approach wins. At four
+million steps the planners tied at 1,105 on gap, but vary went from
+1,063 to 1,079. An early improvement can displace a route that is
+easier to shorten later. On short rows the worst loss was 42 ticks.
+Using a single greedy search more broadly raised the number of short
+regressions from eight to 28.
+
+Minecraft 26.4.1 matched 1,458,828 ticks on the final routes from
+the table and the 77- and 78-tick routes on the new challenge.
+
 ### Steering between wall corners
 
 On the [slalom](evaluation/challenges/jumps/wall/slalom.course), going

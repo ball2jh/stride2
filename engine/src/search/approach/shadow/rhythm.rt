@@ -484,6 +484,7 @@ pub(in crate::search) fn row(
     ceiling: usize,
     steps: &mut u64,
     limit: u64,
+    chain: &mut Option<levels::Chain>,
 ) -> Option<Vec<Input>> {
     let p = from.motion;
     let start = [p.x, p.z];
@@ -505,9 +506,11 @@ pub(in crate::search) fn row(
     let sign = (goal[axis] - start[axis]) / length;
     let along = |q: Pair| (q[axis] - start[axis]) * sign;
     if let Some(floors) = levels::changing(course, from, axis, sign, length, low, ceiling) {
-        return levels::cross(
-            course, from, &floors, None, axis, sign, ceiling, steps, limit,
+        let word = levels::cross(
+            course, from, &floors, None, axis, sign, ceiling, steps, limit, false,
         );
+        *chain = Some(levels::Chain { floors, axis, sign });
+        return word;
     }
     let mut floors: Vec<Stand> = course
         .stands
@@ -527,6 +530,7 @@ pub(in crate::search) fn row(
             ceiling,
             steps,
             limit,
+            false,
         ) {
             return Some(word);
         }

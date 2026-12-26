@@ -114,6 +114,32 @@ class Roofs(unittest.TestCase):
                     self.check_finish(path, 1600)
             self.check_finish(DROP, 21)
 
+    def test_skip_two(self):
+        # The original full schedule is too long for this horizon.
+        trace = self.check_finish(DROP.with_name("skip-two.course"), 78)
+        landings = [number(row[1]) for row in trace if row[7] == "1"]
+        for x in (5, 12):
+            self.assertTrue(all(abs(p - (x + 0.5)) > 0.8 for p in landings))
+
+    def test_shortcuts(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "row.course"
+            for seed, roof, target in ((205, "gap", 1134), (201, "vary", 1095)):
+                with self.subTest(seed=seed):
+                    row = course(128, seed, roof, "two", seed & 7)
+                    path.write_text("\n".join(row) + "\n")
+                    # Keep the first finish and improve it on the same budget.
+                    text = check_output([PLAN, path, "--limit", "100000"], text=True)
+                    routes = [s.split() for s in text.splitlines() if s.startswith("route ")]
+                    self.assertTrue(routes)
+                    ticks = [int(r[1]) for r in routes]
+                    self.assertEqual(ticks, sorted(set(ticks), reverse=True))
+                    self.assertLessEqual(ticks[-1], target)
+                    self.assertLessEqual(int(routes[-1][3]), 100000)
+                    trace = replay(path, routes[-1][-1])
+                    hits = [int(row[0]) for row in trace if row[10] == "1"]
+                    self.assertEqual(hits, [ticks[-1]])
+
     def check_finish(self, path, horizon):
         text = check_output(
             [PLAN, path, "--limit", "100000", "--horizon", str(horizon)], text=True
@@ -124,3 +150,4 @@ class Roofs(unittest.TestCase):
         self.assertLessEqual(int(ticks), horizon)
         trace = replay(path, word)
         self.assertEqual([row[0] for row in trace if row[10] == "1"], [ticks])
+        return trace

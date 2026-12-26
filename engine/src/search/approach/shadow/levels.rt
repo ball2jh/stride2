@@ -2,7 +2,9 @@
 //! depends only on the start and the fall only on the end. For a
 //! changing roof also fit the position of the head hit.
 mod roof;
+mod skips;
 
+pub(in crate::search) use skips::Chain;
 use super::contacts::center;
 use roof::Roof;
 pub(super) use roof::changing;
@@ -61,6 +63,7 @@ pub(super) fn cross(
     ceiling: usize,
     steps: &mut u64,
     limit: u64,
+    fast: bool,
 ) -> Option<Vec<Input>> {
     // A shared roof gives the lower of the two possible floor heights.
     let row = Row { axis, sign };
@@ -94,115 +97,191 @@ pub(super) fn cross(
     }
     let p = from.motion;
     let start = [p.x, p.z, p.vx, p.vz];
-    let mut state = start;
-    let mut line: Vec<Move> = Vec::new();
-    let mut side = real(1.0);
-    let mut skip = opening;
-    let mut can_fall = false;
-    for (i, pair) in floors.windows(2).enumerate() {
-        if skip {
-            skip = false;
-            continue;
-        }
-        let a = pair[at(0)];
-        let mut b = pair[at(1)];
-        let next = floors.get(i.plus(2)).copied();
-        let prev = floors.get(i.saturating_sub(1)).copied()?;
-        let roof = if let Some(low) = low {
-            let high = a.top > low;
-            // At speed an eleven-tick jump covers about four blocks.
-            if i > 0 && !high && b.top == low {
-                if let Some(c) = next {
-                    if c.top == low && row.along(c) - row.along(a) == 4.0 {
-                        b = c;
-                        skip = true;
-                    }
-                }
-            }
-            let timing = row.level(prev, a, b, next, low, i == 0, line.is_empty(), can_fall);
-            if high {
-                can_fall = !timing.fall;
-            }
-            timing
+    let mut choices = if fast {
+        row.shortcuts(course, floors, steps, limit)?
+    } else {
+        Vec::new()
+    };
+    let mut spans = Vec::new();
+    for pass in 0..if fast { 3 } else { 1 } {
+        spans.clear();
+        let mut line = row.line(
+            course,
+            floors,
+            low,
+            start,
+            opening,
+            ceiling.minus(word.len()),
+            steps,
+            limit,
+            &choices,
+            &mut spans,
+        )?;
+        // Opposite faces on a tight drop can take many small turns to
+        // clear together. Once the broad turns have settled, aim beyond
+        // the nearest boundary on misses. The replay still has to fit.
+        let relax = if low.is_none() { real(1.6) } else { real(1.0) };
+        let budget = if fast && pass < 2 {
+            // Leave room to change several landings and fit again.
+            limit.min(steps.saturating_add((line.len() as u64).times(12)))
         } else {
-            *steps = steps.plus(6);
-            row.profile(course, prev, a, b, i == 0, line.is_empty())?
+            limit
         };
-        let Roof {
-            runs,
-            bump,
-            fall,
-            duck,
-            ticks,
-            ..
-        } = roof;
-        let [x, z] = center(a);
-        let [u, v] = center(b);
-        let angle = (v - z).atan2(u - x);
-        let lead = if bump { runs.plus(1) } else { runs };
-        for j in 0..=lead {
-            let run = j < runs;
-            let crossing = j == lead;
-            let n = if run {
-                1
-            } else if crossing {
-                ticks
-            } else {
-                3
-            };
-            if line.len().plus(n).plus(word.len()) >= ceiling
-                || n as u64 > limit.saturating_sub(*steps)
-            {
-                return None;
-            }
-            *steps = steps.plus(n as u64);
-            let land = if crossing { b } else { a };
-            if (j == 0 && (run || (low.is_none() && bump))) || (crossing && duck) {
-                if let Some(m) = line.last_mut() {
-                    m.target = over(a);
-                    m.sneak = crossing && duck;
-                }
-            }
-            // On move three the feet cross the high surface in
-            // either direction. A drop needs the old footprint
-            // already past the edge. A climb can now cross it.
-            let gate = if crossing && !fall && b.top > a.top {
-                row.before(b)
-            } else if crossing && !fall && b.top < a.top && (bump || low.is_some()) {
-                row.past(a)
-            } else {
-                Target::Free
-            };
-            let end = if run && fall {
-                row.past(a)
-            } else if run || land.cell == course.goal || (!crossing && low.is_none()) {
-                over(land)
-            } else {
-                Target::Free
-            };
-            let arc = Arc {
-                ticks: n,
-                slide: crossing && roof.slide,
-                launch: !run && !(crossing && fall),
-                duck: crossing && duck,
-                gate,
-                land: over(land),
-                end,
-            };
-            let start = line.len();
-            arc.append(course, angle, side, &mut state, &mut line);
-            if crossing {
-                roof.constrain(row, a, b, &mut line, start)?;
-            }
-            side = -side;
+        if let Some(end) = solve_with(course, from, &mut line, start, steps, budget, relax) {
+            word.extend(end);
+            return Some(word);
+        }
+        if !fast || pass == 2 || !skips::repair(&mut choices, &spans, &line, pass)? {
+            break;
         }
     }
-    // Opposite faces on a tight drop can take many small turns to
-    // clear together. Once the broad turns have settled, aim beyond
-    // the nearest boundary on misses. The replay still has to fit.
-    let relax = if low.is_none() { real(1.6) } else { real(1.0) };
-    word.extend(solve_with(course, from, &mut line, start, steps, limit, relax)?);
-    Some(word)
+    None
+}
+
+impl Row {
+    fn line(
+        self,
+        course: &Course,
+        floors: &[Stand],
+        low: Option<Real>,
+        start: State,
+        opening: bool,
+        ceiling: usize,
+        steps: &mut u64,
+        limit: u64,
+        choices: &[skips::Choice],
+        spans: &mut Vec<(usize, usize)>,
+    ) -> Option<Vec<Move>> {
+        let mut state = start;
+        let mut line: Vec<Move> = Vec::new();
+        let mut side = real(1.0);
+        let mut skip = opening;
+        let mut can_fall = false;
+        for (i, pair) in floors.windows(2).enumerate() {
+            if skip {
+                skip = false;
+                continue;
+            }
+            let a = pair[at(0)];
+            let mut b = pair[at(1)];
+            let next = floors.get(i.plus(2)).copied();
+            let prev = floors.get(i.saturating_sub(1)).copied()?;
+            let mut middle = None;
+            let roof = if let Some(low) = low {
+                let high = a.top > low;
+                // At speed an eleven-tick jump covers about four blocks.
+                if i > 0 && !high && b.top == low {
+                    if let Some(c) = next {
+                        if c.top == low && self.along(c) - self.along(a) == 4.0 {
+                            b = c;
+                            skip = true;
+                        }
+                    }
+                }
+                let timing = self.level(prev, a, b, next, low, i == 0, line.is_empty(), can_fall);
+                if high {
+                    can_fall = !timing.fall;
+                }
+                timing
+            } else {
+                *steps = steps.plus(6);
+                let cut = choices.get(i).is_some_and(|c| !c.keep);
+                let after = choices.get(i.plus(1));
+                if cut && choices[at(i)].skip && after.is_some_and(|c| !c.keep) {
+                    middle = Some(b);
+                    b = next?;
+                    skip = true;
+                }
+                let mut h = self.profile(course, prev, a, b, i == 0, line.is_empty())?;
+                if cut && i > 0 {
+                    let build = after.is_some_and(|c| c.skip);
+                    self.hurry(course, a, b, build, &mut h);
+                }
+                h
+            };
+            let Roof {
+                runs,
+                bump,
+                fall,
+                duck,
+                ticks,
+                ..
+            } = roof;
+            let [x, z] = center(a);
+            let [u, v] = center(b);
+            let angle = (v - z).atan2(u - x);
+            let lead = if bump { runs.plus(1) } else { runs };
+            for j in 0..=lead {
+                let run = j < runs;
+                let crossing = j == lead;
+                let n = if run {
+                    1
+                } else if crossing {
+                    ticks
+                } else {
+                    3
+                };
+                if line.len().plus(n) >= ceiling || n as u64 > limit.saturating_sub(*steps) {
+                    return None;
+                }
+                *steps = steps.plus(n as u64);
+                let land = if crossing { b } else { a };
+                if (j == 0 && (run || (low.is_none() && bump))) || (crossing && duck) {
+                    if let Some(m) = line.last_mut() {
+                        m.target = over(a);
+                        m.sneak = crossing && duck;
+                    }
+                }
+                // On move three the feet cross the high surface in
+                // either direction. A drop needs the old footprint
+                // already past the edge. A climb can now cross it.
+                let gate = if crossing && !fall && b.top > a.top {
+                    self.before(b)
+                } else if crossing && !fall && b.top < a.top && (ticks == 7 || low.is_some()) {
+                    self.past(a)
+                } else {
+                    Target::Free
+                };
+                let end = if run && fall {
+                    self.past(a)
+                } else if run || land.cell == course.goal || (!crossing && low.is_none()) {
+                    over(land)
+                } else {
+                    Target::Free
+                };
+                let arc = Arc {
+                    ticks: n,
+                    slide: crossing && roof.slide,
+                    launch: !run && !(crossing && fall),
+                    duck: crossing && duck,
+                    gate,
+                    land: over(land),
+                    end,
+                };
+                let start = line.len();
+                // Seed a long jump closer to full forward speed.
+                let bend = if middle.is_some() && crossing {
+                    side * 0.4
+                } else {
+                    side
+                };
+                arc.append(course, angle, bend, &mut state, &mut line);
+                if crossing {
+                    roof.constrain(self, a, b, &mut line, start)?;
+                    if let Some(m) = middle {
+                        if m.top > b.top {
+                            roof.clear_stone(self, a, m, &mut line, start)?;
+                        }
+                    }
+                }
+                side = -side;
+            }
+            if !choices.is_empty() {
+                spans.push((i, line.len()));
+            }
+        }
+        Some(line)
+    }
 }
 
 #[derive(Clone, Copy)]

@@ -129,6 +129,20 @@ impl Row {
         }
     }
 
+    #[total]
+    pub(super) fn leap(self, course: &Course, a: Stand, m: Stand, b: Stand) -> bool {
+        let d = whole::<i32>(self.along(b) - self.along(a));
+        if d > 5 || b.top > a.top || b.top < a.top - 1.0 || m.top > a.top {
+            return false;
+        }
+        for j in 0..d {
+            if self.has(course, a, j, 3) || self.has(course, a, j, 2) {
+                return false;
+            }
+        }
+        true
+    }
+
     pub(super) fn profile(
         self,
         course: &Course,
@@ -179,19 +193,23 @@ impl Row {
         // On a close drop a late departure can use the start block.
         let mut left = real(-1.0);
         let mut right = real(d) + 1.0;
+        // For five blocks, pass a lone early cap before rising
+        // through its height. Hitting it leaves too far to travel.
+        let first_cap = if d == 5 && !has(2, 4) { 2 } else { 1 };
+        let last = if d > 3 { 3 } else { 2 };
         let mut near = INFINITY;
         let mut far = -INFINITY;
         for j in -1..=d.plus(1) {
             let q = real(j);
             if has(j, 4) {
-                if (j > 0 && j <= 2) || (j == 0 && b.top < a.top && d == 2) {
+                if (j >= first_cap && j <= last) || (j == 0 && b.top < a.top && d == 2) {
                     // Merge only touching head-contact intervals.
                     if near <= far && q - OVER > far {
                         continue;
                     }
                     near = near.min(q - OVER);
                     far = far.max(q + OVER);
-                } else if j <= 0 {
+                } else if j < first_cap {
                     left = q + CLEAR;
                 } else {
                     right = right.min(q - CLEAR);
@@ -247,6 +265,26 @@ impl Row {
 }
 
 impl Roof {
+    // The skipped stone is level with takeoff but one above the
+    // landing. Clear it before vertical motion can land on it.
+    pub(super) fn clear_stone(
+        self,
+        row: Row,
+        a: Stand,
+        m: Stand,
+        line: &mut [Move],
+        start: usize,
+    ) -> Option<()> {
+        let cap = if matches!(self.clearance, Clearance::Peak { hit: true, .. }) {
+            a.top + 3.0 - HEIGHT
+        } else {
+            INFINITY
+        };
+        let n = contacts::arc(a, m, cap)?.len();
+        line.get_mut(start.plus(n).minus(2))?.target = row.past(m);
+        Some(())
+    }
+
     pub(super) fn constrain(
         self,
         row: Row,
