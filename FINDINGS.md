@@ -2140,6 +2140,138 @@ can carry a runner across a gap. The schedule model has no such edge.
 The [contact windows](evaluation/bound/windows.py) give 1,950 as a
 conditional lower bound, leaving 45 ticks open.
 
+### How many endings must we remember to prove a time?
+
+On the [one-axis schedule problem](#choosing-a-schedule-by-what-can-finish-it)
+we can throw away **all suffix identities** when working backwards.
+The [deadline solver](evaluation/bound/deadlines.py) stores sets of
+arrivals that might finish in time. They may include fictitious arrivals.
+It keeps just one actual schedule under consideration on the forward
+walk. When that walk fails, it learns a geometric exclusion and tries
+again. This is a form of abstraction refinement. The useful distinction
+here is between remembering every possible witness and preserving
+one particular failure.
+
+**A linear first pass.** Give each stone two nodes, just before landing
+and just before a run. A flight edge includes the last move before
+departure if there is one. That move can pass the edge. A separate
+edge stays on the stone to allow another run. From spawn the switch
+to running takes no time. From a running node the stay costs one tick.
+
+For each node and deadline t, cover every state that could finish
+within t. Pull each successor's cover for t minus the edge time through
+the entire edge, clipping to the position and speed box. Take the hull
+of these answers and the previous cover. Round **outwards** by taking
+the hull of the corners of the lattice cells containing the vertices,
+leaving coordinates already on the lattice alone. Store changes only.
+At a running node feed each change back through the one-tick loop.
+Inclusion follows by induction on time, ordering the zero-time edge
+after its destination. Only the goal starts with a free finish.
+
+The covers are nested. Every strict change adds at least one previously
+uncovered lattice point in the box. With a fixed mesh, bounded box,
+bounded degree and bounded flight duration, the number of changes and
+the work per node are bounded independently of row length. The queue
+jumps directly to the next event. This counts arithmetic operations.
+The bound for the chosen .00001 mesh is huge. The implementation works
+on polygon vertices and never enumerates the lattice.
+
+**An exact answer despite rounding.** Start with the first deadline
+whose cover contains spawn. For a single prefix compute the exact
+polygon P of arrivals by the forward rule. Try each outgoing edge
+unless its image misses the successor cover at the remaining deadline.
+At the goal the prefix itself gives a feasible schedule. If every
+choice fails, each child has a cover disjoint from its image of P.
+Pull those covers back separately. Their union contains every possible
+finish and misses P. Join pieces by convex hull or round outwards
+only while they still miss P. Save the result for any later query at
+this node and deadline. When another query replaces it, a parent can
+still use the old cover that excluded its own arrivals.
+
+There are finitely many prefixes at each deadline. A failed attempt
+at spawn rules out that time. By the sixteen-run result, 17 runs
+and a flight of at most 14 ticks per gap suffice if anything works.
+The first successful deadline is therefore optimal. On (0,0), (2,1),
+(4,0) the table promises only a lower bound of 15. The forward walk
+rules out 15 and finds 16 with a run before the first jump and one
+before the fall. The 15-tick sideways route in Minecraft still stands.
+
+**Why one correction can stay small.** Let the rejected P have m
+vertices. Even if the union of compatible endings has arbitrarily many
+components, there is a cover missing P with at most m + 4 pieces.
+The pieces being combined are compact and disjoint from P. Add a
+small closed square to P, halving its side until they all still miss
+the enlarged polygon. Its edge directions come from P and the square.
+For each edge keep the part of the bounding box of the endings on
+the outside of that edge. Each part has at most five vertices, misses
+P and together they cover every ending. This works for a point or
+segment too. The solver uses this construction when the tighter merges
+would exceed m + 4 pieces or 16(m + 4) total vertices.
+
+Each forward move transforms the polygon linearly, adds a line segment
+and clips to two parallel half-planes. These operations add at most
+four vertices per tick. Thus an n-gap row needs at most O(n³) stored
+polygon vertices across O(n²) possible node and deadline pairs,
+including the covers retained on the active stack. This does **not**
+bound the number of replacements or the bit lengths of the rationals.
+The forward walk can still take exponential time.
+
+**The geometric part extends to higher dimensions.** For a full
+dimensional polytope P with f facets, dilate slightly about an interior
+point instead. The same argument takes f convex pieces. This is sharp
+for arbitrary compact sets of endings. Put a point just outside the
+relative interior of each facet. Every pair's midpoint is inside P
+if the displacements are small enough, so no convex piece avoiding P
+can contain two. For a single rejected point in d dimensions, use a
+small simplex around it. The resulting d + 1 bound is also sharp.
+Cover a sphere around the point by closed convex pieces avoiding it.
+Each piece lies strictly on one side of a plane through the point.
+With at most d normals there is a nonzero direction with all dot
+products nonpositive, by a null vector or by solving for all −1.
+That direction on the sphere is missed. In four horizontal state
+coordinates this gives five pieces for **one** rejected state. It
+does not preserve all previous failures or solve the problem of
+computing exact preimages through Minecraft collisions.
+
+**Measurements.** Run `python evaluation/bound/test_deadlines.py`
+with gmpy2 for faster exact arithmetic. Every schedule also goes
+through the forward polygon calculation from spawn. The solver agreed
+with the earlier exact solver on all 64 three-gap rows with gaps 2
+or 3 and heights 0 or 1. On the 261-stone row with at least 2⁶⁴
+fastest schedules it proved 2,340 ticks. The initial table had 2,600
+changes and the walk visited 196 nodes without backtracking. On
+the eight 128-gap rows above it recovered all eight times. Five
+initial bounds were already tight. The largest gap was two ticks.
+
+For longer rows extend seed 202. Count all node visits over every
+deadline tried, including repeated visits. The last column counts
+pieces in the largest single correction.
+
+| Gaps | Initial bound | Optimum | Table changes | Visits | Most pieces |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 128 | 971 | 973 | 2,386 | 497 | 4 |
+| 256 | 1,933 | 1,936 | 4,494 | 1,132 | 5 |
+| 512 | 3,843 | 3,849 | 8,951 | 4,780 | 5 |
+| 1,024 | 7,685 | 7,691 | 17,925 | 5,210 | 5 |
+
+The last row spans 2,574 blocks. At most 18 changes occurred at any
+one node. The six failed deadlines made 4,349 of the 5,210 visits.
+The repeated failures on the shorter rows explain why a count of
+table entries alone is a poor predictor of search time. This is an
+offline rational calculation taking minutes on the longest example.
+It changes no Minecraft search rules or bounds.
+
+**What about learning the failed moves directly?** A separate floating
+point trial found the cheapest schedule avoiding a list of forbidden
+strings. At a failed transition, try starting with the whole position
+and speed box and work back to the shortest suffix that still fails.
+With no such suffix, exclude the prefix from spawn. Match these strings
+by relative move and gate geometry anywhere on the row. On seed 202
+at 128 gaps this took 263 revisions, accumulating 1,501 exclusions,
+some 33 moves long counting a flight with its departure as one move.
+It found 973 too. The deadline calculation can share a failure across
+different strings whenever they reach the same excluded region.
+
 ### Can every choice of fork be optimal?
 
 Start with level stones at 0, 3 and 6. From 6 onward put a pair
