@@ -1649,6 +1649,147 @@ less than 0.00000002 with the penalty. Even the larger error let the
 route finish. On cave 400 the window reached the goal, so there was
 no suffix to rejoin.
 
+### Choosing a schedule by what can finish it
+
+On an open row with stones at 0, 2 and 5, allowing four running
+moves before each jump gives 24 ticks in the one-axis model. Allow
+any number and the [backward search](evaluation/bound/schedules.py)
+takes five runs and one jump, finishing in 17. A straight sprint
+already passes the edge on move four. Turn the **first** move instead.
+In replay the displacement at four falls from 0.83161 to 0.75520.
+The fifth move stays grounded all the way to 1.02426, leaving enough
+speed to skip the middle stone. Turn farther and the jump falls short.
+
+Use free horizontal motion with signed pushes in [−r,r]. Use (drag, r)
+of (.546, .13) for runs, (.546, .3274) on launch and (.91, .026) in
+the air. Start at rest. Visit an increasing subsequence of integer
+positions at least two apart, at heights 0 and 1. Jump in 9, 12 or
+14 moves or run off to a lower stone and fall in five. Require a
+footprint within .76 of center one move before touchdown and also
+on the goal tick. The departure move, either touchdown or the last
+run, may leave the stone and must clear .84 for a fall. Stay over the
+stone until then. Keep .84 clear of a higher face after move two on
+the way up and of a skipped higher stone just before crossing its
+top on the way down. Ignore sideways movement, rounding, resets,
+sneak, collisions and other timings.
+
+**Price the ending.** Just before landing on each stone, store the time
+a particular ending takes and the convex polygon of (position, speed)
+that can use it. To prepend one move with drag k, clip the ending to
+that move's position gate. Each remaining (y,w) allows exactly
+
+    x = y − w/k,       w/k − r ≤ v ≤ w/k + r.
+
+So take both endpoints at each vertex and their convex hull. If an
+ending that costs no more accepts the whole polygon, discard the new
+ending. Every earlier gate and move preserves inclusion. This compares
+different timings without averaging their speeds. Apply the same
+test between running moves, separately from pre-landing states. When
+testing a prescribed limit on runs, a replacement must also leave
+at least as many runs available. No jump price or skip spacing is
+needed. Incomparable endings can still be numerous. Containment
+alone gives no polynomial bound on how many survive.
+
+**Sixteen supported runs erase the approach.** Take the box of
+positions within .76 and speeds within .33 of zero. This speed cap
+holds before touchdown and survives the landing and all ground runs.
+For at least one supported run require also |x + v| ≤ .76 + .13
+relative to center. This cuts the starting box to a hexagon D.
+Let E be the image of the box after 16 runs, clipping to the stone
+after each. The [rational check](evaluation/bound/test_schedules.py)
+reaches all 16 vertices of E from each of the six vertices of D.
+Convexity of the whole trajectory therefore gives the product D × E.
+A longer run starts in D and its last 16 steps still start in the
+box, so it can be replaced by 16 with the same endpoints. Allow one
+further move off the edge. From (.56,.33) the maximum speed at .76
+on move 15 is below .1523. Move 16 attains over .1531 there, a state
+unreachable on any earlier move.
+
+**Two interchangeable skips.** Place level stones at offsets 2, 4,
+6 and 10. Repeat 65 times. From rest, jumps of 2, 4 and 4 blocks
+can end at the last center with speed .25 after touchdown. From
+that state both 2, 4, 4 and 4, 2, 4 reproduce it ten blocks along.
+These are rational polygon checks. On this level row .30 bounds speed
+before touchdown and after a run. Even using the last overhang move,
+the next eleven moves and both footprint allowances, the span is
+below 5.888 blocks. So every route must touch both 6 and 10 in
+each section and take at least two jumps to reach 6. At least
+2⁶⁴ different schedules attain the minimum of 2,340 ticks in the model.
+
+The floating-point search kept 1,881 endings across the 261 stones,
+at most 11 per stone. On the two-height rows from [the roof
+generator](evaluation/bound/test_roofs.py), seeds 200–207, 128 gaps,
+discarding roofs and the sideways coordinate, it kept 3,419 to 6,570,
+up to 187 per stone. These are retained pre-landing labels, excluding
+temporary run-ups. Each returned schedule passed a forward polygon
+check. With zero to two runs, all 64 three-gap rows with spacings
+2 or 3 and heights 0 or 1 agreed with exhaustive forward enumeration.
+Run `python evaluation/bound/test_schedules.py` for the long rows.
+Floating comparisons allow 10⁻¹². The planner is unchanged.
+
+**Where the projection fails.** At (0,0), (2,1), (4,0), keeping only
+the earliest arrival at the rise takes 17 ticks. A run before the
+first jump delays the landing but lets one further run start the drop
+in time for 16. Minecraft also admits 15 by passing to the side of
+the rise. The schedule calculation gives no Minecraft lower bound.
+Minecraft 26.4.1 matched both routes, the three first-yaw variants
+above and 16 mixtures of the interchangeable skips, 37,440 ticks on
+the long routes. Each mixture uses the same three sets of headings
+fitted separately for the opening and the two repeating sections.
+
+On that same row the live planner at four million steps reached
+1,995 ticks. Between ticks 48 and 54 it ran from the stone at 14
+to the one at 16, staying grounded. The [step retry](engine/src/collide.rt)
+can carry a runner across a gap. The schedule model has no such edge.
+The [contact windows](evaluation/bound/windows.py) give 1,950 as a
+conditional lower bound, leaving 45 ticks open.
+
+### Can every choice of fork be optimal?
+
+Start with level stones at 0, 3 and 6. From 6 onward put a pair
+three blocks ahead, one block either side of the center line, and
+a single stone back on the line six blocks ahead. Repeat 169 times.
+The [generator and check](evaluation/bound/test_forks.py) use one
+opening and just two mirrored sets of inputs thereafter. Jump twice
+per section. Aim to return to the center line moving at (.22, 0).
+The actual endpoints drift slightly.
+
+All **2¹⁶⁹ choices of landing stones** finish in 4,080 ticks in
+Stride. The independent [stone bound](engine/BOUNDS.md#waiting-for-a-faster-arrival)
+also gives 4,080, conditional on its contact and rounding assumptions.
+It reads the blocks alone and allows other timings, paths and inputs.
+The live planner found that time at step 170,285 with a four-million
+step budget. Its own printed lower bound was only 12.
+
+**Why two corners suffice.** At each return to the center line enclose
+all arriving (x, z, vx, vz) in one box. For each choice replay from
+the componentwise lower and upper corners, then enclose the four
+endpoints together. A corner need never have occurred on a real route.
+All jumps start grounded and sprinting after the opening, with the
+jump key released on the previous move. No other memory affects these
+standing sprints on ordinary stone. Each launch names its own yaw.
+
+For fixed inputs on a free flight, adding a fixed push, adding the
+displacement to position and multiplying by positive drag all preserve
+componentwise order, including binary64 rounding. The check keeps
+vx above .1, excluding the speed reset and suppression of a tiny
+move. At each tick the two outgoing vz values have the same sign
+and magnitudes above 0.0000005, excluding a tiny sideways snap even
+on landing. All cubes end at foot height or below. The feet rise
+clear and return on move 12. Before each landing both extreme
+footprints lie within .57 per axis of the intended center, so every
+intermediate footprint hits that same top. The vertical clip comes
+first, leaving no horizontal face in the way. This proves the next
+box by induction. Check the final footprint after moving too.
+
+The same check covers all 2⁶⁴ mixtures on the earlier row in Stride,
+where they are slower than the best known route. Minecraft 26.4.1
+independently matched 16 samples per course (constant sides, both
+alternations and 12 random mixtures) and both live planner routes,
+108,795 ticks in all. The all-choices argument is for Stride.
+Run `python evaluation/bound/test_forks.py` to print the alternating
+course and route.
+
 ### Steering between wall corners
 
 On the [slalom](evaluation/challenges/jumps/wall/slalom.course), going
