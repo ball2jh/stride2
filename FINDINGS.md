@@ -225,6 +225,90 @@ longer or jump earlier can still find other routes.
   recorded player, it solved only 25 of those 43 second halves. A single
   split still leaves long searches on either side.
 
+### How much work buys a given route time?
+
+At `49dd90c` the [six cubes of Side Step](evaluation/challenges/jumps/chain/side-step.course)
+took 1,302,880 steps to get within 5% of the recorded time. The
+[258-block journey](evaluation/challenges/terrain/journey/1.course) took
+10,419. Both searches had a two-million-step limit. Side Step went from
+38 ticks at step 287 to 36 at step 634, then 31. On the journey the
+first 883-tick route qualified against 858. Require the record and the
+order reverses. The journey takes 1,666,573 steps.
+
+**Two costs.** Take the first `at` that meets the target in that run of
+`Course::plan`. Count any overrun and rank misses together after all hits.
+Of 486 open courses with records, 479 got a route, 350 came within 5%
+and 265 matched or beat the record. On 130 held out the counts were
+126, 87 and 48. Search steps exclude some work, including building the
+terrain heuristic. A recorded route can still be beaten.
+
+- On the 156 open courses with records of at most 40 ticks, horizontal
+  start-to-goal distance had Spearman correlation −.08 with work to get
+  within 5%. The extra horizontal distance traveled beyond the straight
+  line between the actual replay endpoints had .64. The fraction of
+  one-degree changes that spoiled the replay correlated .50 with work.
+- Above 100 ticks (134 open, 49 held out), the number of blocks placed
+  including fills correlated .73 and .83 with work to find **any** route.
+  Horizontal distance gave −.26 and −.15. At 5% the block counts gave
+  only .32 and .51. The long journeys tend to be open. A goal near the
+  start in plan view can be a long climb through a crowded map.
+- Fit the rank of work at 5% on the open set by least squares. The order
+  given by `ln(1 + blocks) + 5.77 × missed fraction` correlated .640 on
+  open and .635 on held out, against .51 and .21 for record length alone.
+  Among pairs within a factor of 1.25 in ticks and two in blocks, with
+  missed fractions at least .5 apart, the more sensitive route took more
+  work in 1,548 pairs, less in 412, with 98 ties. Held out gave 83, 9 and
+  3. Pairs reuse courses.
+
+Change yaw by ±1° for one tick at the start or on a press of jump,
+sampling at most twelve such ticks evenly by index. Replay all later
+inputs unchanged. Count a miss if the goal is never reached. This
+measures the recorded route, including any later propagation of error.
+It needs a witness and says nothing about how much room another route
+has. The correlations are exploratory and depend on the course mix.
+
+**Where the slope changes.** At four million, ask for 24(n + 1) ticks on
+[the row of n forks](#can-every-choice-of-fork-be-optimal). Removing the
+unused side of each pair leaves the same witness. On nine lengths from
+8 to 169 forks the first successful fit then cost exactly 122n + 123
+steps, one per stand plus five per route tick. With both sides present
+the fit tries to visit *both* stones per fork. At 102 forks it spends
+18,789 on that route and 11,912 more to reach the target. At 103 forks the
+[12,000-step jump pass](engine/src/search.rt) runs out. The total
+jumps from 30,701 to 83,168. At 114 forks even the initial 36n + 24
+schedule no longer fits the 4,096-tick horizon.
+
+On the forced 128-fork row add 256 unreachable stones at height 16.
+Move just one from (270,16,20) to (270,16,19). [Landing search](engine/src/search/legs.rt)
+charges a step per stand in the neighboring ten-block tiles **before**
+checking distance. That stone moves into a tile scanned at seven
+landings. Before the move the row scan cost 515 and the jump pass
+used exactly 12,000. After it the 3,096-tick route took 48,817 steps
+to find instead of 12,515. Each answer replayed bit for bit in both
+worlds. The discontinuity comes from the planner's allowance.
+
+**One more step can lose the route.** Sweep independent limits of
+2k, 8k, 32k, 128k, 512k, 2M, 4M and 6M. At 4M the open set had 384
+within 5%. At 6M it gained 28 and lost 20. Held out went from 94 to
+107, gaining 15 and losing two. Across both sets 71 routes got slower
+and three disappeared between those two limits. Over the whole grid,
+522 courses hit the target at least once, against 499 at 6M alone.
+Ranking the first successful **limit** on the grid, with misses last,
+gave .66 on both sets for the same two-variable fit. The grid can miss
+cheaper successes. Trying all limits costs extra.
+
+At 6M [the planner](engine/src/search.rt) changes from `brief` to
+`attempt`, with a smaller initial guess and different follow-up searches.
+On [the ladder](evaluation/challenges/jumps/climb/ladder.course) 5,999,999
+steps found 64 ticks, 6,000,000 and 6,000,001 found no route, and 8M
+found 64 again. On [natural terrain](evaluation/challenges/terrain/natural-64/11.course)
+the same one-step increase took 285 ticks to 316. A binary search
+for the first limit that works can skip a success.
+
+Build `//evaluation/plan`, then run the [experiment](evaluation/bound/scaling.py)
+with `python evaluation/bound/scaling.py --heldout` for both sets or
+`python evaluation/bound/scaling.py --forks` for the controlled cases.
+
 ## Sets of players
 
 Once you fix when to jump and which side of each wall to pass, every tick is
@@ -236,10 +320,10 @@ sets. The prototypes are on the local branch `study/sets`.
   tried needed tens of combinations of height, fall speed and contact. A flat
   jump lasts 12 ticks, 11 under a three-block ceiling and 3 under a two-block
   one.
-- **Few jump timings matter.** On open floor, 72 ticks allow 37,090 timings.
-  Only 20 reach anything the others cannot: a few running ticks, jumps back to
-  back, a few running ticks. It was 20 at 36, 48 and 60 ticks too. Sampled in
-  625 directions from rest, not proved.
+- **Sampling can discard a turn.** On open floor, sampling 625 directions
+  kept 20 of 37,090 timings at 72 ticks. [An exact comparison](#when-one-axis-can-compare-turns)
+  leaves 6,062 without a single replacement. The 20 can cover every
+  endpoint with 3.003% extra push.
 - **Prices make it fast.** The furthest reach of a set has a dual with one
   price per limit. Carrying prices back and a covariance forward through the
   ticks solves it in about ten microseconds, against thirty milliseconds for a
@@ -279,6 +363,78 @@ sets. The prototypes are on the local branch `study/sets`.
 The parts have prior work: convex single jumps in ParkourCalculatorMod, and
 search over convex sets with containment pruning in robotics (GCS\*). We have
 not found them combined for a whole route.
+
+### When one axis can compare turns
+
+Can schedule A reproduce **every** final place and velocity of schedule B?
+In free motion with real push discs, positive scalar drags and no intermediate
+requirements, it suffices to answer on **one axis**. The replacement may turn
+differently. Matching both vectors preserves every subsequent turn under the
+same rules. This does not test [one particular endpoint](#can-every-direction-fit-and-the-turn-still-fail)
+by projecting it, nor does it preserve a contact during the stretch.
+
+From rest, write (a,b) for the contributions of one full push to place and
+speed. For scalar prices p,v the maximum score is Σ |ap + bv|. For horizontal
+vector prices P,V it is Σ ‖aP + bV‖. Apply the scalar comparison to
+p = P·e and v = V·e and average over unit directions e. Every term becomes
+2/π times its vector length. So the same comparison holds for all vector
+prices, enough by convexity and separation. The converse takes parallel
+prices. For a common nonzero velocity, include the
+difference of the two unforced endpoints as another column on B's side,
+using the initial speed. Indeed the worst rotation aligns the drift
+difference with the prices' weighted sum.
+
+On one axis the endpoint set is a polygon, the sum of the segments
+±(a,b). Test only the edge normals of A. The slopes b/a increase in tick
+order, so each term changes sign once in a half turn. A single sweep
+compares two schedules in linear time. Identical suffixes cancel in the
+comparison. They add the same support to both sides and apply the same
+invertible map to the incoming prices.
+
+The [integer checks](evaluation/bound/test_timings.py) use runs (.546,.13),
+launches (.546,.3274) and air (.91,.026), in (drag, radius) order. Start
+at rest and choose runs or twelve-tick jumps. At 36 ticks none of the
+118 timings covers another. At 72 ticks 6,062 survive pairwise comparison.
+This does not count how many are necessary if several timings can cover
+different parts of one set.
+
+The older 625-direction sweep (`study/sets:scratch/convex/domin.py`) loses
+even with all 20 survivors together. Run five ticks, jump three times,
+run seven ticks and jump twice. Push east for 40 ticks, south for six,
+then west for 26. Final x minus 556 times final x velocity exceeds 162.737.
+The best of the 20 scores below 161.571. To give each original schedule
+one replacement among the 20 requires more than 3.002% and at most 3.003%
+extra push on every tick. Run `python evaluation/bound/test_timings.py`
+for the full count and upper bound.
+
+**Spend fewer steering choices between contacts.** Share one vector
+fraction of the available push throughout each group of consecutive
+ticks. Add the group's columns and use the same comparison. On a launch
+and eight air moves, the best fixed split into four groups has lengths
+1,2,3,3. It reproduces every endpoint with 4.505% extra push. For twelve
+moves use 2,3,3,4 and 4.870%. Equivalently, divide all original radii by
+these factors before fitting, then use the ordinary radii for the grouped
+solution. Each replacement preserves place and velocity exactly, so the
+factor applies once however many free stretches meet at prescribed turns.
+These are disc results without resets, clipping, rounding or key restrictions.
+
+**One linear conversion works for all the turns.** Write A and B as
+two-row matrices of columns, with A spanning the plane. If A covers B,
+there is a matrix T with AT = B and every row's sum of absolute values
+at most one. Apply T to the two columns of normalized horizontal controls.
+The triangle inequality keeps every new push in its disc.
+
+To see existence, charge a nonnegative price cⱼ per unit of absolute
+row sum. By linear programming duality the cheapest way to produce
+column Bᵢ from the columns of A costs the support h(Bᵢ) of the polygon
+{p : |p·Aⱼ| ≤ cⱼ for all j}. Every centrally symmetric polygon centered
+at zero is a sum of symmetric segments, one per opposite edge pair,
+as follows by walking the edges in angular order. Its support is thus
+a sum of absolute linear forms. Applying scalar containment to each
+gives Σ h(Bᵢ) ≤ Σ h(Aⱼ) ≤ Σ cⱼ. If no T met all row budgets together,
+separating the all-ones vector from the polyhedron of feasible row
+budgets would give prices violating this inequality. Those prices
+must be nonnegative since budgets can always increase.
 
 ## Working backwards
 
@@ -1008,6 +1164,47 @@ python evaluation/bound/test_shadow.py "$plan" --naive >scratch/naive.txt
   /usr/lib/jvm/java-25-openjdk/bin/java -cp "classes:$(cut -f3 artifacts | paste -sd: -)" \
   com.nettarion.stride.oracle.Shadow "$plan" ../../shadow.course ../../naive.txt)
 ```
+
+### Can one steering calculation handle mazes and drops?
+
+Given the ticks and faces to use, try [the same fit](evaluation/bound/contact_fit.py)
+on a sprint, a jump around a wall or a fall through two holes.
+Constrain position before landing, before hitting a roof and on
+passing a wall. One extra condition matters. Minecraft moves the
+longer horizontal component first. A tick can start clear of the
+wall on X and end clear on Z if Z moves first. Require the signed
+Z displacement to exceed both signs of the X displacement. Swap
+axes for the other order. Allow .0001 extra to steer away from ties.
+
+Fit a free push at full strength on each move. Add squared misses
+of the position and displacement limits. The derivative with respect
+to each displacement includes all later position derivatives, a
+backward sum. Add the ordering derivatives there, then carry the
+sum back through drag and project onto the tangent of the push.
+Each value and gradient evaluation costs linear work and space in
+the moves and limits. A first experiment built a dense matrix of
+the effect of every turn on every limit. Both versions gave 236
+finishes here. Rounding changed individual fits.
+
+Run `OPENBLAS_NUM_THREADS=1 python evaluation/bound/contact_fit.py`
+after building the planner. At `49dd90c`, 252 open static stone
+records passed the filters, including at most 240 ticks, standing
+pose, consistent free horizontal drag and identifiable supports.
+Use their timing, nearby walls and choice of faces, discarding the
+headings. Try the same four initial bends in each experiment.
+Requiring the same face to stay clear throughout a move gave 222
+finishes. Allowing an ordered turn gained 14 and lost none. All
+six mazes and all 28 eligible neo jumps finished. This measures
+steering given those discrete choices. It leaves their discovery
+and the cost of searching for them open.
+
+For a separate test start at rest on a block at height 319, jump,
+pass through one-block openings at (−4,200,17) and (3,50,26) and
+land on (4,−64,35). Use the vertical arc alone to time the two
+openings. With damage off the fit finished in 151 ticks without
+a recorded route. The planner found no finish in four million
+steps. Minecraft 26.4.1 matched the drop and all 236 refitted
+routes, 12,917 ticks in total.
 
 ### Fitting the headings of a whole chain
 
