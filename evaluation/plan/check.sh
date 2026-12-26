@@ -68,7 +68,11 @@ jump=wrj-31.95,wr,$wr10
 "$plan" "$oblique" --verify "$jump"
 if "$plan" "$courses/bridge.course" --verify "$jump"; then exit 1; fi
 
-for args in "--limit" "--horizon 4097" "--replay w --limit 5" "--limit 5 --replay w" "--grid" "--replay wr/91" "--replay ws"; do
+echo "$jump" >"$moving"
+diff <("$plan" "$oblique" --replay "$jump") <("$plan" "$oblique" --replay "@$moving")
+"$plan" "$oblique" --horizon 1000000000 --limit 12 | grep -qx 'conditional flat lower 12 upper 12 gap 0'
+
+for args in "--limit" "--horizon -1" "--replay w --limit 5" "--limit 5 --replay w" "--grid" "--replay wr/91" "--replay ws"; do
     if "$plan" "$oblique" $args; then exit 1; fi
 done
 

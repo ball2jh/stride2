@@ -1,0 +1,38 @@
+//! A jump can hit the stone after its landing. On a switchback up
+//! (1, 1, 2) then (1, 1, -2), the second rise blocks the inside of
+//! the turn even while the feet are well above the first rise.
+use super::{contacts::center, edge, Pair, Target, INSET};
+use crate::real::{real, Functions};
+use crate::rules::HALF;
+use crate::scene::Stand;
+use crate::table::AXES;
+
+// Pick the face with most clearance over the entire straight segment.
+// The fitted path can bow away from that segment. Keep its free moves
+// on the same side of the face when it comes within a landing's reach.
+#[total]
+pub(super) fn ahead(from: Pair, landing: &Stand, next: Option<&Stand>) -> Target {
+    let Some(next) = next else {
+        return Target::Free;
+    };
+    if next.top <= landing.top {
+        return Target::Free;
+    }
+    let to = center(*landing);
+    let mut best = real(0.0);
+    let mut target = Target::Free;
+    for axis in AXES {
+        for sign in [real(-1.0), real(1.0)] {
+            let bound = -edge(next.rect, axis, -sign) - HALF - INSET;
+            let slack = bound - (sign * from[axis]).max(sign * to[axis]);
+            if slack >= real(0.5) + HALF - INSET {
+                return Target::Free;
+            }
+            if slack > best {
+                best = slack;
+                target = Target::Clear(axis, sign, bound);
+            }
+        }
+    }
+    target
+}

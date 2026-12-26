@@ -6,14 +6,39 @@ from importlib.util import find_spec
 from itertools import product
 from math import atan2, degrees
 from pathlib import Path
+from random import Random
+from subprocess import check_output
+from tempfile import TemporaryDirectory
 
 from bends import Leg
 from freepaths import AIR, JUMP, TIMES, free
-from test_freepaths import generate, refit, transitions
-from test_roofs import replay
+from test_freepaths import generate, layout, refit, transitions
+from test_roofs import PLAN, replay
 
 if find_spec("numpy"):
     from clearance import ORIGIN, mask, resets, solve
+
+
+@unittest.skipUnless(PLAN.is_file(), "build //evaluation/plan")
+class Staircase(unittest.TestCase):
+    def test_inside_turn(self):
+        # At a reversal the stone two rises ahead sits directly in
+        # front of the player. Clearing the first rise is not enough.
+        rng = Random(0)
+        stairs = [(0, 0, 0)]
+        for i in range(1, 257):
+            stairs.append((i, i, stairs[-1][2] + rng.choice([-2, 2])))
+        with TemporaryDirectory() as folder:
+            file = Path(folder) / "stairs.course"
+            for stones in (stairs, [(z, y, -x) for x, y, z in stairs]):
+                file.write_text(layout(stones))
+                out = check_output([PLAN, file, "--limit", "100000"], text=True)
+                routes = [s.split() for s in out.splitlines() if s.startswith("route ")]
+                self.assertTrue(routes)
+                trace = replay(file, routes[0][-1])
+                self.assertEqual(len(trace), 256 * 9)
+                self.assertEqual(trace[-1][10], "1")
+                self.assertTrue(all(t[9] == "0" for t in trace))
 
 
 @unittest.skipUnless(find_spec("numpy"), "need NumPy for proposals")

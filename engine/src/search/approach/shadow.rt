@@ -12,6 +12,7 @@ use crate::table::{Axis, Checked};
 use crate::ways::wider;
 use crate::rules::{gravity, resets, HALF};
 
+mod clearance;
 mod contacts;
 mod corners;
 mod free;
@@ -271,11 +272,24 @@ impl Move {
 // first order with the launch and the most independent air push.
 fn replay(course: &Course, mut player: Player, line: &[Move], start: State) -> Option<Vec<Input>> {
     let mut word = Vec::new();
+    track(course, &mut player, line, start, &mut word)?;
+    course.reached(player).then_some(word)
+}
+
+fn track(
+    course: &Course,
+    player: &mut Player,
+    line: &[Move],
+    start: State,
+    word: &mut Vec<Input>,
+) -> Option<(Player, usize)> {
+    let mut last = (*player, word.len());
     let mut before = start;
     let mut turn = None;
     for (i, &tick) in line.iter().enumerate() {
         let mut angle = real(0.0);
         if tick.launch {
+            last = (*player, word.len());
             let p = player.motion;
             let debt = [
                 p.x - before[0] + tick.weight * (p.vx - before[2]),
@@ -313,14 +327,14 @@ fn replay(course: &Course, mut player: Player, line: &[Move], start: State) -> O
         let mut input = aim::sprint((view / step).round() * step, diagonal, tick.launch);
         input.keys.sprint = tick.sprint;
         input.keys.sneak = tick.sneak;
-        player = course.at(i).tick(player, input)?;
+        *player = course.at(word.len()).tick(*player, input)?;
         word.push(input);
-        if course.reached(player) {
-            return Some(word);
+        if course.reached(*player) {
+            break;
         }
         before = tick.after;
     }
-    None
+    Some(last)
 }
 
 // Try a sparse chain in order along its longer axis. Jump at once
@@ -359,10 +373,138 @@ fn through(
 ) -> Option<Vec<Input>> {
     let p = from.motion;
     let start = [p.x, p.z, p.vx, p.vz];
+    let mut line = jumps(course, floors, start, [p.x, p.z], ceiling, steps, limit)?;
+    solve(course, from, &mut line, start, steps, limit)
+}
+
+// The outer radius of the launch and air pushes is measured from
+// the point where momentum alone would put us at the last footprint
+// check. Run toward the nearest point of the landing until in range.
+fn approach(
+    course: &Course,
+    player: &mut Player,
+    next: &Stand,
+    ceiling: usize,
+    steps: &mut u64,
+    limit: u64,
+) -> Option<Vec<Input>> {
+    let initial = *player;
+    let p = initial.motion;
+    let ticks = aim::moves(Feel::STONE, next.top - p.y)?;
+    let (carry, launch, air) = aim::flight(Feel::STONE, ticks);
+    let landing = Target::Land(wider(next.rect, HALF - INSET));
+    let mut word = Vec::new();
+    // If the direct run slips off a corner, brake against the slide.
+    // Past the rim the player can still be grounded for one tick.
+    // Use the stronger sprint jump to come back, then coast to land.
+    for brake in [0, 1, super::LEVEL] {
+        if brake.plus(ticks) >= ceiling || (brake > 0 && p.vx == 0.0 && p.vz == 0.0) {
+            break;
+        }
+        *player = initial;
+        word.clear();
+        if brake > 0 {
+            let yaw = p.vx.atan2(-p.vz).to_degrees();
+            let mut key = if brake == 1 {
+                aim::sprint(yaw + 45.0, true, false)
+            } else {
+                aim::sprint(yaw, false, true)
+            };
+            for t in 0..brake {
+                if *steps >= limit {
+                    return None;
+                }
+                *steps = steps.plus(1);
+                *player = course.at(t).tick(*player, key)?;
+                word.push(key);
+                key = crate::search::STILL;
+                key.keys.sneak = false;
+            }
+        }
+        for run in 0..=8 {
+            let q = player.motion;
+            if !q.grounded || q.y != p.y {
+                break;
+            }
+            let [x, z] = landing.shift([q.x + carry * q.vx, q.z + carry * q.vz, 0.0, 0.0]);
+            if x * x + z * z <= (launch + air) * (launch + air) {
+                return Some(word);
+            }
+            if run == 8 || word.len().plus(ticks).plus(1) >= ceiling || *steps >= limit {
+                break;
+            }
+            let key = aim::sprint((-x).atan2(z).to_degrees() + 45.0, true, false);
+            *steps = steps.plus(1);
+            *player = course.at(word.len()).tick(*player, key)?;
+            word.push(key);
+        }
+    }
+    None
+}
+
+const WINDOW: usize = 128;
+
+// Fit beyond the join. A landing that works as a finish may leave
+// too little speed or room for the next jump. Keep the real player
+// after the committed moves and refit the overlap from that state.
+fn journey(
+    course: &Course,
+    mut player: Player,
+    mut floors: &[Stand],
+    ceiling: usize,
+    steps: &mut u64,
+    limit: u64,
+) -> Option<Vec<Input>> {
+    const LOOK: usize = 8;
+    let mut word = approach(course, &mut player, floors.get(1)?, ceiling, steps, limit)?;
+    let mut backup = None;
+    while floors.len() > 1 {
+        let p = player.motion;
+        let start = [p.x, p.z, p.vx, p.vz];
+        let n = WINDOW.min(floors.len().minus(1));
+        let part = floors.get(..=n)?;
+        let origin = contacts::center(*part.first()?);
+        let mut line = jumps(course, part, start, origin, ceiling.minus(word.len()), steps, limit)?;
+        if prepare(&mut line, start, steps, limit, 1.0, 32).is_none() {
+            // A near-edge arrival may be good enough in the previous
+            // fit but leave too little room when we solve afresh.
+            // Give the fitter control of that landing too, once.
+            let (before, size, earlier) = backup.take()?;
+            player = before;
+            word.truncate(size);
+            floors = earlier;
+            continue;
+        }
+        let count = if n.plus(1) == floors.len() { n } else { n.minus(LOOK) };
+        let end = line.iter().enumerate().filter(|(_, m)| m.launch)
+            .nth(count).map_or(line.len(), |(i, _)| i);
+        let (before, size) = track(course, &mut player, line.get(..end)?, start, &mut word)?;
+        backup = Some((before, size, floors.get(count.minus(1)..)?));
+        if course.reached(player) {
+            return Some(word);
+        }
+        floors = floors.get(count..)?;
+        if !player.motion.grounded || player.motion.y != floors.first()?.top {
+            return None;
+        }
+    }
+    None
+}
+
+fn jumps(
+    course: &Course,
+    floors: &[Stand],
+    start: State,
+    origin: Pair,
+    ceiling: usize,
+    steps: &mut u64,
+    limit: u64,
+) -> Option<Vec<Move>> {
     let mut state = start;
     let mut line = Vec::new();
-    let (mut x, mut y, mut z) = (p.x, p.y, p.z);
-    for floor in floors.iter().skip(1) {
+    let [mut x, mut z] = origin;
+    let mut y = floors.first()?.top;
+    for (i, floor) in floors.iter().enumerate().skip(1) {
         let (_, xx, zz) = aim::target(floor);
         let (a, b) = (xx - x, zz - z);
         if floor.hold != Hold::Floor || a * a + b * b < 2.0 || a * a + b * b > 36.0 {
@@ -378,6 +520,7 @@ fn through(
         // the chord too. Parallel pushes could only turn sideways.
         let heading = b.atan2(a);
         let side = Target::side(course, floor, a, b);
+        let ahead = clearance::ahead([x, z], floor, floors.get(i.plus(1)));
         let landing = Target::Land(wider(floor.rect, HALF - INSET));
         let (mut height, mut vy) = (y, Feel::STONE.jump);
         for j in 0..ticks {
@@ -399,7 +542,7 @@ fn through(
             } else if vy > 0.0 && height < floor.top {
                 side
             } else {
-                Target::Free
+                ahead
             };
             vy = gravity(vy);
             line.push(Move {
@@ -418,7 +561,7 @@ fn through(
         }
         (x, y, z) = (xx, floor.top, zz);
     }
-    solve(course, from, &mut line, start, steps, limit)
+    Some(line)
 }
 
 fn solve(
@@ -441,6 +584,18 @@ fn solve_with(
     limit: u64,
     relax: Real,
 ) -> Option<Vec<Input>> {
+    prepare(line, start, steps, limit, relax, 24)?;
+    replay(course, from, line, start)
+}
+
+fn prepare(
+    line: &mut [Move],
+    start: State,
+    steps: &mut u64,
+    limit: u64,
+    relax: Real,
+    rounds: usize,
+) -> Option<()> {
     let mut w = real(0.0);
     for tick in line.iter_mut().rev() {
         w = real(1.0) + tick.drag * w;
@@ -454,11 +609,11 @@ fn solve_with(
         start,
         steps,
         limit.saturating_sub(work),
-        24,
+        rounds,
         Fit::Whole(relax),
     ) {
         return None;
     }
     *steps = steps.plus(work);
-    replay(course, from, line, start)
+    Some(())
 }

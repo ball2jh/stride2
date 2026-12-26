@@ -1,8 +1,15 @@
 #!/usr/bin/env bash
 set -euo pipefail
 # Bazel runs the binary in its runfiles tree. Resolve a course at the caller.
-if [[ ${1:-} == plan && $# -ge 2 && $2 != /* ]]; then
-    set -- plan "$PWD/$2" "${@:3}"
+if [[ ${1:-} == plan && $# -ge 2 ]]; then
+    args=("$@")
+    if [[ $2 != /* ]]; then args[1]=$PWD/$2; fi
+    for ((i=3; i<$#; i+=2)); do
+        if [[ ${args[i-1]} == --replay && ${args[i]} == @* && ${args[i]} != @/* ]]; then
+            args[i]=@$PWD/${args[i]#@}
+        fi
+    done
+    set -- "${args[@]}"
 fi
 cd "$(dirname "$0")"
 

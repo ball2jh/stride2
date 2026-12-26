@@ -87,6 +87,24 @@ tick, or as much work on sets of players. The default `--limit` is 4,000,000,
 and a search may run slightly over. `upper unknown` means no route was found
 in that search.
 
+The default horizon is 4,096 ticks. For a longer trip on static platforms,
+give a larger `--horizon` and enough steps to find and fit the route. Save
+the last route to a file so it can exceed the shell's argument limit.
+
+```sh
+./stride plan trip.course --horizon 100000 --limit 2000000 |
+    awk '/^route / {word=$NF} END {if (!word) exit 1; print word}' > trip.route
+./stride plan trip.course --replay @trip.route
+```
+
+Course files can list up to 2,097,152 blocks including expanded fills.
+The long search starts on the ground. It proposes a path between platforms
+and fits overlapping sections, carrying the actual player state across each
+join. It stops at the first verified finish. If this fails, the local
+search can still try runs, collisions and other movement up to 4,096 ticks
+with the remaining budget. To try the [large generated courses](evaluation/bound/test_journeys.py),
+build `//evaluation/plan` and run `python evaluation/bound/test_journeys.py 100000`.
+
 ```sh
 ./stride bound evaluation/challenges/jumps/neo/double.course
 ```

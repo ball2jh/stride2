@@ -4,7 +4,6 @@
 //! start at 0. An `x` holds no keys and `-` is an empty route.
 use crate::movement::{Input, Keys, Memory, Player, Pose, State};
 use crate::real::Real;
-use crate::search::MAX_ROUTE;
 
 const KEYS: &[u8] = b"wsadrjc";
 
@@ -55,10 +54,7 @@ pub fn read_route(text: &str) -> Result<Vec<Input>, &'static str> {
         return Ok(route);
     }
     let (mut yaw, mut pitch) = (0.0f32, 0.0f32);
-    for (t, entry) in text.split(',').enumerate() {
-        if t >= MAX_ROUTE {
-            return Err("Route exceeds 4096 ticks.");
-        }
+    for entry in text.split(',') {
         let mut held = [false; 7];
         let mut angle = entry;
         while let Some(c) = angle.bytes().next() {

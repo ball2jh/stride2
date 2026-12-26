@@ -40,7 +40,14 @@ fn run() -> Result<(), &'static str> {
             }
             "--limit" => limit = Some(value.parse().map_err(|_| "Invalid limit.")?),
             "--horizon" => horizon = Some(value.parse().map_err(|_| "Invalid horizon.")?),
-            "--replay" => old = Some(read_route(value)?),
+            "--replay" => {
+                old = Some(if let Some(path) = value.strip_prefix('@') {
+                    let text = std::fs::read_to_string(path).map_err(|_| "Cannot read route.")?;
+                    read_route(text.trim())?
+                } else {
+                    read_route(value)?
+                });
+            }
             "--verify" => claimed = Some(read_route(value)?),
             _ => return Err(USAGE),
         }

@@ -36,7 +36,7 @@ use ebb::{Ebb, Trips};
 use terrain::Terrain;
 use std::marker::Unconditional;
 
-/// Longest route, about three minutes.
+/// Default horizon and longest local search, about three minutes.
 pub const MAX_ROUTE: usize = 4096;
 
 // Try chains of complete jumps, then the wider choice of runs, impacts and
@@ -486,16 +486,24 @@ impl Course {
         limit: u64,
         mut publish: F,
     ) -> Result<Route, &'static str> {
-        if horizon > MAX_ROUTE {
-            return Err("Horizon exceeds 4096 ticks.");
-        }
         let mut plan = Route::new(None);
         if self.reached(from) {
             publish(0, &[]);
             plan.best = Some(Vec::new());
             return Ok(plan);
         }
-        let mut ceiling = horizon + 1;
+        // A long itinerary is fitted in overlapping stretches. Keep
+        // local searches and their time-indexed tables at the usual size.
+        if horizon > MAX_ROUTE && from.motion.grounded {
+            if let Some(word) = approach::branch(
+                self, from, horizon.saturating_add(1), &mut plan.steps, limit,
+            ) {
+                publish(plan.steps, &word);
+                plan.best = Some(word);
+                return Ok(plan);
+            }
+        }
+        let mut ceiling = horizon.min(MAX_ROUTE).plus(1);
         if limit >= 2000 && from.motion.grounded {
             // Try whole approaches once, outside the relay's shorter searches.
             approach::straight(self, from, &mut ceiling, &mut plan, limit / 8, &mut publish);
@@ -516,7 +524,7 @@ impl Course {
                 }
             }
             if let Some(word) = approach::branch(
-                self, from, ceiling, &mut plan.steps, (limit / 2).min(QUICK),
+                self, from, ceiling, &mut plan.steps, limit,
             ) {
                 ceiling = word.len();
                 publish(plan.steps, &word);

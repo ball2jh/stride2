@@ -2709,7 +2709,110 @@ of 9,151 stones the planner found the optimal 4,050 ticks at step
 every other stone has an earlier arrival. Indexing the stones and
 scanning their neighborhoods alone cost 9,151 + 92,667 steps.
 Minecraft 26.4.1 matched all 353 routes including 64 axis swaps,
-312,646 ticks in total. The live horizon remains 4,096 ticks.
+312,646 ticks in total. The live horizon then stopped at 4,096 ticks.
+
+### Can the planner find the long route itself?
+
+Give the [planner](engine/src/search/approach/shadow/free.rt) shuffled
+blocks, a start and a goal. It gets no ordering, recorded inputs, target
+time or hint about which stones form a fork. Use 21 ticks of horizon
+and 128 steps per input block in [these tests](evaluation/bound/test_journeys.py).
+
+A longer trip needs no larger time queue. Every finite cut price is
+at most 21 higher than its predecessor. The jump that first reached
+the cut started at an earlier one and cost at most 21. Each jump crosses
+at most five cuts and consistency keeps the priority from decreasing.
+The next entry is therefore between 0 and 5 × 21 + 21 ahead of the
+current minimum. Keep 127 buckets and reuse each after draining it.
+Fold columns more than five blocks behind the start onto one cut. A distant
+outlier can no longer use up the budget for the index.
+
+Fit 128 jumps, committing 120 if more follow. Keep the actual player,
+including velocity, and refit the overlap. Even one fixed landing can
+be too many. On one line of three-column rises the next footprint
+missed by 0.00145 blocks after 128 sweeps. Reopening just the last
+jump let the fit move the previous landing. The [short reproducer](evaluation/bound/test_freepaths.py)
+needs 2,883 ticks on that schedule. Keep one spare player and the
+length of the input prefix to return to. Neither the fit nor its
+backup grows with the length of the trip. The world, graph, itinerary
+and returned inputs still do.
+
+At a restart, the footprint *before* the last horizontal move may have
+landed even when the current one is beyond the rim. On a free landing
+undo air drag to estimate that move. After a run use ground drag.
+The observed state need not say which came last, so try both. Start
+the graph at every plausible support. A tie matters when only one
+of two neighboring stones offers an easy next jump. If the first
+jump needs a run, aim for the nearest point of the landing after
+accounting for incoming velocity. Near a corner, first braking against
+that velocity can keep both feet on the platform long enough to turn.
+
+A [four-tick run](evaluation/bound/test_journeys.py) west with
+`war135,war,war,war` leaves x = −0.33161 and speed −0.14245. The
+footprint has passed the edge of the start block, yet the player can
+jump. The strongest ground push of about 0.13 cannot reverse the slide.
+A sprint jump east adds about 0.3274. Release the keys for 11 ticks.
+The horizontal gain is about 1 + 0.546 × (1 − 0.91¹¹) / 0.09, enough
+to return to x = 0.57776. The next jump can start on the same stone.
+
+On a rise followed by another rise the player can clip the next stone
+halfway through the first jump. At a reversal on repeated (1,1,±2)
+steps, the second stone is directly ahead. Constrain the free moves
+along the first chord to stay on the near side of the second stone.
+On 256 rises with independent signs from seeds 0–63 the old planner
+missed every course at 100,000 steps. The new one reached all 64 in
+2,304 ticks. [Inside turn](evaluation/challenges/jumps/chain/inside-turn.course)
+is a shorter case where the same correction saves two ticks.
+
+The first pass still favors jumps that compose in the horizontal
+model. Allow a run before the opening. If the graph has no path,
+try the next larger reach for rises and level jumps throughout.
+For example a (3,1,2) rise is too far from rest at the center but
+can follow a running approach. These are proposals only. Neither
+this extension nor using a shorter flight's hull at a fractional height
+extends the proof for the 621 displacements.
+
+For a stress test use [the mixed generator](evaluation/bound/test_freepaths.py)
+with three-column rises. Concatenate n = 3 or 7 pieces from seeds ni
+through ni+n−1 for 0 ≤ i < 16. Use either a straight line or the first n
+of 0, 1, 2, 1, 0, 1, 2 quarter turns. Try both values of `split_flats`,
+which inserts skippable stones and stretches the later level jumps.
+At 100,000 steps the previous planner reached 64 of 128 goals, 16
+within 568n ticks. The revised one reached all 128 within 568n.
+The schedule is a target, without a general lower bound. One turning
+course took five ticks longer than before. A graph with one arrival
+per stone can still throw away a better continuation.
+
+For a moving start, use the 1,200-block setting of the fork, mixed
+climb and switchback generators. Sprint diagonally from spawn at each
+multiple of 5° and give the planner every grounded prefix of one to
+five ticks. It finished all 996, replaying each prefix and new suffix
+as one word. These are three layouts with varied starts. They give
+no guarantee about an arbitrary state, obstacle or course.
+
+Restart at every landing with more than 4,096 ticks remaining across
+all four small fixtures. All 1,640 reached the goal again, 1,594
+matching the original finish and 46 improving it by cutting a corner.
+The initial proposal can miss those skips when the ordinary graph
+already has a path. No optimality follows from a successful replay.
+
+With a requested size of 2,000,000, Stride planned and replayed each
+of the following as one uninterrupted route. The largest course files
+can now contain 2²¹ blocks. Planning memory still includes the input
+and output, even though the fit operates on a fixed number of jumps.
+
+| Layout | Blocks | Ticks | Planner steps |
+| --- | ---: | ---: | ---: |
+| Full diamond lattice | 2,006,425 | 61,236 | 2,426,764 |
+| Repeated forks | 2,000,011 | 10,800,054 | 76,154,270 |
+| Climbs and drops | 2,000,009 | 16,755,432 | 135,872,649 |
+| Switchbacks | 2,000,017 | 24,000,192 | 165,750,385 |
+
+Only the first time in this table has a matching [diamond bound](evaluation/bound/DIAMONDS.md).
+The repeated forks exceed its 100,000-module scope. Minecraft 26.4.1
+separately matched 237 smaller replays over 3,409,797 ticks, including
+the 128 mixed courses, 64 staircases, 16 stretched openings, four
+small and four 100,000-block layouts, and 21 joined routes.
 
 ### Can every choice of fork be optimal?
 

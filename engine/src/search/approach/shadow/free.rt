@@ -5,8 +5,11 @@ use super::{aim, contacts::{center, roof}};
 use crate::course::Course;
 use crate::kind::Feel;
 use crate::movement::{Input, Player};
-use crate::real::{real, Functions, Real, INFINITY};
-use crate::scene::Stand;
+use crate::real::{real, whole, Functions, Real, INFINITY};
+use crate::scene::{Hold, Stand};
+use crate::world::Block;
+use crate::search::{MAX_ROUTE, QUICK};
+use crate::rules::{AIR_DRAG, HALF, LAUNCH_DRAG};
 use crate::table::{at, Checked};
 use std::collections::HashMap;
 
@@ -29,6 +32,21 @@ fn inside(n: usize, dx: Real, dz: Real) -> bool {
     }
 }
 
+// Fractional rises borrow the shorter flight's hull. On a second
+// attempt allow a longer reach for launches with a running start.
+// Neither extension inherits the composition result for integer jumps.
+#[total]
+fn link(n: usize, dx: Real, dz: Real, running: bool) -> bool {
+    let span = match n {
+        9..=11 => if running { 12 } else { 9 },
+        12..=13 if running => 17,
+        13 => 12,
+        16 => 15,
+        _ => n,
+    };
+    inside(span, dx, dz)
+}
+
 pub(in crate::search) fn branch(
     course: &Course,
     from: Player,
@@ -37,18 +55,39 @@ pub(in crate::search) fn branch(
     limit: u64,
 ) -> Option<Vec<Input>> {
     let n = course.stands.len();
+    let far = ceiling > MAX_ROUTE.plus(1);
+    let usual = if far { limit } else { (limit / 2).min(QUICK) };
+    // In solid terrain most blocks have no exposed top. Leave the
+    // short search budget for runs and contact rather than indexing it.
+    let blocks = course.world.blocks.len().plus(course.world.odd.len());
     if n < 9
-        || !course.world.odd.is_empty()
+        || (!far && (blocks.abs_diff(n) > n / 8 || course.world.odd.len() > n / 8))
         || !course.later.is_empty()
-        || n != course.world.blocks.len()
-        || limit.saturating_sub(*steps) < (n as u64).times(2)
+        || usual.saturating_sub(*steps) < (n as u64).times(2)
     {
         return None;
     }
     // Keep dense maps from spending the entire fit budget on the graph.
-    let stop = limit.min(steps.plus((n as u64).times(32)));
-    let path = path(course, from, ceiling, steps, stop)?;
-    super::through(course, from, &path, ceiling, steps, limit)
+    let stop = usual.min(steps.saturating_add((n as u64).times(32)));
+    // A cheapest walk never repeats a stone. Its length also has
+    // to fit the simulation budget, even on an unbounded request.
+    let cap = ceiling
+        .min(n.saturating_mul(21))
+        .min(limit.saturating_sub(*steps).saturating_add(1) as usize);
+    let route = path(course, from, cap, steps, stop, far, None)?;
+    // A route spanning several windows needs more than the usual
+    // share. Only spend it after finding the full itinerary.
+    let budget = if route.len() > super::WINDOW.plus(1) { limit } else { usual };
+    let result = super::journey(course, from, &route, ceiling, steps, budget);
+    if result.is_some() || !far || limit.saturating_sub(*steps) < n as u64 {
+        return result;
+    }
+    // Replanning from a moving start can leave the cheapest first
+    // landing out of reach. Try another, retaining the original world.
+    let avoid = route.get(1)?.cell;
+    let retry = limit.min(steps.saturating_add((n as u64).times(32)));
+    let other = path(course, from, cap, steps, retry, far, Some(avoid))?;
+    super::journey(course, from, &other, ceiling, steps, limit)
 }
 
 // Forget the transverse axis. Crossing d columns pays at least the
@@ -56,7 +95,7 @@ pub(in crate::search) fn branch(
 // to every intervening cut, as if overshooting were free. Prices are
 // then nondecreasing and no edge saves more than it costs. This is a
 // consistent A* estimate on this graph only.
-fn cuts(heights: &[Option<Real>], ceiling: usize) -> Vec<usize> {
+fn cuts(heights: &[Option<Real>], ceiling: usize, run_from: usize) -> Vec<usize> {
     let mut cost = vec![ceiling; heights.len()];
     cost[at(0)] = 0;
     for (i, &height) in heights.iter().enumerate() {
@@ -78,7 +117,7 @@ fn cuts(heights: &[Option<Real>], ceiling: usize) -> Vec<usize> {
                 let Some(n) = aim::moves(Feel::STONE, rise) else {
                     continue;
                 };
-                if !inside(n, real(j.minus(i)), 0.0) {
+                if !link(n, real(j.minus(i)), 0.0, j >= run_from) {
                     continue;
                 }
                 n
@@ -98,31 +137,63 @@ fn path(
     ceiling: usize,
     steps: &mut u64,
     limit: u64,
+    far: bool,
+    avoid: Option<Block>,
 ) -> Option<Vec<Stand>> {
     let p = from.motion;
     let floors = &course.stands;
     let (gx, _, gz) = course.goal;
     let east = (real(gx) + 0.5 - p.x).abs() >= (real(gz) + 0.5 - p.z).abs();
+    // Fold distant scenery onto one cut, keeping a jump of space
+    // behind the player so mixed heights there do not erase the
+    // differences between the starting prices.
+    let distance = if east {
+        gx.abs_diff(whole::<i32>(p.x.floor()))
+    } else {
+        gz.abs_diff(whole::<i32>(p.z.floor()))
+    };
+    let span = (distance as usize).saturating_add(5)
+        .min(ceiling)
+        .min(floors.len().saturating_mul(5));
     let column = |a: Stand| {
         let d = if east { gx.abs_diff(a.cell.0) } else { gz.abs_diff(a.cell.2) };
-        (d as usize).min(ceiling)
+        (d as usize).min(span)
     };
     let mut heights = Vec::new();
+    let mut occupied = 0u64;
     let mut tiles: HashMap<(i32, i32, i32), Vec<usize>> = HashMap::new();
-    let mut first = None;
+    let mut starts = Vec::new();
+    // Height is resolved before horizontal travel. A landing or a
+    // ground step can end past the rim. Undo each possible drag to
+    // estimate where the old footprint touched down.
+    let previous = |drag: Real| [p.x - p.vx / drag, p.z - p.vz / drag];
+    let feet = [[p.x, p.z], previous(AIR_DRAG), previous(LAUNCH_DRAG)];
     for (i, &a) in floors.iter().enumerate() {
         *steps = steps.plus(1);
-        // A ceiling can shorten a flight by nine ticks. Leave the
-        // budget for the row solver, which can exploit that contact.
-        if roof(&course.world, a) != INFINITY {
-            return None;
+        if a.hold != Hold::Floor || a.feel != 0 || avoid == Some(a.cell) {
+            continue;
         }
         let (x, y, z) = a.cell;
+        let [u, v] = center(a);
+        // Under a roof a jump can take three ticks. Reserve the local
+        // budget for that solver, ignoring roofs beyond the trip.
+        let d = (u - p.x).abs().max((v - p.z).abs());
+        if !far && d <= real(distance) + 5.0 && roof(&course.world, a) != INFINITY {
+            return None;
+        }
+        if a.top == p.y && d < 1.5 {
+            if feet.iter().any(|&[x, z]| (u - x).abs().max((v - z).abs()) < real(0.5) + HALF) {
+                starts.push(i);
+            }
+        }
         let k = column(a);
         while heights.len() <= k {
             heights.push(None);
         }
         let top = &mut heights[at(k)];
+        if top.is_none() {
+            occupied = occupied.plus(1);
+        }
         if top.is_some_and(|h| h != a.top) {
             *top = Some(INFINITY);
         } else {
@@ -130,35 +201,70 @@ fn path(
         }
         let key = (x.div_euclid(6), y.div_euclid(8), z.div_euclid(6));
         tiles.entry(key).or_insert_with(Vec::new).push(i);
-        let [u, v] = center(a);
-        if a.top == p.y && (u - p.x).abs() < 0.5 && (v - p.z).abs() < 0.5 {
-            first = Some(i);
+    }
+    // One footprint can straddle two stones. Both describe the
+    // same player, but may offer different ways out of the landing.
+    let opening = starts.iter().map(|&i| column(floors[at(i)])).min()?;
+    for running in [false, true] {
+        // Visit all cuts, but only a column with a stand scans
+        // its five neighbors. Long gaps need no such scans.
+        let work = (heights.len() as u64).plus(occupied.times(5));
+        if work >= limit.saturating_sub(*steps) {
+            return None;
+        }
+        *steps = steps.plus(work);
+        // Even on the first pass a ground run can extend the opening.
+        let prices = cuts(&heights, ceiling, if running { 0 } else { opening });
+        let guide = |i: usize| prices[at(column(floors[at(i)]))];
+        if prices[at(opening)] < ceiling {
+            if let Some(path) = walk(
+                course, &starts, &tiles, guide, running, ceiling, steps, limit,
+            ) {
+                return Some(path);
+            }
         }
     }
-    let first = first?;
-    let work = (heights.len() as u64).times(5);
-    if work >= limit.saturating_sub(*steps) {
-        return None;
-    }
-    *steps = steps.plus(work);
-    let prices = cuts(&heights, ceiling);
-    let guide = |i: usize| prices[at(column(floors[at(i)]))];
-    // Integral flight times and a bounded horizon allow a bucket queue.
-    let mut queue = vec![Vec::new(); ceiling];
+    None
+}
+
+fn walk<F: Fn(usize) -> usize + Drop + std::marker::Unconditional>(
+    course: &Course,
+    starts: &[usize],
+    tiles: &HashMap<(i32, i32, i32), Vec<usize>>,
+    guide: F,
+    running: bool,
+    ceiling: usize,
+    steps: &mut u64,
+    limit: u64,
+) -> Option<Vec<Stand>> {
+    let floors = &course.stands;
+    // A finite crossing price grows by at most 21 per column:
+    // the offer that first reaches a cut starts at an earlier one.
+    // A jump crosses at most five cuts and costs at most 21, so
+    // every new priority is within 126 of the current minimum.
+    const WIDTH: usize = 127;
+    let mut queue = vec![Vec::new(); WIDTH];
     let mut best = vec![ceiling; floors.len()];
-    let mut prev = vec![first; floors.len()];
-    best[at(first)] = 0;
-    queue.get_mut(guide(first))?.push(first);
-    for price in guide(first)..ceiling {
-        while let Some(mut i) = queue[at(price)].pop() {
+    let mut prev = vec![0usize; floors.len()];
+    let mut least = ceiling;
+    for &i in starts {
+        let price = guide(i);
+        if price < ceiling {
+            least = least.min(price);
+            best[at(i)] = 0;
+            queue[at(price % WIDTH)].push(i);
+        }
+    }
+    for price in least..ceiling {
+        while let Some(mut i) = queue[at(price % WIDTH)].pop() {
             let time = best[at(i)];
             if time.plus(guide(i)) != price {
                 continue;
             }
             let a = floors[at(i)];
-            if a.cell == course.goal {
+            if a.cell == course.goal && a.top == course.summit {
                 let mut out = vec![a];
-                while i != first {
+                while best[at(i)] > 0 {
                     i = prev[at(i)];
                     out.push(floors[at(i)]);
                 }
@@ -183,7 +289,9 @@ fn path(
                                 continue;
                             }
                             let [dx, dz] = [real(b.cell.0) - real(x), real(b.cell.2) - real(z)];
-                            let n = aim::moves(Feel::STONE, rise)?;
+                            let Some(n) = aim::moves(Feel::STONE, rise) else {
+                                continue;
+                            };
                             let end = time.plus(n);
                             let projected = end.plus(guide(j));
                             // Leave adjacent faces and drops directly
@@ -191,11 +299,19 @@ fn path(
                             if projected < ceiling
                                 && end < best[at(j)]
                                 && dx.abs().max(dz.abs()) >= 2.0
-                                && inside(n, dx, dz)
+                                && link(n, dx, dz, running || time == 0)
                             {
                                 best[at(j)] = end;
                                 prev[at(j)] = i;
-                                queue[at(projected)].push(j);
+                                let bucket = &mut queue[at(projected % WIDTH)];
+                                bucket.push(j);
+                                // A tie can hide the only reachable
+                                // rise from the actual starting speed.
+                                // Try the ordinary launch before a stretch.
+                                if time == 0 && !link(n, dx, dz, false) {
+                                    let last = bucket.len().minus(1);
+                                    bucket.swap(0, last);
+                                }
                             }
                         }
                     }
@@ -217,10 +333,10 @@ mod tests {
         let mut h: Vec<Option<Real>> = vec![
             Some(1.0), Some(2.0), None, Some(1.0), None, None, Some(1.0),
         ];
-        let c = cuts(&h, 100);
+        let c = cuts(&h, 100, h.len());
         assert!(c == vec![0, 12, 12, 12, 24, 24, 24]);
         h[at(3)] = Some(INFINITY);
-        assert!(cuts(&h, 100) == vec![0, 9, 9, 9, 18, 18, 18]);
+        assert!(cuts(&h, 100, h.len()) == vec![0, 9, 9, 9, 18, 18, 18]);
     }
 
     #[test]

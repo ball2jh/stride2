@@ -256,29 +256,90 @@ class FreePaths(unittest.TestCase):
             for a, b in pairwise(path):
                 self.assertIn((b[0] - a[0], b[2] - a[2]), free(TIMES[b[1] - a[1]]))
 
-    @unittest.skipUnless(PLAN.is_file(), "build //evaluation/plan")
-    def test_switchbacks(self):
-        # Seven courses in a row nearly fill the live horizon. Rotate the
-        # pieces so that a shortest path can also cut across the corners.
+    def check_finish(self, stones, ticks):
+        from test_roofs import replay
+
         with TemporaryDirectory() as directory:
             file = Path(directory) / "turns.course"
-            for turns in [(0,) * 7, (0, 1, 2, 1, 0, 1, 2)]:
-                stones = [(0, 0, 0)]
-                for seed, turn in enumerate(turns):
-                    a, _, b = stones[-1]
-                    for x, y, z in generate(seed)[1:]:
-                        for _ in range(turn):
-                            x, z = -z, x
-                        stones.append((a + x, y, b + z))
-                file.write_text(layout(stones))
+            file.write_text(layout(stones))
+            out = check_output([PLAN, file, "--limit", "100000"], text=True)
+            routes = [s.split() for s in out.splitlines() if s.startswith("route ")]
+            self.assertTrue(routes)
+            self.assertLessEqual(int(routes[-1][3]), 100000)
+            trace = replay(file, routes[-1][-1])
+            self.assertEqual(len(trace), int(routes[-1][1]))
+            self.assertLessEqual(len(trace), ticks)
+            self.assertEqual(trace[-1][10], "1")
+
+    def check_route(self, turns, *, rise=2, split_flats=False):
+        stones = [(0, 0, 0)]
+        for seed, turn in enumerate(turns):
+            a, _, b = stones[-1]
+            piece = generate(seed, rise=rise, split_flats=split_flats)
+            for x, y, z in piece[1:]:
+                for _ in range(turn):
+                    x, z = -z, x
+                stones.append((a + x, y, b + z))
+        self.check_finish(stones, len(turns) * 568)
+
+    @unittest.skipUnless(PLAN.is_file(), "build //evaluation/plan")
+    def test_switchbacks(self):
+        # Seven courses in a row nearly fill the default horizon. Rotate the
+        # pieces so that a shortest path can also cut across the corners.
+        for turns in [(0,) * 7, (0, 1, 2, 1, 0, 1, 2)]:
+            self.check_route(turns)
+
+    @unittest.skipUnless(PLAN.is_file(), "build //evaluation/plan")
+    def test_carried_rises(self):
+        # Each rise spans three columns, too far from rest at the
+        # center. The level approach lets us carry speed into every
+        # staircase and keep the same timing as the two-column rises.
+        # In the second case the same time also calls for skipping the
+        # middle stones on four-column level jumps.
+        for n, split in product((3, 7), (False, True)):
+            with self.subTest(pieces=n, split=split):
+                self.check_route((0,) * n, rise=3, split_flats=split)
+
+    @unittest.skipUnless(PLAN.is_file(), "build //evaluation/plan")
+    def test_revisit_landing(self):
+        # After 120 jumps the next rise misses narrowly if the previous
+        # landing is fixed. Let the new window choose that landing too.
+        stones = [(0, 0, 0), (3, 0, -2), (8, -5, -3), (11, -5, -5)]
+        for seed in range(873, 878):
+            a, b, c = stones[-1]
+            piece = generate(seed, rise=3)
+            stones.extend((a + x, b + y, c + z) for x, y, z in piece[1:])
+        self.check_finish(stones, 12 + 19 + 12 + 5 * 568)
+
+    @unittest.skipUnless(PLAN.is_file(), "build //evaluation/plan")
+    def test_approach(self):
+        # Off-route shapes, roofs and a distant outlier must not disable
+        # the open jumps. Stretch the first gap to require a run-up too.
+        from test_roofs import replay
+
+        stones = [(0, 0, 0)]
+        for seed in range(7):
+            a, _, b = stones[-1]
+            stones.extend((a + x, y, b + z) for x, y, z in generate(seed)[1:])
+        scenery = (
+            "stone 5 0 1000\nstone 5 4 1000\nstone 5000 0 0\n"
+            "shape slab 0,8,16 0,0,0,16,8,16\nslab 6 0 1000\n"
+        )
+        with TemporaryDirectory() as folder:
+            file = Path(folder) / "approach.course"
+            for extra in (0, 1):
+                route = [(0, 0, 0)] + [(x + extra, y, z) for x, y, z in stones[1:]]
+                file.write_text(layout(route) + scenery)
                 out = check_output([PLAN, file, "--limit", "100000"], text=True)
-                routes = [s.split() for s in out.splitlines() if s.startswith("route ")]
-                self.assertTrue(routes)
-                self.assertLessEqual(int(routes[-1][1]), 3976)
-                self.assertLessEqual(int(routes[-1][3]), 100000)
+                rows = [r.split() for r in out.splitlines() if r.startswith("route ")]
+                self.assertTrue(rows)
+                trace = replay(file, rows[-1][-1])
+                self.assertLessEqual(len(trace), 7 * 568 + 2 * extra)
+                self.assertEqual(trace[-1][10], "1")
+                self.assertEqual(trace[0][7], str(extra))
 
 
-def generate(seed):
+def generate(seed, *, rise=2, split_flats=False):
     rng = Random(seed)
     steps = [(3, 0, z) for z in (1, 0)]
     heights = list(range(1, 8))
@@ -286,7 +347,7 @@ def generate(seed):
     for h in heights:
         s = rng.choice([-1, 1])
         for _ in range(h):
-            steps.append((2, 1, rng.choice([-2, -1, 1, 2])))
+            steps.append((rise, 1, rng.choice([-2, -1, 1, 2])))
         x, z = {
             1: (3, 2),
             2: (4, 1),
@@ -300,6 +361,9 @@ def generate(seed):
     x = y = z = 0
     stones = [(x, y, z)]
     for i, (a, b, c) in enumerate(steps):
+        if split_flats and i and b == 0:
+            stones.append((x + 2, y, z + c // 2))
+            a = 4
         x += a
         y += b
         z += c

@@ -25,7 +25,8 @@ fn oblique_landing_window() {
 #[test]
 fn every_budget_reports_only_checked_routes() {
     let course = Course::parse("start 0 0 0\ngoal 2 0 3").unwrap();
-    assert!(course.plan(SPAWN, MAX_ROUTE + 1, 0, |_, _| ()).is_err());
+    let empty = course.plan(SPAWN, MAX_ROUTE + 1, 0, |_, _| ()).unwrap();
+    assert!(empty.steps == 0 && empty.best.is_none());
     for limit in [0, 11, 12, 59, 60, 1000] {
         let mut best = 13;
         let plan = course
