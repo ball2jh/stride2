@@ -1987,6 +1987,131 @@ alternations and 12 random mixtures) and both live planner routes,
 Run `python evaluation/bound/test_forks.py` to print the alternating
 course and route.
 
+### Pricing a section in two horizontal dimensions
+
+At a landing, two blocks remain to a detour and four straight ahead
+to the goal. Measure just before touchdown. With incoming eastward
+speed .2, advancing the starting position by half a block cuts the
+remaining flight time from 24 ticks to 12. With no speed it still takes
+24. The [test](evaluation/bound/test_sections.py) uses a detour .6 to
+the side, the goal at (4, 0), and includes the landing move at the
+start of each flight. The two calculations below agree on all four
+answers. They stop just before the final touchdown.
+
+**Compile each timing once.** In the free disc model, give a directed
+acyclic graph of position and velocity regions. Each edge specifies
+the drag and push radius on each of at least two moves, all positive.
+Parallel edges can take different times. No intermediate gates, clips,
+rounding or resets. For a flight from (p, v) to (y, w), write d =
+(y − p)/A. The [bend coefficients](evaluation/bound/bends.py) require
+
+    a = d − v = Σ hᵢ uᵢ,       b = w − B d = Σ qᵢ uᵢ,       |uᵢ| ≤ 1.
+
+Treat horizontal vectors as complex numbers. Rotate both demands so
+a is real. The set of (Re a, Re b, Im b) at Im a = 0 is a **single
+three-dimensional convex body for all pairs of states**. The rotation
+is per query. No rotation of the stones or restriction to one air
+heading is needed.
+
+[Build an inner polytope](evaluation/bound/sections.py) from actual
+controls. For each triangular face normalize its plane to have right
+side one. A price α on a and β on b gives the upper bound
+
+    S = Σ |hᵢ α + qᵢ β|.
+
+The plane determines all components of the prices except Im α.
+Minimize S over that component by bisection. The derivative is Im a
+for pushes in the price directions. At a kink a zero-priced push can
+cancel the remainder. Add the resulting points wherever S exceeds
+1 + ε and repeat. Once every plane passes, the true body fits inside
+the inner one scaled by 1 + ε. To recover controls inside, interpolate
+one face and the origin and rotate back. The code scales a and b by
+their separate maximum lengths before computing the hull.
+
+**One price per sample.** Put a finite net in each region. A sample
+must match both position and speed with Euclidean errors at most P
+and V. Process the graph backwards. For each sample, take the cheapest
+successor sample that fits the inner body, charging the edge duration.
+Save that successor. A fresh arrival between samples can query just
+its outgoing edges and reuse every later table. The outer pass uses
+the same calculation with each face's right side replaced by S + M,
+where primes denote errors at the destination and
+
+    M = |α − B β| (P + P′)/A + |α| V + |β| V′.
+
+Rounding both ends of any feasible flight changes that score by at
+most M, even when the rotation uses the rounded demands. Thus any
+continuous route survives the outer pass. Conversely a route using
+at most fraction ρ of each push survives the inner pass whenever
+ρ S + M ≤ 1 on every face it encounters. The same sample serves both
+incident flights. **The strength allowance is paid once regardless
+of depth.** There is no corresponding bound on extra ticks without
+slack. The code uses floating point throughout, so the numerical
+intervals are not certified.
+
+With at most N samples per site and F faces per timing, after compilation
+each pass costs O(F N²) per edge and stores O(N) prices and links per
+site. The grid can be expensive. Halving both spacings in four dimensions
+can multiply the pair count by 256. No complete route has to be tried
+before the pass finishes.
+
+**Which speeds to sample?** On level stone use launch (.546, .3274)
+and air (.91, .026), 12 ticks per jump, no runs. Start at rest. Require
+a footprint within .76 per axis before each touchdown, .40 on the goal,
+with speed components within .30. A zero final push stays over the goal.
+Visit increasing x only. Even at .30 the span is below 5.888 blocks.
+At each site take three equally spaced positions per axis and seven
+speeds per axis. Moving just the two outer speeds from ±.30 to ±.25
+keeps the worst error at .05 per speed component. It supplies a speed
+that can sustain four-block skips. On 64 columns it cut the inner
+time from 468 to 396 without increasing the 441 samples per stone.
+
+Put a pair every two blocks, with z drawn from {−2, −1} and {1, 2}.
+End with a single stone at z = 0. At ε = .025 both passes agreed on
+36, 60, 108, 204, 396 and 780 ticks for 4, 8, 16, 32, 64 and 128
+columns. The last three used 244, 500 and 1,012 edges, with 24,348,
+49,169 and 98,681 finite inner prices. The [169 forks](#can-every-choice-of-fork-be-optimal)
+gave 4,080 in both passes. On 64 columns shifting sideways by ±1 each
+time the passes gave **396 to 408**, leaving one jump open. The
+uniform grid took 468 there too. Add just two more speeds (.25, ±.05)
+at each position, for 459 samples per stone. This closes the interval
+at 396. The additional samples target the direction of this course.
+
+**Spend samples on turns in every direction.** Use the centers of
+the 6 × 6 speed cells instead of the 7 × 7 corners. Every point in
+a cell is still within .05 per axis of its sample. Include rest and
+speed .25 along each signed axis. With nine positions and 41 speeds
+this gives 369 samples per stone. Both passes now give 396 on the
+shifting row, without preferring east.
+
+Try 32 columns with the same two choices of side. Before placing
+each pair, shift the center line by −1, 0 or 1 with equal probability.
+End on that line. Against the 441-sample grid with the two outer
+speeds moved inward, the smaller grid saved one jump on 19 of seeds
+0–31 and lost one on seed 31. On seeds 32–63 it saved a jump on
+11 and tied the rest. The outer pass gave 204 on all 64. The smaller
+grid found 204 on 29 and 216 on 35. Equal worst rounding error does
+not mean the same endings survive.
+
+**How much slack does the guarantee need?** On a flight between
+ordinary stones here, the largest M is about 1.225. The sufficient
+condition above gives no uniform guarantee at this resolution.
+Dividing both grid spacings by 16 would suffice for flights using
+90% of their push, since the minimum of (1 − M/16)/S is above .903.
+This calculation scales the errors alone. It does not build the
+enormous finer grid. Agreement of the two passes on a particular
+course is much more informative at practical resolutions.
+
+Run `python evaluation/bound/test_sections.py` with NumPy and SciPy.
+With `//evaluation/plan` built it also refits headings for **one**
+returned schedule per replay using the [coupled solver](evaluation/bound/coupled.py).
+Stride reached 108 and 396 on the 16 and 64 column courses, both
+408 and 396 with sideways shifts and 4,080 on the forks. Give a directory
+argument to save the courses with the new controls. Minecraft 26.4.1
+matched all 73 saved routes, including the 64 on the smaller grid
+with random center shifts, for 23,844 ticks. The horizontal bounds
+do not apply to Minecraft. The live planner is unchanged.
+
 ### Steering between wall corners
 
 On the [slalom](evaluation/challenges/jumps/wall/slalom.course), going
