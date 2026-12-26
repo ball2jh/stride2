@@ -1218,6 +1218,75 @@ all eight orientations of the opening, plus the ten-tick mirrored miss.
 The [unequal gaps](evaluation/challenges/jumps/ceiling/unequal.course)
 took 88 ticks on the first route and 78 after refinement.
 
+### Carry the direction out of the opening
+
+On seed 30060 the first stones are at (3, −1) and (4, −2). Relative
+to spawn the player leaves the ten-tick opening at (2.440, −0.266)
+with velocity (0.212, −0.021). Two moves into a standing jump the
+coasting position is (2.767, −0.299). The next footprint is a block
+away from there. Even aiming both pushes perfectly in free flight
+adds only 0.5322 before landing. The scalar guide was counting speed
+in a direction the player had yet to turn.
+
+For the first two short gaps after the opening, measure from the
+coasting position to the square. Extend the guide if the distance
+plus the credited coast exceeds the scheduled travel. The two and
+six moves used to estimate the coast are guesses. Stop at another
+wide gap because an edge hold can change position without changing
+speed. Seeds 30046 and 30060 now take 650 and 695 ticks. On fresh
+[irregular rows](evaluation/bound/test_folded.py) with 128 gaps
+(seeds 50000–50255), finishes rose from 247 to 253 of 256.
+
+### One roof separates takeoff from landing
+
+A standing jump from stone hits a continuous roof two blocks above
+the feet on move one, or three blocks above on move five. Either
+collision leaves the same height and vertical speed. Falling back
+to the high stone takes two more moves, to the low one six. So for
+two floor heights a block apart, a standing jump that hits the roof
+and lands without intervening contacts costs
+
+    3 + 4 [start low] + 4 [end low] ticks.
+
+Climbs and drops both take seven moves. In a chain of such jumps,
+each intermediate high contact contributes three ticks and each low
+one eleven, independent of the neighboring heights. This only prices
+a chosen sequence. Horizontal reach and collision can still prevent it.
+
+The [planner](engine/src/search/approach/shadow/levels.rt) picks a
+sequence in one pass over the sorted stones. On a climb, stay short
+of the high face through move two. On a drop, clear the old stone
+by then or the player lands back on it. Fit these limits and the
+landing squares together. Skip a low contact when a single long jump
+can replace two. On close alternating stones, running off the high
+edge and falling takes six moves including the run. Trying this on
+every drop lost too much speed on bends. Alternating with jumping
+kept all 24 development finishes at spacing two and cut their mean
+first route from 898.5 to 867 ticks.
+
+Both versions had 100,000 steps. The [generator](evaluation/bound/test_folded.py)
+uses both starting heights, four height patterns and three spacing
+rules (two, three or a random choice of the two). For each row add
+−1, 0 or 1 sideways at every gap. Development seeds were 0–11,
+fresh seeds 100–111. On fresh rows and the fresh flat sample above,
+the three low seed bits negate x, negate z and swap axes in that order.
+
+| Two heights | 5b006c1 | With the new schedule |
+|---|---:|---:|
+| 16 gaps, development | 199/288 | 288/288 |
+| 128 gaps, development | 52/288 | 288/288 |
+| 128 gaps, fresh | 37/288 | 288/288 |
+
+On the 37 shared fresh finishes, mean work to the first route fell
+from 56,273 to 14,706 steps. Final routes averaged 967.1 ticks against
+959.5 before. Fifteen were faster, four tied and eighteen were slower.
+The schedule favors finding a way through. It gives no optimality bound.
+
+Minecraft 26.4.1 matched 1,084,265 ticks on 1,561 routes. These include
+the first finishes above, the [new challenge](evaluation/challenges/jumps/ceiling/two-levels.course)
+and the successful flat rows from seeds 15000–15063, 30000–30127
+and 40000–40255.
+
 ### Steering between wall corners
 
 On the [slalom](evaluation/challenges/jumps/wall/slalom.course), going

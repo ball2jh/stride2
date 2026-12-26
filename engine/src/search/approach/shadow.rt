@@ -15,6 +15,7 @@ use crate::rules::{gravity, HALF};
 mod contacts;
 mod corners;
 mod rhythm;
+mod levels;
 
 pub(in crate::search) use contacts::sequence;
 pub(in crate::search) use corners::weave;

@@ -2,11 +2,13 @@
 //! the timing, then fit every heading against the original footprints.
 //! Discarding slower arrivals behind faster ones is exact for the
 //! straight relaxation. On bends and at ducked launches it is a guess.
-use super::{aim, fly, solve, sprint, Move, Pair, Target, INSET};
+use super::contacts::center;
+use super::{levels, aim, fly, solve, sprint, Move, Pair, Target, INSET};
 use crate::course::Course;
 use crate::movement::{Input, Player};
 use crate::real::{real, Functions, Real, INFINITY};
 use crate::rules::{AIR_DRAG, HALF, LAUNCH_DRAG};
+use crate::scene::Stand;
 use crate::table::{at, Axis, Checked};
 
 #[derive(Drop)]
@@ -26,33 +28,17 @@ fn gap([x, z]: Pair, [u, v]: Pair) -> Real {
 }
 
 impl Row {
-    fn new(course: &Course, from: Player, steps: &mut u64, limit: u64) -> Option<Self> {
-        let p = from.motion;
-        let start = [p.x, p.z];
-        let goal = [real(course.goal.0) + 0.5, real(course.goal.2) + 0.5];
+    fn new(
+        mut points: Vec<Pair>,
+        start: Pair,
+        goal: Pair,
+        axis: Axis,
+        sign: Real,
+        steps: &mut u64,
+        limit: u64,
+    ) -> Option<Self> {
         let length = gap(start, goal);
-        if p.y != course.summit || length < 2.0 || p.vx != 0.0 || p.vz != 0.0 {
-            return None;
-        }
-        let work = course.stands.len() as u64;
-        if work >= limit.saturating_sub(*steps) {
-            return None;
-        }
-        *steps = steps.plus(work);
-        let axis = if (goal[0] - p.x).abs() == length {
-            Axis::X
-        } else {
-            Axis::Z
-        };
-        let sign = (goal[axis] - start[axis]) / length;
         let along = |q: Pair| (q[axis] - start[axis]) * sign;
-        let mut points: Vec<Pair> = course
-            .stands
-            .iter()
-            .filter(|a| a.top == p.y)
-            .map(|a| [real(a.cell.0) + 0.5, real(a.cell.2) + 0.5])
-            .collect();
-        points.sort_by(|a, b| along(*a).order(along(*b)));
         // A complete straight row can ignore extra stones to the side.
         if start[axis.other()] == goal[axis.other()] {
             let line: Vec<Pair> = points
@@ -465,11 +451,11 @@ fn bend(
 // Run once, bump standing, then bump crouched. Sneaking on landing
 // clips the forward move at the rim but preserves speed. From rest
 // this reaches 2.218 before landing. Aim just inside the near corner.
-fn opening(course: &Course, player: &mut Player, row: &Row) -> Option<Vec<Input>> {
-    let [x, z] = row.points[at(0)];
-    let [a, b] = row.points[at(1)];
+pub(super) fn opening(course: &Course, player: &mut Player, points: &[Pair]) -> Option<Vec<Input>> {
+    let [x, z] = points[at(0)];
+    let [a, b] = points[at(1)];
     // If either side works, favor the following stone.
-    let [u, v] = row.points.get(2).copied().unwrap_or([a, b]);
+    let [u, v] = points.get(2).copied().unwrap_or([a, b]);
     let near = |d: Real, next: Real| if d == 0.0 {
         next.clamp(-1.0, 1.0) * 0.22
     } else {
@@ -494,29 +480,70 @@ fn opening(course: &Course, player: &mut Player, row: &Row) -> Option<Vec<Input>
 pub(in crate::search) fn row(
     course: &Course,
     from: Player,
+    low: Real,
     ceiling: usize,
     steps: &mut u64,
     limit: u64,
 ) -> Option<Vec<Input>> {
-    let row = Row::new(course, from, steps, limit)?;
-
-    if let Some(short) = row.corners(steps, limit) {
-        if let Some(word) = crossing(course, from, &short, ceiling, steps, limit) {
+    let p = from.motion;
+    let start = [p.x, p.z];
+    let goal = [real(course.goal.0) + 0.5, real(course.goal.2) + 0.5];
+    let length = gap(start, goal);
+    if length < 2.0 || p.vx != 0.0 || p.vz != 0.0 {
+        return None;
+    }
+    let work = course.stands.len() as u64;
+    if work >= limit.saturating_sub(*steps) {
+        return None;
+    }
+    *steps = steps.plus(work);
+    let axis = if (goal[0] - p.x).abs() == length {
+        Axis::X
+    } else {
+        Axis::Z
+    };
+    let sign = (goal[axis] - start[axis]) / length;
+    let along = |q: Pair| (q[axis] - start[axis]) * sign;
+    let mut floors: Vec<Stand> = course
+        .stands
+        .iter()
+        .copied()
+        .filter(|a| a.top == low || a.top == low + 1.0)
+        .collect();
+    floors.sort_by(|a, b| along(center(*a)).order(along(center(*b))));
+    if floors.iter().any(|a| a.top != p.y) {
+        if let Some(word) = levels::cross(
+            course, from, &floors, low, axis, sign, ceiling, steps, limit,
+        ) {
             return Some(word);
         }
     }
-    crossing(course, from, &row, ceiling, steps, limit)
+    if p.y != course.summit || p.y == low {
+        return None;
+    }
+    let points: Vec<Pair> = floors
+        .iter()
+        .filter(|a| a.top == p.y)
+        .map(|&a| center(a))
+        .collect();
+    let row = Row::new(points, start, goal, axis, sign, steps, limit)?;
+
+    if let Some(short) = row.corners(steps, limit) {
+        if let Some(word) = crossing(course, from, short, ceiling, steps, limit) {
+            return Some(word);
+        }
+    }
+    crossing(course, from, row, ceiling, steps, limit)
 }
 
 fn crossing(
     course: &Course,
     mut from: Player,
-    row: &Row,
+    mut row: Row,
     ceiling: usize,
     steps: &mut u64,
     limit: u64,
 ) -> Option<Vec<Input>> {
-    let goal = *row.pads.last()?;
     let mut prefix = Vec::new();
     let mut x = real(0.0);
     let mut v = real(0.0);
@@ -525,7 +552,7 @@ fn crossing(
             return None;
         }
         *steps = steps.plus(10);
-        prefix = opening(course, &mut from, row)?;
+        prefix = opening(course, &mut from, &row.points)?;
         if course.reached(from) {
             return Some(prefix);
         }
@@ -533,7 +560,31 @@ fn crossing(
         let p = from.motion;
         x = gap([a, b], [p.x, p.z]);
         v = p.vx.abs().max(p.vz.abs());
+        // The opening can end near a corner moving across the row.
+        // Free pushes must cover the distance from the coasting
+        // position to the square. Add back the speed already credited
+        // along the row. Estimate the next two contacts at two moves
+        // (before landing) and six (two short jumps), stopping at
+        // another duck since that can clip the motion again.
+        let two = real(1.0) + LAUNCH_DRAG;
+        let stride = two + LAUNCH_DRAG * AIR_DRAG;
+        let coast = stride * (real(1.0) + LAUNCH_DRAG * AIR_DRAG * AIR_DRAG);
+        for (i, gain) in (2..row.points.len()).zip([two, coast]) {
+            if gap(row.points[at(i.minus(1))], row.points[at(i)]) == 3.0 {
+                break;
+            }
+            let [a, b] = row.points[at(i)];
+            let need = |d: Real| (d.abs() - row.rim).max(0.0);
+            let d = need(a - p.x - gain * p.vx).hypot(need(b - p.z - gain * p.vz));
+            let extra = x + v * gain + d + row.rim - row.pads[at(i)];
+            if extra > 0.0 {
+                for pad in row.pads.get_mut(i..)? {
+                    *pad += extra;
+                }
+            }
+        }
     }
+    let goal = *row.pads.last()?;
     let ceiling = ceiling.minus(prefix.len());
     let feels = &course.world.feels;
     let mut low = sprint(true, true);
@@ -579,13 +630,13 @@ fn crossing(
                     return None;
                 }
                 *steps = steps.plus(work);
-                let line = timing(row, &arena, a, t, p)?;
+                let line = timing(&row, &arena, a, t, p)?;
                 if row.straight && !row.wide {
                     let [x, z] = row.points[at(0)];
                     let [u, v] = *row.points.last()?;
                     return steer(course, from, line, (x - u).atan2(v - z).to_degrees());
                 }
-                prefix.extend(bend(course, from, row, &line, steps, limit)?);
+                prefix.extend(bend(course, from, &row, &line, steps, limit)?);
                 return Some(prefix);
             }
             let parent = arena.len();

@@ -7,7 +7,7 @@ from random import Random
 from subprocess import check_output
 from tempfile import TemporaryDirectory
 
-from contacts import UNIT
+from contacts import UNIT, falls
 from folded import RIM, advance, earliest, project, transitions
 
 PLAN = Path("scratch/bazel-bin/evaluation/plan/plan")
@@ -48,6 +48,32 @@ def layout(points):
     x, z = points[-1]
     yield f"goal {x} 0 {z}"
     yield f"fill {min(xs) - 2} 3 {min(zs) - 2} {max(xs) + 2} 3 {max(zs) + 2}"
+
+
+def levels(n, seed, start, spacing=0, pattern="random"):
+    """Two heights below a common roof, with the start translated to y = 0."""
+    rng = Random(seed)
+    x = z = lo = hi = 0
+    y = start
+    yield "start 0 0 0"
+    for i in range(n):
+        x += spacing or rng.choice([2, 3])
+        z += rng.choice([-1, 0, 1])
+        lo, hi = min(lo, z), max(hi, z)
+        if pattern == "alternate":
+            y = 1 - y
+        elif pattern == "isolated":
+            y = 0 if y else rng.choice([0, 1])
+        elif pattern == "random":
+            y = rng.choice([0, 1])
+        elif pattern == "pairs":
+            y = int(i % 3 != 1)
+        else:
+            raise ValueError(pattern)
+        kind = "goal" if i == n - 1 else "stone"
+        yield f"{kind} {x} {y - start} {z}"
+    roof = 4 - start
+    yield f"fill -2 {roof} {lo - 2} {x + 2} {roof} {hi + 2}"
 
 
 class Folded(unittest.TestCase):
@@ -149,31 +175,50 @@ class Folded(unittest.TestCase):
         needed = 0.9 * (3.5 - x) + 0.43 * (1.5 - z)
         self.assertGreater(needed * UNIT - 1.33 * RIM, d - last)
 
-    @unittest.skipUnless(PLAN.is_file(), "Build //evaluation/plan for replay")
-    def test_routes(self):
+    def test_same_roof(self):
+        for start in (0, 1):
+            rise = 1 if start else 5
+            for end in (0, 1):
+                drop = 2 if end else 6
+                self.assertEqual(falls(True, rise)[end - start], rise + drop)
+        self.assertEqual(falls(False, 0)[-1], 5)
+
+    def check_route(self, lines, ticks):
         with TemporaryDirectory() as directory:
             path = Path(directory) / "row.course"
-            for points, ticks in (
-                ([(0, 0), (3, 1)], 10),
-                (elbow(16)[0], 150),
-                (winding([EAST, SOUTH, (-1, 0), SOUTH]), 510),
-                (winding([EAST, SOUTH, EAST, (0, -1)]), 510),
-                (irregular(128, 11), 720),
-            ):
-                with self.subTest(goal=points[-1]):
-                    path.write_text("\n".join(layout(points)) + "\n")
-                    text = check_output(
-                        [PLAN, path, "--limit", "100000", "--horizon", str(ticks)],
-                        text=True,
-                    )
-                    row = next(s for s in text.splitlines() if s.startswith("route "))
-                    _, t, _, cost, _, word = row.split()
-                    self.assertLessEqual(int(t), ticks)
-                    self.assertLessEqual(int(cost), 100000)
-                    replay = check_output([PLAN, path, "--replay", word], text=True)
-                    wins = [
-                        i
-                        for i, s in enumerate(replay.splitlines(), 1)
-                        if s.split()[10] == "1"
-                    ]
-                    self.assertEqual(wins, [int(t)])
+            path.write_text("\n".join(lines) + "\n")
+            text = check_output(
+                [PLAN, path, "--limit", "100000", "--horizon", str(ticks)],
+                text=True,
+            )
+            row = next(s for s in text.splitlines() if s.startswith("route "))
+            _, t, _, cost, _, word = row.split()
+            self.assertLessEqual(int(t), ticks)
+            self.assertLessEqual(int(cost), 100000)
+            replay = check_output([PLAN, path, "--replay", word], text=True)
+            wins = [
+                i for i, s in enumerate(replay.splitlines(), 1) if s.split()[10] == "1"
+            ]
+            self.assertEqual(wins, [int(t)])
+
+    @unittest.skipUnless(PLAN.is_file(), "Build //evaluation/plan for replay")
+    def test_routes(self):
+        for points, ticks in (
+            ([(0, 0), (3, 1)], 10),
+            (elbow(16)[0], 150),
+            (winding([EAST, SOUTH, (-1, 0), SOUTH]), 510),
+            (winding([EAST, SOUTH, EAST, (0, -1)]), 510),
+            (irregular(128, 11), 720),
+            (irregular(128, 30046), 650),
+            (irregular(128, 30060), 695),
+        ):
+            with self.subTest(goal=points[-1]):
+                self.check_route(layout(points), ticks)
+
+    @unittest.skipUnless(PLAN.is_file(), "Build //evaluation/plan for replay")
+    def test_two_levels(self):
+        # One standing jump per gap on this alternating row costs 128 * 7 = 896.
+        self.check_route(levels(128, 0, 0, 2, "alternate"), 870)
+        for start in (0, 1):
+            with self.subTest(start=start):
+                self.check_route(levels(128, 5, start), 1100)

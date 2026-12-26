@@ -555,9 +555,12 @@ impl Course {
             whole::<i32>(p.y.floor()),
             whole::<i32>(p.z.floor()),
         );
-        let covered = self.world.contains(x, y.saturating_add(2), z)
-            || (self.summit > p.y && self.world.contains(x, y.saturating_add(3), z));
-        if early != covered {
+        let high = self.world.contains(x, y.saturating_add(2), z);
+        let roof = high || self.world.contains(x, y.saturating_add(3), z);
+        // Seek a row under either roof height. Keep the dense contact
+        // search for later unless head bumps or a climb favor it.
+        let early_sequence = high || (roof && self.summit > p.y);
+        if (early && !roof) || (!early && early_sequence) {
             return;
         }
         let stop = plan
@@ -567,13 +570,14 @@ impl Course {
             return;
         }
         let row = if early {
-            approach::row(self, from, *ceiling, &mut plan.steps, stop)
+            let low = if high { p.y - 1.0 } else { p.y };
+            approach::row(self, from, low, *ceiling, &mut plan.steps, stop)
         } else {
             None
         };
         let found = match row {
             Some(word) => Some(word),
-            None if *ceiling <= 24 => None,
+            None if *ceiling <= 24 || (early && !early_sequence) => None,
             None => approach::sequence(self, from, *ceiling, &mut plan.steps, stop),
         };
         if let Some(word) = found {

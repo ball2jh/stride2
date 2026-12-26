@@ -1,0 +1,273 @@
+//! Two floor heights below one roof. Each standing jump hits the same
+//! ceiling, erasing vertical speed. The time to hit it depends only on
+//! the start, and the time to fall only on the end. Try one schedule
+//! along the row and fit the headings together, as on a level chain.
+use super::contacts::center;
+use super::{fly, rhythm, solve, sprint, Move, Pair, State, Target, INSET};
+use crate::course::Course;
+use crate::movement::{Input, Player};
+use crate::real::{real, Functions, Real};
+use crate::rules::HALF;
+use crate::scene::Stand;
+use crate::table::{at, Axis, Checked};
+use crate::ways::wider;
+
+#[derive(Clone, Copy)]
+struct Row {
+    axis: Axis,
+    sign: Real,
+}
+
+impl Row {
+    #[total]
+    fn along(self, a: Stand) -> Real {
+        center(a)[self.axis] * self.sign
+    }
+
+    #[total]
+    fn past(self, a: Stand) -> Target {
+        Target::Clear(
+            self.axis,
+            -self.sign,
+            -self.along(a) - (real(0.5) + HALF + INSET),
+        )
+    }
+
+    #[total]
+    fn before(self, b: Stand) -> Target {
+        Target::Clear(
+            self.axis,
+            self.sign,
+            self.along(b) - (real(0.5) + HALF + INSET),
+        )
+    }
+}
+
+#[total]
+fn over(a: Stand) -> Target {
+    Target::Land(wider(a.rect, HALF - INSET))
+}
+
+pub(super) fn cross(
+    course: &Course,
+    mut from: Player,
+    floors: &[Stand],
+    low: Real,
+    axis: Axis,
+    sign: Real,
+    ceiling: usize,
+    steps: &mut u64,
+    limit: u64,
+) -> Option<Vec<Input>> {
+    let row = Row { axis, sign };
+    let first = *floors.first()?;
+    let second = *floors.get(1)?;
+    let p = from.motion;
+    if center(first) != [p.x, p.z] || first.top != p.y || floors.last()?.cell != course.goal {
+        return None;
+    }
+    // Leave forks, contiguous floors and long gaps to the general search.
+    for pair in floors.windows(2) {
+        let d = row.along(pair[at(1)]) - row.along(pair[at(0)]);
+        if d != 2.0 && d != 3.0 {
+            return None;
+        }
+    }
+    let mut word = Vec::new();
+    let opening = first.top > low
+        && second.top > low
+        && row.along(second) - row.along(first) == 3.0;
+    if opening {
+        if ceiling <= 10 || limit.saturating_sub(*steps) < 10 {
+            return None;
+        }
+        let points: Vec<Pair> = floors.iter().take(3).map(|&a| center(a)).collect();
+        *steps = steps.plus(10);
+        word = rhythm::opening(course, &mut from, &points)?;
+        if course.reached(from) {
+            return Some(word);
+        }
+    }
+    let p = from.motion;
+    let start = [p.x, p.z, p.vx, p.vz];
+    let mut state = start;
+    let mut line: Vec<Move> = Vec::new();
+    let mut side = real(1.0);
+    let mut skip = opening;
+    let mut can_fall = false;
+    for (i, pair) in floors.windows(2).enumerate() {
+        if skip {
+            skip = false;
+            continue;
+        }
+        let a = pair[at(0)];
+        let mut b = pair[at(1)];
+        let next = floors.get(i.plus(2)).copied();
+        let prev = floors.get(i.saturating_sub(1)).copied()?;
+        let high = a.top > low;
+        let ends_high = b.top > low;
+        let wide = row.along(b) - row.along(a) == 3.0;
+        let after_wide = row.along(a) - row.along(prev) == 3.0;
+
+        // At speed an eleven-tick jump covers about four blocks.
+        // Fly over a low stone on the way to the next low one.
+        if i > 0 && !high && !ends_high {
+            if let Some(c) = next {
+                if c.top == low && row.along(c) - row.along(a) == 4.0 {
+                    b = c;
+                    skip = true;
+                }
+            }
+        }
+        // Run off a high stone and fall in five moves. On a tight
+        // alternating row this saves a tick. Restore speed with a
+        // normal drop before trying it again.
+        let fall = high
+            && !ends_high
+            && !wide
+            && !after_wide
+            && prev.top == low
+            && can_fall
+            && next.is_some_and(|c| c.top > low && row.along(c) - row.along(b) == 2.0);
+        if high {
+            can_fall = !fall;
+        }
+        // Build speed on the high stone for another short jump or
+        // between two wide gaps. After a wide arrival a couple of
+        // ground moves can also get us clear for a short drop.
+        let bump = high && (i == 0 || ends_high || (wide && after_wide));
+        let runs: usize = if i == 0 && !high {
+            if wide { 3 } else { 2 }
+        } else if fall || (high && ends_high && line.is_empty()) {
+            1
+        } else if high && !bump && after_wide {
+            2
+        } else {
+            0
+        };
+        let duck = high && ends_high && wide;
+        let ticks = if fall {
+            5
+        } else if duck {
+            6
+        } else {
+            let rise = if high { 1 } else { 5 };
+            let drop = if ends_high { 2 } else { 6 };
+            rise + drop
+        };
+        let [x, z] = center(a);
+        let [u, v] = center(b);
+        let angle = (v - z).atan2(u - x);
+        let lead = if bump { runs.plus(1) } else { runs };
+        for j in 0..=lead {
+            let run = j < runs;
+            let crossing = j == lead;
+            let n = if run {
+                1
+            } else if crossing {
+                ticks
+            } else {
+                3
+            };
+            if line.len().plus(n).plus(word.len()) >= ceiling
+                || n as u64 > limit.saturating_sub(*steps)
+            {
+                return None;
+            }
+            *steps = steps.plus(n as u64);
+            let land = if crossing { b } else { a };
+            if (run && j == 0) || (crossing && duck) {
+                if let Some(m) = line.last_mut() {
+                    m.target = over(a);
+                    m.sneak = crossing && duck;
+                }
+            }
+            // On move three the feet cross the high surface in
+            // either direction. A drop needs the old footprint
+            // already past the edge. A climb can now cross it.
+            let gate = if crossing && !fall && high != ends_high {
+                if high { row.past(a) } else { row.before(b) }
+            } else {
+                Target::Free
+            };
+            let end = if run && fall {
+                row.past(a)
+            } else if run || land.cell == course.goal {
+                over(land)
+            } else {
+                Target::Free
+            };
+            let arc = Arc {
+                ticks: n,
+                launch: !run && !(crossing && fall),
+                duck: crossing && duck,
+                gate,
+                land: over(land),
+                end,
+            };
+            arc.append(course, angle, side, &mut state, &mut line);
+            side = -side;
+        }
+    }
+    word.extend(solve(course, from, &mut line, start, steps, limit)?);
+    Some(word)
+}
+
+#[derive(Clone, Copy)]
+struct Arc {
+    ticks: usize,
+    launch: bool,
+    duck: bool,
+    gate: Target,
+    land: Target,
+    end: Target,
+}
+
+impl Arc {
+    fn append(
+        self,
+        course: &Course,
+        angle: Real,
+        side: Real,
+        state: &mut State,
+        line: &mut Vec<Move>,
+    ) {
+        for k in 0..self.ticks {
+            let launch = k == 0 && self.launch;
+            let mut key = sprint(k == 0, launch);
+            key.slow = self.duck && k < 5;
+            let feels = &course.world.feels;
+            let radius = if key.slow && launch {
+                real(0.2) + key.each(feels)
+            } else {
+                key.strength(feels)
+            };
+            let drag = key.drag(feels);
+            let yaw = angle + side * if k == 0 { real(0.7) } else { real(-0.7) };
+            let push = [radius * yaw.cos(), radius * yaw.sin()];
+            *state = fly(*state, push, drag);
+            let target = if k.plus(1) == self.ticks {
+                self.end
+            } else if k.plus(2) == self.ticks {
+                self.land
+            } else if k == 1 {
+                self.gate
+            } else {
+                Target::Free
+            };
+            line.push(Move {
+                sneak: false,
+                launch,
+                sprint: true,
+                drag,
+                radius,
+                push,
+                target,
+                after: *state,
+                weight: 0.0,
+                offset: 0.0,
+                gain: [0.0; 4],
+            });
+        }
+    }
+}
