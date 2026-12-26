@@ -171,6 +171,205 @@ one, in order. Keeping any five loses a continuation. This tests
 those particular inputs. A search free to change direction, wait
 longer or jump earlier can still find other routes.
 
+### When landing farther forward costs a tick
+
+Put a stone at (0,0,3) and the goal at (5,0,3). Take `wrj-34.6,wr10`
+and ten more `wr`. Change only −34.6 to −39. Both land on tick 12.
+Even **with free choice of all subsequent inputs**, the second player
+needs an extra tick. Both have to retreat on the same block to finish
+as fast as possible.
+
+| First yaw | Landing X | East speed | First steps back | Fastest remaining time |
+| --- | ---: | ---: | --- | ---: |
+| −34.6° | 1.19434 | .00710 | `war135` | 16 |
+| −39° | 1.29330 | .01099 | `war135,war68` | 17 |
+
+Then run three ticks with `war-45`, jump with `wrj-90` and take eleven
+`war-45`. Minecraft 26.4.1 matched all four combinations of opening
+and ending (114 ticks). Swap the endings and both fail. The first
+player comes up short and the second loses the floor before takeoff.
+These times start at the two landings. With the exact tick 12 states
+passed to `--from`, the planner at 329081b found 17 ticks for both at
+100,000 steps. At the default four million it found both optima,
+reaching 16 ticks after 1,569,679 steps on the first.
+The [integer check and replays](evaluation/bound/test_retreat.py) use
+the following argument about the [stone tick](engine/src/movement.rt).
+It is a hand argument with rounding allowances, outside the AnTT proofs.
+
+**The strip that cannot launch far enough.** Suppose X never falls
+below 1.17. At every ground contact before reaching the goal, X is
+at most 1.505 and east velocity at most .112. At X ≤ 1.301 with
+sneak up, improve the velocity cap to .073. Both arrivals qualify.
+
+* A ground step needs a supporting footprint somewhere in its sweep,
+  even on a step retry. It can finish beyond 1.301. Another step
+  starting out there must come back to regain support. The other
+  stone at X = 0 has the same edge. Falling below the tops loses.
+* An ordinary step ending inside the strip advances at most .131.
+  Ground drag .546001 leaves less than .073 even allowing .00032
+  for discarded motion. Sneaking can shorten the move without losing
+  speed, but slows the **next** ground push to at most .0553, even
+  sprinting diagonally. Hence a step from inside wants at most
+  max(.073 + .1301, .112 + .0553) east. This preserves both outer
+  caps, including the step past the edge.
+* Even jumping back onto a stone cannot break the caps. A level
+  jump lands on move 12. Move 11 ends at X ≤ 1.301 for a return.
+  Across moves 10 and 11 together there is at most .131 of advance.
+  Neither move can be held back by sneak. Move 10 starts too high
+  and by 11 the fall already exceeds step height. If the second move
+  exceeds the air push .0261, the first is positive and at least
+  the second minus .0261, even allowing resets. This leaves at most
+  .073 speed after air drag. Apply the same argument to 11 and 12
+  if the landing ends inside. Otherwise the overhang is at most
+  .073 + .0261 plus rounding and the speed at most .091.
+
+From the outer caps, even granting .3301 on launch and .0261 in air,
+X after 11 moves is at most 4.694455. Landing needs 4.699 before the
+horizontal part of move 12. That cap applies to every flight from
+the strip, even one that turns back in the air. Some retreat below
+1.17 is necessary before the final jump.
+
+**When must it start?** Two jumps already take 24 ticks. For any
+faster finish the first crossing below 1.17 is therefore a ground
+step with nonpositive east velocity. Even two further runs leave
+both outer caps intact, so at least three more runs are needed.
+The second arrival cannot cross on its first step since
+1.29329 + .01098 − .1301 > 1.17. The two replays attain both bounds.
+
+**Two replays per region.** Each ending is optimal throughout a box
+of starting states. Keep the other fields as on tick 12. In both boxes
+take Z in [2.71, 3.35] and south speed in [.10, .23]. The endpoints
+here are binary64 numbers.
+
+| X | East speed | Ending |
+| --- | --- | --- |
+| [1.171, 1.195] | [.006, .0074] | One step back, 16 ticks |
+| [1.291, 1.299] | [.010, .012] | Two steps back, 17 ticks |
+
+The same lower bounds hold throughout. Even at the low corner of
+the second box, 1.291 + .010 − .1301 > 1.17. For feasibility, replay
+once with all four coordinates low and once with all high. With the
+same pushes and drag, rounded addition and multiplication by a positive
+constant preserve order. Check inductively that the same rules apply
+between the two traces.
+
+* The initial speed prevents a reset. After each push the two extremes
+  have the same sign on each axis and stay clear of snapping and
+  discarded motion. After drag the magnitude of east velocity exceeds
+  .03, so the next move also avoids reset.
+* Z stays over the row. Both extremes cover the stone at the start
+  of every run, including the last run past the edge. There is no
+  sneak or wall. Only the vertical move clips. Both cover the goal
+  just before the downward clip on move 12 of the jump and still
+  cover it afterward.
+
+This argument uses the particular contacts. Two winning corners alone
+would say little if an interior player could hit a wall or lose the
+floor. To check that the boxes include real arrivals, use first yaw
+−360k/65536 degrees and keep the rest of the opening. Indices 6117–6304
+reach the first box and 7081–7147 the second. Minecraft matched all
+255 complete routes (7,207 ticks).
+
+### Forty-six bits, one bit, then none
+
+How many arrivals can share one representative if **every fixed
+continuation** must keep its outcome? In [one six-cube world](evaluation/bound/test_wall_memory.py)
+2⁴⁶ players stand still on the same stone at tick 193. They agree in
+every bit except Z, which spans less than 1/32 block. Each has a
+405-tick ending that wins for it alone. Yet fourteen common inputs
+reduce the whole family to exactly two classes. One idle tick then
+makes them identical.
+
+**For fastest arrival on that same course, one class already suffices.**
+The same seven inputs win optimally from all 2⁴⁶ players. Walk west
+twice with `w90,w`, then take five `war135`. Z stays fixed. All footprints
+cover the same rows of cubes throughout. The player runs one move
+past the edge and the [step retry](engine/src/collide.rt) crosses
+the gap. Six maximum runs from rest advance at most 1.383900
+blocks, short of the 1.399 needed. A jump cannot come down in six
+ticks. The walls at foot height block the same horizontal moves
+at launch height and on the ground, so no step retry shortens a jump.
+
+For a fixed goal in a static world, if one ending replays throughout
+a region and a lower bound for that whole region matches its time,
+keep one ending and the earliest prefix. This works even when no two
+players have the same set of winning continuations. A shared fastest
+way to an intermediate stone gives no such guarantee for the next jump.
+
+**A rule for any dry stone contact.** To preserve every future input
+on full stone cubes, compare players after three normalizations. Keep
+all unmentioned fields equal. Use the exact [tick](engine/src/movement.rt)
+comparisons.
+
+* Replace both horizontal speeds by positive zero when their squared
+  length passes the reset test. No current acts before that test.
+* Compare the jump waits after subtracting one, stopping at zero.
+* Compare the sprint decision for forward alone and for forward with
+  sprint. All other keys give the same decision or force sprint off.
+  A hard hit forces both answers off. With the previous sneak still
+  slowing the player, even the sprint key cannot start a new sprint.
+
+Every field so discarded has had its last use by the time the push
+is computed. Equal normalized players therefore have identical
+successors for each input. In particular, stopping alone gives no
+reason to discard a position bit.
+
+**Writing Z.** Jump to (0,0,2) and walk against the east wall.
+Sneak almost into it twice. The wall kills X speed. The second move
+leaves less than .003 horizontal speed, so the next move starts from
+rest. The two Z moves survive. Subtract a similar pair by reversing
+its Z pushes. One such difference is exactly one binary64 spacing,
+2⁻⁵¹ blocks, throughout 2 ≤ Z < 4 wherever the walk is clear.
+
+The test replays each four-move word and its reverse in Z from two
+adjacent coordinates. Addition of a constant on this grid translates
+by a fixed integer unless rounding breaks a tie. A tie would send
+both answers to even indices, so checking adjacency after every move
+suffices. The wall, pose and grip are fixed, sprint is off, the moves
+exceed the tiny-motion threshold and each word ends below the reset
+speed. The first word itself supplies the adjacent starting point.
+
+If every integer in [−r,r] is available, adding −2 through 2 copies
+of a word of size d ≤ 2r + 1 covers through r + 2d with no gaps.
+The 21 words cover more than .027 blocks each way. Pad unused moves
+with sneak and release to rest. Write B + i spacings, where B is the
+opening position and −2⁴⁵ ≤ i < 2⁴⁵. Idle ticks preserve the difference
+indefinitely.
+
+**Reading Z.** For a proposed index j, add a correction and eleven
+identical two-move walks so Z is E + i − j in spacings. E ≈ 3.258422
+blocks is the last position from which `wac45` fits above the stone.
+The corrections run near 2.83 or 2.70, with less than .028 total
+word displacement and .042 excursion within a word. The approach
+walks advance .038818 each, backing up .002761 on the second move.
+Even with the full 1/32 error, all eleven fit.
+
+Try a twelfth. If i > j, sneak holds back the entire .041578 move
+because it is below .05. Velocity survives, so the second move and
+all subsequent translations still work. Retreat fifteen walks and
+correct again so equality puts Z at the first coordinate overlapping
+the goal at (−2,0,3). Jump straight west. If i < j the player falls
+short in Z. If i > j the lost move exceeds the whole spread, so the
+player again falls short. Checking both adjacent sides of the edge
+and goal suffices because both footprint comparisons are monotone.
+
+**Erasing Z.** Instead walk west twice, coast eight ticks and walk
+north four times. X is now fixed at .27311. Before the last move
+Z ranges from 2.381 to 2.413. Everyone hits the north wall at
+(−1,1,1) by more than the speed tolerance, fixing Z at 2 + half
+the player's width. Subtraction and addition here give that exact
+dyadic coordinate. Only the hard hit flag can differ. At the two
+extremes `wrj45` followed by eleven `wr` wins only for the hard hit,
+which cancels the sprint jump and avoids overshooting. An idle move
+clears the flag for both. This merge applies after those common
+inputs, with their time charged.
+
+Minecraft 26.4.1 matched both translation checks, both seven-tick
+finishes, the four impact traces and 100 index pairs (61,448 ticks).
+The pairs use all crossings of the endpoints and −1, 0, 1, then 25
+random interior j with i at j and its neighbors (Python Random(16635)).
+Only the argument above covers the full family.
+
 ## Geometry of a jump
 
 - **Landings form a ring.** With no walls or resets, a 12-tick sprint jump
