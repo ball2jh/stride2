@@ -8,6 +8,8 @@ from itertools import pairwise, product
 from math import atan2, degrees, inf
 from pathlib import Path
 from random import Random
+from subprocess import check_output
+from tempfile import TemporaryDirectory
 
 from bends import Leg, dot
 from freepaths import (
@@ -26,6 +28,7 @@ from freepaths import (
 from schedules import hull
 from steering import norm
 from test_coupled import impulses
+from test_roofs import PLAN
 
 if find_spec("numpy"):
     import numpy as np
@@ -108,7 +111,7 @@ def guesses(m, rhs):
     raise AssertionError("no proposal")
 
 
-def verify(leg, batch):
+def verify(leg, batch, *, propose=guesses):
     # Solve for the first and last push exactly after rounding the rest.
     h, q = leg.here, leg.following
     assert not q[0] and q[-1] > 0
@@ -123,7 +126,7 @@ def verify(leg, batch):
             d = Q(step * SCALE + y - p, SCALE) / leg.carry
             req.append((d - Q(v, SCALE), Q(w, SCALE) - leg.drag * d))
         demands.append(tuple(zip(*req)))
-    words = guesses(np.array((h, q), float), np.array(demands, float))
+    words = propose(np.array((h, q), float), np.array(demands, float))
     for ((a, b), (c, d)), word in zip(demands, words, strict=True):
         for j, (u, v) in enumerate(((a, c), (b, d))):
             p = [Q(pair[j], 10**8) for pair in word]
@@ -132,8 +135,10 @@ def verify(leg, batch):
             p[0] = (u - dot(p, h)) / h[0]
             word[0][j] = p[0]
             word[-1][j] = p[-1]
-        for i, (x, z) in enumerate(word):
-            assert x * x + z * z <= (1 if i in (0, len(word) - 1) else 10**16)
+        for i in range(1, len(word) - 1):
+            word[i] = [Q(a, 10**8) for a in word[i]]
+        assert all(x * x + z * z <= 1 for x, z in word)
+    return words
 
 
 def excludes(steps, weights):
@@ -251,6 +256,27 @@ class FreePaths(unittest.TestCase):
             for a, b in pairwise(path):
                 self.assertIn((b[0] - a[0], b[2] - a[2]), free(TIMES[b[1] - a[1]]))
 
+    @unittest.skipUnless(PLAN.is_file(), "build //evaluation/plan")
+    def test_switchbacks(self):
+        # Seven courses in a row nearly fill the live horizon. Rotate the
+        # pieces so that a shortest path can also cut across the corners.
+        with TemporaryDirectory() as directory:
+            file = Path(directory) / "turns.course"
+            for turns in [(0,) * 7, (0, 1, 2, 1, 0, 1, 2)]:
+                stones = [(0, 0, 0)]
+                for seed, turn in enumerate(turns):
+                    a, _, b = stones[-1]
+                    for x, y, z in generate(seed)[1:]:
+                        for _ in range(turn):
+                            x, z = -z, x
+                        stones.append((a + x, y, b + z))
+                file.write_text(layout(stones))
+                out = check_output([PLAN, file, "--limit", "100000"], text=True)
+                routes = [s.split() for s in out.splitlines() if s.startswith("route ")]
+                self.assertTrue(routes)
+                self.assertLessEqual(int(routes[-1][1]), 3976)
+                self.assertLessEqual(int(routes[-1][3]), 100000)
+
 
 def generate(seed):
     rng = Random(seed)
@@ -283,6 +309,14 @@ def generate(seed):
     return stones
 
 
+def layout(stones):
+    lines = [
+        f"{'start' if i == 0 else 'goal' if i + 1 == len(stones) else 'stone'} {x} {y} {z}"
+        for i, (x, y, z) in enumerate(stones)
+    ]
+    return "\n".join(lines) + "\n"
+
+
 def refit(stones, path, file):
     from test_coupled import Chain, headings, square
     from test_roofs import replay
@@ -310,11 +344,7 @@ def refit(stones, path, file):
         boxes.extend([square((b[0], b[2]), r) for r in (0.754, 0.787)])
         launch.extend([True] + [False] * (t - 1))
     chain = Chain(legs, boxes)
-    lines = [
-        f"{'start' if i == 0 else 'goal' if i + 1 == len(stones) else 'stone'} {x} {y} {z}"
-        for i, (x, y, z) in enumerate(stones)
-    ]
-    text = "\n".join(lines) + "\n"
+    text = layout(stones)
     file.write_text(text)
     for controls in headings(chain):
         keys = [

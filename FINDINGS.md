@@ -2648,7 +2648,68 @@ trial. There is no uniform delay or table-size guarantee.
   about three seconds each. With 24 places it abstained. This concerns
   exact rational motion. It gives no such lower bound for Minecraft.
 
-These are offline solvers and checks. The live planner is unchanged.
+### When can the planner choose stones before it chooses inputs?
+
+Three results move the horizontal argument closer to the stone tick.
+Each has a different scope.
+
+* [Swept clearance](evaluation/bound/CLEARANCE.md) leaves 617 of the
+  621 displacements, with a local test for nearby cubes and one bit
+  for having landed at rest. On a course made from any sequence of
+  the 271 eastward displacements, the other stones are automatically
+  clear. A drop of four blocks directly underneath works by curling
+  back under the launch stone. A drop of three leaves the head inside
+  that stone at the required checkpoint. This proof uses disc pushes.
+* [Full sprint](evaluation/bound/CRUISE.md) gives an actual input
+  controller for 548 displacements under a sufficient clearance test.
+  The next choice is needed only on the touchdown tick. No run-up or
+  braking pause is required. After compiling 180,908 short words,
+  Stride replayed a million jumps over 10,690,665 ticks. Minecraft
+  matched 44 shorter routes covering every displacement and all
+  1,936 ordered pairs on level ground.
+* [Diamonds](evaluation/bound/DIAMONDS.md) give an optimum even against
+  other ways of moving. A local bound on the last attempted move
+  controls both how far past the edge the player can be and how fast
+  they can leave. On a branching lattice with two rises and a drop
+  per module the bound closes with seven column prices. Runs, skips,
+  falls and backtracking cannot beat 81 ticks per module under the
+  stated stone collision and rounding assumptions. Stride replayed
+  100,000 modules over two million blocks. Both long replays stream
+  known choices in batches with the full player state carried across.
+
+The [live search](engine/src/search/approach/shadow/free.rt) uses one
+time per stone for a proposal on open full cubes. Take the integer
+hulls above, leaving out jumps with less than two blocks of separation
+on both axes. Project onto distance from the goal along one axis.
+Give each possible jump's cost plus the price at its near end to all
+cuts it crosses. This lets a jump overshoot any intermediate cut for
+free. Prices increase monotonically with distance, and the price
+difference across any edge is at most its cost. With these prices,
+A* can follow one path through a whole lattice of equally good choices.
+Integer time buckets and bounded spatial neighborhoods take expected
+O(V + H) work and space for V stones and horizon H with constant-time
+world lookups. On maps too sparse for the world grid, checking for
+roofs adds O(V log V) time. These costs apply to the proposal. Its
+prices cannot rule out a faster game route.
+
+The existing heading fit and tick replay decide whether to publish it.
+A diagonal rise can have a second stone extending one of its faces.
+Choosing the shared face fixed [a rotated fork](evaluation/challenges/jumps/chain/branching-drops.course).
+A full-flight proposal under a roof also consumed time needed by the
+short-jump solver, so the index yields to it on finding a low roof.
+
+At 100,000 steps, on [mixed courses](evaluation/bound/test_freepaths.py)
+of seeds 0–255, the number reaching the horizontal optimum of 568 ticks
+went from 39 to 256. The median cost of a first finish rose from
+2,895.5 steps to 4,587. For each i from 0 to 15 concatenate seeds 7i through
+7i+6, either straight or facing east, south, west, south, east, south,
+west. Finishes went from 0 to 32 out of 32. On the [full lattice](evaluation/bound/test_diamonds.py)
+of 9,151 stones the planner found the optimal 4,050 ticks at step
+37,252 with only the blocks and goal. Without the projected prices,
+every other stone has an earlier arrival. Indexing the stones and
+scanning their neighborhoods alone cost 9,151 + 92,667 steps.
+Minecraft 26.4.1 matched all 353 routes including 64 axis swaps,
+312,646 ticks in total. The live horizon remains 4,096 ticks.
 
 ### Can every choice of fork be optimal?
 

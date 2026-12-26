@@ -6,7 +6,7 @@ use crate::course::Course;
 use crate::kind::Feel;
 use crate::movement::{Input, Player};
 use crate::real::{real, Functions, Real};
-use crate::scene::Hold;
+use crate::scene::{Hold, Stand};
 use crate::sets::Patch;
 use crate::table::{Axis, Checked};
 use crate::ways::wider;
@@ -14,11 +14,13 @@ use crate::rules::{gravity, resets, HALF};
 
 mod contacts;
 mod corners;
+mod free;
 mod rhythm;
 mod levels;
 
 pub(in crate::search) use contacts::sequence;
 pub(in crate::search) use corners::weave;
+pub(in crate::search) use free::branch;
 pub(in crate::search) use rhythm::row;
 
 type Pair = [Real; 2];
@@ -39,8 +41,18 @@ enum Target {
 impl Target {
     // Pick a side to pass until the feet clear the top.
     #[total]
-    fn side(floor: Patch, dx: Real, dz: Real) -> Self {
-        let axis = if dx.abs() >= dz.abs() {
+    fn side(course: &Course, stand: &Stand, dx: Real, dz: Real) -> Self {
+        let (x, y, z) = stand.cell;
+        // At a diagonal fork the other stone can extend the near face
+        // across our path. Stay behind the face shared by both stones.
+        let mut across = false;
+        if dx.abs() == dz.abs() {
+            for d in [1, 2] {
+                let u = if dx > 0.0 { x.saturating_sub(d) } else { x.saturating_add(d) };
+                across |= course.world.contains(u, y, z);
+            }
+        }
+        let axis = if dx.abs() >= dz.abs() && !across {
             Axis::X
         } else {
             Axis::Z
@@ -50,7 +62,7 @@ impl Target {
         } else {
             real(-1.0)
         };
-        Self::Clear(axis, sign, -edge(floor, axis, -sign) - HALF - INSET)
+        Self::Clear(axis, sign, -edge(stand.rect, axis, -sign) - HALF - INSET)
     }
 
     #[total]
@@ -334,6 +346,18 @@ pub(super) fn chain(
     if first.top != p.y || floors.last()?.cell != course.goal {
         return None;
     }
+    through(course, from, &floors, ceiling, steps, limit)
+}
+
+fn through(
+    course: &Course,
+    from: Player,
+    floors: &[Stand],
+    ceiling: usize,
+    steps: &mut u64,
+    limit: u64,
+) -> Option<Vec<Input>> {
+    let p = from.motion;
     let start = [p.x, p.z, p.vx, p.vz];
     let mut state = start;
     let mut line = Vec::new();
@@ -353,7 +377,7 @@ pub(super) fn chain(
         // Opposite initial turns give the first fit leverage along
         // the chord too. Parallel pushes could only turn sideways.
         let heading = b.atan2(a);
-        let side = Target::side(floor.rect, a, b);
+        let side = Target::side(course, floor, a, b);
         let landing = Target::Land(wider(floor.rect, HALF - INSET));
         let (mut height, mut vy) = (y, Feel::STONE.jump);
         for j in 0..ticks {

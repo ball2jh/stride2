@@ -72,11 +72,14 @@ def free(n):
     )
 
 
-def bounds(stones, start, goal):
+def bounds(stones, start, goal, *, clear=None, reset=None):
     """Return (lower, upper, witness walk) on the complete jump graph.
 
     The graph permits holds, reversals and returns to spawn. A gap between
     the bounds is inconclusive. Infinite lower means no route in the model.
+    The optional predicate restricts only the witnessed graph, allowing
+    the same outer relaxation to bound a model with additional gates.
+    A marked reset restores the opening state for the next witnessed edge.
     """
     sites = set(stones)
     if any(len(p) != 3 or any(type(x) is not int for x in p) for p in sites):
@@ -107,8 +110,17 @@ def bounds(stones, start, goal):
                     continue
                 for a, b in letters(n, first) if relax else free(n):
                     p = x + a, y + h, z + b
-                    child = p, False
-                    if p in sites and cost + n < best.get(child, inf):
+                    if p not in sites:
+                        continue
+                    step = a, h, b
+                    child = p, bool(not relax and reset and reset(step))
+                    if cost + n < best.get(child, inf):
+                        if (
+                            not relax
+                            and clear
+                            and not clear(sites, node[0], step, first)
+                        ):
+                            continue
                         best[child] = cost + n
                         prev[child] = node
                         heappush(todo, (cost + n, child))

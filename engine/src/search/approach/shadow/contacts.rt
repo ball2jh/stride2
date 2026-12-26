@@ -25,7 +25,7 @@ pub(super) fn center(a: Stand) -> Pair {
 
 // Predict how much room is overhead at the first head contact.
 #[total]
-fn roof(world: &World, a: Stand) -> Real {
+pub(super) fn roof(world: &World, a: Stand) -> Real {
     let (x, y, z) = a.cell;
     for k in [3, 4] {
         if world.contains(x, y.saturating_add(k), z) {

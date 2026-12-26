@@ -1,0 +1,246 @@
+//! One time per stone on jumps that compose in the disc model.
+//! No motion labels, no assumed order of travel. Real keys, approach
+//! speed and other blocks can all spoil the schedule. Only a proposal.
+use super::{aim, contacts::{center, roof}};
+use crate::course::Course;
+use crate::kind::Feel;
+use crate::movement::{Input, Player};
+use crate::real::{real, Functions, Real, INFINITY};
+use crate::scene::Stand;
+use crate::table::{at, Checked};
+use std::collections::HashMap;
+
+// Integer hulls from evaluation/bound/FREEPATHS.md, up to reflection
+// and swapping axes. Each row below uses the supporting lines in one octant.
+#[total]
+fn inside(n: usize, dx: Real, dz: Real) -> bool {
+    let x = dx.abs().max(dz.abs());
+    let z = dx.abs().min(dz.abs());
+    match n {
+        9 => x <= 2.0,
+        12 | 14 => x <= 3.0 && x + z <= 5.0,
+        15 => x <= 4.0 && x + z <= 6.0 && real(2.0) * x + z <= 9.0,
+        17 => x <= 4.0 && x + z <= 6.0,
+        18 => x <= 4.0 && x + z <= 7.0,
+        19 => x <= 5.0 && real(2.0) * x + z <= 11.0,
+        20 => x <= 5.0 && real(2.0) * x + z <= 12.0,
+        21 => x <= 5.0 && x + z <= 8.0,
+        _ => false,
+    }
+}
+
+pub(in crate::search) fn branch(
+    course: &Course,
+    from: Player,
+    ceiling: usize,
+    steps: &mut u64,
+    limit: u64,
+) -> Option<Vec<Input>> {
+    let n = course.stands.len();
+    if n < 9
+        || !course.world.odd.is_empty()
+        || !course.later.is_empty()
+        || n != course.world.blocks.len()
+        || limit.saturating_sub(*steps) < (n as u64).times(2)
+    {
+        return None;
+    }
+    // Keep dense maps from spending the entire fit budget on the graph.
+    let stop = limit.min(steps.plus((n as u64).times(32)));
+    let path = path(course, from, ceiling, steps, stop)?;
+    super::through(course, from, &path, ceiling, steps, limit)
+}
+
+// Forget the transverse axis. Crossing d columns pays at least the
+// price of reaching the near end plus the jump. Give the same offer
+// to every intervening cut, as if overshooting were free. Prices are
+// then nondecreasing and no edge saves more than it costs. This is a
+// consistent A* estimate on this graph only.
+fn cuts(heights: &[Option<Real>], ceiling: usize) -> Vec<usize> {
+    let mut cost = vec![ceiling; heights.len()];
+    cost[at(0)] = 0;
+    for (i, &height) in heights.iter().enumerate() {
+        let Some(y) = height else {
+            continue;
+        };
+        for j in i.plus(1)..i.plus(6).min(heights.len()) {
+            let Some(&Some(h)) = heights.get(j) else {
+                continue;
+            };
+            let n = if y == INFINITY || h == INFINITY {
+                // Several heights in one column. Allow the fastest jump.
+                9
+            } else {
+                let rise = y - h;
+                if rise < -7.0 || rise > 1.0 {
+                    continue;
+                }
+                let Some(n) = aim::moves(Feel::STONE, rise) else {
+                    continue;
+                };
+                if !inside(n, real(j.minus(i)), 0.0) {
+                    continue;
+                }
+                n
+            };
+            let offer = cost[at(i)].plus(n);
+            for k in i.plus(1)..=j {
+                cost[at(k)] = cost[at(k)].min(offer);
+            }
+        }
+    }
+    cost
+}
+
+fn path(
+    course: &Course,
+    from: Player,
+    ceiling: usize,
+    steps: &mut u64,
+    limit: u64,
+) -> Option<Vec<Stand>> {
+    let p = from.motion;
+    let floors = &course.stands;
+    let (gx, _, gz) = course.goal;
+    let east = (real(gx) + 0.5 - p.x).abs() >= (real(gz) + 0.5 - p.z).abs();
+    let column = |a: Stand| {
+        let d = if east { gx.abs_diff(a.cell.0) } else { gz.abs_diff(a.cell.2) };
+        (d as usize).min(ceiling)
+    };
+    let mut heights = Vec::new();
+    let mut tiles: HashMap<(i32, i32, i32), Vec<usize>> = HashMap::new();
+    let mut first = None;
+    for (i, &a) in floors.iter().enumerate() {
+        *steps = steps.plus(1);
+        // A ceiling can shorten a flight by nine ticks. Leave the
+        // budget for the row solver, which can exploit that contact.
+        if roof(&course.world, a) != INFINITY {
+            return None;
+        }
+        let (x, y, z) = a.cell;
+        let k = column(a);
+        while heights.len() <= k {
+            heights.push(None);
+        }
+        let top = &mut heights[at(k)];
+        if top.is_some_and(|h| h != a.top) {
+            *top = Some(INFINITY);
+        } else {
+            *top = Some(a.top);
+        }
+        let key = (x.div_euclid(6), y.div_euclid(8), z.div_euclid(6));
+        tiles.entry(key).or_insert_with(Vec::new).push(i);
+        let [u, v] = center(a);
+        if a.top == p.y && (u - p.x).abs() < 0.5 && (v - p.z).abs() < 0.5 {
+            first = Some(i);
+        }
+    }
+    let first = first?;
+    let work = (heights.len() as u64).times(5);
+    if work >= limit.saturating_sub(*steps) {
+        return None;
+    }
+    *steps = steps.plus(work);
+    let prices = cuts(&heights, ceiling);
+    let guide = |i: usize| prices[at(column(floors[at(i)]))];
+    // Integral flight times and a bounded horizon allow a bucket queue.
+    let mut queue = vec![Vec::new(); ceiling];
+    let mut best = vec![ceiling; floors.len()];
+    let mut prev = vec![first; floors.len()];
+    best[at(first)] = 0;
+    queue.get_mut(guide(first))?.push(first);
+    for price in guide(first)..ceiling {
+        while let Some(mut i) = queue[at(price)].pop() {
+            let time = best[at(i)];
+            if time.plus(guide(i)) != price {
+                continue;
+            }
+            let a = floors[at(i)];
+            if a.cell == course.goal {
+                let mut out = vec![a];
+                while i != first {
+                    i = prev[at(i)];
+                    out.push(floors[at(i)]);
+                }
+                out.reverse();
+                return Some(out);
+            }
+            let (x, y, z) = a.cell;
+            for u in x.minus(5).div_euclid(6)..=x.plus(5).div_euclid(6) {
+                for v in y.minus(7).div_euclid(8)..=y.plus(1).div_euclid(8) {
+                    for w in z.minus(5).div_euclid(6)..=z.plus(5).div_euclid(6) {
+                        let Some(group) = tiles.get(&(u, v, w)) else {
+                            continue;
+                        };
+                        for &j in group {
+                            if *steps >= limit {
+                                return None;
+                            }
+                            *steps = steps.plus(1);
+                            let b = floors[at(j)];
+                            let rise = b.top - a.top;
+                            if best[at(j)] <= time.plus(9) || rise < -7.0 || rise > 1.0 {
+                                continue;
+                            }
+                            let [dx, dz] = [real(b.cell.0) - real(x), real(b.cell.2) - real(z)];
+                            let n = aim::moves(Feel::STONE, rise)?;
+                            let end = time.plus(n);
+                            let projected = end.plus(guide(j));
+                            // Leave adjacent faces and drops directly
+                            // under a stone to the collision-aware search.
+                            if projected < ceiling
+                                && end < best[at(j)]
+                                && dx.abs().max(dz.abs()) >= 2.0
+                                && inside(n, dx, dz)
+                            {
+                                best[at(j)] = end;
+                                prev[at(j)] = i;
+                                queue[at(projected)].push(j);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{aim, at, cuts, inside, real, Checked, Feel, Real, INFINITY};
+
+    #[test]
+    fn crossing_prices_include_skips_and_mixed_columns() {
+        // One level jump spans columns 0 to 3. It prices even the
+        // intermediate cut at 2, where no landing is possible.
+        let mut h: Vec<Option<Real>> = vec![
+            Some(1.0), Some(2.0), None, Some(1.0), None, None, Some(1.0),
+        ];
+        let c = cuts(&h, 100);
+        assert!(c == vec![0, 12, 12, 12, 24, 24, 24]);
+        h[at(3)] = Some(INFINITY);
+        assert!(cuts(&h, 100) == vec![0, 9, 9, 9, 18, 18, 18]);
+    }
+
+    #[test]
+    fn freely_composable_displacements() {
+        for (rise, count) in [
+            (1, 25), (0, 45), (-1, 45), (-2, 61), (-3, 69),
+            (-4, 77), (-5, 89), (-6, 101), (-7, 109),
+        ] {
+            let n = aim::moves(Feel::STONE, real(rise)).unwrap();
+            let mut found = 0usize;
+            for x in -6..=6 {
+                for z in -6..=6 {
+                    if inside(n, real(x), real(z)) {
+                        found = found.plus(1);
+                    }
+                }
+            }
+            assert!(found == count);
+        }
+        assert!(!inside(17, -3.0, 4.0));
+        assert!(!inside(19, 5.0, -2.0));
+    }
+}

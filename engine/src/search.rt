@@ -515,6 +515,13 @@ impl Course {
                     plan.best = Some(word);
                 }
             }
+            if let Some(word) = approach::branch(
+                self, from, ceiling, &mut plan.steps, (limit / 2).min(QUICK),
+            ) {
+                ceiling = word.len();
+                publish(plan.steps, &word);
+                plan.best = Some(word);
+            }
             // Climbs can try several ways to divide the route.
             let cap = if self.summit >= from.motion.y + 2.0 {
                 QUICK
