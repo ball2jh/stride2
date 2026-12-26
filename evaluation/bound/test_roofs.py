@@ -137,9 +137,15 @@ class Roofs(unittest.TestCase):
     def test_shortcuts(self):
         with TemporaryDirectory() as directory:
             path = Path(directory) / "row.course"
-            for seed, roof, target in ((205, "gap", 1124), (201, "vary", 1055)):
+            for seed, roof, floor, target in (
+                (205, "gap", "two", 1124),
+                (201, "vary", "two", 1055),
+                (404, "vary", "wave", 1205),  # Tight drop before the next run-off.
+                (400, "cave", "two", 1163),  # Repair reaches the goal with no suffix.
+                (500, "cave", "two", 1158),
+            ):
                 with self.subTest(seed=seed):
-                    row = course(128, seed, roof, "two", seed & 7)
+                    row = course(128, seed, roof, floor, seed & 7)
                     path.write_text("\n".join(row) + "\n")
                     # Keep the first finish and improve it on the same budget.
                     text = check_output([PLAN, path, "--limit", "100000"], text=True)

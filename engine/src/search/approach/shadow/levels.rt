@@ -9,7 +9,10 @@ pub(in crate::search) use skips::Chain;
 use super::contacts::center;
 use roof::Roof;
 pub(super) use roof::changing;
-use super::{fly, rhythm, solve_with, sprint, Move, Pair, State, Target, INSET};
+use super::{
+    fit_with, fly, replay, rhythm, solve_with, sprint, Fit, Move, Pair, State, Target, INSET,
+    TOLERANCE,
+};
 use crate::course::Course;
 use crate::movement::{Input, Player};
 use crate::real::{real, Functions, Real};
@@ -170,7 +173,57 @@ pub(super) fn cross(
         }
         line = make(&choices, steps, &mut spans)?;
     }
-    None
+    if !fast {
+        return None;
+    }
+    // The last schedule may be sound even if one turn missed.
+    // Reserve a scan for the misses and one more replay.
+    let work = line.len() as u64;
+    if limit.saturating_sub(*steps) < work.times(2) {
+        return None;
+    }
+    *steps = steps.plus(work);
+    mend(&mut line, start, steps, limit.saturating_sub(work))?;
+    *steps = steps.plus(work);
+    word.extend(replay(course, from, &line, start)?);
+    Some(word)
+}
+
+// Freeze the approach to a miss and fit a few jumps on either side.
+// The rest keeps its original headings and reference states. Only
+// replay tests the actual join, including rounding and speed resets.
+fn mend(line: &mut [Move], start: State, steps: &mut u64, limit: u64) -> Option<()> {
+    let n = line.len();
+    let missed = |tick: &Move| {
+        let [x, z] = tick.target.shift(tick.after);
+        x.abs().max(z.abs()) > TOLERANCE
+    };
+    let mut i = 0;
+    while i < n {
+        let Some(k) = line.get(i..)?.iter().position(missed) else {
+            break
+        };
+        let at = i.plus(k);
+        let lo = at.saturating_sub(32).max(i);
+        let hi = at.saturating_add(32).min(n);
+        let begin = if lo == 0 {
+            start
+        } else {
+            line.get(lo.minus(1))?.after
+        };
+        let part = line.get_mut(lo..hi)?;
+        let end = if hi < n {
+            Some(part.last()?.after)
+        } else {
+            None
+        };
+        if !fit_with(part, begin, steps, limit, 16, Fit::Local(end)) {
+            return None;
+        }
+        i = hi;
+    }
+    // A good fit that already failed replay would fail it again.
+    if i > 0 { Some(()) } else { None }
 }
 
 impl Row {

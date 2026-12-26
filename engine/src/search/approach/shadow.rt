@@ -117,16 +117,23 @@ impl Cost {
     }
 
     #[total]
-    fn steer(&mut self, tick: &mut Move, relax: Real) {
+    fn steer(&mut self, tick: &mut Move, relax: Real, local: bool) {
         // A light penalty for moving an already good landing keeps
         // it from sliding off while a distant miss is repaired.
-        let shift = tick.target.shift(tick.after);
+        let mut shift = tick.target.shift(tick.after);
+        let penalty = if local { real(0.01) } else { real(0.25) };
         for i in 0..2 {
+            if local {
+                // Opposing edges may need almost all the inset between
+                // them. Aim 0.005 inside and let good landings move.
+                let slack = INSET - 0.005;
+                shift[i] -= shift[i].clamp(-slack, slack);
+            }
             if shift[i] != 0.0 {
                 self.p[i][i] += 1.25;
                 self.f[i] += real(1.25) * relax * shift[i];
             } else if let Target::Land(_) = tick.target {
-                self.p[i][i] += 0.25;
+                self.p[i][i] += penalty;
             }
         }
         let k = tick.drag;
@@ -146,7 +153,7 @@ impl Cost {
             g[i] = a * self.p[3][i] - b * self.p[2][i];
         }
         let h = a * self.f[3] - b * self.f[2];
-        let scale = real(1.0) / (a * g[3] - b * g[2] + real(0.25) * tick.radius);
+        let scale = real(1.0) / (a * g[3] - b * g[2] + penalty * tick.radius);
         tick.offset = scale * h;
         for i in 0..4 {
             tick.gain[i] = scale * g[i];
@@ -158,8 +165,14 @@ impl Cost {
     }
 }
 
+#[derive(Clone, Copy)]
+enum Fit {
+    Whole(Real),
+    Local(Option<State>),
+}
+
 fn fit(line: &mut [Move], start: State, steps: &mut u64, limit: u64, rounds: usize) -> bool {
-    fit_with(line, start, steps, limit, rounds, 1.0)
+    fit_with(line, start, steps, limit, rounds, Fit::Whole(1.0))
 }
 
 fn fit_with(
@@ -168,8 +181,12 @@ fn fit_with(
     steps: &mut u64,
     limit: u64,
     rounds: usize,
-    relax: Real,
+    fit: Fit,
 ) -> bool {
+    let (relax, local, join) = match fit {
+        Fit::Whole(relax) => (relax, false, None),
+        Fit::Local(join) => (real(1.0), true, join),
+    };
     for round in 0..rounds {
         if limit.saturating_sub(*steps) < line.len() as u64 {
             break;
@@ -179,8 +196,21 @@ fn fit_with(
             p: [[0.0; 4]; 4],
             f: [0.0; 4],
         };
+        if let Some(goal) = join {
+            // Over an unchanged free suffix, an error in speed can
+            // move the player about ten times as far as one in place.
+            // Keep both close to the original endpoint on every pass.
+            let Some(last) = line.last() else {
+                return false
+            };
+            for i in 0..4 {
+                let weight = if i < 2 { real(1000.0) } else { real(100000.0) };
+                cost.p[i][i] = weight;
+                cost.f[i] = weight * (goal[i] - last.after[i]);
+            }
+        }
         for tick in line.iter_mut().rev() {
-            cost.steer(tick, if round >= 5 { relax } else { real(1.0) });
+            cost.steer(tick, if round >= 5 { relax } else { real(1.0) }, local);
         }
         let mut delta = [real(0.0); 4];
         let mut state = start;
@@ -199,6 +229,11 @@ fn fit_with(
             tick.after = state;
             let [dx, dz] = tick.target.shift(state);
             good &= dx.abs().max(dz.abs()) <= TOLERANCE;
+        }
+        if let Some(goal) = join {
+            for i in 0..4 {
+                good &= (state[i] - goal[i]).abs() < 0.000001;
+            }
         }
         if good {
             return true;
@@ -390,7 +425,14 @@ fn solve_with(
     let work = line.len() as u64;
     // Charge one step per tick to set up, one for each pair of
     // backward and forward passes, and one for the final replay.
-    if !fit_with(line, start, steps, limit.saturating_sub(work), 24, relax) {
+    if !fit_with(
+        line,
+        start,
+        steps,
+        limit.saturating_sub(work),
+        24,
+        Fit::Whole(relax),
+    ) {
         return None;
     }
     *steps = steps.plus(work);

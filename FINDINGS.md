@@ -1559,6 +1559,96 @@ Minecraft Java 26.4.1 matched 1,064,095 ticks on 1,448 winning routes
 including all 1,440 final routes above. It also matched the 64 ticks
 of the altered landing.
 
+### Can a missed landing rejoin its route?
+
+On wave floor, vary roof, seed 404, the missed face is **the lip
+of the roof**. The free fit puts the player at z = 99.7162 on tick
+369. The physical limit is 99.7, with a further 0.04 reserved for
+steering. Replay clips the move and loses all forward speed. Six
+moves later the schedule calls for running past 101.3 to leave the
+next stone. Simply moving the approach back would miss that edge
+instead.
+
+After the last shortcut schedule fails, [fit](engine/src/search/approach/shadow/levels.rt)
+up to 32 moves before a miss and 32 starting there. Freeze the
+earlier moves, aim 0.005 inside the faces and penalize changes in
+both final place and speed. For a free suffix with the same pushes
+and drags, the error in place after j more ticks is
+
+    e + (1 + k₁ + k₁k₂ + … + k₁⋯kⱼ₋₁) f
+
+for joining errors e in place and f in speed. The coefficient stays
+below 11.112 on stone. Fit until both errors are below 0.000001
+per axis or give up after 16 passes. Keep the original reference
+outside the window. Replay the whole route with the usual steering
+corrections. A speed cutoff, wall or changed contact can invalidate
+the calculation.
+
+Four passes on moves 337–400 gave 1,205 ticks at step 85,962, down
+from 1,550. An offline experiment froze the inputs themselves. Round
+the failed fit's headings to the nearest table entry from move 337
+onward. Fit turns that preserve the predicted final place under
+the same drags, dropping small turns and fitting again. Changing
+just **eight angles between ticks 340 and 364** cleared the lip at
+99.69948 and ran off at 101.30564. All 841 remaining inputs stayed
+the same. Another fit changed seven angles and left the stone
+sideways at x = 2.313 on tick 374, falling a tick sooner. Both
+finished in 1,205.
+The [test](evaluation/bound/test_rejoin.py) replays the 64 moves
+where the two repairs differ from the miss.
+
+**When can four turns rejoin exactly?** Fix four pushes in a free
+stretch with no resets or rounding. Use their actual lengths and
+allow continuous headings. Let B have one column per push u, its
+contribution (a u, b u) to the endpoint in place and speed. Rotate
+each u a quarter turn to form A. For s the four sines of small turns,
+their exact effect is A s − B h(s), with h(t) = 1 − √(1 − t²) applied
+componentwise. To add y to the endpoint, iterate
+
+    s ← A⁻¹ y + A⁻¹ B h(s).
+
+Suppose A is invertible. In maximum norm take 0 < r ≤ 1/2 with
+‖A⁻¹ y‖ ≤ r/2 and 2r ‖A⁻¹ B‖ < 1, using the maximum absolute row
+sum for matrices. On that box h is at most r² with derivative at
+most 2r in magnitude. The iteration stays in the box and contracts,
+so it converges to an exact rejoin. Check intermediate clearances
+separately. Parallel pushes can make A singular.
+
+On the last four moves of the local fit the [rational check](evaluation/bound/test_rejoin.py)
+takes the stored binary64 vectors and the pre-repair endpoint as
+exact data. It gives r = 0.000008 and ‖A⁻¹ B‖ < 37. This is an
+existence test for the free model. The planner uses the approximate
+join and real keys.
+
+Compare f52d385 at 100,000 steps on the 1,440 changing-roof rows
+above, plus 16 and 128 gaps with fresh seeds 500–507 and the same
+transformations. All 2,016 first routes and their step counts stayed
+the same. Three final routes improved, all at 128 gaps. Besides 404,
+the two-height cave went from 1,451 to 1,163 on seed 400 and from
+1,423 to 1,158 on seed 500. Every other final route kept its inputs.
+Minecraft Java 26.4.1 matched the three new finishes, the miss and
+both sparse repairs.
+
+On 288 more rows with 128 gaps and seeds 600–607, both planners
+finished every course with the same first and final inputs and the
+same step counts at those finishes. Changing the budget can change
+the schedule. On the two-height cave with seed 400, a 60,000-step
+budget gave the old planner no finish and the new one 1,163 ticks
+at step 53,457. On the walk floor with cave seed 3, both planners
+found 1,197 ticks at step 75,982 with a 90,000-step budget, yet both
+stayed at 1,442 ticks with 100,000 steps. Minecraft matched both
+shorter-budget routes.
+
+What mattered? Allowing 96 ordinary sweeps instead of 24 under the
+same budget missed all three improvements. Applying the lighter
+turn penalty and smaller inset to the whole line in the last attempt
+found all three, at an extra 2,188–4,564 steps over local repair.
+Removing the endpoint penalty from local repair also found all three.
+On 404 it left a position error of 0.00538 in x at tick 400, against
+less than 0.00000002 with the penalty. Even the larger error let the
+route finish. On cave 400 the window reached the goal, so there was
+no suffix to rejoin.
+
 ### Steering between wall corners
 
 On the [slalom](evaluation/challenges/jumps/wall/slalom.course), going
