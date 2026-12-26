@@ -111,7 +111,7 @@ class Edge:
         return window(window(q, x, y), -speed, speed, 1)
 
 
-def graph(row):
+def graph(row, stop=None):
     # Even nodes are just before landing, odd nodes just before a run.
     # Charge the last move before leaving to the flight. That move alone
     # can end past the edge. At spawn the change to running costs zero.
@@ -122,11 +122,15 @@ def graph(row):
             leg,
         )
 
-    out = [[] for _ in range(2 * len(row.stones) - 1)]
+    if stop is None:
+        stop = len(row.stones) - 1
+    out = [[] for _ in range(2 * stop + 1)]
     for u, edges in enumerate(out[:-1]):
         i, running = divmod(u, 2)
         first = row.run if running else row.air if i else None
         for leg in row.departures(i):
+            if leg.end > stop:
+                break
             if not first and not leg.jump:
                 continue
             setup = [(*first, *row.departure_gate(leg))] if first else []
@@ -180,16 +184,23 @@ class Work:
 
 
 class Deadlines:
-    def __init__(self, stones):
+    def __init__(self, stones, *, entry=0, arrivals=START, stop=None):
+        # An interior section starts and ends just before landing.
+        # Retain the original stone indices and landing conventions.
         row = Row(stones, exact=True)
-        self.edges = graph(row)
+        stop = len(stones) - 1 if stop is None else stop
+        if not 0 <= entry <= stop < len(stones):
+            raise ValueError("invalid section")
+        self.root = 2 * entry
+        self.arrivals = arrivals
+        self.edges = graph(row, stop)
         self.box = [
             (*map(Q, row.over(u // 2)), Q(row.speed)) for u in range(len(self.edges))
         ]
         self.curves = [[] for _ in self.edges]
         x, y, speed = self.box[-1]
         self.curves[-1] = [(0, hull(product((x, y), (-speed, speed))))]
-        for u in reversed(range(len(self.edges) - 1)):
+        for u in reversed(range(self.root, len(self.edges) - 1)):
             price(u, self.edges[u], self.box[u], self.curves)
         self.work = Work(sum(map(len, self.curves)), max(map(len, self.curves)))
         self.repairs = {}
@@ -260,7 +271,7 @@ class Deadlines:
             self.work.visits += 1
             return u, t, runs, self.options(u, t, p)
 
-        stack = [visit(0, ticks, START, 0)]
+        stack = [visit(self.root, ticks, self.arrivals, 0)]
         while stack:
             u, t, runs, choices = stack[-1]
             if u == len(self.edges) - 1:
@@ -279,7 +290,9 @@ class Deadlines:
         return None
 
     def lower(self):
-        return next((t for t, p in self.curves[0] if meet(START, p)), None)
+        return next(
+            (t for t, p in self.curves[self.root] if meet(self.arrivals, p)), None
+        )
 
     def solve(self):
         """Find a minimum schedule. All bounds apply only to Row."""

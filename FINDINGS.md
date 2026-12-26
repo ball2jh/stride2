@@ -2435,6 +2435,121 @@ for unrestricted Minecraft. The live planner is unchanged.
   A large explicit winning set alone tells us little about how
   expensive one decision must be.
 
+### When can we forget the approach?
+
+On a straight [Row](evaluation/bound/schedules.py) of stones at heights
+0 or 1, **no fixed finite table of minimum costs suffices** for gaps
+3, 4 and 5 together. The [construction](evaluation/bound/ROW_PHASE.md)
+gives N approaches and N continuations for any N. Each pair fits,
+but approach i needs one extra tick with continuation j exactly when
+i < j. Two diagonal optima through the same table state would let us
+exchange endings and avoid that tick. Even a nondeterministic table
+reading either way with uniform error below half a tick fails. This
+uses arbitrarily precise rational motion. It gives no general runtime
+lower bound or corresponding claim for binary64 Minecraft.
+
+One extra four-block level jump at the join removes every penalty in
+that construction. We can go further. The following test depends only
+on a few nearby stones. **It separates the exact optimum into two
+independent problems plus 36 ticks**, whatever the rest of the row.
+
+* Find four interior level stones three blocks apart. Require the two
+  nearest gaps on either side, where present, to be at least three.
+  Exclude a three-block drop immediately into or out of the group.
+* End the left problem just before touchdown on the first stone.
+  Start the right problem just before touchdown on the fourth, from
+  the outer polygon below. Connect them with three jumps and no runs.
+
+**Why it works.** Speed magnitude just before landing is below .315,
+by applying maximum thrust from the .33 launch bound. Touchdown and
+running preserve .315. Counting the last departure move, even a level
+jump plus both .76 margins falls short of six blocks. A rise is shorter
+and a fall without jumping falls short of four. The only possible skip
+here is a six-block drop. The guards rule out skipping any of the four
+stones, while allowing a skip ending on the first or starting on the
+last.
+
+The [check](evaluation/bound/test_seams.py) uses two polygons of position
+and speed relative to the fourth stone.
+
+1. For each possible incoming flight, pull the first landing window
+   back to just before launch. Intersect with speed ±.33 and position
+   ±1.30, allowing the previous move to pass the edge. A fall must
+   already have cleared .84. From each vertex propagate the flight
+   and three level jumps with no runs. Intersect all the results.
+   Every feasible launch can reach **every point of this octagon**.
+   The moves and gates are convex for a fixed schedule, so interpolate
+   the trajectories for the launch vertices while keeping the endpoint
+   fixed.
+2. Start with the entire first landing window and speed ±.33. Propagate
+   the three jumps, taking a convex hull over 0 through 17 runs before
+   each. This outer polygon contains every arrival we need. Sixteen
+   supported runs and a final departure can replace any longer run by
+   the [run certificate](evaluation/bound/test_schedules.py).
+3. For each possible outgoing flight and run count, its image from the
+   octagon covers its entire image from the outer polygon. This is the
+   important equality. The polygons themselves need not coincide.
+
+Every route gives feasible left and right sections and costs at least
+their minima plus 36. Conversely, keep the left optimum up to its
+incoming launch. Refit that flight, the three jumps and the outgoing
+leg to reproduce the right optimum's next position and speed exactly.
+Even if the next move is the final touchdown it can stay unchanged.
+Repeat left to right. If two groups share a connecting flight, the
+next refit preserves its launch.
+
+**Scale.** The [solver](evaluation/bound/seams.py) caches translated
+sections and uses [deadlines](evaluation/bound/deadlines.py) inside
+each. With bounded section length this takes linear time and bounded
+working space for the time alone, apart from counters and the input.
+A section without a split can still be expensive. On the sixteen short
+comparison cases, inserting these three jumps gave zero extra runs in
+every case with just eight section solves.
+
+Run `python evaluation/bound/test_seams.py` with gmpy2. Seed 202 mixes
+gaps 2–4 and both heights with one group per eight gaps. A million
+gaps spanned 3,249,687 blocks. From an empty cache 50 section solves
+gave the optimal schedule in 13.46 and 14.99 seconds on two runs.
+Its 927,195 legs included
+36,803 falls and 110,248 running steps for 10,759,315 ticks. We checked
+continuity of the legs and the sum separately. This measures scheduling
+on a deliberately decomposable family. The million-gap schedule was
+not simulated. An earlier generator allowing five-block rises produced
+an infeasible section, now a regression case. With a fresh directory
+argument the script refits shorter rows using SciPy and Stride.
+Minecraft 26.4.1 matched all 24 routes over 35,908 ticks.
+
+### Can branching and actual inputs scale too?
+
+**Branching.** Put level stones every three blocks, in either or both
+of two lanes four blocks apart. In the [two-axis jump model](evaluation/bound/LANES.md)
+with 12-tick flights, one bit per stone suffices. A lane change needs
+a holding jump if it opens the route or immediately follows another
+lane change. A joint inequality on both axes forbids those switches
+without a hold. Four shared arrival states realize every remaining
+word. Even allowing all backward walks cannot improve the optimum.
+The [compiler](evaluation/bound/lanes.py) priced one million columns
+in 0.033 seconds. Minecraft matched 48 short refits over 18,660 ticks.
+The optimum applies to the stated jump model only.
+
+**Actual inputs.** On a different family of isolated stones the
+[controller](evaluation/bound/relay.py) handles arbitrary sequences
+of 36 jumps, including lateral turns, rises and drops of up to seven
+blocks, within its height and length limits. It restores nearly the
+same velocity every time. Choose among four sets of headings by the
+signs of the two landing errors. Only the next displacement is needed.
+This establishes feasibility. The controller does not minimize time.
+
+With SciPy and `//evaluation/plan`, run
+`python evaluation/bound/test_relay.py --replay`. Compiling 147 input
+sequences including three openings took 1.035 seconds. A million jumps
+of seed 4262 produced 10,875,841 inputs in 0.887 seconds. Stride
+replayed every tick in 46.22 seconds, carrying the player across
+5,264 batches in absolute coordinates to (2355335,104,59). The largest
+landing prediction error was below .000000219 blocks. Minecraft 26.4.1
+independently matched 14 shorter routes over 37,130 ticks. All these
+experiments are offline. The live planner is unchanged.
+
 ### Can every choice of fork be optimal?
 
 Start with level stones at 0, 3 and 6. From 6 onward put a pair
