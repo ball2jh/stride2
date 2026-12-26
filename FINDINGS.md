@@ -4010,6 +4010,98 @@ distinct changed course and route pairs across the comparisons,
 the 255 retreat cases from spawn, all 259 solved turns and the
 drop and turn challenge separately.
 
+### Turning once across two jumps
+
+On [two rises](evaluation/challenges/jumps/chain/two-rises.course)
+turn just after the first launch. Hold the new direction through
+touchdown, a ground step, takeoff and the whole next flight. At tick
+20 the center is at (4.755, 3.708) in the horizontal plane. The near
+edge of the goal requires z above 3.7 **before** tick 21. Keep the
+first 11 inputs but aim the remaining run and jump from the middle
+stone's center toward the goal's center. Use war8.130102, wrj-36.869896,
+war8.130102, then hold. At tick 20 z is only 3.548. The player hits
+the side on tick 21. The winning 21 ticks leave a gap of two to the
+turn lower bound.
+
+**A family of endings in one coefficient.** In free motion let the
+straight second jump with unit heading u carry (p,v) to
+(p + C v + A u, D v + B u). Every later test of position plus w
+times velocity now asks for
+
+    p + (C + w D) v + (A + w B) u in R.
+
+Carry one extra scalar per rectangle. The landing itself gets a
+separate test one move earlier. Share u with the last part of the
+approach and add the two coefficients of u. The [same two-heading
+fit](engine/src/search/legs/finish.rt) now searches over the direction
+of the ending too. There is no loop over sampled final angles. It
+still tries different timings, turn ticks and intermediate stones,
+and splitting the heading box has a budget. This gives no bound on
+how many different contact schedules matter.
+
+**Eliminate a whole set of turn ticks.** For a given timing, changing
+the turn tick reassigns nonnegative contributions between headings.
+At each gate, after removing the drift, the condition is a x + b u
+in a rectangle with x and u unit vectors. The sum a + b is independent
+of the turn tick. If even the nearest point is farther than this sum,
+one test rejects all splits for this timing. This argument uses exact
+free motion. As with the rest of the fit, it only filters proposals.
+Replay decides whether any of them works.
+
+Take the 161 open routes of at least 60 ticks without shape definitions
+returned by b955b39 at four million. Start each experiment from those
+inputs and allow 150,000 steps per course for the backward fit alone.
+The second sweep can change the last jump before each join and keep
+the inputs after it.
+
+| Sweeps | Shorter | Ticks saved | Steps testing splits separately | Steps with shared reach test |
+| --- | ---: | ---: | ---: | ---: |
+| Fixed ending | 16 | 44 | 2,265,937 | 1,773,864 |
+| Change the last jump | 13 | 19 | 2,010,099 | 1,309,549 |
+| Fixed, then change the last jump | 21 | 58 | 3,614,636 | 2,572,691 |
+
+Each row returned identical inputs with and without the shared test.
+The 28.8% saving in the last row concerns these sweeps alone. The
+second sweep adds work to the first.
+
+**In the planner.** Give all nearby stones a chance with the original
+fixed heading before trying the new family. Interleaving the two
+attempts at each stone made two of the 300 turns longer at 100,000
+steps in an early trial. With the separate passes and the shared test
+the planner finished 260 instead of 259, shortening 15 common finishes
+by 23 ticks in total. On the 255 retreat starts it still reached every
+optimum, now by step 137.
+
+Routes of 12 through 59 ticks now also get up to 2,000 steps from the
+remaining budget for shortening, including the older shortcut pass.
+Some gains on short routes and shaped blocks come from this change.
+Compare against b955b39 on the original 495 open courses. Both versions
+finished exactly the same courses at each limit, none slower in ticks.
+
+| Steps | Finished | Shorter | Total ticks before | After |
+| ---: | ---: | ---: | ---: | ---: |
+| 100,000 | 396 | 3 | 33,053 | 33,049 |
+| 400,000 | 447 | 38 | 39,823 | 39,736 |
+| 4,000,000 | 487 | 19 | 54,589 | 54,554 |
+
+On heldout at four million the same 127 of 130 finished, 12 shorter
+and none longer, from 12,331 ticks to 12,312. Repeat the moving start
+test above on b955b39's routes at 100,000 steps. The same 480 of 487
+finished, 21 shorter and none longer. Minecraft 26.4.1 matched 624
+replays (25,711 ticks), counting the 84 changed routes across budgets
+and heldout, 25 changed moving starts with their original approaches,
+the 255 retreats and all 260 solved turns.
+
+**Other ways to reduce the number of endings.** In the one-axis
+schedule model, a collection of cheaper polygons can replace a new
+one if their union covers it. Each arrival may choose its own witness.
+Pulling a union through a move distributes over the members. Testing
+this by subtracting convex pieces left up to 141 pre-landing labels
+on the eight two-height rows above. A separate trial clipped each
+polygon to a convex outer bound on arrivals propagated forward from
+spawn, leaving up to 160. Both counts improved on 187, with substantial
+extra work and no uniform bound. Neither experiment is in the planner.
+
 ### The cost of losing speed
 
 On [stair reversal](evaluation/challenges/jumps/basic/stair-reversal.course)

@@ -1,0 +1,7 @@
+# Chain: turn between rises
+# Turn during the first flight and keep that direction across
+# touchdown, a run on the middle stone and the next jump.
+# best 21 war-41.432285,war,wrj-86.43228,war15.399738,war,war,war,war,war,war,war,war,wrj-29.600262,war15.399738,war,war,war,war,war,war,war
+start 0 0 0
+stone 2 1 0
+goal 5 2 4

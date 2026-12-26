@@ -3,7 +3,7 @@
 //! rectangles back together, then solve for the two headings of a new
 //! approach. Resets, walls and a change of support can break the model.
 //! Nothing is cut from the main search and only replay can win.
-use super::headings;
+use super::{headings, Flight};
 use crate::course::Course;
 use crate::kind::Feel;
 use crate::movement::{Input, Player, State};
@@ -22,11 +22,14 @@ fn shift([l, r, b, t]: Rect, x: Real, z: Real) -> Rect {
     [l + x, r + x, b + z, t + z]
 }
 
-// A gate at the join means p + w v must be in area.
+// At the join require p + w v + steer u in area. With a fixed
+// ending steer is zero. Otherwise u is the second approach heading,
+// held through another jump.
 #[derive(Clone, Copy)]
 struct Gate {
     area: Rect,
     w: Real,
+    steer: Real,
 }
 
 impl Gate {
@@ -35,6 +38,16 @@ impl Gate {
         Self {
             area: wider(area, 0.2999),
             w: 0.0,
+            steer: 0.0,
+        }
+    }
+
+    #[total]
+    fn aim(&mut self, distance: Real, fixed: Option<Direction>) {
+        if let Some([x, z]) = fixed {
+            self.area = shift(self.area, -distance * x, -distance * z);
+        } else {
+            self.steer += distance;
         }
     }
 
@@ -84,7 +97,7 @@ impl Motion {
                 -from.z - carry * from.vz,
             ),
             a: self.p[1] + gate.w * self.v[1],
-            b: self.p[2] + gate.w * self.v[2],
+            b: self.p[2] + gate.w * self.v[2] + gate.steer,
         }
     }
 }
@@ -202,11 +215,45 @@ fn floor(course: &Course, p: State, top: Real) -> Option<Gate> {
     Some(Gate::new([real(x), real(x) + 1.0, real(z), real(z) + 1.0]))
 }
 
+// Pull the landing test and every later gate through a straight
+// jump. Flight measures up to the tick *before* touchdown, so one
+// more air move gives both displacement and speed at the join.
+fn across(n: usize, landing: Gate, gates: &[Gate], fixed: Option<Direction>) -> Vec<Gate> {
+    let (w, a, b) = aim::flight(Feel::STONE, n);
+    let mut first = Gate { w, ..landing };
+    first.aim(a + b, fixed);
+    let mut back = vec![first];
+    let flight = Flight::new(Feel::STONE, n.plus(1));
+    for &gate in gates {
+        let mut g = Gate {
+            w: flight.carry + gate.w * flight.drag,
+            ..gate
+        };
+        let distance = flight.launch + flight.air + gate.w * (flight.kick + flight.steer);
+        g.aim(distance, fixed);
+        back.push(g);
+    }
+    back
+}
+
+#[derive(Clone, Copy)]
+struct Second {
+    run: usize,
+    ticks: usize,
+    fixed: Option<Direction>,
+}
+
 #[derive(Clone, Copy)]
 struct Approach {
     run: usize,
     jump: usize,
     split: usize,
+}
+
+enum Fit {
+    OutOfReach,
+    Miss,
+    Try(Vec<Input>),
 }
 
 impl Approach {
@@ -216,9 +263,10 @@ impl Approach {
         from: Player,
         landing: Gate,
         gates: &[Gate],
+        second: Option<Second>,
         steps: &mut u64,
         stop: u64,
-    ) -> Option<Vec<Input>> {
+    ) -> Fit {
         let p = from.motion;
         let feel = course.world.stood_on(from);
         let mut motion = Motion {
@@ -232,7 +280,7 @@ impl Approach {
             if t.plus(1) == n && self.jump > 0 {
                 let need = motion.require(p, landing);
                 if !need.possible() {
-                    return None;
+                    return Fit::OutOfReach;
                 }
                 needs.push(need);
             }
@@ -253,11 +301,13 @@ impl Approach {
         for &gate in gates {
             let need = motion.require(p, gate);
             if !need.possible() {
-                return None;
+                return Fit::OutOfReach;
             }
             needs.push(need);
         }
-        let (a, b) = solve(&needs, steps, stop)?;
+        let Some((a, b)) = solve(&needs, steps, stop) else {
+            return Fit::Miss
+        };
         let (start, launch, air) = headings(a, b);
         let (_, take, _) = headings(b, b);
         let mut word = Vec::new();
@@ -270,7 +320,20 @@ impl Approach {
                 air
             });
         }
-        Some(word)
+        if let Some(next) = second {
+            let u = next.fixed.unwrap_or(b);
+            let (run, launch, air) = headings(u, u);
+            for t in 0..next.ticks {
+                word.push(if t < next.run {
+                    run
+                } else if t == next.run {
+                    launch
+                } else {
+                    air
+                });
+            }
+        }
+        Fit::Try(word)
     }
 }
 
@@ -282,6 +345,7 @@ fn join(
     gates: &[Gate],
     span: usize,
     tail: &[Input],
+    second: Option<Second>,
     steps: &mut u64,
     stop: u64,
 ) -> Option<Vec<Input>> {
@@ -291,22 +355,30 @@ fn join(
     for n in first..span.min(flight.plus(7)) {
         let jump = if n < flight { 0 } else { flight };
         let run = n.minus(jump);
-        // Turn halfway through a run. For a jump, first try turning
-        // just after launch, then on any step of the run-up.
-        let (cut, more) = if jump == 0 {
-            (run / 2, 0)
+        // With a free second jump try turning at touchdown or
+        // during the approach. With a fixed ending spend the two
+        // headings on the run-up and launch instead.
+        let (cut, lo, hi) = if second.is_some_and(|s| s.fixed.is_none()) {
+            (n, if jump == 0 { 1 } else { run.plus(1) }, n.minus(1))
+        } else if jump == 0 {
+            (run / 2, 1, 0)
         } else {
-            (run.plus(1), run)
+            (run.plus(1), 1, run)
         };
-        for split in std::iter::once(cut).chain(1..=more) {
+        for split in std::iter::once(cut).chain(lo..=hi) {
             if *steps >= stop {
                 return None;
             }
             *steps = steps.plus(1);
             let approach = Approach { run, jump, split };
-            let Some(mut word) = approach.fit(course, from, landing, gates, steps, stop) else {
-                continue
+            // Changing the turn transfers distance from one heading
+            // to the other. Their sum at every gate stays the same.
+            let mut word = match approach.fit(course, from, landing, gates, second, steps, stop) {
+                Fit::OutOfReach => break,
+                Fit::Miss => continue,
+                Fit::Try(word) => word,
             };
+            let size = word.len();
             let mut player = from;
             let mut used = 0usize;
             for input in word.iter().chain(tail) {
@@ -318,12 +390,76 @@ fn join(
                 player = course.world.tick(player, *input)?;
                 if course.reached(player) {
                     word.truncate(used);
-                    word.extend(tail.iter().take(used.saturating_sub(n)).copied());
+                    word.extend(tail.iter().take(used.saturating_sub(size)).copied());
                     return Some(word);
                 }
                 if used == n && (!player.motion.grounded || player.motion.y != top) {
                     break;
                 }
+            }
+        }
+    }
+    None
+}
+
+// First keep the whole ending. On the next sweep let the
+// approach also choose the heading of the following jump.
+fn replace(
+    course: &Course,
+    track: &[Player],
+    j: usize,
+    landing: Gate,
+    gates: &[Gate],
+    tail: &[Input],
+    free: bool,
+    steps: &mut u64,
+    stop: u64,
+) -> Option<(usize, Vec<Input>)> {
+    let mut h = j;
+    let mut back = Vec::new();
+    let (mid, second) = if free {
+        h = j.minus(1);
+        while h > 0 && !track[at(h)].motion.grounded {
+            h -= 1;
+        }
+        let n = j.minus(h);
+        let top = track[at(h)].motion.y;
+        if h < 3 || n < 3 || aim::moves(Feel::STONE, track[at(j)].motion.y - top) != Some(n) {
+            return None;
+        }
+        let mid = floor(course, track[at(h.minus(1))].motion, top)?;
+        back = across(n, landing, gates, None);
+        (
+            mid,
+            Some(Second {
+                run: 0,
+                ticks: n,
+                fixed: None,
+            }),
+        )
+    } else {
+        (landing, None)
+    };
+    let needs = if free { &back[..] } else { gates };
+    for i in h.saturating_sub(50)..h.saturating_sub(2) {
+        if *steps >= stop {
+            break;
+        }
+        let start = track[at(i)];
+        if start.motion.grounded {
+            if let Some(word) = join(
+                course,
+                start,
+                track[at(h)].motion.y,
+                mid,
+                needs,
+                h.minus(i),
+                tail,
+                second,
+                steps,
+                stop,
+            ) {
+                return Some((i, word));
             }
         }
     }
@@ -336,6 +472,20 @@ pub(crate) fn shorten<F: FnMut(u64, &[Input]) + Drop + Unconditional>(
     word: &mut Vec<Input>,
     steps: &mut u64,
     stop: u64,
+    publish: &mut F,
+) {
+    for free in [false, true] {
+        sweep(course, from, word, steps, stop, free, publish);
+    }
+}
+
+fn sweep<F: FnMut(u64, &[Input]) + Drop + Unconditional>(
+    course: &Course,
+    from: Player,
+    word: &mut Vec<Input>,
+    steps: &mut u64,
+    stop: u64,
+    free: bool,
     publish: &mut F,
 ) {
     let work = (word.len() as u64).times(2);
@@ -366,43 +516,27 @@ pub(crate) fn shorten<F: FnMut(u64, &[Input]) + Drop + Unconditional>(
             floor(course, before, end.y)
         };
         if let Some(landing) = land {
-            for i in j.saturating_sub(50)..j.saturating_sub(2) {
+            let Some(tail) = word.get(j..) else { return };
+            if let Some((i, rest)) = replace(
+                course, &track, j, landing, &gates, tail, free, steps, stop,
+            ) {
                 let start = track[at(i)];
-                if !start.motion.grounded {
-                    continue;
-                }
-                let Some(tail) = word.get(j..) else { return };
-                if let Some(rest) = join(
-                    course,
-                    start,
-                    end.y,
-                    landing,
-                    &gates,
-                    j.minus(i),
-                    tail,
-                    steps,
-                    stop,
-                ) {
-                    word.truncate(i);
-                    word.extend(rest);
-                    publish(*steps, word);
-                    let Some(suffix) = word.get(i..) else { return };
-                    let cost = suffix.len() as u64;
-                    if cost > stop.saturating_sub(*steps) {
-                        return;
-                    }
-                    *steps = steps.plus(cost);
-                    gates = vec![goal];
-                    let states = relay::replay(course, start, suffix);
-                    for pair in states.windows(2).rev() {
-                        prepend(course, &mut gates, pair[at(0)], pair[at(1)].motion);
-                    }
-                    j = i;
-                    continue 'back;
-                }
-                if *steps >= stop {
+                word.truncate(i);
+                word.extend(rest);
+                publish(*steps, word);
+                let Some(suffix) = word.get(i..) else { return };
+                let cost = suffix.len() as u64;
+                if cost > stop.saturating_sub(*steps) {
                     return;
                 }
+                *steps = steps.plus(cost);
+                gates = vec![goal];
+                let states = relay::replay(course, start, suffix);
+                for pair in states.windows(2).rev() {
+                    prepend(course, &mut gates, pair[at(0)], pair[at(1)].motion);
+                }
+                j = i;
+                continue 'back;
             }
         }
         j -= 1;
@@ -467,6 +601,7 @@ pub(crate) fn direct(
         &[goal],
         ceiling,
         &[],
+        None,
         steps,
         stop,
     )
@@ -482,9 +617,8 @@ pub(crate) fn nearby(course: &Course, from: Player, ceiling: usize) -> bool {
         && from.motion.grounded
 }
 
-// Even with no route yet, make endings directly from the goal. A fixed
-// second jump gives two gates for the first landing, one before the
-// last air move and one after it.
+// Give every stand a chance with a fixed heading toward the
+// goal before spending time on different turns in the first jump.
 pub(crate) fn pair(
     course: &Course,
     from: Player,
@@ -496,64 +630,62 @@ pub(crate) fn pair(
     let feel = Feel::STONE;
     let mut best = None;
     let mut cap = ceiling;
-    for stand in course.stands.iter() {
-        if *steps >= stop {
-            break;
-        }
-        *steps = steps.plus(1);
-        if stand.cell == course.goal {
-            continue;
-        }
-        let Some(n) = aim::moves(feel, course.summit - stand.top) else {
-            continue
-        };
-        if n.plus(2) >= cap {
-            continue;
-        }
-        let (_, x, z) = aim::target(stand);
-        let dx = real(course.goal.0) + 0.5 - x;
-        let dz = real(course.goal.2) + 0.5 - z;
-        let len = (dx * dx + dz * dz).sqrt();
-        if len < 0.01 {
-            continue;
-        }
-        let (u, v) = (dx / len, dz / len);
-        let back = |ticks: usize| {
-            let (w, a, b) = aim::flight(feel, ticks);
-            Gate {
-                w,
-                area: shift(goal.area, -(a + b) * u, -(a + b) * v),
+    for free in [false, true] {
+        for stand in course.stands.iter() {
+            if *steps >= stop {
+                break;
             }
-        };
-        // flight stops one move short. One more air move includes
-        // the landing push, which also has to finish over the goal.
-        let mut gates = vec![back(n), back(n.plus(1))];
-        let (run, launch, air) = headings([u, v], [u, v]);
-        let mut tail = vec![air; n];
-        tail[at(0)] = launch;
-        for extra in 0..=2 {
-            if extra > 0 {
-                for g in &mut gates {
-                    g.w = real(1.0) + feel.drag * g.w;
-                    let r = g.w * feel.run * DIAGONAL * real(2.0).sqrt();
-                    g.area = shift(g.area, -r * u, -r * v);
+            *steps = steps.plus(1);
+            if stand.cell == course.goal {
+                continue;
+            }
+            let Some(n) = aim::moves(feel, course.summit - stand.top) else {
+                continue
+            };
+            if n.plus(2) >= cap {
+                continue;
+            }
+            let (_, x, z) = aim::target(stand);
+            let dx = real(course.goal.0) + 0.5 - x;
+            let dz = real(course.goal.2) + 0.5 - z;
+            let len = (dx * dx + dz * dz).sqrt();
+            if len < 0.01 {
+                continue;
+            }
+            let fixed = if free {
+                None
+            } else {
+                Some([dx / len, dz / len])
+            };
+            let mut gates = across(n, goal, &[goal], fixed);
+            for extra in 0..=2 {
+                if extra > 0 {
+                    for g in &mut gates {
+                        g.w = real(1.0) + feel.drag * g.w;
+                        g.aim(g.w * feel.run * DIAGONAL * real(2.0).sqrt(), fixed);
+                    }
+                    gates.push(Gate::new(stand.rect));
                 }
-                gates.push(Gate::new(stand.rect));
-                tail.insert(0, run);
-            }
-            if let Some(word) = join(
-                course,
-                from,
-                stand.top,
-                Gate::new(stand.rect),
-                &gates,
-                cap.saturating_sub(tail.len()),
-                &tail,
-                steps,
-                stop,
-            ) {
-                cap = word.len();
-                best = Some(word);
+                let ticks = n.plus(extra);
+                if let Some(word) = join(
+                    course,
+                    from,
+                    stand.top,
+                    Gate::new(stand.rect),
+                    &gates,
+                    cap.saturating_sub(ticks),
+                    &[],
+                    Some(Second {
+                        run: extra,
+                        ticks,
+                        fixed,
+                    }),
+                    steps,
+                    stop,
+                ) {
+                    cap = word.len();
+                    best = Some(word);
+                }
             }
         }
     }
@@ -595,5 +727,39 @@ mod tests {
         assert!(word.len() <= 24 && steps <= 500);
         assert!(trace.iter().any(|p| p.motion.grounded && p.motion.y == 0.0));
         assert!(course.reached(*trace.last().unwrap()));
+    }
+
+    // A single straight line between the two stone centers gives
+    // the wrong second heading. Turn during the first flight.
+    #[test]
+    fn two_rises() {
+        let course = Course::parse("start 0 0 0\nstone 2 1 0\ngoal 5 2 4").unwrap();
+        let mut steps = 0;
+        let word = pair(&course, SPAWN, 22, &mut steps, 2000).unwrap();
+        let trace = relay::replay(&course, SPAWN, &word);
+        assert!(word.len() <= 21 && steps <= 2000);
+        assert!(trace.iter().any(|p| p.motion.grounded && p.motion.y == 2.0));
+        assert!(course.reached(*trace.last().unwrap()));
+    }
+
+    #[test]
+    fn one_test_per_unreachable_timing() {
+        let course = Course::parse("start 0 0 0\ngoal 100 0 0").unwrap();
+        let goal = super::Gate::new(*course.pads.first().unwrap());
+        let mut steps = 0;
+        let route = super::join(
+            &course,
+            SPAWN,
+            course.summit,
+            goal,
+            &[goal],
+            20,
+            &[],
+            None,
+            &mut steps,
+            200,
+        );
+        // Ten runs of 2..11 ticks and seven jump timings.
+        assert!(route.is_none() && steps == 17);
     }
 }

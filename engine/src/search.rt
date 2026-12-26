@@ -747,7 +747,13 @@ impl Course {
         }
         let end = plan.after(limit, 0.1).min(plan.steps.saturating_add(150_000));
         if let Some(route) = &mut plan.best {
-            if route.len() >= 60 {
+            if route.len() >= 12 {
+                // Give short routes the same allowance as the two-jump fit.
+                let end = if route.len() < 60 {
+                    end.min(plan.steps.saturating_add(2000))
+                } else {
+                    end
+                };
                 legs::shorten(self, from, route, &mut plan.steps, end, publish);
                 legs::finish(self, from, route, &mut plan.steps, end, publish);
             }
