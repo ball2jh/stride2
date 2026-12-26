@@ -2550,6 +2550,106 @@ landing prediction error was below .000000219 blocks. Minecraft 26.4.1
 independently matched 14 shorter routes over 37,130 ticks. All these
 experiments are offline. The live planner is unchanged.
 
+### When can we act before we know the goal?
+
+A landing can be safe to choose while its steering still depends on
+the future. The [online Row solver](evaluation/bound/commitment.py)
+discovers both decisions as an irregular course arrives one stone
+at a time. Each answer remains optimal for **every feasible extension**
+under Row's rules. The solver may withhold all moves until the goal.
+
+**Which legs are safe?** At each stone keep real schedules, each with
+its time and its exact polygon of pre-landing positions and velocities.
+Discard a schedule only if another reaches its entire polygon no later.
+Apply the same rule just before a run. The [sixteen-run result](#choosing-a-schedule-by-what-can-finish-it)
+terminates the running loop. On each new stone propagate the arrivals
+from every possible previous stone through the local flight gates,
+including any skipped stones. For the goal include the final touchdown.
+
+An extension's first unseen landing must come from a stone within four
+blocks of the last one seen. The smallest next gap is two and no flight
+spans more than six. Keep that whole band, including possible skips.
+Every arrival there has a surviving replacement at the same state no
+later. If all survivors start with the same legs, commit that prefix.
+Any previously optimal continuation still has a way to attain its time.
+This works even where no stone was assumed compulsory. It does not
+require that every optimum make the same decisions.
+
+**Which pushes are safe?** Let P be the final polygon of the shared
+schedule, starting from the already committed state. For each vertex
+of P pull its singleton back through the moves. At each earlier tick
+intersect all those regions with the forward reachable polygon. Stop
+at the latest nonempty intersection. Any one point there can reproduce
+every vertex, hence every point of P by convex interpolation. Conversely
+a state preserving the entire polygon must be in that intersection.
+Choose a point and recover actual signed pushes up to it by working
+backwards. The remaining pushes may change. This preserves the induction
+when another stone arrives. The test is exact for retaining P. A narrower
+set might suffice for the endings that will actually occur.
+
+In any dimension d with convex trajectory constraints and a polytopal
+target the same argument works. By Helly's theorem at most d+1 endpoint
+requests suffice to explain an empty intersection, including the
+reachable set as a common restriction on each request. The number of
+vertices to check can still be large.
+
+**A sharp example.** From rest reveal the seven stones
+(4,1), (8,0), (11,0), (15,1), (18,0), (22,1), (26,0) before the goal.
+Four runs and six jumps through the checkpoint at 22 are safe, totaling
+70 moves so far. We can commit the first **42 pushes**. At tick 43,
+two requests for the same position 21.24 at tick 70, with speeds about
+.0870 and .2914, respectively require positions strictly below and
+above 13.331. No fixed 43rd push can preserve both. The
+[test](evaluation/bound/test_commitment.py) checks the disjoint intervals
+and continues the first 42 pushes to four different optimal endings.
+On the [penultimate-stone pair](#the-last-obstacle-can-decide-the-first-move)
+the solver correctly waits.
+
+Run `python evaluation/bound/test_commitment.py` with gmpy2. On two
+32-gap rows of seed 202, neither with the earlier three-jump split,
+the solver committed 222 of 347 pushes before seeing the goal on the
+3–4 gap row, and 133 of 249 on the denser 2–3 gap row. The script
+replays the pushes against the original rational gates and compares
+both optima with deadlines. This is an expensive reference calculation.
+The live band contains at most three stones but can contain many
+incomparable schedules. Keeping every distinct polygon in a cache
+also grew quickly, over 8,000 shapes in just 100 stones in a backwards
+trial. There is no uniform delay or table-size guarantee.
+
+### How far does forgetting the approach generalize?
+
+* **Two horizontal axes.** Of 637 integer jumps possible from rest
+  at nine timings, [621 form the unique largest set](evaluation/bound/FREEPATHS.md)
+  whose members work in any order. This includes rises and drops,
+  reversals, branches and cycles. Inside that set one shortest-path
+  price per stone suffices. For unrestricted graphs in this horizontal
+  model a second search allows every potentially reachable edge.
+  Equal prices certify the optimum. The two searches agreed on all 16
+  mixed-height examples. Minecraft matched the refitted routes over
+  9,088 ticks. The proof omits collision, key and rounding constraints.
+* **Exact game inputs.** On an isolated dry stone a [braking and
+  centering sequence](evaluation/bound/ANCHOR.md) recovers the complete
+  standing start state, down to the position bits, within 99 ticks
+  under its support, speed and clearance conditions. Three braking
+  headings suffice even at a corner. After settling, reflected triples
+  of crouching moves translate by exact numbers of floating-point
+  spacings. Sixteen choices on each of 32 jumps give 2¹²⁸ ways to
+  approach the same final jump, which begins by backing up. Minecraft
+  matched 16 full routes and 32 heading checks over 123,392 ticks.
+  The reset buys feasibility at a cost. Faster approaches can carry
+  useful momentum through the same stone.
+* **A limit and a way around it.** In [dense rational rows](evaluation/bound/DENSE_PHASE.md)
+  even when any nonconsecutive subset of interior stones can be skipped,
+  a one-pass minimum-cost table can need 2^Ω(√n) distinct states at one
+  join. The approach stores information in tiny changes to speed and
+  position. The constructed family needs only Θ(√n) bits to price
+  arithmetically. At 999,963 gaps one join needs at least 2¹²² states.
+  A scan with 138 decimal places certified two times one tick apart in
+  about three seconds each. With 24 places it abstained. This concerns
+  exact rational motion. It gives no such lower bound for Minecraft.
+
+These are offline solvers and checks. The live planner is unchanged.
+
 ### Can every choice of fork be optimal?
 
 Start with level stones at 0, 3 and 6. From 6 onward put a pair
