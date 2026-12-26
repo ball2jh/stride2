@@ -7,6 +7,25 @@ use super::{advance, hold, run, IDLE};
 use crate::{Block, Course, Keys, World, SPAWN};
 
 #[test]
+fn seven_ticks_before_choosing_a_side() {
+    let east = Course::parse("start 0 0 0\nstone 1 0 3\ngoal 0 0 6").unwrap();
+    let west = Course::parse("start 0 0 0\nstone -1 0 3\ngoal 0 0 6").unwrap();
+    let opening = "wrj0,wr,wr,wr,wr,wr,wr";
+    let p = run(&east, SPAWN, opening);
+    assert!(p.same(run(&west, SPAWN, opening)));
+    for (c, turn, jump) in [
+        (&east, "wr-90,wr,wr,wr,wr0", "wrj15,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr"),
+        (&west, "wr90,wr,wr,wr,wr0", "wrj-15,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr"),
+    ] {
+        let landing = run(c, p, turn);
+        assert!(landing.motion.grounded && c.reached(run(c, landing, jump)));
+    }
+    let late = run(&east, p, "wr0");
+    assert!(!run(&east, late, "wr-90,wr,wr,wr0").motion.grounded);
+    assert!(!run(&west, late, "wr90,wr,wr,wr0").motion.grounded);
+}
+
+#[test]
 fn jump_on_the_tick_the_feet_enter_the_vine() {
     let c = Course::parse(
         "start 0 0 0\nshape vine[north=true] - climb soft washed\nvine[north=true] 0 2 4\ngoal 0 2 5",

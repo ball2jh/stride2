@@ -1,0 +1,9 @@
+# The next stone shifts from east to west during the jump.
+# A straight opening still allows either landing when the change is seen.
+start 0 0 0
+stone 1 0 3
+goal 0 0 6
+sight 1.75
+later air 1 0 3
+later stone -1 0 3
+# best unknown

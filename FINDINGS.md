@@ -4162,6 +4162,54 @@ real game at 20 ticks a second, four at a time on 16 cores.
   than the record left 25 records standing that a free search beat, one by 16
   ticks. We have not looked into why.
 
+### How late can we choose a side?
+
+In [side-switch](evaluation/challenges/changing/side-switch.course) the
+stone at (1,0,3) moves to (−1,0,3) on approach. At `49dd90c`, with 100,000
+steps per tick in `practice`, the pilot reached (0,0,6) in 24 ticks if
+the stone stayed put. When it moved after tick seven the pilot fell.
+The same happened at 2,000, 10,000, 50,000 and 200,000 steps per tick.
+The search from that point printed `ideal 0`. It had already committed
+to the east. Measuring recoveries only from the moment of surprise
+misses a choice made before then.
+
+The [same seven inputs](engine/src/tests/findings.rt) work for either
+outcome. Jump straight south with `wrj0` and hold `wr` six times. The
+distance to either stone falls from 1.875 to 1.682 blocks on tick seven,
+crossing the sight radius of 1.75. Turn due east or west for four ticks,
+face south on tick 12, then sprint-jump back toward the middle at 15°
+or −15° and hold that heading. Both finish in 24 ticks. Delaying the
+turn one tick loses both landings. Minecraft 26.4.1 matched all 72 ticks
+of the four replays with the destination stone in place throughout.
+
+**Counting successful endings can favor the wrong opening.** Try yaws
+from −15° to 15° by 5° for ticks 1–7, −90° to 90° by 45° for ticks
+8–11, 0° on tick 12, and −30° to 30° by 15° for ticks 13–24. Hold
+forward and sprint, jumping on ticks 1 and 13. All seven openings
+cross the sight radius on tick seven. In order, they have 10, 7, 6,
+3, 0, 0, 0 winning endings to the east and the reverse to the west.
+Only the opening with three each covers both outcomes. It offers nine
+pairs of replies, which we can find by testing the two sides separately.
+Minecraft matched all 8,400 ticks. The uniqueness is only on this grid.
+
+For a jump on tick one, **no common eight inputs can still make both
+middle landings on tick 12**. The game resolves height first, so the
+footprint must already overlap the stone after tick 11. The centers
+needed in the two worlds differ by at least 0.39999 along X. After
+tick eight only three free moves remain. Each air push is below 0.0261
+per axis. Even charging 0.003 for a possible speed reset on each move,
+rounding up to 0.03 and ignoring drag on the difference, the separation
+is at most 2 × 0.03 × (1 + 2 + 3) = 0.36. There is no wall, step or
+sneak hold in that part of the flight. This argument fixes the takeoff
+and landing ticks. An earlier observation or a different approach can
+change the answer.
+
+The pilot gets no warning that a side swap is possible. To compare
+planners, give both the same two possibilities, hide the outcome until
+the sight test, and require identical inputs while observations agree.
+Score both outcomes from the start. Also keep a blind trial to measure
+the cost of guarding against changes that never come.
+
 ## Older bounds
 
 These assume flat stone and are unproved.
