@@ -3906,6 +3906,110 @@ and none longer. The total went from 12,433 ticks to 12,083. Minecraft
 26.4.1 matched the two test routes and all 121 changed open and held-out
 routes at four million, including one equal-time change (30,236 ticks).
 
+### Which arrivals share an ending?
+
+The [backward search](engine/src/search/legs/finish.rt) can propose a
+retreat, build a pair of jumps from the goal or shorten a known route.
+It uses static stone. The other searches can still try different
+landings, collisions and timings.
+
+In free horizontal motion with fixed pushes and drag, take the footprint
+rectangle R at any future contact. At the start of the ending this
+requires p + w v in another rectangle. Start with w = 0. Going back
+over a tick with push a and drag k, change w to 1 + k w and translate
+the rectangle by −w a using the new weight. On an existing route,
+anchor the prediction at the old positions and speeds. Pull back both
+the goal and the footprints **before** the horizontal landing moves.
+They can be on opposite sides of an edge. Keep the intersection of
+these conditions on the same position and velocity.
+
+**Size of one ending.** Each step back multiplies the difference
+between two weights by k. Merge the oldest two when the difference
+is at most .001. Express both rectangles at the smaller weight,
+widening the other by the difference before intersecting. In exact
+arithmetic this includes everything both allowed for speeds of at most
+one block per tick on each axis. On stone k ≤ .910001, so all weights
+at least 99 moves away differ by at most .910001⁹⁹/(1 − .910001) < .001.
+At most one new rectangle enters per tick. This bounds the list at
+100 independent of the length of the ending. It does not bound the
+number of different endings, or the cost of replaying one.
+
+**Joining the ending.** Try a run or a jump with up to six run-up
+moves. For two headings u and v, each rectangle asks for A u + B v
+in a rectangle after removing the drift from incoming speed. Use
+the same three coefficients for both axes. Given a box for u, each
+request leaves a box for v. Intersect them, pick a unit vector inside,
+then check for a common u. If the guesses fail, split the first box
+and try again, up to 16 boxes per timing and turn. This is a search
+heuristic. Changes of support, clipping, resets and rounding can all
+invalidate the prediction. Replay every proposed join through the goal.
+No approximate rectangle removes a player from the main search.
+
+**Do the intermediate contacts pay?** Take the 161 open routes of
+at least 60 ticks without shape definitions found by cb4f87f at four
+million steps. Give just the new pass 150,000 steps each, starting from
+those same inputs. Aiming at the goal alone still checks the new jump's
+own landing. The full version also carries the later contacts.
+
+| Constraints from the ending | Shorter routes | Ticks saved | Steps spent |
+| --- | ---: | ---: | ---: |
+| Final footprint alone | 30 | 84 | 3,270,773 |
+| Goal and intervening contacts | 42 | 194 | 2,259,201 |
+
+**Without a route.** At 100,000 steps, plan from each of the 255
+[tick 12 landings](#when-landing-farther-forward-costs-a-tick).
+The old planner reached the optimum on 177. The new one published
+it on all 255 by step 138, then continued looking. All 255 share the
+last 15 inputs. These are separate searches. There is no cache across
+calls. At 2,000 steps on the 479 moving starts below, running this
+before the wall search lost 12 finishes and gained three. The direct fit and
+two-jump search now wait for a budget of at least 100,000.
+
+On up to 64 stands the brief search also works back from a straight
+second jump, optionally preceded by one or two runs. It gives the
+ordinary guess first choice and protects refinement once a route
+exists. At 100,000 steps on 300 three-stone turns, 254 finished before
+and 259 after. Of the common finishes 28 got shorter, saving 152 ticks,
+and none longer. One of the five new finishes is
+[drop and turn](evaluation/challenges/jumps/chain/drop-turn.course).
+To repeat, place the stones after spawn at (a,h,0) and (a+b,h+k,c).
+In order take a from 2 through 5, b from −4 through 4, c from 1
+through 5, h and k from −1 through 1. Keep 6 ≤ b²+c² ≤ 27 and
+(a+b)²+c² ≥ 17. Use Python Random(322).sample on that list.
+
+**In the planner.** Compared with cb4f87f on its original courses.
+At each budget both versions finished the same courses and every
+open route was as short or shorter. These are counts at equal step limits.
+The cost in CPU time of a step varies. A search can run over the
+limit during an expansion.
+
+| Open steps | Finished of 494 | Shorter | Total ticks before | After |
+| ---: | ---: | ---: | ---: | ---: |
+| 100,000 | 395 | 3 | 33,036 | 33,029 |
+| 400,000 | 446 | 28 | 39,871 | 39,799 |
+| 4,000,000 | 486 | 38 | 54,744 | 54,565 |
+
+[Scatter 2](evaluation/challenges/routes/scatter/2.course) accounts
+for 99 of the 179 ticks saved at four million, from 255 to 156.
+The recorded 133 is still faster. Giving the two-jump search its
+own time after the guess cost nine ticks on Hairpin 2 at 400,000.
+Keeping it within the guess's budget when a route exists restored
+the earlier finish.
+
+For moving starts, take the original four-million-step routes with
+at least 14 ticks and no shape definitions. Start on each landing
+with 5 to 22 ticks left, also taking grounded states 16 ticks from
+the end. Use the full state from replay. At 100,000 steps both
+finished the same 472 of 479. Five got faster, none slower. The
+2,000-step results were unchanged after protecting the wall search.
+
+At four million steps on heldout, the same 127 of 130 finished,
+13 shorter and none longer, from 12,347 ticks to 12,331. Minecraft
+26.4.1 matched 590 replays (23,568 ticks). These included the 75
+distinct changed course and route pairs across the comparisons,
+the 255 retreat cases from spawn, all 259 solved turns and the
+drop and turn challenge separately.
+
 ### The cost of losing speed
 
 On [stair reversal](evaluation/challenges/jumps/basic/stair-reversal.course)

@@ -166,7 +166,11 @@ counts.
    each starting from where the last one left the player. Then it tries
    [shortcuts](FINDINGS.md#what-momentum-does-a-known-ending-need)
    from the end backwards. It can land elsewhere with enough speed
-   to make the rest of the route work with the same inputs.
+   to make the rest of the route work with the same inputs. On static
+   stone a [backward search](FINDINGS.md#which-arrivals-share-an-ending)
+   also carries the range of positions and speeds that can make each
+   later landing. The same calculation can find a retreat on the current
+   stone or fit two jumps before any route is known.
 4. The [refinement](engine/src/search/refine.rt) moves whole
    [sets of players](engine/src/sets.rt) at once. All players who jump on the
    same ticks and pass the same side of each wall form one convex set, and a

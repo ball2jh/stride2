@@ -499,6 +499,14 @@ impl Course {
         if limit >= 2000 && from.motion.grounded {
             // Try whole approaches once, outside the relay's shorter searches.
             approach::straight(self, from, &mut ceiling, &mut plan, limit / 8, &mut publish);
+            // On a short budget keep the wall search's whole share.
+            if limit >= QUICK {
+                if let Some(word) = legs::direct(self, from, ceiling, &mut plan.steps, limit / 5) {
+                    ceiling = word.len();
+                    publish(plan.steps, &word);
+                    plan.best = Some(word);
+                }
+            }
             if plan.best.is_none() {
                 let stop = limit.saturating_sub(limit / 3).min(40_000);
                 if let Some(word) = approach::weave(self, from, ceiling, &mut plan.steps, stop) {
@@ -741,6 +749,7 @@ impl Course {
         if let Some(route) = &mut plan.best {
             if route.len() >= 60 {
                 legs::shorten(self, from, route, &mut plan.steps, end, publish);
+                legs::finish(self, from, route, &mut plan.steps, end, publish);
             }
         }
     }
@@ -803,7 +812,22 @@ impl Course {
         } else {
             &PASSES
         };
-        let terrain = self.guess(from, &mut ceiling, half, passes, None, plan, publish);
+        // Give the ordinary guess first choice of a route. An early
+        // bound from a two-jump fit can hide a faster detour.
+        let pair = limit >= QUICK && legs::nearby(self, from, ceiling);
+        let room = if pair { 2000 } else { 0 };
+        let cap = half.min(limit.saturating_sub(room));
+        let terrain = self.guess(from, &mut ceiling, cap, passes, None, plan, publish);
+        if pair {
+            // Once there is a route, protect the time for refinement.
+            let budget = if plan.best.is_some() { half } else { limit };
+            let end = plan.steps.saturating_add(room).min(budget);
+            if let Some(word) = legs::pair(self, from, ceiling, &mut plan.steps, end) {
+                ceiling = word.len();
+                publish(plan.steps, &word);
+                plan.best = Some(word);
+            }
+        }
         self.contacts(from, &mut ceiling, limit, false, plan, publish);
         stages::rescue(self, &terrain, from, &mut ceiling, limit, plan, publish);
         drop(terrain);

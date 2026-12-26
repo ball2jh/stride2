@@ -6,7 +6,7 @@
 use crate::table::{at, Checked};
 use crate::real::{real, whole, Functions, INFINITY, Real};
 use crate::course::Course;
-use crate::movement::{Input, Player};
+use crate::movement::{Input, Player, State};
 use crate::rules::{spans, HALF};
 use crate::world::{Block, World};
 use std::sync::Arc;
@@ -36,7 +36,12 @@ fn under(world: &World, player: Player) -> Option<Block> {
     if !world.odd.is_empty() {
         return ledge(world, player);
     }
-    let y = whole::<i32>(p.y.round()).minus(1);
+    stone(world, p)
+}
+
+// A full cube under this footprint, including just before a landing.
+pub(super) fn stone(world: &World, p: State) -> Option<Block> {
+    let y = whole::<i32>(p.y.round()).saturating_sub(1);
     let mut best = None;
     let mut least = INFINITY;
     for x in whole::<i32>((p.x - 0.31).floor())..=whole::<i32>((p.x + 0.31).floor()) {

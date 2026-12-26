@@ -1,0 +1,7 @@
+# Chain: drop and turn
+# Drop one block, turn and climb. The first landing needs enough
+# momentum toward the goal to launch immediately.
+# best 24 war-34.30314,wrj-79.30314,war-29.932306,war,war,war,war,war,war,war,war,war,war,war,war,wrj-53.130104,war-8.130102,war,war,war,war,war,war,war
+start 0 0 0
+stone 3 -1 0
+goal 7 0 3

@@ -1,0 +1,599 @@
+//! Which arrivals can use the same ending? In free motion each future
+//! footprint constrains position plus a multiple of velocity. Pull those
+//! rectangles back together, then solve for the two headings of a new
+//! approach. Resets, walls and a change of support can break the model.
+//! Nothing is cut from the main search and only replay can win.
+use super::headings;
+use crate::course::Course;
+use crate::kind::Feel;
+use crate::movement::{Input, Player, State};
+use crate::real::{real, Real};
+use crate::rules::{AIR_DRAG, DIAGONAL, FLY_RUN, FORWARD};
+use crate::search::{aim, relay};
+use crate::table::{at, Checked};
+use crate::ways::{meet, some, wider, Rect};
+use std::marker::Unconditional;
+
+type Direction = [Real; 2];
+const SQUARE: Rect = [-1.0, 1.0, -1.0, 1.0];
+
+#[total]
+fn shift([l, r, b, t]: Rect, x: Real, z: Real) -> Rect {
+    [l + x, r + x, b + z, t + z]
+}
+
+// A gate at the join means p + w v must be in area.
+#[derive(Clone, Copy)]
+struct Gate {
+    area: Rect,
+    w: Real,
+}
+
+impl Gate {
+    #[total]
+    fn new(area: Rect) -> Self {
+        Self {
+            area: wider(area, 0.2999),
+            w: 0.0,
+        }
+    }
+
+    // Match the old displacement at the old speed. A change of speed
+    // dv moves the next position by dv and the next speed by k dv.
+    #[total]
+    fn back(&mut self, p: State, q: State, k: Real) {
+        let w = real(1.0) + k * self.w;
+        self.area = shift(
+            self.area,
+            p.x - q.x + w * p.vx - self.w * q.vx,
+            p.z - q.z + w * p.vz - self.w * q.vz,
+        );
+        self.w = w;
+    }
+}
+
+// For the new moves keep three responses, to incoming speed and to
+// each heading. The same responses serve every gate of the ending.
+#[derive(Clone, Copy)]
+struct Motion {
+    p: [Real; 3],
+    v: [Real; 3],
+}
+
+impl Motion {
+    #[total]
+    fn advance(&mut self, drag: Real, push: Real, first: bool) {
+        if first {
+            self.v[1] += push;
+        } else {
+            self.v[2] += push;
+        }
+        for i in 0..3 {
+            self.p[i] += self.v[i];
+            self.v[i] *= drag;
+        }
+    }
+
+    #[total]
+    fn require(self, from: State, gate: Gate) -> Need {
+        let carry = self.p[0] + gate.w * self.v[0];
+        Need {
+            area: shift(
+                gate.area,
+                -from.x - carry * from.vx,
+                -from.z - carry * from.vz,
+            ),
+            a: self.p[1] + gate.w * self.v[1],
+            b: self.p[2] + gate.w * self.v[2],
+        }
+    }
+}
+
+// For unit headings u,v require a u + b v in area.
+#[derive(Clone, Copy)]
+struct Need {
+    area: Rect,
+    a: Real,
+    b: Real,
+}
+
+impl Need {
+    #[total]
+    fn possible(self) -> bool {
+        let [l, r, b, t] = self.area;
+        let x = l.max(-r).max(0.0);
+        let z = b.max(-t).max(0.0);
+        let reach = self.a + self.b;
+        x * x + z * z <= reach * reach
+    }
+
+    // The rectangle left for one heading given a box for the other.
+    #[total]
+    fn allows(self, [x, xx, z, zz]: Rect, first: bool) -> Option<Rect> {
+        let (a, b) = if first {
+            (self.a, self.b)
+        } else {
+            (self.b, self.a)
+        };
+        let [l, r, low, high] = self.area;
+        let rest = [l - b * xx, r - b * x, low - b * zz, high - b * z];
+        if a == 0.0 {
+            return some(meet(rest, [0.0; 4])).then_some(SQUARE);
+        }
+        Some(rest.map(|d| d / a))
+    }
+}
+
+// Intersect a rectangle with the unit circle. The segment from the
+// nearest point to the farthest stays inside and spans every radius.
+#[total]
+fn direction([x, xx, z, zz]: Rect) -> Option<Direction> {
+    let near = |l: Real, r: Real| real(0.0).max(l).min(r);
+    let far = |l: Real, r: Real| if -l > r { l } else { r };
+    if z <= 0.0 && zz >= 0.0 && (x <= -1.0 || xx >= 1.0) {
+        return Some([far(x, xx), 0.0]);
+    }
+    if x <= 0.0 && xx >= 0.0 && (z <= -1.0 || zz >= 1.0) {
+        return Some([0.0, far(z, zz)]);
+    }
+    let (a, b) = (near(x, xx), near(z, zz));
+    let (c, d) = (far(x, xx), far(z, zz));
+    let left = real(1.0) - a * a - b * b;
+    if left < 0.0 || c * c + d * d < 1.0 {
+        return None;
+    }
+    let (u, v) = (c - a, d - b);
+    let dot = a * u + b * v;
+    let scale = left / (dot + (dot * dot + left * (u * u + v * v)).sqrt()).max(1e-20);
+    Some([a + scale * u, b + scale * v])
+}
+
+fn narrow(needs: &[Need], mut area: Rect, other: Rect, first: bool) -> Option<Rect> {
+    for &need in needs {
+        area = meet(area, need.allows(other, first)?);
+        if !some(area) {
+            return None;
+        }
+    }
+    Some(area)
+}
+
+// Try an entire range first. Subdivide only if the second heading
+// could fit with different first headings at different gates.
+fn solve(needs: &[Need], steps: &mut u64, stop: u64) -> Option<(Direction, Direction)> {
+    let mut todo = vec![narrow(needs, SQUARE, SQUARE, true)?];
+    for _ in 0..16 {
+        let a = todo.pop()?;
+        if *steps >= stop {
+            return None;
+        }
+        *steps = steps.plus(1);
+        let Some(u) = direction(a) else { continue };
+        let Some(b) = narrow(needs, SQUARE, a, false) else {
+            continue
+        };
+        let Some(v) = direction(b) else { continue };
+        let fixed = |[x, z]: Direction| [x, x, z, z];
+        if let Some(take) = narrow(needs, a, fixed(v), true).and_then(direction) {
+            return Some((take, v));
+        }
+        if let Some(fly) = narrow(needs, b, fixed(u), false).and_then(direction) {
+            return Some((u, fly));
+        }
+        let Some([x, xx, z, zz]) = narrow(needs, a, b, true) else {
+            continue
+        };
+        if xx - x > zz - z {
+            let mid = (x + xx) * 0.5;
+            todo.push([x, mid, z, zz]);
+            todo.push([mid, xx, z, zz]);
+        } else {
+            let mid = (z + zz) * 0.5;
+            todo.push([x, xx, z, mid]);
+            todo.push([x, xx, mid, zz]);
+        }
+    }
+    None
+}
+
+// The footprint is tested before the horizontal landing move.
+fn floor(course: &Course, p: State, top: Real) -> Option<Gate> {
+    let (x, _, z) = relay::stone(&course.world, State { y: top, ..p })?;
+    Some(Gate::new([real(x), real(x) + 1.0, real(z), real(z) + 1.0]))
+}
+
+#[derive(Clone, Copy)]
+struct Approach {
+    run: usize,
+    jump: usize,
+    split: usize,
+}
+
+impl Approach {
+    fn fit(
+        self,
+        course: &Course,
+        from: Player,
+        landing: Gate,
+        gates: &[Gate],
+        steps: &mut u64,
+        stop: u64,
+    ) -> Option<Vec<Input>> {
+        let p = from.motion;
+        let feel = course.world.stood_on(from);
+        let mut motion = Motion {
+            p: [0.0; 3],
+            v: [1.0, 0.0, 0.0],
+        };
+        let mut needs = Vec::new();
+        let n = self.run.plus(self.jump);
+        let diagonal = DIAGONAL * real(2.0).sqrt();
+        for t in 0..n {
+            if t.plus(1) == n && self.jump > 0 {
+                let need = motion.require(p, landing);
+                if !need.possible() {
+                    return None;
+                }
+                needs.push(need);
+            }
+            if self.jump > 0 && self.run > 1 && t.plus(1) == self.run {
+                if let Some(start) = floor(course, p, p.y) {
+                    needs.push(motion.require(p, start));
+                }
+            }
+            let (drag, push) = if t < self.run {
+                (feel.drag, diagonal * feel.run)
+            } else if t == self.run {
+                (feel.drag, real(0.2) + FORWARD * feel.run)
+            } else {
+                (AIR_DRAG, diagonal * FLY_RUN)
+            };
+            motion.advance(drag, push, t < self.split);
+        }
+        for &gate in gates {
+            let need = motion.require(p, gate);
+            if !need.possible() {
+                return None;
+            }
+            needs.push(need);
+        }
+        let (a, b) = solve(&needs, steps, stop)?;
+        let (start, launch, air) = headings(a, b);
+        let (_, take, _) = headings(b, b);
+        let mut word = Vec::new();
+        for t in 0..n {
+            word.push(if t == self.run {
+                if t < self.split { launch } else { take }
+            } else if t < self.split {
+                start
+            } else {
+                air
+            });
+        }
+        Some(word)
+    }
+}
+
+fn join(
+    course: &Course,
+    from: Player,
+    top: Real,
+    landing: Gate,
+    gates: &[Gate],
+    span: usize,
+    tail: &[Input],
+    steps: &mut u64,
+    stop: u64,
+) -> Option<Vec<Input>> {
+    let p = from.motion;
+    let flight = aim::moves(course.world.stood_on(from), top - p.y)?;
+    let first = if p.y == top { 2 } else { flight };
+    for n in first..span.min(flight.plus(7)) {
+        let jump = if n < flight { 0 } else { flight };
+        let run = n.minus(jump);
+        // Turn halfway through a run. For a jump, first try turning
+        // just after launch, then on any step of the run-up.
+        let (cut, more) = if jump == 0 {
+            (run / 2, 0)
+        } else {
+            (run.plus(1), run)
+        };
+        for split in std::iter::once(cut).chain(1..=more) {
+            if *steps >= stop {
+                return None;
+            }
+            *steps = steps.plus(1);
+            let approach = Approach { run, jump, split };
+            let Some(mut word) = approach.fit(course, from, landing, gates, steps, stop) else {
+                continue
+            };
+            let mut player = from;
+            let mut used = 0usize;
+            for input in word.iter().chain(tail) {
+                if *steps >= stop {
+                    return None;
+                }
+                *steps = steps.plus(1);
+                used = used.plus(1);
+                player = course.world.tick(player, *input)?;
+                if course.reached(player) {
+                    word.truncate(used);
+                    word.extend(tail.iter().take(used.saturating_sub(n)).copied());
+                    return Some(word);
+                }
+                if used == n && (!player.motion.grounded || player.motion.y != top) {
+                    break;
+                }
+            }
+        }
+    }
+    None
+}
+
+pub(crate) fn shorten<F: FnMut(u64, &[Input]) + Drop + Unconditional>(
+    course: &Course,
+    from: Player,
+    word: &mut Vec<Input>,
+    steps: &mut u64,
+    stop: u64,
+    publish: &mut F,
+) {
+    let work = (word.len() as u64).times(2);
+    if !course.later.is_empty()
+        || !course.world.odd.is_empty()
+        || stop.saturating_sub(*steps) < work
+    {
+        return;
+    }
+    *steps = steps.plus(work);
+    let track = relay::replay(course, from, word);
+    let Some(&pad) = course.pads.first() else {
+        return
+    };
+    let goal = Gate::new(pad);
+    // The prefix up to j still follows track. On a successful change
+    // the suffix can hit different floors, so rebuild its gates once.
+    let mut gates = vec![goal];
+    let mut j = word.len();
+    'back: while j > 0 && *steps < stop {
+        let end = track[at(j)].motion;
+        let before = track[at(j.minus(1))].motion;
+        let land = if !end.grounded {
+            None
+        } else if j == word.len() {
+            Some(goal)
+        } else {
+            floor(course, before, end.y)
+        };
+        if let Some(landing) = land {
+            for i in j.saturating_sub(50)..j.saturating_sub(2) {
+                let start = track[at(i)];
+                if !start.motion.grounded {
+                    continue;
+                }
+                let Some(tail) = word.get(j..) else { return };
+                if let Some(rest) = join(
+                    course,
+                    start,
+                    end.y,
+                    landing,
+                    &gates,
+                    j.minus(i),
+                    tail,
+                    steps,
+                    stop,
+                ) {
+                    word.truncate(i);
+                    word.extend(rest);
+                    publish(*steps, word);
+                    let Some(suffix) = word.get(i..) else { return };
+                    let cost = suffix.len() as u64;
+                    if cost > stop.saturating_sub(*steps) {
+                        return;
+                    }
+                    *steps = steps.plus(cost);
+                    gates = vec![goal];
+                    let states = relay::replay(course, start, suffix);
+                    for pair in states.windows(2).rev() {
+                        prepend(course, &mut gates, pair[at(0)], pair[at(1)].motion);
+                    }
+                    j = i;
+                    continue 'back;
+                }
+                if *steps >= stop {
+                    return;
+                }
+            }
+        }
+        j -= 1;
+        prepend(course, &mut gates, track[at(j)], end);
+    }
+}
+
+fn prepend(course: &Course, gates: &mut Vec<Gate>, player: Player, next: State) {
+    let k = if player.motion.grounded {
+        course.world.stood_on(player).drag
+    } else {
+        AIR_DRAG
+    };
+    for gate in gates.iter_mut() {
+        gate.back(player.motion, next, k);
+    }
+    // Earlier moves shrink differences between weights by their drag.
+    // Once two distant constraints agree to a thousandth, express both
+    // at the smaller weight. Widen for speeds up to one block per tick
+    // on either axis. This only relaxes a prediction in that range.
+    while gates.len() > 1 {
+        let far = gates[at(0)];
+        let near = gates[at(1)];
+        let gap = (far.w - near.w).abs();
+        if gap > 0.001 {
+            break;
+        }
+        gates[at(1)].area = meet(near.area, wider(far.area, gap));
+        gates.remove(0);
+    }
+    if next.grounded {
+        if let Some(gate) = floor(course, player.motion, next.y) {
+            gates.push(gate);
+        }
+    }
+}
+
+// With momentum on a short runway, the first heading might have to
+// point away from the goal. There is no need for a known route here.
+pub(crate) fn direct(
+    course: &Course,
+    from: Player,
+    ceiling: usize,
+    steps: &mut u64,
+    stop: u64,
+) -> Option<Vec<Input>> {
+    let p = from.motion;
+    if !p.grounded
+        || !course.later.is_empty()
+        || !course.world.odd.is_empty()
+        || (p.vx == 0.0 && p.vz == 0.0)
+        || *steps >= stop
+    {
+        return None;
+    }
+    let goal = Gate::new(*course.pads.first()?);
+    join(
+        course,
+        from,
+        course.summit,
+        goal,
+        &[goal],
+        ceiling,
+        &[],
+        steps,
+        stop,
+    )
+}
+
+// Bound the scan of possible intermediate floors.
+#[total]
+pub(crate) fn nearby(course: &Course, from: Player, ceiling: usize) -> bool {
+    course.later.is_empty()
+        && course.world.odd.is_empty()
+        && course.stands.len() <= 64
+        && ceiling > 10
+        && from.motion.grounded
+}
+
+// Even with no route yet, make endings directly from the goal. A fixed
+// second jump gives two gates for the first landing, one before the
+// last air move and one after it.
+pub(crate) fn pair(
+    course: &Course,
+    from: Player,
+    ceiling: usize,
+    steps: &mut u64,
+    stop: u64,
+) -> Option<Vec<Input>> {
+    let goal = Gate::new(*course.pads.first()?);
+    let feel = Feel::STONE;
+    let mut best = None;
+    let mut cap = ceiling;
+    for stand in course.stands.iter() {
+        if *steps >= stop {
+            break;
+        }
+        *steps = steps.plus(1);
+        if stand.cell == course.goal {
+            continue;
+        }
+        let Some(n) = aim::moves(feel, course.summit - stand.top) else {
+            continue
+        };
+        if n.plus(2) >= cap {
+            continue;
+        }
+        let (_, x, z) = aim::target(stand);
+        let dx = real(course.goal.0) + 0.5 - x;
+        let dz = real(course.goal.2) + 0.5 - z;
+        let len = (dx * dx + dz * dz).sqrt();
+        if len < 0.01 {
+            continue;
+        }
+        let (u, v) = (dx / len, dz / len);
+        let back = |ticks: usize| {
+            let (w, a, b) = aim::flight(feel, ticks);
+            Gate {
+                w,
+                area: shift(goal.area, -(a + b) * u, -(a + b) * v),
+            }
+        };
+        // flight stops one move short. One more air move includes
+        // the landing push, which also has to finish over the goal.
+        let mut gates = vec![back(n), back(n.plus(1))];
+        let (run, launch, air) = headings([u, v], [u, v]);
+        let mut tail = vec![air; n];
+        tail[at(0)] = launch;
+        for extra in 0..=2 {
+            if extra > 0 {
+                for g in &mut gates {
+                    g.w = real(1.0) + feel.drag * g.w;
+                    let r = g.w * feel.run * DIAGONAL * real(2.0).sqrt();
+                    g.area = shift(g.area, -r * u, -r * v);
+                }
+                gates.push(Gate::new(stand.rect));
+                tail.insert(0, run);
+            }
+            if let Some(word) = join(
+                course,
+                from,
+                stand.top,
+                Gate::new(stand.rect),
+                &gates,
+                cap.saturating_sub(tail.len()),
+                &tail,
+                steps,
+                stop,
+            ) {
+                cap = word.len();
+                best = Some(word);
+            }
+        }
+    }
+    best
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{direct, pair, relay, Course};
+    use crate::{read_route, SPAWN};
+
+    #[test]
+    fn retreat_before_takeoff() {
+        let course = Course::parse("start 0 0 0\nstone 0 0 3\ngoal 5 0 3").unwrap();
+        for (first, ticks) in [
+            ("wrj-34.6,wr10,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr", 16usize),
+            ("wrj-39,wr10,wr,wr,wr,wr,wr,wr,wr,wr,wr,wr", 17usize),
+        ] {
+            let opening = read_route(first).unwrap();
+            let from = *relay::replay(&course, SPAWN, &opening).last().unwrap();
+            let mut steps = 0;
+            let word = direct(&course, from, 18, &mut steps, 200).unwrap();
+            let trace = relay::replay(&course, from, &word);
+            assert!(word.len() == ticks && steps <= 200);
+            assert!(trace.get(1).unwrap().motion.x < from.motion.x);
+            assert!(course.reached(*trace.last().unwrap()));
+            assert!(direct(&course, from, ticks, &mut steps, 400).is_none());
+        }
+    }
+
+    // Drop one block, turn and climb again. The second jump has to
+    // work from the actual exit speed of the first.
+    #[test]
+    fn turn_after_a_drop() {
+        let course = Course::parse("start 0 0 0\nstone 3 -1 0\ngoal 7 0 3").unwrap();
+        let mut steps = 0;
+        let word = pair(&course, SPAWN, 25, &mut steps, 500).unwrap();
+        let trace = relay::replay(&course, SPAWN, &word);
+        assert!(word.len() <= 24 && steps <= 500);
+        assert!(trace.iter().any(|p| p.motion.grounded && p.motion.y == 0.0));
+        assert!(course.reached(*trace.last().unwrap()));
+    }
+}
